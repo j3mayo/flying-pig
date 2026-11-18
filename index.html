@@ -1583,7 +1583,7 @@ const PAT = {
 const PMAP = {a1:"hpress",a2:"vpull",a3:"hrow",a4:"antiext",a5:"lowtrap",a6:"facepull",a7:"biceps",a8:"triceps",a9:"shrug",
   b1:"squat",b2:"calf",b3:"hinge",b4:"adductor",b5:"single",b6:"hamcurl",c1:"pwrsquat",c2:"pwrlunge",c3:"pwrrow",c4:"rotation",c5:"hipext",c6:"antirot",c7:"carry",
   d1:"hpress",d2:"hrow",d3:"vpull",d4:"antiext",d5:"reardelt",d6:"latraise",d7:"facepull",d8:"biceps",d9:"triceps",d10:"shrug",d11:"lowtrap"};
-const EQ = {bar:"Barbell or Smith", db:"Dumbbells", one:"One dumbbell", kb:"Kettlebell", cable:"Cable", mach:"Machine", bw:"Bodyweight", band:"Band"};
+const EQ = {plan:"Back to your plan", bar:"Barbell or Smith", db:"Dumbbells", one:"One dumbbell", kb:"Kettlebell", cable:"Cable", mach:"Machine", bw:"Bodyweight", band:"Band"};
 const ADD_FOR = {A:["reardelt","latraise","antirot","biceps"], B:["calf","hamcurl","adductor","antiext","hipext"], C:["carry","antiext","antirot","rotation"], D:["triceps","biceps","antirot","hrow"]};
 function patOf(e){ if(!e) return null; if(e.pattern&&PAT[e.pattern]) return e.pattern; const base=String(e.id||"").split("~")[0]; if(PMAP[base]) return PMAP[base];
   const n=String(e.name||"").toLowerCase();
@@ -1602,7 +1602,7 @@ const altRows = (list, act, extra) => list.map((a,k)=>`<button class="row" type=
 /* swap inside a workout */
 let wAlt=[], wAltIdx=-1;
 function swapSheet(ei){ const ex=W.exercises[ei]; const base=S.loads.find(l=>l.id===String(ex.id).split("~")[0])||{id:ex.id,name:ex.name,load:"",scheme:""};
-  wAlt=alternatives(Object.assign({}, base, {name:ex.swappedName||base.name})); wAltIdx=ei; wPeek=true;
+  wAlt=alternatives(Object.assign({}, base, {name:ex.name})); if(ex.swappedFrom&&base.name&&base.name!==ex.name){ wAlt=wAlt.filter(a=>a.name!==base.name); wAlt.unshift({name:base.name, eq:"plan", load:base.load||"", scheme:base.scheme||"", pattern:patOf(base), back:true}); } wAltIdx=ei; wPeek=true;
   sh.innerHTML = navBar(`<button class="nav-btn" type="button" data-w="peekclose">Back</button>`, "Swap exercise", "") + `<div class="sh-body">
     <div class="hero"><div class="big">${esc(ex.name)}</div><div class="pills"><span class="pill">${esc(ex.target||"")}</span>${base.pt?'<span class="pill tint">PT plan</span>':""}</div></div>
     <div class="cap">Same job, different equipment</div><div class="group">${wAlt.length?altRows(wAlt,"swappick"):'<div class="empty">No standard swaps for this one. Add a different exercise instead.</div>'}</div>
@@ -1612,7 +1612,8 @@ function swapSheet(ei){ const ex=W.exercises[ei]; const base=S.loads.find(l=>l.i
   sh.scrollTop=0; }
 function buildEx(id, name, load, scheme, extra){ const ps=parseScheme(scheme); return Object.assign({id, name, block:"", target:[load,scheme].filter(Boolean).join(" · "), cue:"", unit:ps.unit, simple:false, rest:90, sets:ps.sets.map(r=>({load, reps:r, done:false}))}, extra||{}); }
 function pickSwap(k){ const a=wAlt[k], ex=W.exercises[wAltIdx]; if(!a||!ex) return; const perm=$("#swPerm")&&$("#swPerm").checked;
-  const baseId=String(ex.id).split("~")[0], orig=ex.swappedFrom||ex.name;
+  const baseId=String(ex.id).split("~")[0], orig=ex.swappedFrom||ex.name, base=S.loads.find(l=>l.id===baseId);
+  if(a.back&&base){ const ps=parseScheme(base.scheme); W.exercises[wAltIdx]={id:base.id, name:base.name, block:ex.block||base.block||"", target:[base.load,base.scheme].filter(Boolean).join(" · "), cue:base.cue||"", unit:ps.unit, simple:false, pt:!!base.pt, rest:ex.rest||base.rest||90, sets:ps.sets.map(r=>({load:base.load, reps:r, done:false}))}; wPeek=false; persistWorkout(); renderWorkout(); toast("Back to the planned exercise"); return; }
   W.exercises[wAltIdx]=buildEx(baseId+"~"+a.name.toLowerCase().replace(/[^a-z0-9]+/g,"-"), a.name, a.load, a.scheme, {swappedFrom:orig, block:ex.block, rest:ex.rest});
   if(perm&&db){ const id=Date.now().toString(36); db.collection("requests").doc(id).set({created:new Date().toISOString(), kind:"change", status:"pending", reply:"", attachments:[], text:`Swap ${orig} for ${a.name} going forward (${a.load} · ${a.scheme}). Equipment.`}).catch(failed); }
   wPeek=false; persistWorkout(); renderWorkout(); toast(perm?"Swapped. Tonight's review makes it permanent.":"Swapped for today"); }
@@ -1817,6 +1818,6 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
 })();
 </script>
 
-<script>window.FP_VERSION="2026.11.13.2127";</script>
+<script>window.FP_VERSION="2026.11.18.0232";</script>
 <script>if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel) return; fpRel=true; if(!document.getElementById("dlg").open) location.reload(); });</script>
 </body></html>
