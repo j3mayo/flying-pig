@@ -1,6 +1,9 @@
 // V&V for the standalone app: mocks Supabase, Tesseract and pdf.js at the network layer.
 const {chromium,devices}=require('playwright');const fs=require('fs'),path=require('path');
-const DIR=__dirname, EXP=path.join(DIR,'../export'), out=path.join(DIR,'shots/vv');
+const DIR=__dirname, EXP=process.env.FP_EXPORT||path.join(DIR,'../export'), out=path.join(DIR,'shots/vv');
+// Pinned clock: every page starts at FP_NOW in America/New_York (src/build.sh sets FP_NOW and FP_EXPORT).
+const FP_NOW=new Date(process.env.FP_NOW||'2026-12-15T10:00:00-05:00'), TZ='America/New_York';
+const TDAY=new Intl.DateTimeFormat('en-CA',{timeZone:TZ}).format(FP_NOW);
 fs.mkdirSync(path.dirname(out),{recursive:true});
 const seed={};for(const c of fs.readdirSync(EXP))for(const f of fs.readdirSync(path.join(EXP,c)))seed[c+'/'+f.replace(/\.json$/,'')]=JSON.parse(fs.readFileSync(path.join(EXP,c,f)));
 const html=fs.readFileSync(path.join(DIR,'app.html'),'utf8');
@@ -30,7 +33,7 @@ async function route(pg){await pg.route('**/*',r=>{const u=r.request().url();
  return r.abort();});}
 (async()=>{const b=await chromium.launch();
 // ---- auth gate ----
-{const ctx=await b.newContext({...devices['iPhone 13'],serviceWorkers:'block'});const pg=await ctx.newPage();const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+{const ctx=await b.newContext({...devices['iPhone 13'],serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
  await pg.goto('https://app.test/');await pg.waitForTimeout(500);
  ok('auth: sign-in screen shows when signed out',await pg.isVisible('.auth #auIn'));
  await pg.screenshot({path:out+'-auth.png'});
@@ -46,9 +49,12 @@ async function route(pg){await pg.route('**/*',r=>{const u=r.request().url();
  ok('auth: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // ---- app, light + dark ----
 for(const scheme of ['light','dark']){
- const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:scheme,serviceWorkers:'block'});const pg=await ctx.newPage();const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+ const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:scheme,serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
  await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});
  await pg.goto('https://app.test/');await pg.waitForTimeout(700);
+ // The fake clock must still run timers: the data layer saves its cache 400 ms after a change.
+ {await pg.evaluate(()=>{localStorage.removeItem('fp-cache');const v=__store['settings/main']||{};__rt({eventType:'UPDATE',new:{coll:'settings',id:'main',data:v}});});const t0=Date.now();let got=false;while(!got&&Date.now()-t0<2000){await pg.waitForTimeout(100);got=await pg.evaluate(()=>!!localStorage.getItem('fp-cache'));}
+  ok(scheme+': timers still fire under the pinned clock (cache saved within 2 s)',got,(Date.now()-t0)+' ms');}
  const planN=Object.keys(seed).filter(k=>k.startsWith('plan/')).length;const st=await pg.evaluate(()=>({plan:Object.keys(__store).filter(k=>k.startsWith('plan/')).length}));
  ok(scheme+': plan days all in store ('+planN+')',st.plan===planN&&(await pg.$$('#view .tli')).length>=1,String(st.plan));
  ok(scheme+': home-screen tags present',await pg.evaluate(()=>!!document.querySelector('link[rel=apple-touch-icon]')&&document.querySelector('meta[name=apple-mobile-web-app-capable]').content==='yes'));
@@ -79,7 +85,7 @@ for(const scheme of ['light','dark']){
  await pg.evaluate(()=>{window.__failNext=true;});await pg.tap('[data-act="goal"][data-i="new"]');await pg.waitForTimeout(200);await pg.fill('#gT','Should not stick');await pg.tap('[data-act="goalsave"]');await pg.waitForTimeout(300);
  ok(scheme+': failed save shows message and rolls back',(await pg.textContent('.toast')).includes("Couldn't save")&&!(await pg.textContent('#view')).includes('Should not stick'));
  await pg.evaluate(()=>{const c=document.querySelector('[data-act="close"]');if(c)c.click();});await pg.waitForTimeout(200);
- await pg.evaluate(()=>__rt({eventType:'INSERT',new:{coll:'updates',id:'2026-11-03-9',data:{date:'2026-11-03',title:'Nightly test update',detail:'Pushed live'}}}));await pg.waitForTimeout(300);
+ await pg.evaluate(t=>__rt({eventType:'INSERT',new:{coll:'updates',id:t+'-9',data:{date:t,title:'Nightly test update',detail:'Pushed live'}}}),TDAY);await pg.waitForTimeout(300);
  ok(scheme+': nightly change appears live without reopening',(await pg.textContent('#view')).includes('Nightly test update'));
  await pg.screenshot({path:out+'-'+scheme+'-you.png',fullPage:true});
  await pg.tap('.tab[data-tab="plan"]');await pg.waitForTimeout(200);await pg.tap('[data-pseg="lifts"]');await pg.waitForTimeout(150);await pg.tap('[data-lday="A"]');await pg.waitForTimeout(150);await pg.tap('[data-act="workout"][data-day="A"]');await pg.waitForTimeout(300);

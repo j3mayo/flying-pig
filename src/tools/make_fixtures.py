@@ -1,25 +1,47 @@
-"""Write synthetic, non-personal test fixtures to src/export/ (git-ignored).
+"""Write synthetic, non-personal test fixtures (git-ignored, never committed).
 
 The data follows the shapes in CLAUDE.md (plan, loads, liftlog, runs, daily, updates,
 settings) and contains the elements the Playwright suites look for: a Smith bench on
 Day A, a Smith squat first on Day B, a Day B superset, Prep and Finish blocks written as
-comma lists, PT-tagged items, past sessions for "Previous" values and personal bests.
-Dates are relative to today so the suites keep working.
+comma lists, PT-tagged items, past sessions for "Previous" values and personal bests,
+and milestones around the test day. Every date is relative to --today, so a suite run
+with the clock pinned to that day sees the same week shape on any calendar day.
 
-Usage: python3 src/tools/make_fixtures.py            (writes src/export/<coll>/<id>.json)
-       python3 src/tools/make_fixtures.py rows.json  (also saves the rows as one JSON array)
+Usage: python3 src/tools/make_fixtures.py [--out DIR] [--today YYYY-MM-DD] [rows.json]
+  --out    folder to write <coll>/<id>.json into (default src/export)
+  --today  the test day (default: FP_NOW's date in America/New_York, else 2026-12-15)
+  rows.json  also save the rows as one JSON array
 
+src/build.sh runs this on every build into a temp folder for FP_NOW's date.
 Real data can replace these at any time: export rows from Supabase and run write_fixtures.py.
 """
 
+import argparse
 import datetime
 import json
+import os
 import pathlib
 import re
-import sys
+from zoneinfo import ZoneInfo
 
-OUT = pathlib.Path(__file__).resolve().parent.parent / "export"
-T = datetime.date.today()
+ET = ZoneInfo("America/New_York")
+RACE = datetime.date(2027, 5, 2)
+DEFAULT_NOW = "2026-12-15T10:00:00-05:00"
+
+
+def default_today():
+    """FP_NOW's calendar date in America/New_York (the suites' pinned clock)."""
+    now = os.environ.get("FP_NOW") or DEFAULT_NOW
+    return datetime.datetime.fromisoformat(now.replace("Z", "+00:00")).astimezone(ET).date()
+
+
+ap = argparse.ArgumentParser(description="Write synthetic test fixtures.")
+ap.add_argument("--out", default=str(pathlib.Path(__file__).resolve().parent.parent / "export"))
+ap.add_argument("--today", type=datetime.date.fromisoformat, default=None)
+ap.add_argument("rows_json", nargs="?")
+ARGS = ap.parse_args()
+OUT = pathlib.Path(ARGS.out)
+T = ARGS.today or default_today()
 iso = datetime.date.isoformat
 
 
@@ -405,6 +427,25 @@ for n, (off, title, detail) in enumerate(
     d = iso(day(off))
     row("updates", f"{d}-{n}", {"date": d, "title": title, "detail": detail})
 
+# ---- milestones around the test day: one just past, five ahead (the You tab lists at most five)
+race = RACE if RACE > T else day(120)
+row(
+    "settings",
+    "milestones",
+    {
+        "items": [
+            {"date": iso(day(-3)), "title": "Long run checkpoint"},
+            {"date": iso(day(12)), "title": "Mileage checkpoint"},
+            {"date": iso(day(20)), "title": "5K time trial"},
+            {"date": iso(day(40)), "title": "Go / no-go for the build"},
+            {"date": iso(day(80)), "title": "Tune-up race 1"},
+            {"date": iso(day(95)), "title": "Tune-up race 2"},
+            {"date": iso(race), "title": "Marathon race day"},
+        ],
+        "updated": iso(day(-3)),
+    },
+)
+
 # ---- program and an answered request
 p1 = [("2026-11-02", 10, 4), ("2026-11-09", 11, 5), ("2026-11-16", 13, 6), ("2026-11-23", 12, 6), ("2026-11-30", 15, 7), ("2026-12-07", 18, 8), ("2026-12-14", 21, 9), ("2026-12-21", 25, 10)]
 p2 = []
@@ -427,13 +468,14 @@ row("settings", "program", {
 row("requests", "r1", {"created": f"{iso(day(-2))}T18:10:00.000Z", "text": "Swap Smith bench for barbell bench going forward. Equipment: full gym.", "kind": "change",
                        "status": "applied", "reply": "Done. Day A now has barbell bench at 135 for 4 x 6; Smith bench history kept.", "resolvedAt": iso(day(-1)), "attachments": []})
 
-row("settings", "import", {"lastAt": (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=2)).isoformat(), "source": "hae", "runsAdded": 1, "runsUpdated": 0, "days": 1})
+LAST_IMPORT = datetime.datetime.combine(T, datetime.time(8, 0), ET).astimezone(datetime.timezone.utc)
+row("settings", "import", {"lastAt": LAST_IMPORT.isoformat().replace("+00:00", "Z"), "source": "hae", "runsAdded": 1, "runsUpdated": 0, "days": 1})
 
 # ---- write
 for r in rows:
     folder = OUT / r["coll"]
     folder.mkdir(parents=True, exist_ok=True)
     (folder / (r["id"] + ".json")).write_text(json.dumps(r["data"]))
-if len(sys.argv) > 1:
-    pathlib.Path(sys.argv[1]).write_text(json.dumps(rows))
+if ARGS.rows_json:
+    pathlib.Path(ARGS.rows_json).write_text(json.dumps(rows))
 print(f"wrote {len(rows)} synthetic fixtures to {OUT}")
