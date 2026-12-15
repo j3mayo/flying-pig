@@ -3,7 +3,7 @@ const {chromium,devices}=require(process.argv[2]+'/node_modules/playwright');con
 const REPO=process.argv[2],OUT=process.argv[3];fs.mkdirSync(OUT,{recursive:true});const DIR=path.join(REPO,'src/pwa'),EXP=path.join(REPO,'src/export');
 const seed={};for(const c of fs.readdirSync(EXP))for(const f of fs.readdirSync(path.join(EXP,c)))seed[c+'/'+f.replace(/\.json$/,'')]=JSON.parse(fs.readFileSync(path.join(EXP,c,f)));
 const html=fs.readFileSync(path.join(DIR,'app.html'),'utf8');
-const src=fs.readFileSync(path.join(DIR,'vv2.js'),'utf8');const mockSb=eval(src.match(/const mockSb=(`[\s\S]*?`);/)[1].replace('${JSON.stringify(seed)}','__SEED__')).replace('__SEED__',JSON.stringify(seed));
+const mockSb=require(path.join(DIR,'mock-sb.js')).replace('__SEED__',()=>JSON.stringify(seed));
 const W=ms=>new Promise(r=>setTimeout(r,ms));
 const SKIP_ACT=new Set(['signout']);
 const SKIP_W=new Set(['discard','finish','rmex','delset']);

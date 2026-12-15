@@ -78,7 +78,8 @@ rep('''  const c=window.claude; db = c&&c.use ? await c.use("db") : null; if(c&&
 '''  if(!FP.ready){ $("#view").innerHTML='<h1 class="large">Today</h1><div class="group"><div class="empty">Couldn\\'t load. Check your connection and reopen the app.</div></div>'; return; }
   const sess = await FP.session();
   if(!sess){ FP.showAuth(()=>location.reload()); return; }
-  db = FP.makeDb(sess.user.id); assets = FP.makeAssets(sess.user.id); FP.onUrl = queue;''')
+  db = FP.makeDb(sess.user.id); assets = FP.makeAssets(sess.user.id); FP.onUrl = queue;
+  FP.onSignedOut = () => { if(!document.querySelector(".auth")) FP.showAuth(()=>location.reload()); };''')
 rep('''  db.doc("settings/goalSuggestions").onSnapshot(d=>{ S.goalSug=d.exists?d.data():null; queue(); },()=>{});
 })();''', '''  db.doc("settings/goalSuggestions").onSnapshot(d=>{ S.goalSug=d.exists?d.data():null; queue(); },()=>{});
   db.doc("settings/ptDaily").onSnapshot(d=>{ S.ptDaily=d.exists?d.data():null; queue(); },()=>{});

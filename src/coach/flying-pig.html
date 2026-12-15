@@ -183,7 +183,11 @@ dialog.sheet .sh-nav{padding-top:0;min-height:50px;background:transparent;-webki
 .rest .tm{font:700 28px var(--font-r);font-variant-numeric:tabular-nums;min-width:72px}
 .rest .nx{flex:1;min-width:0;font-size:13px;color:var(--label-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rest button{border:0;background:var(--fill);border-radius:var(--r-ctl);min-height:36px;padding:0 10px;font-weight:600;font-size:15px;cursor:pointer;color:var(--tint)}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));background:rgba(30,30,32,.94);color:#fff;padding:11px 16px;border-radius:var(--r-card);font-size:15px;font-weight:500;z-index:50;max-width:calc(100% - 32px);text-align:center}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));background:rgba(30,30,32,.94);color:#fff;padding:11px 16px;border-radius:var(--r-card);font-size:15px;font-weight:500;z-index:50;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center;margin:0}
+.toast.act{display:flex;align-items:center;gap:6px;padding:0 4px 0 16px;text-align:left}.toast.act span{flex:1;min-width:0;padding:11px 0}
+.toast-act{flex:none;min-height:44px;min-width:44px;padding:0 12px;border:0;background:none;color:var(--tint-2);font:600 15px var(--font);cursor:pointer}
+.go.tint{background:var(--tint);color:#000}
+.sh-err{color:var(--bad);font-size:15px;padding:10px 16px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:380px){.sg{grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 40px;gap:6px;padding:6px 8px}}
 
 .day{display:flex;gap:14px;align-items:center;padding:11px 14px 11px 12px;position:relative;width:100%;text-align:left;background:none;border:0;cursor:pointer;color:inherit}
@@ -429,7 +433,14 @@ const ICON = {
   body:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2"/><path d="M6 9h12M12 9v5M9 21l3-7 3 7"/></svg>',
   note:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="8.5"/></svg>'
 };
-function toast(msg){ document.querySelectorAll(".toast").forEach(t=>t.remove()); const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2600); }
+/* Toasts sit inside the open sheet (the top layer) so they are never hidden behind it. opts.action {label, fn} adds a 44 pt text button. */
+const QUEUED="Saved on this phone. It will sync when you're back online.";
+function toast(msg, opts){ document.querySelectorAll(".toast").forEach(t=>t.remove()); const t=document.createElement("div"); t.className="toast"; t.setAttribute("role","status");
+  const act=opts&&opts.action; if(act){ t.classList.add("act"); const m=document.createElement("span"); m.textContent=msg; const b=document.createElement("button"); b.type="button"; b.className="toast-act"; b.textContent=act.label; b.addEventListener("click", e=>{ e.stopPropagation(); t.remove(); act.fn(); }); t.append(m, b); }
+  else t.textContent=msg;
+  const d=document.getElementById("dlg"); (d&&d.open?d:document.body).appendChild(t); setTimeout(()=>t.remove(), act?5000:2600); }
+/* One notice when a change first waits in the outbox (no signal); the nav indicator takes over after that. */
+let syncWaiting=0; window.addEventListener("fp-sync", e=>{ const n=(e.detail&&e.detail.pending)||0; if(n>0&&syncWaiting===0) toast(QUEUED); syncWaiting=n; if(n===0) retryPendingW(); });
 /* Number boxes open the iPhone keyboard on its number side; letters are one tap away but a number-only box can't keep them, so say so. */
 let badT=0; document.addEventListener("input", e=>{ const x=e.target; if(x&&x.type==="number"&&x.validity&&x.validity.badInput&&Date.now()-badT>2500){ badT=Date.now(); toast("Numbers only in this box"); } }, true);
 /* Never redraw under a focused box (it closes the keyboard); redraw once he leaves it. */
@@ -530,7 +541,7 @@ function pacesSheet(){ const st=settings(), P=paces();
     <div class="sec">${pacesCard().replace('data-act="paces"','').replace('cursor:pointer','cursor:default')}</div></div>`); }
 async function savePaces(){ const ref5k=($("#ref5k")||{}).value||"", maxHR=+($("#maxHR")||{}).value||188, easyCap=+($("#easyCap")||{}).value||143;
   const r5=toSec(ref5k); if(ref5k&&(!r5||r5<12*60||r5>60*60)){ toast("Enter the 5K like 24:30"); return; }
-  await save(db.doc("settings/main"), Object.assign({}, S.settings||{}, {ref5k, maxHR, easyCap}), "Paces saved"); }
+  await save(db.doc("settings/main"), {ref5k, maxHR, easyCap}, "Paces saved", true); }
 function dayItems(d){
   const p=S.plan[d]||{}, out=[], st=settings();
   const home=slot=>{ const x=ptSlot(d,slot); if(!x.items.length) return; out.push({k:"home", slot, when:PT_SLOTS[slot], title:"PT at home", sub:x.all?`${x.done} of ${x.items.length} done`:x.done?`${x.items.length-x.done} left`:x.items.map(i=>i.name).join(", "), done:x.all}); };
@@ -557,7 +568,7 @@ function itemBtn(x, d){ const t=todayISO();
   if(x.k==="home") return d===t?`<button class="go grey" type="button" data-act="ptslot" data-slot="${x.slot}">${x.done?"Edit":"Check off"}</button>`:"";
   if(d>t){ const v=x.k==="run"?`data-act="runsheet" data-d="${d}"`:`data-act="liftsheet" data-view="1" data-day="${esc(x.day)}"`; return `<button class="go grey" type="button" ${v}>View</button>`; }
   if(x.k==="pt"&&!x.has) return "";
-  if(x.k==="run") return `<button class="go ${d<t?"grey":"run"}" type="button" data-act="rundone" data-d="${d}">Mark done</button>`;
+  if(x.k==="run"){ const arm=d<t&&runArm===d, mi=r1(+((S.plan[d]||{}).run||{}).miles||0); return `<button class="go ${arm?"tint":d<t?"grey":"run"}" type="button" data-act="rundone" data-d="${d}"${arm?` aria-label="Count ${mi} miles for ${esc(longDate(d))}"`:""}>${arm?`Count ${mi} mi?`:"Mark done"}</button>`; }
   if(d<t) return `<span class="pill bad">Missed</span>`;
   return `<button class="go ${x.k}" type="button" data-act="workout" data-day="${esc(x.day)}">${x.open?"Resume":"Start"}</button>`; }
 function weekStrip(m, sel){ const t=todayISO();
@@ -652,12 +663,12 @@ function ptSlotSheet(slot, day){ const t=day||todayISO(), keep=(sh.querySelector
   sh.dataset.slot=slot; sh.dataset.pdate=t; if(day){ const b=sh.querySelector(".sh-body"); if(b) b.scrollTop=keep; } }
 async function ptTick(id){ const t=(dlg.open&&sh.dataset.pdate)||todayISO(), it=((S.ptDaily&&S.ptDaily.items)||[]).find(x=>x.id===id); if(!it) return;
   const cur=Object.assign({}, S.daily[t]||{}), pt=Object.assign({}, cur.pt||{}), tg=+it.target||1; pt[id]=(pt[id]||0)>=tg?0:tg;
-  const p=db.collection("daily").doc(t).set(Object.assign(cur,{date:t, pt})); if(dlg.open&&sh.dataset.slot) ptSlotSheet(sh.dataset.slot, t); try{ await p; }catch(err){ failed(err); if(dlg.open&&sh.dataset.slot) ptSlotSheet(sh.dataset.slot, t); } }
+  const p=db.collection("daily").doc(t).update({date:t, pt}); if(dlg.open&&sh.dataset.slot) ptSlotSheet(sh.dataset.slot, t); try{ await p; }catch(err){ failed(err); if(dlg.open&&sh.dataset.slot) ptSlotSheet(sh.dataset.slot, t); } }
 async function ptAll(){ const t=(dlg.open&&sh.dataset.pdate)||todayISO(), slot=sh.dataset.slot; if(!slot) return; const x=ptSlot(t, slot), cur=Object.assign({}, S.daily[t]||{}), pt=Object.assign({}, cur.pt||{});
   x.items.forEach(it=>{ pt[it.id]=x.all?0:(+it.target||1); });
-  const p=db.collection("daily").doc(t).set(Object.assign(cur,{date:t, pt})); ptSlotSheet(slot, t); toast(x.all?"Cleared":`${PT_SLOTS[slot]} PT done`); try{ await p; }catch(err){ failed(err); if(dlg.open&&sh.dataset.slot) ptSlotSheet(sh.dataset.slot, t); } }
+  const p=db.collection("daily").doc(t).update({date:t, pt}); ptSlotSheet(slot, t); toast(x.all?"Cleared":`${PT_SLOTS[slot]} PT done`); try{ await p; }catch(err){ failed(err); if(dlg.open&&sh.dataset.slot) ptSlotSheet(sh.dataset.slot, t); } }
 async function ptNote(slot, text){ const t=(dlg.open&&sh.dataset.pdate)||todayISO(), cur=Object.assign({}, S.daily[t]||{}), log=Object.assign({}, cur.ptLog||{}); log.notes=Object.assign({}, log.notes||{}, {[slot]:text.trim()});
-  try{ await db.collection("daily").doc(t).set(Object.assign(cur,{date:t, ptLog:log})); }catch(err){ failed(err); } }
+  try{ await db.collection("daily").doc(t).update({date:t, ptLog:log}); }catch(err){ failed(err); } }
 function warmSheet(d){ const t=d||todayISO(), w=warmState(t), keep=(dlg.open&&sh.dataset.warm)?(sh.querySelector(".sh-body")||{}).scrollTop||0:0;
   const row=([id,name,dose])=>{ const on=!!w.got[id]; return `<div class="row"><div class="main"><div class="t">${esc(name)}</div><div class="s">${esc(dose)}</div></div><button type="button" class="ptc${on?" full":""}" data-act="warmtick" data-id="${esc(id)}" aria-pressed="${on}" aria-label="${esc(name)}">${on?CHECK:""}</button></div>`; };
   openSheet(navBar(navBtn("close","Done"),`Run warm-up<small>${w.n} of ${w.list.length} done</small>`,"")+`<div class="sh-body"><div class="group">${w.list.map(row).join("")}</div>
@@ -665,7 +676,7 @@ function warmSheet(d){ const t=d||todayISO(), w=warmState(t), keep=(dlg.open&&sh
   sh.dataset.warm=t; const b=sh.querySelector(".sh-body"); if(b&&keep) b.scrollTop=keep; }
 async function warmTick(id){ const t=sh.dataset.warm||todayISO(), cur=Object.assign({}, S.daily[t]||{}), warm=Object.assign({}, cur.warm||{});
   if(warm[id]) delete warm[id]; else warm[id]=true;
-  try{ await db.collection("daily").doc(t).set(Object.assign(cur,{date:t, warm})); }catch(err){ failed(err); } finally{ if(dlg.open&&sh.dataset.warm) warmSheet(t); } }
+  try{ await db.collection("daily").doc(t).update({date:t, warm}); }catch(err){ failed(err); } finally{ if(dlg.open&&sh.dataset.warm) warmSheet(t); } }
 function checkinSheet(){ const t=todayISO();
   openSheet(navBar(navBtn("close","Cancel"),"Check in",navBtn("feelsave","Save",'style="font-weight:600"'))+`<div class="sh-body">${feelCard(t)}
     <div class="group" style="margin-top:14px"><button class="row" type="button" data-act="logday"><div class="main"><div class="t">Add notes, sleep or weight</div></div>${CHEV}</button></div></div>`); }
@@ -716,9 +727,12 @@ async function ptExSave(id, del){ if(ptBusy) return;
   else await db.collection("loads").doc(id).update(upd);
   draftClear(); toast("Saved"); ptEditSheet(); }catch(err){ failed(err); }finally{ ptBusy=false; } }
 function shortRun(r){ return (r.label||("Easy "+r.miles+" mi")).replace(/\s*\(long run\)/i," long run").replace(/\s*\(.*?\)\s*/g," ").trim(); }
-let feelDraft = {}; try{ const f=JSON.parse(localStorage.getItem("fp-feel")||"null"); if(f&&f.date===todayISO()) feelDraft=f.v||{}; }catch(_){}
+let feelDraft = {}, feelDate = ""; try{ const f=JSON.parse(localStorage.getItem("fp-feel")||"null"); if(f&&f.date===todayISO()){ feelDraft=f.v||{}; feelDate=f.date; } }catch(_){}
+/* The quick check-in taps belong to today only: a draft left from yesterday is dropped. */
+function feel(){ const t=todayISO(); if(feelDate!==t){ feelDraft={}; feelDate=t; } return feelDraft; }
+function feelClear(){ feelDraft={}; feelDate=todayISO(); try{ localStorage.removeItem("fp-feel"); }catch(_){} }
 function feelCard(t){
-  const cur = Object.assign({}, S.daily[t]||{}, feelDraft);
+  const cur = Object.assign({}, S.daily[t]||{}, feel());
   const sc=(k,vals)=>`<div class="scale" style="grid-template-columns:repeat(${vals.length},1fr)">${vals.map(v=>`<button type="button" data-feel="${k}" data-v="${v}" aria-pressed="${cur[k]===v}">${v}</button>`).join("")}</div>`;
   return `<div class="group feel">
     <div><div class="q">Energy <span>low → high</span></div>${sc("energy",[1,2,3,4,5])}</div>
@@ -946,7 +960,7 @@ window.addEventListener("scroll",()=>{ $("#nav").classList.toggle("scrolled", wi
 const dlg=$("#dlg"), sh=$("#sh");
 sh.addEventListener("change", e=>{ const n=e.target.closest("textarea[data-ptnote]"); if(n){ ptNote(n.dataset.ptnote, n.value); } });
 function openSheet(html, full){ dlg.className = full?"full":"sheet"; delete sh.dataset.slot; delete sh.dataset.pdate; delete sh.dataset.warm; delete sh.dataset.ptsess; sh.innerHTML=html; const tt=sh.querySelector(".ttl"); sh.dataset.key=(tt?tt.textContent:"")+"|"+((sh.querySelector("[data-i]")||{}).dataset||{}).i; draftRestore(); if(!dlg.open) dlg.showModal(); try{ sh.focus({preventScroll:true}); }catch(_){} }
-function closeSheet(){ if(dlg.open) dlg.close(); }
+function closeSheet(){ if(dlg.open){ dlg.querySelectorAll(".toast").forEach(t=>document.body.appendChild(t)); dlg.close(); } }
 const navBar=(l,title,r)=>`<div class="sh-nav"><div class="l">${l||""}</div><div class="ttl">${title}</div><div class="r">${r||""}</div></div>`;
 const navBtn=(act,label,extra)=>`<button class="nav-btn" type="button" data-act="${act}" ${extra||""}>${label}</button>`;
 function chooser(){
@@ -1092,8 +1106,16 @@ async function saveGoal(i, del){
   await save(db.doc("settings/goals"), Object.assign({}, S.goals||{}, {items, updated:todayISO()}), del?"Goal deleted":"Goal saved");
 }
 const frow=(label,input)=>`<div class="frow"><label>${label}</label>${input}</div>`;
+/* A past day's Mark done needs a second tap ("Count 4 mi?") within 4 s; today's one tap gets Undo in the toast. */
+let runArm=null, runArmT=null;
+function runDoneTap(d){ if(d<todayISO()&&runArm!==d){ runArm=d; clearTimeout(runArmT); runArmT=setTimeout(()=>{ runArm=null; queue(); },4000); render(); return; }
+  runArm=null; clearTimeout(runArmT); quickRun(d); }
 async function quickRun(d){ const p=S.plan[d]||{}; if(!p.run||!p.run.miles){ toast("No planned run that day"); return; } if(S.runs.some(r=>r.date===d&&r.awaitWatch)){ toast("Already marked done"); return; } const def=gearItems().find(g=>g.default&&!g.retired);
-  await save(db.collection("runs").doc(d+"-w"+Math.random().toString(36).slice(2,5)), {date:d, miles:+p.run.miles, timeSec:null, avgHR:null, maxHR:null, long:!!p.run.long, shoe:def?def.id:null, notes:"", source:"manual", awaitWatch:true}, "Run done. The watch fills in the rest."); }
+  const ref=db.collection("runs").doc(d+"-w"+Math.random().toString(36).slice(2,5)); let r;
+  try{ r=await ref.set({date:d, miles:+p.run.miles, timeSec:null, avgHR:null, maxHR:null, long:!!p.run.long, shoe:def?def.id:null, notes:"", source:"manual", awaitWatch:true}); }catch(err){ failed(err); return; }
+  closeSheet(); const q=r&&r.queued?QUEUED:null;
+  if(d===todayISO()) toast(q||"Run logged", {action:{label:"Undo", fn:()=>{ ref.delete().then(()=>toast("Run removed"), failed); }}});
+  else toast(q||`${r1(+p.run.miles)} mi counted for ${shortDate(d)}`); }
 function runForm(day){
   const t=day||todayISO(), p=S.plan[t];
   openSheet(navBar(navBtn("close","Cancel"),"Add run",`<button class="nav-btn" type="submit" form="fRun" style="font-weight:600">Save</button>`)+`<div class="sh-body">${p&&p.run&&p.run.miles?`<button class="btn-big" type="button" data-act="runquick" data-d="${t}">Ran it, fill in from my watch</button><div class="foot" style="padding:8px 4px 14px">Saves the planned ${esc(String(p.run.miles))} mi now. Time, pace and heart rate arrive with the next watch sync.</div><div class="cap">Or enter it yourself</div>`:""}<form id="fRun"><div class="group">
@@ -1111,8 +1133,10 @@ function runForm(day){
     await save(db.collection("runs").doc(date+"-"+Math.random().toString(36).slice(2,6)), {date, miles, timeSec, avgHR:+$("#rHR").value||null, maxHR:+$("#rMax").value||null, long:$("#rLong").value==="1", shoe:($("#rShoe")||{}).value||null, notes:$("#rNotes").value.trim(), source:"manual"}, "Run saved");
   });
 }
+const dayVals=d=>Object.assign({}, S.daily[d]||{}, d===todayISO()?feel():{});
+const DAYF=[["dEn","energy"],["dSo","soreness"],["dMo","motivation"],["dSl","sleep"],["dHrv","hrv"],["dRhr","rhr"],["dWt","weight"]];
 function dayForm(){
-  const t=todayISO(), c=S.daily[t]||{};
+  const t=todayISO(), c=dayVals(t);
   const num=(id,lab,v,ph,step)=>frow(`<span id="${id}L">${lab}</span>`,`<input id="${id}" type="number" step="any" placeholder="${ph}" aria-labelledby="${id}L" value="${v??""}">`);
   openSheet(navBar(navBtn("close","Cancel"),"Check-in",`<button class="nav-btn" type="submit" form="fDay" style="font-weight:600">Save</button>`)+`<div class="sh-body"><form id="fDay"><div class="group">
     ${frow('<span id="dDL">Date</span>',`<input id="dDate" type="date" value="${t}" aria-labelledby="dDL">`)}
@@ -1120,9 +1144,13 @@ function dayForm(){
   </div><div class="cap" style="margin-top:22px">From your watch (optional)</div><div class="group">
     ${num("dSl","Sleep (h)",c.sleep,"7.5","0.1")}${num("dHrv","HRV (ms)",c.hrv,"45")}${num("dRhr","Resting HR",c.rhr,"60")}${num("dWt","Weight (lb)",c.weight,"175","0.1")}
   </div><div class="sec group"><div class="frow"><textarea id="dNote" placeholder="Anything sore, sick or stressful" aria-label="Note">${esc(c.note||"")}</textarea></div></div></form></div>`);
+  /* A new date loads that day's numbers, so today's watch data is never copied onto another day. */
+  $("#dDate").addEventListener("change", e=>{ const v=dayVals(e.target.value); DAYF.forEach(([id,k])=>{ $("#"+id).value=v[k]??""; }); $("#dNote").value=v.note||""; draftSave(); });
   $("#fDay").addEventListener("submit", async e=>{ e.preventDefault();
-    const n=id=>{ const v=$(id).value; return v===""?null:+v; }; const date=$("#dDate").value;
-    await save(db.collection("daily").doc(date), Object.assign({}, S.daily[date]||{}, {date, energy:n("#dEn"), soreness:n("#dSo"), motivation:n("#dMo"), sleep:n("#dSl"), hrv:n("#dHrv"), rhr:n("#dRhr"), weight:n("#dWt"), note:$("#dNote").value.trim()}), "Check-in saved");
+    const n=id=>{ const v=$(id).value; return v===""?null:+v; }; const date=$("#dDate").value; if(!date){ toast("Add a date"); return; }
+    /* Send only what differs from the saved row, so watch fields imported meanwhile are kept. */
+    const was=S.daily[date]||{}, upd={date}; DAYF.forEach(([id,k])=>{ const v=n("#"+id); if(v!==(was[k]??null)) upd[k]=v; }); const note=$("#dNote").value.trim(); if(note!==(was.note||"")) upd.note=note;
+    const ok=await save(db.collection("daily").doc(date), upd, "Check-in saved", true); if(ok&&date===todayISO()) feelClear();
   });
 }
 function liftForm(){
@@ -1140,15 +1168,24 @@ function liftForm(){
     await save(db.collection("liftlog").doc(sessId(date, day)), {date, day, notes:$("#lNotes").value.trim(), done, source:"manual"}, "Session saved");
   });
 }
-async function save(ref, doc, msg){
-  if(!db){ toast("Saving isn't available here"); return; }
-  const p=ref.set(doc); draftClear(); closeSheet(); toast(msg); try{ await p; }catch(err){ failed(err); }
+/* Waits for the write before closing: a hard failure keeps the sheet and the draft open with an inline error. patch sends only the given keys. */
+async function save(ref, doc, msg, patch){
+  if(!db){ toast("Saving isn't available here"); return false; }
+  const inSheet=dlg.open&&!W, btn=inSheet?[...sh.querySelectorAll('.sh-nav .r button, .sh-nav .r [type="submit"]')].pop():null, lbl=btn?btn.textContent:"";
+  const old=sh.querySelector(".sh-err"); if(old) old.remove();
+  if(btn){ btn.disabled=true; btn.textContent="Saving…"; }
+  try{ const r=await (patch?ref.update(doc):ref.set(doc)); draftClear(); closeSheet(); toast(r&&r.queued?QUEUED:msg); return true; }
+  catch(err){
+    if(btn){ btn.disabled=false; btn.textContent=lbl; }
+    const body=inSheet&&dlg.open&&sh.querySelector(".sh-body");
+    if(body){ const e=document.createElement("div"); e.className="sh-err"; e.setAttribute("role","alert"); e.textContent="Couldn't save. Try again."; body.prepend(e); } else failed(err);
+    return false; }
 }
 function failed(err){ const c=err&&err.code; toast(c==="invalid_argument"?"You don't have permission to save here":c==="quota_exceeded"?"Storage is full":"Couldn't save. Try again in a moment"); }
 async function saveFeel(){
-  const t=todayISO(), cur=Object.assign({}, S.daily[t]||{}, feelDraft);
+  const t=todayISO(), cur=Object.assign({}, S.daily[t]||{}, feel());
   if(cur.energy==null||cur.soreness==null||cur.motivation==null){ toast("Choose energy, soreness and motivation"); return; }
-  try{ await db.collection("daily").doc(t).set(Object.assign({}, cur, {date:t})); feelDraft={}; try{ localStorage.removeItem("fp-feel"); }catch(_){} closeSheet(); toast("Check-in saved"); }catch(err){ failed(err); }
+  try{ const r=await db.collection("daily").doc(t).update({date:t, energy:cur.energy, soreness:cur.soreness, motivation:cur.motivation}); feelClear(); closeSheet(); toast(r&&r.queued?QUEUED:"Check-in saved"); }catch(err){ failed(err); }
 }
 
 /* ---------- workout mode ---------- */
@@ -1178,6 +1215,7 @@ function splitSimple(e){ const parts=String(e.name).split(/,\s*/).filter(Boolean
 function wLocal(){ try{ return JSON.parse(localStorage.getItem("fp-w")||"null"); }catch(_){ return null; } }
 function startWorkout(day){
   const t=todayISO(), cur=sessOn(t,day), loc=wLocal(), docId=sessId(t,day);
+  if(loc&&loc.status==="done"&&loc.pending){ try{ localStorage.setItem("fp-w-pending", JSON.stringify(loc)); }catch(_){} }
   if(loc&&loc.date===t&&loc.day===day&&loc.status==="in_progress"&&(!cur||!cur.exercises||String(loc.updatedAt||"")>=String(cur.updatedAt||""))) W=loc;
   else if(cur&&cur.exercises&&cur.day===day) W=JSON.parse(JSON.stringify(cur));
   else { W={date:t, day, status:"in_progress", startedAt:new Date().toISOString(), pausedMs:0, pausedAt:null, notes:"", source:"app", exercises:[]};
@@ -1210,7 +1248,7 @@ function homeMatch(ex){ if(!ex||!ex.simple) return []; const n=normPT(ex.name); 
 async function ptCredit(ex, on){ const items=homeMatch(ex); if(!items.length||!W) return; const t=W.date, cur=Object.assign({}, S.daily[t]||{}), pt=Object.assign({}, cur.pt||{}); W.ptCredit=W.ptCredit||{};
   if(on){ const it=items.find(i=>(pt[i.id]||0)<(+i.target||1)); if(!it) return; pt[it.id]=(pt[it.id]||0)+1; W.ptCredit[ex.id]=it.id; }
   else { const id=W.ptCredit[ex.id]; if(!id) return; pt[id]=Math.max(0,(pt[id]||0)-1); delete W.ptCredit[ex.id]; }
-  try{ await db.collection("daily").doc(t).set(Object.assign(cur,{date:t, pt})); }catch(err){ failed(err); } }
+  try{ await db.collection("daily").doc(t).update({date:t, pt}); }catch(err){ failed(err); } }
 /* Supersets: exercises whose blocks share a letter (A1 + A2) alternate set by set, with the full rest only after each round. */
 const grpOf=e=>{ if(!e||e.simple) return null; const m=/^([A-Z])\d+$/.exec(String(e.block||"")); return m?m[1]:null; };
 function members(ei){ const g=grpOf(W.exercises[ei]); if(!g) return [ei]; const out=[]; W.exercises.forEach((x,i)=>{ if(grpOf(x)===g) out.push(i); }); return out.length>1?out:[ei]; }
@@ -1268,23 +1306,38 @@ function tickRest(){ const box=document.getElementById("wRest"); if(!box) return
 function startRest(sec,next){ wCue=false; wAlerted=false; try{ if(!wAudio&&(window.AudioContext||window.webkitAudioContext)) wAudio=new (window.AudioContext||window.webkitAudioContext)(); }catch(_){} if(!sec) return stopRest(); wEnd=Date.now()+sec*1000; wNext=next; if(W){ W.restEnd=wEnd; W.restNext=next; } clearInterval(wTick); wTick=setInterval(()=>{ tickRest(); if(Date.now()>wEnd+8000) stopRest(); },500); tickRest(); }
 function stopRest(){ clearInterval(wTick); wCue=false; wEnd=0; wNext=""; if(W){ W.restEnd=0; W.restNext=""; } tickRest(); }
 function saveLocalW(){ if(!W) return; W.updatedAt=new Date().toISOString(); try{ localStorage.setItem("fp-w", JSON.stringify(W)); }catch(_){} }
-async function persistWorkout(){ if(!W) return; saveLocalW(); if(!db) return; wLast=W; if(wInFlight){ wDirty=true; return; } wInFlight=true;
-  try{ do{ wDirty=false; const doc=wLast; const row=JSON.parse(JSON.stringify(doc)), id=row.docId||doc.date; delete row.docId; await db.collection("liftlog").doc(id).set(row); }while(wDirty); }catch(err){ failed(err); } finally{ wInFlight=false; } }
+/* Returns "saved", "queued" (kept in the outbox until there is signal) or "failed". A call during a write waits for that write's loop. */
+function persistWorkout(){ if(!W) return Promise.resolve("saved"); saveLocalW(); if(!db) return Promise.resolve("failed"); wLast=W; if(wInFlight){ wDirty=true; return wInFlight; }
+  wInFlight=(async()=>{ let res="saved"; try{ do{ wDirty=false; const doc=wLast; const row=JSON.parse(JSON.stringify(doc)), id=row.docId||doc.date; delete row.docId; delete row.pending; const r=await db.collection("liftlog").doc(id).set(row); if(r&&r.queued) res="queued"; }while(wDirty); }catch(err){ failed(err); res="failed"; } finally{ wInFlight=null; } return res; })();
+  return wInFlight; }
+/* Logged loads feed each tracked lift's history (the coach sets next targets from it). */
+async function saveHistory(w){ try{ for(const e of w.exercises){ const cur=S.loads.find(l=>l.id===e.id); if(!cur||!cur.track) continue;
+      const done=e.sets.filter(s=>s.done&&parseFloat(s.load)&&parseInt(s.reps)); if(!done.length) continue;
+      const top=Math.max(...done.map(s=>parseFloat(s.load))), reps=Math.min(...done.filter(s=>parseFloat(s.load)===top).map(s=>parseInt(s.reps)));
+      const hist=(cur.history||[]).filter(h=>h.date!==w.date).concat([{date:w.date, load:top, reps, scheme:done.map(s=>s.load+"x"+s.reps).join(", ")}]);
+      await db.collection("loads").doc(e.id).update({history:hist}); } }catch(err){ failed(err); } }
+/* A finished workout that could not be saved stays on the phone (fp-w, or fp-w-pending once a new workout starts) and is sent again on launch and when the signal returns. */
+let wRetrying=false;
+async function retryPendingW(){ if(!db||wRetrying) return; wRetrying=true;
+  try{ for(const k of ["fp-w-pending","fp-w"]){ let loc=null; try{ loc=JSON.parse(localStorage.getItem(k)||"null"); }catch(_){} if(!loc||loc.status!=="done"||!loc.pending) continue;
+      const row=JSON.parse(JSON.stringify(loc)), id=row.docId||row.date; delete row.docId; delete row.pending;
+      try{ await db.collection("liftlog").doc(id).set(row); }catch(_){ continue; }
+      try{ localStorage.removeItem(k); }catch(_){} await saveHistory(loc); toast("Workout saved"); } }
+  finally{ wRetrying=false; } }
+window.addEventListener("online", ()=>{ retryPendingW(); });
 function grabNotes(){ const n=document.getElementById("wNotes"); if(n&&W) W.notes=n.value; }
 function endWorkout(msg){ stopRest(); clearInterval(wClock); W=null; wPeek=false; try{ localStorage.removeItem("fp-w-open"); }catch(_){} closeSheet(); render(); if(msg) toast(msg); }
 async function finishWorkout(){
   grabNotes(); wResume(); W.status="done"; W.finishedAt=new Date().toISOString();
   W.done=W.exercises.filter(e=>!e.simple).map(e=>({id:e.id, load:(e.sets.find(s=>s.done)||e.sets[0]||{}).load||"", scheme:e.sets.filter(s=>s.done).map(s=>s.reps).join("/")}));
-  const w=W; await persistWorkout(); try{ localStorage.removeItem("fp-w"); }catch(_){}
-  try{ for(const e of w.exercises){ const cur=S.loads.find(l=>l.id===e.id); if(!cur||!cur.track) continue;
-      const done=e.sets.filter(s=>s.done&&parseFloat(s.load)&&parseInt(s.reps)); if(!done.length) continue;
-      const top=Math.max(...done.map(s=>parseFloat(s.load))), reps=Math.min(...done.filter(s=>parseFloat(s.load)===top).map(s=>parseInt(s.reps)));
-      const hist=(cur.history||[]).filter(h=>h.date!==w.date).concat([{date:w.date, load:top, reps, scheme:done.map(s=>s.load+"x"+s.reps).join(", ")}]);
-      await db.collection("loads").doc(e.id).update({history:hist}); } }catch(err){ failed(err); }
-  endWorkout("Workout saved. Tonight's review sets your next targets.");
+  const w=W, res=await persistWorkout();
+  if(res==="failed"){ w.pending=true; try{ localStorage.setItem("fp-w", JSON.stringify(w)); }catch(_){} endWorkout("Couldn't save. Your workout is kept on this phone."); return; }
+  try{ localStorage.removeItem("fp-w"); }catch(_){}
+  await saveHistory(w);
+  endWorkout(res==="queued"?"Workout saved on this phone. It will sync when you're back online.":"Workout saved. Tonight's review sets your next targets.");
 }
 async function discardWorkout(){ const id=W.docId||W.date;
-  if(W.ptCredit){ const t=W.date, cur=Object.assign({}, S.daily[t]||{}), pt=Object.assign({}, cur.pt||{}); Object.values(W.ptCredit).forEach(k=>{ pt[k]=Math.max(0,(pt[k]||0)-1); }); try{ await db.collection("daily").doc(t).set(Object.assign(cur,{date:t, pt})); }catch(_){} }
+  if(W.ptCredit){ const t=W.date, cur=Object.assign({}, S.daily[t]||{}), pt=Object.assign({}, cur.pt||{}); Object.values(W.ptCredit).forEach(k=>{ pt[k]=Math.max(0,(pt[k]||0)-1); }); try{ await db.collection("daily").doc(t).update({date:t, pt}); }catch(_){} }
   try{ localStorage.removeItem("fp-w"); }catch(_){}
   clearTimeout(wInputT); W=null; try{ if(db&&S.liftlog[id]) await db.collection("liftlog").doc(id).delete(); }catch(err){ failed(err); }
   endWorkout("Workout discarded"); }
@@ -1564,7 +1617,7 @@ document.addEventListener("click", e=>{
   const ld=e.target.closest("[data-lday]"); if(ld){ liftDay=ld.dataset.lday; render(); return; }
   const ps=e.target.closest("[data-pseg]"); if(ps){ planSeg=ps.dataset.pseg; render(); return; }
   const sd=e.target.closest("[data-sday]"); if(sd){ selDay=sd.dataset.sday===todayISO()?null:sd.dataset.sday; render(); return; }
-  const fe=e.target.closest("[data-feel]"); if(fe){ feelDraft[fe.dataset.feel]=+fe.dataset.v; try{ localStorage.setItem("fp-feel", JSON.stringify({date:todayISO(), v:feelDraft})); }catch(_){} const grp=fe.parentElement; grp.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", x===fe)); return; }
+  const fe=e.target.closest("[data-feel]"); if(fe){ feel()[fe.dataset.feel]=+fe.dataset.v; try{ localStorage.setItem("fp-feel", JSON.stringify({date:todayISO(), v:feelDraft})); }catch(_){} const grp=fe.parentElement; grp.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", x===fe)); return; }
   const rk=e.target.closest("[data-rk]"); if(rk){ reqDraft.kind=rk.dataset.rk; const t=$("#reqText"); if(t) reqDraft.text=t.value; reqForm(null,true); return; }
   const a=e.target.closest("[data-act]"); if(!a) return; const act=a.dataset.act;
   if(W && wPeek && act==="close"){ wPeek=false; dlg.className="full"; renderWorkout(); return; }
@@ -1573,8 +1626,8 @@ document.addEventListener("click", e=>{
   if(!db){ toast("Saving isn't available here"); return; }
   ({allruns:allRunsSheet, healthwhy:healthWhySheet, fueltime:()=>fuelTimeSheet(+a.dataset.i||0), tailored:tailoredSheet, alllifts:allLiftsSheet, fuelinfo:()=>fuelInfoSheet(a.dataset.i), logrun:()=>runForm(a.dataset.d), logday:dayForm, loglift:liftForm, feelsave:saveFeel, runsheet:()=>runSheet(a.dataset.d), checkin:checkinSheet, warmup:()=>warmSheet(a.dataset.d), warmtick:()=>warmTick(a.dataset.id), metric:()=>metricSheet(a.dataset.k), mrange:()=>{ mRange=+a.dataset.n||90; metricSheet(a.dataset.k); }, sug:()=>sugSheet(a.dataset.id), rundetail:()=>runDetail(a.dataset.id), notfeeling:notFeelingSheet, nfsend:sendNotFeeling,
     nfpick:()=>{ nfPick=NF[+a.dataset.i]||""; sh.querySelectorAll('[data-act="nfpick"]').forEach(b=>b.setAttribute("aria-pressed", b===a)); }, ptslot:()=>ptSlotSheet(a.dataset.slot), updates:updList, checkins:checkinList, reqsave:saveReq,
-    pttick:()=>ptTick(a.dataset.id), ptall:ptAll, ptsess:()=>ptSessSheet(a.dataset.d), ptsesstick:()=>ptSessTick(a.dataset.id), ptsessall:()=>ptSessTick(null,true), soccertick:async()=>{ const d=a.dataset.d, cur=Object.assign({}, S.daily[d]||{}); const on=!cur.soccer; const p=db.collection("daily").doc(d).set(Object.assign(cur,{date:d, soccer:on})); toast(on?"Soccer logged":"Soccer unmarked"); try{ await p; }catch(err){ failed(err); } },
-    runquick:()=>quickRun(a.dataset.d), rundone:()=>quickRun(a.dataset.d), rundel:()=>runDel(a.dataset.id),    paces:pacesSheet, pacesave:savePaces, thread:coachThread, threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; await saveReq(); coachThread(); }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copyurl:()=>{ const t=($("#haeUrl")||{}).textContent||""; if(!/^https:/.test(t)){ toast("No URL yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>reqForm(a.dataset.pre), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
+    pttick:()=>ptTick(a.dataset.id), ptall:ptAll, ptsess:()=>ptSessSheet(a.dataset.d), ptsesstick:()=>ptSessTick(a.dataset.id), ptsessall:()=>ptSessTick(null,true), soccertick:async()=>{ const d=a.dataset.d, cur=Object.assign({}, S.daily[d]||{}); const on=!cur.soccer; const p=db.collection("daily").doc(d).update({date:d, soccer:on}); toast(on?"Soccer logged":"Soccer unmarked"); try{ await p; }catch(err){ failed(err); } },
+    runquick:()=>quickRun(a.dataset.d), rundone:()=>runDoneTap(a.dataset.d), rundel:()=>runDel(a.dataset.id),    paces:pacesSheet, pacesave:savePaces, thread:coachThread, threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; await saveReq(); coachThread(); }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copyurl:()=>{ const t=($("#haeUrl")||{}).textContent||""; if(!/^https:/.test(t)){ toast("No URL yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>reqForm(a.dataset.pre), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
     gear:()=>gearSheet(a.dataset.id), gearsave:()=>saveGear(a.dataset.id), gearretire:()=>saveGear(a.dataset.id,true), ms:msSheet, mssave:saveMs, req:()=>reqSheet(a.dataset.id), upd:()=>updSheet(a.dataset.id), exinfo:()=>exSheet(a.dataset.id),
     goal:()=>goalSheet(a.dataset.i), goalsave:()=>saveGoal(a.dataset.i), goaldel:()=>saveGoal(a.dataset.i,true),
     daysheet:()=>daySheet(a.dataset.d), ptedit:()=>{ if(dlg.open) draftClear(); ptEditSheet(); }, ptitem:()=>ptItemSheet(a.dataset.i), ptitemsave:()=>ptItemSave(a.dataset.i), ptitemdel:()=>ptItemSave(a.dataset.i,true), ptex:()=>ptExSheet(a.dataset.id), ptexsave:()=>ptExSave(a.dataset.id), ptexdel:()=>ptExSave(a.dataset.id,true), sugadd:()=>sugAct(a.dataset.id,true), sugno:()=>sugAct(a.dataset.id,false),
@@ -1594,7 +1647,9 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
   if(!db){ $("#view").innerHTML='<h1 class="large">Today</h1><div class="group"><div class="empty">Your plan can\'t be reached in this view. Open it from your artifacts while signed in to Claude.</div></div>'; return; }
   const timer=setTimeout(()=>{ if(!S.loaded) toast("Still loading. Data may be out of date."); },10000);
   let reopened=false;
+  let retried=false;
   const mark=s=>{ if(!s.metadata.fromCache){ S.loaded=true; clearTimeout(timer); } queue();
+    if(!retried&&S.loaded){ retried=true; setTimeout(retryPendingW,0); }
     if(!reopened&&S.loaded&&S.loads.length){ reopened=true; let d=null; try{ d=localStorage.getItem("fp-w-open"); }catch(_){} const loc=wLocal(); if(d&&loc&&loc.date===todayISO()&&loc.status==="in_progress"&&!W) setTimeout(()=>startWorkout(d),50); } };
   const err=()=>{ S.loaded=true; clearTimeout(timer); queue(); };
   const byDate=(s,k)=>{ S[k]={}; s.docs.forEach(d=>{ const v=d.data(); S[k][v.date||d.id]=v; }); };

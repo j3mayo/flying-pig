@@ -6,9 +6,27 @@ const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY, {auth:
 const clone = v => v===undefined ? undefined : JSON.parse(JSON.stringify(v));
 const ls = { get(k){ try{ return localStorage.getItem(k); }catch(_){ return null; } }, set(k,v){ try{ localStorage.setItem(k,v); }catch(_){} } };
 
+/* Errors a retry can fix (no signal, timeout, expired sign-in) keep the change on the phone in an outbox; hard ones (no permission) roll back. */
+const authErr = e => !!e && (e.status===401 || e.code==="PGRST301" || /JWT expired/i.test(e.message||""));
+function retryable(e){
+  if(!e) return false;
+  if(e.code==="42501" || e.status===403) return false;
+  if(e.name==="AbortError" || e instanceof TypeError || authErr(e)) return true;
+  if(/fetch|network|timeout|offline|abort/i.test(String(e.message||""))) return true;
+  return !e.code && !e.status;
+}
+/* Every request gives up after 8 s so a weak signal can't hold a save forever. */
+async function timed(q){
+  const ac = new AbortController(); let to;
+  if(q && typeof q.abortSignal==="function") q = q.abortSignal(ac.signal);
+  const late = new Promise((_,rej)=>{ to=setTimeout(()=>{ ac.abort(); const e=new Error("timeout"); e.name="AbortError"; rej(e); }, 8000); });
+  try{ const r = await Promise.race([Promise.resolve(q), late]); if(r && r.error){ const e=Object.assign(new Error(r.error.message||"error"), r.error); if(r.status && !e.status) e.status=r.status; throw e; } return r; }
+  finally{ clearTimeout(to); }
+}
+
 function makeDb(uid){
   const cache = new Map(), subs = [];
-  let fromCache = true, started = false;
+  let fromCache = true, started = false, lastSync = 0;
   try{ const c = JSON.parse(ls.get("fp-cache")||"null"); if(c && c.uid===uid) c.rows.forEach(([k,v])=>cache.set(k,v)); }catch(_){}
   const key = (c,i)=>c+"/"+i;
   function snapColl(coll){ const docs=[]; for(const [k,v] of cache){ const j=k.indexOf("/"); if(k.slice(0,j)===coll) docs.push({id:k.slice(j+1), data:()=>clone(v)}); } return {docs, metadata:{fromCache}}; }
@@ -16,10 +34,99 @@ function makeDb(uid){
   function fire(s){ try{ s.cb(s.id ? snapDoc(s.coll,s.id) : snapColl(s.coll)); }catch(e){ console.error(e); } }
   function emit(coll){ subs.forEach(s=>{ if(s.coll===coll) fire(s); }); }
   let pt; function persist(){ clearTimeout(pt); pt=setTimeout(()=>ls.set("fp-cache", JSON.stringify({uid, rows:[...cache]})), 400); }
+  const same = (a,b) => JSON.stringify(a)===JSON.stringify(b);
+
+  /* Outbox: localStorage "fp-outbox", one entry per row {op:"set"|"patch"|"delete", coll, id, data, ts}. */
+  const OB = "fp-outbox";
+  const readOb = () => { try{ return JSON.parse(ls.get(OB)||"{}")||{}; }catch(_){ return {}; } };
+  const writeOb = ob => { if(Object.keys(ob).length) ls.set(OB, JSON.stringify(ob)); else { try{ localStorage.removeItem(OB); }catch(_){} } };
+  const pendingN = () => Object.keys(readOb()).length;
+  const tellSync = () => { try{ window.dispatchEvent(new CustomEvent("fp-sync", {detail:{pending:pendingN()}})); }catch(_){} };
+  function enqueue(op, coll, id, data){
+    const ob=readOb(), k=key(coll,id), old=ob[k];
+    if(op==="patch" && old && old.op!=="delete") old.data=Object.assign({}, old.data||{}, clone(data));
+    else ob[k]={op: op==="patch"&&old&&old.op==="delete" ? "set" : op, coll, id, data:clone(data), ts:Date.now()};
+    writeOb(ob); tellSync(); armTimer();
+  }
+  /* Apply a write to a cache value (used for optimistic updates and to re-apply queued writes after a reload). */
+  function applyTo(k, op, data){ if(op==="delete") cache.delete(k); else if(op==="patch") cache.set(k, Object.assign({}, cache.get(k)||{}, clone(data))); else cache.set(k, clone(data)); }
+
+  /* Writes to one row go out one at a time, in the order they were made. */
+  const chains = new Map();
+  function chain(k, fn){
+    const p = (chains.get(k)||Promise.resolve()).catch(()=>{}).then(fn);
+    chains.set(k, p); p.catch(()=>{}).then(()=>{ if(chains.get(k)===p) chains.delete(k); });
+    return p;
+  }
+  /* Sends one write. A patch reads the server row first and merges into it, so fields written elsewhere (watch import, coach) are kept. */
+  async function send(op, coll, id, data){
+    if(op==="delete"){ await timed(sb.from("docs").delete().match({coll, id})); return undefined; }
+    let row = data;
+    if(op==="patch"){ const r = await timed(sb.from("docs").select("data").eq("coll", coll).eq("id", id).maybeSingle()); row = Object.assign({}, (r.data&&r.data.data)||{}, data); }
+    await timed(sb.from("docs").upsert({coll, id, data:row}, {onConflict:"coll,id"}));
+    return row;
+  }
+  let refreshing = null;
+  function refreshAuth(){ if(refreshing || !sb.auth.refreshSession) return; refreshing = sb.auth.refreshSession().then(r=>{ if(r && !r.error) flushOutbox(); }).catch(()=>{}).finally(()=>{ refreshing=null; }); }
+  const inflight = new Map();
+  function write(op, coll, id, data){
+    const k=key(coll,id), prev=cache.get(k);
+    applyTo(k, op, data); const mine=cache.get(k), tok={op, data:clone(data)}; inflight.set(k, tok);
+    emit(coll); persist();
+    return chain(k, async()=>{
+      try{
+        if(readOb()[k]){ enqueue(op, coll, id, data); flushOutbox(); return {queued:true}; }
+        try{
+          const row = await send(op, coll, id, data); lastSync = Date.now();
+          if(op==="patch" && same(cache.get(k), mine) && !same(row, mine)){ cache.set(k, row); emit(coll); persist(); }
+          return {saved:true};
+        }catch(e){
+          if(retryable(e)){ enqueue(op, coll, id, data); if(authErr(e)) refreshAuth(); return {queued:true}; }
+          if(same(cache.get(k), mine)){ if(prev===undefined) cache.delete(k); else cache.set(k, prev); emit(coll); persist(); }
+          throw e;
+        }
+      } finally { if(inflight.get(k)===tok) inflight.delete(k); }
+    });
+  }
+  /* Re-sends queued writes in the order they were made. Runs on "online", on return to the app, after the first load, after a token refresh and every 30 s while anything waits. */
+  let flushing = null;
+  function flushOutbox(){
+    if(flushing) return flushing;
+    flushing = (async()=>{
+      const list = Object.values(readOb()).sort((a,b)=>a.ts-b.ts);
+      for(const e of list){
+        const k = key(e.coll, e.id);
+        const r = await chain(k, async()=>{
+          const cur = readOb()[k]; if(!cur) return "ok";
+          try{
+            const row = await send(cur.op, cur.coll, cur.id, cur.data);
+            const ob = readOb();
+            if(same(ob[k], cur)){ delete ob[k]; writeOb(ob); if(cur.op==="patch" && row){ cache.set(k, row); emit(cur.coll); persist(); } }
+            lastSync = Date.now(); return "ok";
+          }catch(err){
+            if(retryable(err)){ if(authErr(err)) refreshAuth(); return "stop"; }
+            const ob = readOb(); if(same(ob[k], cur)){ delete ob[k]; writeOb(ob); } console.warn("dropped a queued write", k, err); return "ok";
+          }
+        }).catch(()=>"stop");
+        if(r==="stop") break;
+      }
+      tellSync(); armTimer();
+    })().finally(()=>{ flushing=null; });
+    return flushing;
+  }
+  let timer = null;
+  function armTimer(){ if(pendingN() && !timer) timer=setInterval(()=>{ if(!pendingN()){ clearInterval(timer); timer=null; return; } flushOutbox(); }, 30000); }
+
   async function load(){
+    const s = await session(); if(!s) return;
     let all=[], from=0;
-    for(;;){ const {data,error} = await sb.from("docs").select("coll,id,data").range(from, from+999); if(error) throw error; all=all.concat(data); if(data.length<1000) break; from+=1000; }
-    cache.clear(); all.forEach(r=>cache.set(key(r.coll,r.id), r.data)); fromCache=false; persist();
+    for(;;){ const {data} = await timed(sb.from("docs").select("coll,id,data").range(from, from+999)); all=all.concat(data||[]); if(!data || data.length<1000) break; from+=1000; }
+    /* A signed-out read returns no rows with no error: never let that wipe the copy on the phone. */
+    if(!all.length && cache.size>20){ const e=new Error("empty-result"); e.code="empty-result"; throw e; }
+    cache.clear(); all.forEach(r=>cache.set(key(r.coll,r.id), r.data));
+    Object.values(readOb()).sort((a,b)=>a.ts-b.ts).forEach(e=>applyTo(key(e.coll,e.id), e.op, e.data));
+    inflight.forEach((f,k)=>applyTo(k, f.op, f.data));
+    fromCache=false; lastSync=Date.now(); persist();
     subs.forEach(fire);
   }
   function listen(){
@@ -32,22 +139,24 @@ function makeDb(uid){
   async function start(){
     if(started) return; started=true;
     try{ await load(); }catch(e){ subs.forEach(s=>s.err&&s.err(e)); }
+    flushOutbox();
     listen();
-    document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible") load().catch(()=>{}); });
+    document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible"){ flushOutbox(); load().catch(()=>{}); } });
+    window.addEventListener("online", ()=>{ flushOutbox(); });
+    if(sb.auth.onAuthStateChange) sb.auth.onAuthStateChange(evt=>{
+      if(evt==="SIGNED_OUT"){ try{ window.FP.onSignedOut && window.FP.onSignedOut(); }catch(e){ console.error(e); } }
+      if(evt==="TOKEN_REFRESHED") flushOutbox();
+    });
+    armTimer();
   }
-  async function write(coll, id, data){
-    const k=key(coll,id), prev=cache.get(k);
-    cache.set(k, clone(data)); emit(coll); persist();
-    const {error} = await sb.from("docs").upsert({coll, id, data}, {onConflict:"coll,id"});
-    if(error){ if(prev===undefined) cache.delete(k); else cache.set(k, prev); emit(coll); persist(); throw error; }
-  }
+  window.FP.sync = { pending: pendingN, get lastSync(){ return lastSync; }, get online(){ return navigator.onLine!==false; }, flush: flushOutbox };
   function ref(coll, id){ return {
     id,
-    set: d => write(coll, id, d),
-    update: d => write(coll, id, Object.assign({}, cache.get(key(coll,id))||{}, d)),
+    set: d => write("set", coll, id, d),
+    patch: d => write("patch", coll, id, d),
+    update: d => write("patch", coll, id, d),
     get: async () => snapDoc(coll, id),
-    delete: async () => { const k=key(coll,id), prev=cache.get(k); cache.delete(k); emit(coll); persist();
-      const {error} = await sb.from("docs").delete().match({coll, id}); if(error){ if(prev!==undefined){ cache.set(k,prev); emit(coll); persist(); } throw error; } },
+    delete: () => write("delete", coll, id),
     onSnapshot(cb, err){ const s={coll, id, cb, err}; subs.push(s); if(cache.size) fire(s); return ()=>subs.splice(subs.indexOf(s),1); }
   }; }
   return {
@@ -154,5 +263,5 @@ async function pushSubscribe(){
 }
 async function pushUnsubscribe(){ try{ const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); if(sub) await sub.unsubscribe(); }catch(_){} return "off"; }
 
-return { ready: !!sb, makeDb, makeAssets, blobSrc, extractText, session, showAuth, signOut, rpc, standalone, pushState, pushSubscribe, pushUnsubscribe, set onUrl(f){ onUrl=f; } };
+return { ready: !!sb, onSignedOut: null, sync: null, makeDb, makeAssets, blobSrc, extractText, session, showAuth, signOut, rpc, standalone, pushState, pushSubscribe, pushUnsubscribe, set onUrl(f){ onUrl=f; } };
 })();

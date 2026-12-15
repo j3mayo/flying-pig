@@ -20,7 +20,7 @@ if(seed['loads/b3'])seed['loads/b3'].history=[...(seed['loads/b3'].history||[]),
 if(seed['loads/b1'])seed['loads/b1'].history=[...(seed['loads/b1'].history||[]),{date:'2026-10-01',load:150,reps:6,scheme:'150x6'}];
 seed['settings/goalSuggestions']={items:[{id:'g1',title:'Average 7.5 h of sleep',detail:'7-day average',why:'Sleep has been under 7 h on 3 nights this week.'},{id:'g2',title:'Check in 5 days a week',detail:'',why:'Check-ins let the plan adjust to how you feel.'}]};
 const html=fs.readFileSync(path.join(DIR,'app.html'),'utf8');
-const src=fs.readFileSync(path.join(DIR,'vv2.js'),'utf8');const mockSb=eval(src.match(/const mockSb=(`[\s\S]*?`);/)[1].replace('${JSON.stringify(seed)}','__SEED__')).replace('__SEED__',JSON.stringify(seed));
+const mockSb=require('./mock-sb.js').replace('__SEED__',()=>JSON.stringify(seed));
 const R=[];process.on('unhandledRejection',e=>{console.log(R.join('\n'));console.log('FAIL crash: '+String(e&&e.message||e).split('\n')[0]);process.exit(1);});const ok=(n,c,x)=>R.push((c?'PASS ':'FAIL ')+n+(x?' :: '+x:''));
 async function route(pg){await pg.route('**/*',r=>{const u=r.request().url();
  if(u.startsWith('https://app.test/')&&/\.png$/.test(u))return r.fulfill({contentType:'image/png',body:fs.readFileSync(path.join(DIR,'../..',u.split('/').pop()))});
@@ -431,5 +431,72 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
  const want=np.lift?nx.includes('Day '+np.lift):np.run?/warm-up|\d mi/i.test(nx):nx==='';
  ok('midnight rollover: Today moves to the new day and Up next comes from its plan',before===dt1(TDAY)&&after===dt1(nxt)&&want,before+' -> '+after+' / '+nx);
  ok('midnight rollover: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+// ---- write safety: outbox, ordered writes, honest saves ----
+{const ob=pg=>pg.evaluate(()=>JSON.parse(localStorage.getItem('fp-outbox')||'{}'));
+ const startB=async pg=>{await pg.tap('.tab[data-tab="plan"]');await W(200);await pg.tap('[data-pseg="lifts"]');await W(200);await pg.tap('[data-lday="B"]');await W(200);await pg.tap('[data-act="workout"][data-day="B"]');await W(500);await pg.tap('.sg [data-w="tick"] >> nth=0');await W(600);};
+ const ptSheet=async pg=>{await pg.tap('.tab[data-tab="today"]');await W(200);await pg.tap('#view [data-act="ptslot"] >> nth=0');await W(300);};
+ const goDay=async(pg,d)=>{for(let i=0;i<8&&!(await pg.$(`.wd[data-sday="${d}"]`));i++){const first=await pg.$eval('.wd',e=>e.dataset.sday);await pg.tap(`.wkb[aria-label="${d<first?'Previous':'Next'} week"]`);await W(200);}const c=await pg.$(`.wd[data-sday="${d}"]`);if(c){await c.tap();await W(250);}return !!c;};
+ {const {ctx,pg,errs}=await openAt(FP_NOW);await startB(pg);
+  await pg.evaluate(()=>{window.__offline=true;});await pg.tap('.sh-nav [data-w="finish"]');await W(600);
+  const tt=await pg.evaluate(()=>(document.querySelector('.toast')||{}).textContent||'');const o=await ob(pg);const k=Object.keys(o).find(x=>x.startsWith('liftlog/'+TDAY)&&o[x].data&&o[x].data.status==='done');
+  await pg.evaluate(()=>{window.__offline=false;window.dispatchEvent(new Event('online'));});await W(1000);
+  const after=await pg.evaluate(k=>({row:k&&__store[k]&&__store[k].status,ob:localStorage.getItem('fp-outbox')}),k);
+  ok('finish offline keeps the workout: queued on the phone, then synced when back online',/on this phone/.test(tt)&&!!k&&after.row==='done'&&!after.ob,JSON.stringify([tt,k,after]));
+  ok('finish offline: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ {const {ctx,pg,errs}=await openAt(FP_NOW);await startB(pg);
+  await pg.evaluate(()=>{window.__failNext='rls';});await pg.tap('.sh-nav [data-w="finish"]');await W(600);
+  const r=await pg.evaluate(()=>({w:JSON.parse(localStorage.getItem('fp-w')||'null'),t:(document.querySelector('.toast')||{}).textContent||''}));
+  ok('hard failure keeps the workout on the phone, marked done and pending',!!r.w&&r.w.status==='done'&&r.w.pending===true&&r.t.includes('kept on this phone'),JSON.stringify([r.w&&r.w.status,r.w&&r.w.pending,r.t]));
+  ok('hard failure: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ {const {ctx,pg,errs}=await openAt(FP_NOW);await ptSheet(pg);
+  await pg.evaluate(()=>{window.__failNext='rls';});await pg.tap('.sh [data-act="pttick"] >> nth=0');await W(300);
+  const hit=await pg.evaluate(()=>{const t=document.querySelector('.toast');if(!t)return 'no toast';const r=t.getBoundingClientRect();const e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !!e&&t.contains(e)&&document.getElementById('dlg').open;});
+  ok('toast shows above an open sheet',hit===true,String(hit));
+  ok('toast above sheet: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ {const {ctx,pg,errs}=await openAt(FP_NOW);await pg.tap('.tab[data-tab="you"]');await W(250);await pg.tap('[data-act="goal"][data-i="new"]');await W(250);
+  await pg.fill('#gT','Draft goal that must survive');await W(100);await pg.evaluate(()=>{window.__failNext='rls';});await pg.tap('[data-act="goalsave"]');await W(400);
+  const r=await pg.evaluate(()=>({open:document.getElementById('dlg').open,alert:(document.querySelector('.sh [role="alert"]')||{}).textContent||'',draft:localStorage.getItem('fp-draft')||'',btn:(document.querySelector('[data-act="goalsave"]')||{}).textContent}));
+  ok('save keeps the sheet and the draft on a failed save, with an inline error',r.open&&r.alert==="Couldn't save. Try again."&&r.draft.includes('Draft goal that must survive')&&r.btn==='Save',JSON.stringify(r));
+  ok('save failure: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ {const {ctx,pg,errs}=await openAt(FP_NOW);
+  await pg.evaluate(t=>{__store['daily/'+t]=Object.assign({},__store['daily/'+t]||{date:t},{sleep:6.9,hrv:57,rhr:51});},TDAY);
+  await ptSheet(pg);await pg.tap('.sh [data-act="pttick"] >> nth=0');await W(500);
+  const r=await pg.evaluate(t=>__store['daily/'+t],TDAY);
+  ok('PT tick keeps watch data written since the last load',r.sleep===6.9&&r.hrv===57&&r.rhr===51&&r.pt&&r.pt['doorway-am']!==undefined,JSON.stringify(r));
+  ok('PT tick watch data: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ {const {ctx,pg,errs}=await openAt(FP_NOW);
+  await pg.evaluate(t=>{const p=Object.assign({},__store['plan/'+t]||{date:t},{soccer:true});__store['plan/'+t]=p;__rt({eventType:'UPDATE',new:{coll:'plan',id:t,data:p}});},TDAY);await W(300);
+  await pg.evaluate(()=>{window.__offline=true;});await ptSheet(pg);await pg.tap('.sh [data-act="pttick"] >> nth=0');await W(300);await pg.tap('.sh [data-act="close"]');await W(300);
+  await pg.tap('#view [data-act="soccertick"]');await W(300);const mid=await ob(pg);
+  await pg.evaluate(()=>{window.__offline=false;window.dispatchEvent(new Event('online'));});await W(1000);
+  const r=await pg.evaluate(t=>({row:__store['daily/'+t],ob:localStorage.getItem('fp-outbox')}),TDAY);const m=mid['daily/'+TDAY];
+  ok('offline patches to one row combine in the outbox and both land when back online',!!m&&m.op==='patch'&&Object.keys(mid).length===1&&r.row&&r.row.soccer===true&&r.row.pt&&r.row.pt['doorway-am']>=1&&r.row.sleep!=null&&!r.ob,JSON.stringify([m,r]));
+  ok('offline patches: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ {const {ctx,pg,errs}=await openAt(FP_NOW);await ptSheet(pg);
+  await pg.evaluate(()=>{window.__delay=300;});await pg.tap('.sh [data-act="pttick"] >> nth=0');await pg.evaluate(()=>{window.__delay=0;});await pg.tap('.sh [data-act="pttick"] >> nth=0');await W(900);
+  const r=await pg.evaluate(t=>({v:((__store['daily/'+t]||{}).pt||{})['doorway-am']||0,on:document.querySelector('.sh [data-act="pttick"]').getAttribute('aria-pressed')}),TDAY);
+  ok('writes to one row land in the order they were made',(r.v>=1)===(r.on==='true')&&r.on==='false',JSON.stringify(r));
+  ok('ordered writes: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ {const {ctx,pg,errs}=await openAt(FP_NOW);const other=addD(TDAY,-2);
+  await pg.tap('#view [data-act="checkin"]');await W(250);await pg.tap('.sh [data-feel="energy"][data-v="4"]');await W(100);await pg.tap('.sh [data-act="logday"]');await W(300);
+  const en=await pg.inputValue('#dEn');await pg.fill('#dDate',other);await pg.dispatchEvent('#dDate','change');await W(200);
+  const want=await pg.evaluate(d=>__store['daily/'+d]||{},other);const got={en:await pg.inputValue('#dEn'),sl:await pg.inputValue('#dSl'),hrv:await pg.inputValue('#dHrv')};
+  ok('detailed check-in keeps the quick taps, and a new date loads that day',en==='4'&&got.en===String(want.energy??'')&&got.sl===String(want.sleep??'')&&got.hrv===String(want.hrv??''),JSON.stringify([en,got,want.sleep,want.hrv]));
+  ok('detailed check-in: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ {const {ctx,pg,errs}=await openAt(FP_NOW);const y=addD(TDAY,-1);
+  await pg.evaluate(y=>{const p=Object.assign({},__store['plan/'+y]||{date:y},{date:y,run:{miles:4,label:'Easy 4 mi'}});__store['plan/'+y]=p;__rt({eventType:'UPDATE',new:{coll:'plan',id:y,data:p}});Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===y).forEach(k=>{delete __store[k];__rt({eventType:'DELETE',old:{coll:'runs',id:k.slice(5)}});});},y);await W(300);
+  const got=await goDay(pg,y);const runsY=()=>pg.evaluate(y=>Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===y).length,y);
+  await pg.tap('#view [data-act="rundone"]');await W(300);const n1=await runsY(),b1=await pg.textContent('#view [data-act="rundone"]');
+  await pg.tap('#view [data-act="rundone"]');await W(400);const n2=await runsY();
+  ok('a past day\'s Mark done needs a second tap ("Count 4 mi?")',got&&n1===0&&b1==='Count 4 mi?'&&n2===1,JSON.stringify([got,n1,b1,n2]));
+  ok('past run: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ {const {ctx,pg,errs}=await openAt(FP_NOW);
+  await pg.evaluate(t=>{const p=Object.assign({},__store['plan/'+t]||{date:t},{date:t,run:{miles:3,label:'Easy 3 mi'}});__store['plan/'+t]=p;__rt({eventType:'UPDATE',new:{coll:'plan',id:t,data:p}});Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===t).forEach(k=>{delete __store[k];__rt({eventType:'DELETE',old:{coll:'runs',id:k.slice(5)}});});},TDAY);await W(300);
+  await pg.tap('#view [data-act="rundone"]');await W(400);const n=()=>pg.evaluate(t=>Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===t).length,TDAY);const n1=await n();
+  const btn=await pg.evaluate(()=>{const b=document.querySelector('.toast .toast-act');return b?{t:b.textContent,h:b.getBoundingClientRect().height,msg:b.parentElement.textContent}:null;});
+  if(btn) await pg.tap('.toast .toast-act');await W(400);const n2=await n();
+  ok('today\'s Mark done logs in one tap and the toast offers a 44 pt Undo',n1===1&&!!btn&&btn.t==='Undo'&&btn.h>=44&&btn.msg.startsWith('Run logged')&&n2===0,JSON.stringify([n1,btn,n2]));
+  ok('run undo: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+}
 ok('no em dashes',!html.includes('\u2014'));
 console.log(R.join('\n'));await b.close();})();

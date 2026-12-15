@@ -7,18 +7,7 @@ const TDAY=new Intl.DateTimeFormat('en-CA',{timeZone:TZ}).format(FP_NOW);
 fs.mkdirSync(path.dirname(out),{recursive:true});
 const seed={};for(const c of fs.readdirSync(EXP))for(const f of fs.readdirSync(path.join(EXP,c)))seed[c+'/'+f.replace(/\.json$/,'')]=JSON.parse(fs.readFileSync(path.join(EXP,c,f)));
 const html=fs.readFileSync(path.join(DIR,'app.html'),'utf8');
-const mockSb=`(function(){const LS=localStorage;const seed=${JSON.stringify(seed)};
-window.__store=JSON.parse(LS.getItem('mock-store')||'null')||seed;window.__uploads=[];const save=()=>LS.setItem('mock-store',JSON.stringify(__store));
-window.supabase={createClient(){let sess=JSON.parse(LS.getItem('mock-sess')||'null');return{
- auth:{getSession:async()=>({data:{session:sess}}),
-  signUp:async()=>{if(LS.getItem('mock-users'))return{error:{message:'Database error saving new user'}};LS.setItem('mock-users','1');return{data:{}}},
-  signInWithPassword:async({password})=>{if(password!=='correct-horse-1')return{error:{message:'Invalid login credentials'}};sess={user:{id:'u1'}};LS.setItem('mock-sess',JSON.stringify(sess));return{data:{session:sess}}},
-  signOut:async()=>{LS.removeItem('mock-sess')}},
- from(){return{select(){return{range:async(a,b)=>({data:Object.entries(__store).map(([k,v])=>{const j=k.indexOf('/');return{coll:k.slice(0,j),id:k.slice(j+1),data:v}}).slice(a,b+1)})}},
-  delete(){return{match:async(m)=>{delete __store[m.coll+'/'+m.id];save();return{error:null}}}},
-  upsert:async(row)=>{if(window.__failNext){window.__failNext=false;return{error:{message:'network'}}}__store[row.coll+'/'+row.id]=JSON.parse(JSON.stringify(row.data));save();return{error:null}}}},
- channel(){const ch={on(a,b,cb){window.__rt=cb;return ch},subscribe(){return ch}};return ch},
- storage:{from(){return{upload:async(p,b,o)=>{__uploads.push({p,type:o.contentType,size:b.size});return{error:null}},createSignedUrl:async()=>({data:{signedUrl:'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}})}}}}}};})();`;
+const mockSb=require('./mock-sb.js').replace('__SEED__',()=>JSON.stringify(seed));
 const mockTess=`window.Tesseract={recognize:async()=>({data:{text:'Side plank 3 x 30 s each side. Band external rotation 3 x 15.'}})};`;
 const mockPdf=`window.pdfjsLib={GlobalWorkerOptions:{},getDocument:()=>({promise:Promise.resolve({numPages:1,getPage:async()=>({getTextContent:async()=>({items:[{str:'PT plan: Wall slides 3 x 10, prone Y 3 x 12, chin tucks daily.'}]})})})})};`;
 const R=[];process.on('unhandledRejection',e=>{console.log(R.join('\n'));console.log('FAIL crash: '+String(e&&e.message||e).split('\n')[0]);process.exit(1);});const ok=(n,c,x)=>R.push((c?'PASS ':'FAIL ')+n+(x?' :: '+x:''));
@@ -82,8 +71,8 @@ for(const scheme of ['light','dark']){
  ok(scheme+': retiring shoes marks them retired',!!gid&&await pg.evaluate(()=>(__store['settings/gear'].items||[]).some(x=>x.name==='Nike Pegasus 41'&&x.retired)));
  await pg.tap('[data-act="goal"][data-i="new"]');await pg.waitForTimeout(200);await pg.fill('#gT','Sub 4:00 marathon');await pg.tap('[data-act="goalsave"]');await pg.waitForTimeout(300);
  ok(scheme+': goal added',await pg.evaluate(()=>__store['settings/goals'].items.some(i=>i.title==='Sub 4:00 marathon')));
- await pg.evaluate(()=>{window.__failNext=true;});await pg.tap('[data-act="goal"][data-i="new"]');await pg.waitForTimeout(200);await pg.fill('#gT','Should not stick');await pg.tap('[data-act="goalsave"]');await pg.waitForTimeout(300);
- ok(scheme+': failed save shows message and rolls back',(await pg.textContent('.toast')).includes("Couldn't save")&&!(await pg.textContent('#view')).includes('Should not stick'));
+ await pg.evaluate(()=>{window.__failNext='rls';});await pg.tap('[data-act="goal"][data-i="new"]');await pg.waitForTimeout(200);await pg.fill('#gT','Should not stick');await pg.tap('[data-act="goalsave"]');await pg.waitForTimeout(300);
+ ok(scheme+': failed save shows message and rolls back',((await pg.textContent('.sh [role="alert"]'))||'').includes("Couldn't save")&&!(await pg.textContent('#view')).includes('Should not stick'));
  await pg.evaluate(()=>{const c=document.querySelector('[data-act="close"]');if(c)c.click();});await pg.waitForTimeout(200);
  await pg.evaluate(t=>__rt({eventType:'INSERT',new:{coll:'updates',id:t+'-9',data:{date:t,title:'Nightly test update',detail:'Pushed live'}}}),TDAY);await pg.waitForTimeout(300);
  ok(scheme+': nightly change appears live without reopening',(await pg.textContent('#view')).includes('Nightly test update'));
@@ -103,6 +92,20 @@ for(const scheme of ['light','dark']){
  await pg.tap('.tab[data-tab="you"]');await pg.waitForTimeout(200);await pg.tap('[data-act="signout"]');await pg.waitForTimeout(600);
  ok(scheme+': sign out returns to sign-in screen',await pg.isVisible('.auth #auIn'));
  ok(scheme+': no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+// ---- platform: expired sign-in and an empty read ----
+{const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+ await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});
+ await pg.goto('https://app.test/');await pg.waitForTimeout(1000);
+ await pg.evaluate(t=>{const v={date:t,run:{miles:3,label:'Easy 3 mi'}};__store['plan/'+t]=Object.assign({},__store['plan/'+t]||{},v,{soccer:true});__rt({eventType:'UPDATE',new:{coll:'plan',id:t,data:__store['plan/'+t]}});},TDAY);await pg.waitForTimeout(300);
+ const was=await pg.evaluate(t=>!!(__store['daily/'+t]||{}).soccer,TDAY);
+ await pg.evaluate(()=>{window.__failNext='jwt';});await pg.tap('#view [data-act="soccertick"]');await pg.waitForTimeout(800);
+ const r=await pg.evaluate(t=>({toast:(document.querySelector('.toast')||{}).textContent||'',ref:window.__refreshed||0,store:!!(__store['daily/'+t]||{}).soccer,ob:localStorage.getItem('fp-outbox')}),TDAY);
+ ok('expired sign-in queues the write (no rollback), refreshes the token, then sends it',!/Couldn't save/.test(r.toast)&&r.ref>=1&&r.store===!was&&!r.ob,JSON.stringify(r));
+ const rows=await pg.evaluate(()=>JSON.parse(localStorage.getItem('fp-cache')).rows.length);
+ await pg.evaluate(()=>localStorage.setItem('mock-empty','1'));await pg.reload();await pg.waitForTimeout(1000);
+ const after=await pg.evaluate(()=>({rows:JSON.parse(localStorage.getItem('fp-cache')).rows.length,tli:document.querySelectorAll('#view .tli').length}));
+ ok('an empty read does not wipe the cached plan',after.rows===rows&&after.tli>=1,JSON.stringify([rows,after]));
+ ok('platform checks: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 ok('no em dashes in app',!html.includes('\u2014'));
 ok('no secret keys in app (publishable key only)',!/service_role|sb_secret_/.test(html));
 console.log(R.join('\n'));await b.close();})();
