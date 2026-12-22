@@ -197,6 +197,12 @@ export function errText(e: unknown): string {
   }
 }
 
+// The 500 reply: the details go to the function log only, never to the caller.
+export function importFailed(e: unknown): { ok: false; error: string } {
+  console.error("hae import failed:", errText(e));
+  return { ok: false, error: "import failed" };
+}
+
 // Runs a write that must not fail the request (the settings/import stamp): logs the error and reports false.
 export async function bestEffort(
   label: string,

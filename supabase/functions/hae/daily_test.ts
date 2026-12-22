@@ -1,7 +1,7 @@
 // deno test supabase/functions/hae/
 // Synthetic payloads shaped like Health Auto Export's (made-up numbers, no real data).
 import { assertEquals } from "jsr:@std/assert@1";
-import { applySoccer, bestEffort, collectDaily, compose, errText, type Eqable, fillPlaceholder, mergeDaily, onlyIfVersion } from "./daily.ts";
+import { applySoccer, bestEffort, collectDaily, compose, errText, type Eqable, fillPlaceholder, importFailed, mergeDaily, onlyIfVersion } from "./daily.ts";
 
 const metric = (name: string, units: string, data: unknown[]) => ({ name, units, data });
 
@@ -134,4 +134,18 @@ Deno.test("a resting HR or VO2 reading with an unreadable time sets no time and 
     { qty: 61, date: "2026-01-05 07:00:00 -0500" }, { qty: 99, date: "2026-01-05 later" },
   ])]);
   assertEquals(mixed.days["2026-01-05"].latest.rhr.v, 61);
+});
+
+Deno.test("a failed import answers with a generic error and logs the details server-side only", () => {
+  const err = console.error;
+  const logged: unknown[][] = [];
+  console.error = (...a: unknown[]) => logged.push(a);
+  try {
+    const body = importFailed({ message: 'relation "docs" violates policy', code: "42501" });
+    assertEquals(body, { ok: false, error: "import failed" });
+  } finally {
+    console.error = err;
+  }
+  assertEquals(logged.length, 1);
+  assertEquals(String(logged[0][1]).includes("violates policy"), true);
 });
