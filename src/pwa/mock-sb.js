@@ -6,6 +6,9 @@
 //                                                 code (520 sends an empty body)
 //   __offline = true                              every select, upsert, update and delete fails as a network error
 //   __delay = ms                                  each upsert or update waits this long before it lands
+//   __failNext = 'portal'                         a captive portal: status 0 and a JSON parse error (postgrest-js's shape)
+//   __failAll = status                            every write fails with that status and a PostgREST code (an outage)
+//   __writeN                                      counts write attempts (upsert, update, delete)
 //   __failKey = {"coll/id": status}               every write to that row fails with that status and a PostgREST code
 //   __rangeDelay = ms                             the full-table read takes its rows at once and answers this much later
 //   __beforeWrite = fn                            called once just before the next upsert or update lands (another
@@ -35,6 +38,12 @@ function mockSupabase() {
     const f = window.__authEnded ? "rls" : window.__failNext;
     if (!f) return null;
     window.__failNext = false;
+    if (f === "portal")
+      return {
+        error: { message: "SyntaxError: Unexpected token '<', \"<html>\" is not valid JSON", code: "" },
+        status: 0,
+        data: null,
+      };
     if (typeof f === "number")
       return {
         error: { message: f === 520 ? "" : "<html><body>Bad gateway</body></html>" },
@@ -59,7 +68,8 @@ function mockSupabase() {
     return NET;
   };
   const failKey = (k) => {
-    const st = (window.__failKey || {})[k];
+    window.__writeN = (window.__writeN || 0) + 1;
+    const st = window.__failAll || (window.__failKey || {})[k];
     return st
       ? { error: { code: "XX000", message: "internal error" }, status: st, data: null }
       : null;

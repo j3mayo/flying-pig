@@ -26,12 +26,14 @@ function retryable(e){
   /* No status, or no PostgREST error code: an empty or non-JSON reply from a gateway, not a refusal. */
   return !e.code;
 }
-/* A failure of the link itself (no signal, timeout, expired sign-in): every row would fail the same way, so a flush stops.
-   Anything else retryable (a server error on this row, a version clash) is that row's problem: the flush moves on. */
+/* A failure of the link itself (no signal, timeout, expired sign-in, a captive portal's page that is not JSON, any reply
+   with no HTTP status): every row would fail the same way, so a flush stops there. Anything else retryable (a server
+   error on this row, a version clash) may be that row's problem: the flush moves on to the next row. */
 function transportErr(e){
   if(!e) return false;
-  if(e.name==="AbortError" || e instanceof TypeError || authErr(e) || navigator.onLine===false) return true;
-  return !(+e.status) && e.name!=="VersionClash" && /fetch|network|timeout|offline|abort/i.test(String(e.message||""));
+  if(e.name==="AbortError" || e instanceof TypeError || e instanceof SyntaxError || authErr(e) || navigator.onLine===false) return true;
+  if(/SyntaxError|Unexpected token|not valid JSON/i.test(String(e.message||""))) return true;
+  return !(+e.status) && e.name!=="VersionClash" && !e.code;
 }
 /* Every request gives up after 8 s so a weak signal can't hold a save forever. */
 async function timed(q){
@@ -55,10 +57,11 @@ function makeDb(uid){
   let pt; function persist(){ clearTimeout(pt); pt=setTimeout(()=>ls.set("fp-cache", JSON.stringify({uid, rows:[...cache]})), 400); }
   const same = (a,b) => JSON.stringify(a)===JSON.stringify(b);
 
-  /* Outbox: localStorage "fp-outbox", one entry per row {op:"set"|"patch"|"delete", coll, id, data, ts, tries?, failAt?}.
-     tries and failAt count server failures of that row only (never a lost signal). A row that keeps failing is dropped
-     after 8 tries over at least an hour, or after 24 h, and listed in "fp-failed" so the app can say it was not saved. */
-  const FAILED = "fp-failed", GIVE_UP_TRIES = 8, GIVE_UP_MIN = 3600e3, GIVE_UP_MAX = 24*3600e3;
+  /* Outbox: localStorage "fp-outbox", one entry per row {op:"set"|"patch"|"delete", coll, id, data, ts, tries?, lastFailAt?}.
+     A retryable failure is never dropped. tries counts server failures of that row in flushes where the server took or
+     answered another row (so the row, not the link, is the problem); it is only shown (the Sync sheet lists a row at 3)
+     and a fresh edit merged into the entry resets it. A change the server refuses outright goes to "fp-failed" at once. */
+  const FAILED = "fp-failed", STUCK_AT = 3;
   const readFailed = () => { try{ const a=JSON.parse(ls.get(FAILED)||"[]"); return Array.isArray(a)?a:[]; }catch(_){ return []; } };
   const addFailed = (k, err) => { const a=readFailed(); a.push({k, at:Date.now(), why:String((err&&(err.message||err.code))||"refused").slice(0,120)}); ls.set(FAILED, JSON.stringify(a.slice(-20))); };
   const OB = "fp-outbox";
@@ -68,7 +71,7 @@ function makeDb(uid){
   const tellSync = () => { try{ window.dispatchEvent(new CustomEvent("fp-sync", {detail:{pending:pendingN(), load:loadState}})); }catch(_){} };
   function enqueue(op, coll, id, data){
     const ob=readOb(), k=key(coll,id), old=ob[k];
-    if(op==="patch" && old && old.op!=="delete") old.data=Object.assign({}, old.data||{}, clone(data));
+    if(op==="patch" && old && old.op!=="delete"){ old.data=Object.assign({}, old.data||{}, clone(data)); delete old.tries; delete old.lastFailAt; }
     else ob[k]={op: op==="patch"&&old&&old.op==="delete" ? "set" : op, coll, id, data:clone(data), ts:Date.now()};
     writeOb(ob); tellSync(); armTimer();
   }
@@ -132,31 +135,34 @@ function makeDb(uid){
     if(flushing) return flushing;
     if(ended) return Promise.resolve();
     flushing = (async()=>{
-      const list = Object.values(readOb()).sort((a,b)=>a.ts-b.ts); let dropped = false;
+      const list = Object.values(readOb()).sort((a,b)=>a.ts-b.ts); let dropped = false, answered = false, link = false;
+      const rowFails = [];
       for(const e of list){
         const k = key(e.coll, e.id);
         const r = await chain(k, async()=>{
           const cur = readOb()[k]; if(!cur) return "ok";
           try{
-            const row = await send(cur.op, cur.coll, cur.id, cur.data); touch(k);
+            const row = await send(cur.op, cur.coll, cur.id, cur.data); touch(k); answered = true;
             const ob = readOb();
             /* Take the merged server row only when no newer change to it is on its way. */
             if(same(ob[k], cur)){ delete ob[k]; writeOb(ob); if(cur.op==="patch" && row && !inflight.has(k)){ cache.set(k, row); emit(cur.coll); persist(); } }
             synced(); return "ok";
           }catch(err){
-            if(retryable(err) && transportErr(err)){ if(authErr(err)) refreshAuth(); return "stop"; }
-            const ob = readOb(), e2 = ob[k];
-            if(retryable(err) && e2){
-              e2.tries = (e2.tries||0) + 1; e2.failAt = e2.failAt || Date.now();
-              const age = Date.now() - e2.failAt;
-              if(!((e2.tries>=GIVE_UP_TRIES && age>=GIVE_UP_MIN) || age>=GIVE_UP_MAX)){ writeOb(ob); return "next"; }
+            if(retryable(err)){
+              if(transportErr(err)){ if(authErr(err)) refreshAuth(); link = true; return "stop"; }
+              rowFails.push(k); return "next";
             }
-            if(same(ob[k], cur) || (e2 && retryable(err))){ delete ob[k]; writeOb(ob); addFailed(k, err); }
-            console.warn("dropped a queued write", k, err); dropped = true; return "ok";
+            answered = true;
+            const ob = readOb(); if(same(ob[k], cur)){ delete ob[k]; writeOb(ob); addFailed(k, err); }
+            console.warn("the server refused a queued write", k, err); dropped = true; return "ok";
           }
         }).catch(()=>"stop");
         if(r==="stop") break;
       }
+      /* Rows that failed count a try only when the server took or answered another row in this flush; when every row
+         failed, it is the link or the whole server, so nothing is counted and the next try waits longer. */
+      if(rowFails.length && answered){ const ob = readOb(), now = Date.now(); rowFails.forEach(k=>{ const x=ob[k]; if(x){ x.tries=(x.tries||0)+1; x.lastFailAt=now; } }); writeOb(ob); }
+      backoff = (link || (rowFails.length && !answered)) ? Math.min(backoff*2, BACKOFF_MAX) : BACKOFF_MIN;
       tellSync(); armTimer();
       /* A refused write was dropped: read the server rows again so the screen stops showing it. A load already
          running is enough: it reads the outbox only after its rows arrive, so it no longer sees the dropped change. */
@@ -164,8 +170,13 @@ function makeDb(uid){
     })().finally(()=>{ flushing=null; });
     return flushing;
   }
-  let timer = null;
-  function armTimer(){ if(pendingN() && !timer) timer=setInterval(()=>{ if(!pendingN()){ clearInterval(timer); timer=null; return; } flushOutbox(); }, 30000); }
+  /* While anything waits, try again after backoff: 30 s, doubling up to 10 min while every try fails. "online", return to
+     the app, a token refresh and every new change still flush at once. */
+  const BACKOFF_MIN = 30000, BACKOFF_MAX = 600000; let backoff = BACKOFF_MIN, timer = null;
+  function armTimer(){ if(pendingN() && !timer) timer=setTimeout(()=>{ timer=null; if(pendingN()) flushOutbox(); }, backoff); }
+  /* Rows the server keeps failing on (STUCK_AT tries or more), for the Sync sheet. */
+  const stuck = () => Object.entries(readOb()).filter(([,x])=>(x.tries||0)>=STUCK_AT).map(([k,x])=>({k, coll:x.coll, id:x.id, tries:x.tries, lastFailAt:x.lastFailAt||0}));
+  function discard(k){ const ob=readOb(); if(!ob[k]) return; delete ob[k]; writeOb(ob); tellSync(); load().catch(()=>{}); }
 
   /* Reads every row. Never waits on the sign-in check (with an expired token and no signal that can take 50 s); each page of rows gives up after 8 s. */
   let loading = null;
@@ -217,8 +228,11 @@ function makeDb(uid){
     armTimer();
   }
   window.FP.sync = { pending: pendingN, get lastSync(){ return lastSync; }, get online(){ return navigator.onLine!==false; }, get load(){ return loadState; }, get loadStart(){ return loadStart; }, flush: flushOutbox,
-    /* Changes the server would not take and that were given up on: [{k, at, why}]. clearFailed() once the owner has seen them. */
-    failed: readFailed, clearFailed(){ try{ localStorage.removeItem(FAILED); }catch(_){} tellSync(); },
+    /* Changes the server refused outright: [{k, at, why}]. clearFailed() once the owner has seen them. */
+    failed: readFailed,
+    /* Waiting changes the server keeps failing on: [{k, coll, id, tries, lastFailAt}]. discard(k) drops one (the screen
+       reloads the server rows); retry() is a flush. get retryIn: the current wait between automatic tries, in ms. */
+    stuck, discard, retry: () => flushOutbox(), get retryIn(){ return backoff; }, clearFailed(){ try{ localStorage.removeItem(FAILED); }catch(_){} tellSync(); },
     /* Sync now: send what waits, then read everything again. Resolves true when both worked. */
     async now(){ await flushOutbox(); try{ await load(); }catch(_){ return false; } return !pendingN(); } };
   function ref(coll, id){ return {
