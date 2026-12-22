@@ -1,7 +1,7 @@
 // deno test supabase/functions/hae/
 // Synthetic payloads shaped like Health Auto Export's (made-up numbers, no real data).
 import { assertEquals } from "jsr:@std/assert@1";
-import { applySoccer, bestEffort, collectDaily, compose, fillPlaceholder, mergeDaily } from "./daily.ts";
+import { applySoccer, bestEffort, collectDaily, compose, errText, type Eqable, fillPlaceholder, mergeDaily, onlyIfVersion } from "./daily.ts";
 
 const metric = (name: string, units: string, data: unknown[]) => ({ name, units, data });
 
@@ -100,4 +100,38 @@ Deno.test("the import stamp is best effort: a failed write is logged and reporte
     console.error = err;
   }
   assertEquals(logged.length, 1);
+});
+
+Deno.test("writeDoc's version check is skipped for a row with no version, used otherwise", () => {
+  const calls: Array<[string, unknown]> = [];
+  const q: Eqable = { eq(c, v) { calls.push([c, v]); return q; } };
+  onlyIfVersion(q, null);
+  onlyIfVersion(q, undefined);
+  assertEquals(calls, []);
+  onlyIfVersion(q, 3);
+  assertEquals(calls, [["version", 3]]);
+});
+
+Deno.test("errors are logged as text, supabase error objects included", () => {
+  assertEquals(errText(new Error("boom")), "boom");
+  assertEquals(errText({ message: "permission denied", code: "42501" }), "permission denied");
+  assertEquals(errText({ code: "XX000" }), '{"code":"XX000"}');
+});
+
+Deno.test("a resting HR or VO2 reading with an unreadable time sets no time and never beats a timed one", () => {
+  const bad = collectDaily([
+    metric("resting_heart_rate", "count/min", [{ qty: 70, date: "2026-01-05 sometime" }]),
+    metric("vo2_max", "ml/(kg·min)", [{ qty: 40, date: "2026-01-05 sometime" }]),
+  ]);
+  const row = mergeDaily({ date: "2026-01-05" }, "2026-01-05", bad.days["2026-01-05"])!;
+  assertEquals([row.rhr, "rhrAt" in row, row.vo2, "vo2At" in row], [70, false, 40, false]);
+  const timed = collectDaily([metric("resting_heart_rate", "count/min", [{ qty: 58, date: "2026-01-05 06:00:00 -0500" }])]);
+  const row2 = mergeDaily(row, "2026-01-05", timed.days["2026-01-05"])!;
+  assertEquals(row2.rhr, 58);
+  assertEquals(mergeDaily(row2, "2026-01-05", bad.days["2026-01-05"]), null);
+  // within one payload, a timed reading wins over an untimed one in either order
+  const mixed = collectDaily([metric("resting_heart_rate", "count/min", [
+    { qty: 61, date: "2026-01-05 07:00:00 -0500" }, { qty: 99, date: "2026-01-05 later" },
+  ])]);
+  assertEquals(mixed.days["2026-01-05"].latest.rhr.v, 61);
 });

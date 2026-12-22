@@ -49,7 +49,7 @@ export const LATEST = ["rhr", "vo2"] as const;
 export type DayIn = {
   steps?: number; // summed samples
   fill: Rec; // fill-only fields (weight)
-  latest: Record<string, { v: number; t: number }>; // rhr, vo2: last reading of the day in this payload
+  latest: Record<string, { v: number; t: number | null }>; // rhr, vo2: last reading of the day (t null: time unreadable)
   hrv?: Record<string, number>; // reading time -> ms
   segs?: Seg[];
   day?: Seg[];
@@ -113,8 +113,10 @@ export function collectDaily(metrics: Rec[]): Collected {
         day.steps = (day.steps || 0) + v; // steps arrive as samples: add them up per day
       else if (field === "hrv") (day.hrv ||= {})[hrvKey(item.date)] = v;
       else if (field === "rhr" || field === "vo2") {
-        const t = parseTs(item.date) ?? 0;
-        if (!day.latest[field] || t >= day.latest[field].t)
+        // a reading whose time can't be read never beats one whose time can
+        const t = parseTs(item.date);
+        const had = day.latest[field];
+        if (!had || (t != null && (had.t == null || t >= had.t)) || (t == null && had.t == null))
           day.latest[field] = { v, t };
       } else day.fill[field] = v;
     }
@@ -153,16 +155,18 @@ export function mergeDaily(
     if (!x) continue;
     const empty = next[k] == null || next[k] === "";
     const at = num(next[`${k}At`]);
-    const notOlder = at == null || x.t >= at;
+    // with no readable time, replace only a value that has no time either (never a timed reading)
+    const notOlder = x.t == null ? at == null : at == null || x.t >= at;
     if (
       empty ||
       (next[`${k}Src`] === "hae" &&
         notOlder &&
-        (next[k] !== x.v || at !== x.t))
+        (next[k] !== x.v || (x.t != null && at !== x.t)))
     ) {
       next[k] = x.v;
       next[`${k}Src`] = "hae";
-      next[`${k}At`] = x.t;
+      if (x.t != null) next[`${k}At`] = x.t;
+      else delete next[`${k}At`];
       changed = true;
     }
   }
@@ -175,6 +179,24 @@ export function mergeDaily(
   return changed ? next : null;
 }
 
+// writeDoc's version check: filter on the version read, or skip the filter for a row with none (NULL never equals a
+// value, so a filtered update of such a row would clash on every try and the write would never land).
+export type Eqable = { eq(column: string, value: unknown): Eqable };
+export function onlyIfVersion<Q extends Eqable>(q: Q, version: unknown): Q {
+  return version == null ? q : (q.eq("version", version) as Q);
+}
+
+// An error as readable text: supabase-js errors are plain objects with a message, so never String(e) ("[object Object]").
+export function errText(e: unknown): string {
+  const m = (e as { message?: unknown } | null)?.message;
+  if (typeof m === "string" && m) return m;
+  try {
+    return JSON.stringify(e) ?? String(e);
+  } catch {
+    return String(e);
+  }
+}
+
 // Runs a write that must not fail the request (the settings/import stamp): logs the error and reports false.
 export async function bestEffort(
   label: string,
@@ -184,7 +206,7 @@ export async function bestEffort(
     await fn();
     return true;
   } catch (e) {
-    console.error(label, e instanceof Error ? e.message : String(e));
+    console.error(label, errText(e));
     return false;
   }
 }

@@ -5,7 +5,7 @@
 // nightly coach used to from Drive. Add ?dry=1 to see what would be written without writing.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { applySoccer, bestEffort, collectDaily, compose, fillPlaceholder, fillTwin, mergeDaily, type WatchRun } from "./daily.ts";
+import { applySoccer, bestEffort, collectDaily, type Eqable, errText, onlyIfVersion, compose, fillPlaceholder, fillTwin, mergeDaily, type WatchRun } from "./daily.ts";
 
 type Row = { coll: string; id: string; data: Record<string, unknown>; version?: number };
 
@@ -59,7 +59,10 @@ async function writeDoc(owner: string, coll: string, id: string, op: Op, first?:
     const next = op(have ? have.data : null);
     if (!next) return "same";
     if (have) {
-      const { data, error } = await sb.from("docs").update({ data: next }).eq("coll", coll).eq("id", id).eq("version", have.version!).select("id");
+      // docs.version is NOT NULL today; a row without one is still written (unchecked) rather than clashing forever
+      const base = sb.from("docs").update({ data: next }).eq("coll", coll).eq("id", id);
+      const q = onlyIfVersion(base as unknown as Eqable, have.version) as unknown as typeof base;
+      const { data, error } = await q.select("id");
       if (error) throw error;
       if (data && data.length) return "written";
     } else {
@@ -176,7 +179,8 @@ Deno.serve(async (req: Request) => {
     summary.days = days;
     for (const r of runOps) await writeDoc(owner, "runs", r.id, r.op, r.first);
   } catch (e) {
-    return json({ ok: false, error: e instanceof Error ? e.message : String(e) }, 500);
+    console.error("hae import failed:", errText(e));
+    return json({ ok: false, error: errText(e) }, 500);
   }
   // settings/import: merged, never replaced, so the last sleep trace survives a metrics-only sync. The data is
   // already written: a failed stamp is logged and the summary still returned (stamped: false).
