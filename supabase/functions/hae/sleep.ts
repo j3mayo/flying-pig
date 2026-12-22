@@ -1,5 +1,5 @@
-// Sleep and HRV helpers for the hae watch import. Pure functions (no network, no Deno APIs) so sleep_test.ts
-// can run them directly with `deno test supabase/functions/hae/`.
+// Sleep and HRV helpers for the hae watch import. Pure functions (no network, no Deno APIs) so the tests can run
+// them directly with `deno test supabase/functions/hae/`.
 //
 // A night's sleep is the time asleep: Core + Deep + REM (or plain "Asleep" when the watch gives no stages).
 // Awake and In Bed time never count. Health Auto Export can send a night three ways, and one night can arrive
@@ -7,9 +7,11 @@
 //   1. one summary per night (totalSleep, core, deep, rem, sleepStart, sleepEnd)
 //   2. raw stage samples (value "Core" / "Deep" / "REM" / "Awake" / "In Bed", startDate, endDate)
 //   3. a summary with no window (only a date), kept as a plain number per night
-// Pieces from different payloads are combined by choosing the set of non-overlapping windows with the most
-// sleep: two pieces that overlap are the same sleep sent twice (a sync that saw only part of the night, then
-// a later one that saw all of it), so the fuller one wins; pieces that do not overlap are added up.
+// Pieces from different payloads are combined in two steps (mergeSegs):
+//   - two windows that mostly overlap (one inside the other, or sharing half the shorter one) are the same sleep
+//     sent twice, and only the fuller copy is kept;
+//   - two windows that overlap a little are neighbours: the later one is trimmed to start where the earlier ends;
+//   then the set of non-overlapping windows with the most sleep is kept.
 
 export type Rec = Record<string, unknown>;
 export type Seg = { s: string; e: string; h: number };
@@ -36,6 +38,8 @@ const localHour = (s: string) =>
   Number(String(s).slice(11, 13)) + Number(String(s).slice(14, 16)) / 60;
 const toHours = (v: number, units: string) =>
   /min/i.test(units) ? v / 60 : /^s$|sec/i.test(units) ? v / 3600 : v;
+const HOUR = 3600000;
+const SLACK = 5 * 60000; // a sync boundary can repeat a sample's edge by a few minutes
 
 // A night belongs to the local date it ends on; a stretch that ends in the evening (6 PM or later) belongs to
 // the next morning's night.
@@ -47,19 +51,27 @@ export function nightOf(end: string): string | null {
   n.setUTCDate(n.getUTCDate() + 1);
   return n.toISOString().slice(0, 10);
 }
-// A daytime nap (starts and ends between 10 AM and 8 PM, under 4 hours) is not last night's sleep.
-export function isNap(s: string, e: string, h: number): boolean {
+// Daytime (starts and ends between 10 AM and 8 PM on one date, under 4 hours): maybe a nap, decided in mergeSleep.
+export function isDaytime(s: string, e: string, h: number): boolean {
   if (String(s).slice(0, 10) !== String(e).slice(0, 10)) return false;
   return localHour(s) >= 10 && localHour(e) <= 20 && h < 4;
 }
 
-// Hours asleep in one summary item: the asleep stages added up; totalSleep when the stages are missing.
-export function summaryHours(i: Rec, units: string): number | null {
+// Hours asleep in one summary item: core + deep + rem; plain asleep, then totalSleep, only when the stages add
+// up to nothing (totalSleep and asleep can repeat the stage total, so they are never added to it). Never more than
+// the window it came from.
+export function summaryHours(
+  i: Rec,
+  units: string,
+  windowH?: number | null,
+): number | null {
   const pos = (x: number | null) => (x != null && x > 0 ? x : 0);
-  const stages =
-    pos(num(i.core)) + pos(num(i.deep)) + pos(num(i.rem)) + pos(num(i.asleep));
-  const v = stages > 0 ? stages : pos(num(i.totalSleep)) || pos(num(i.qty));
-  return v > 0 ? toHours(v, units) : null;
+  const stages = pos(num(i.core)) + pos(num(i.deep)) + pos(num(i.rem));
+  const v =
+    stages || pos(num(i.asleep)) || pos(num(i.totalSleep)) || pos(num(i.qty));
+  if (!(v > 0)) return null;
+  const h = toHours(v, units);
+  return windowH != null && windowH > 0 ? Math.min(h, windowH) : h;
 }
 
 // "Core", "Deep", "REM", "Asleep", "AsleepUnspecified", "HKCategoryValueSleepAnalysisAsleepCore"; not "Awake" or "In Bed"
@@ -75,9 +87,9 @@ const stageOf = (i: Rec) =>
   String(i.value ?? i.stage ?? "").replace(/\s+/g, "");
 
 export type NightPieces = {
-  segs: Record<string, Seg[]>; // night -> windows sent in this payload
+  segs: Record<string, Seg[]>; // night -> night windows sent in this payload
+  day: Record<string, Seg[]>; // night -> daytime windows (nap or more sleep after waking; mergeSleep decides)
   loose: Record<string, number>; // night -> hours from summaries with no window
-  naps: number; // pieces left out as daytime naps
 };
 
 // Raw asleep samples: overlapping samples (watch and phone both recording) are counted once, and samples less
@@ -86,7 +98,6 @@ function blocksFromSamples(iv: Array<[number, number, string, string]>): Seg[] {
   iv.sort((a, b) => a[0] - b[0]);
   const out: Seg[] = [];
   let cur: {
-    a: number;
     b: number;
     s: string;
     e: string;
@@ -94,7 +105,7 @@ function blocksFromSamples(iv: Array<[number, number, string, string]>): Seg[] {
     covered: number;
   } | null = null;
   for (const [a, b, s, e] of iv) {
-    if (cur && a <= cur.b + 3600000) {
+    if (cur && a <= cur.b + HOUR) {
       const from = Math.max(a, cur.covered);
       if (b > from) cur.ms += b - from;
       cur.covered = Math.max(cur.covered, b);
@@ -103,38 +114,32 @@ function blocksFromSamples(iv: Array<[number, number, string, string]>): Seg[] {
         cur.e = e;
       }
     } else {
-      if (cur) out.push({ s: cur.s, e: cur.e, h: r2(cur.ms / 3600000) });
-      cur = { a, b, s, e, ms: b - a, covered: b };
+      if (cur) out.push({ s: cur.s, e: cur.e, h: r2(cur.ms / HOUR) });
+      cur = { b, s, e, ms: b - a, covered: b };
     }
   }
-  if (cur) out.push({ s: cur.s, e: cur.e, h: r2(cur.ms / 3600000) });
+  if (cur) out.push({ s: cur.s, e: cur.e, h: r2(cur.ms / HOUR) });
   return out;
 }
 
 export function collectSleep(items: Rec[], units: string): NightPieces {
   const segs: Record<string, Seg[]> = {},
+    day: Record<string, Seg[]> = {},
     loose: Record<string, number> = {};
-  let naps = 0;
   const raw: Record<string, Array<[number, number, string, string]>> = {};
-  const put = (night: string, x: Seg) => {
-    if (isNap(x.s, x.e, x.h)) {
-      naps++;
-      return;
-    }
-    (segs[night] ||= []).push(x);
-  };
+  const put = (night: string, x: Seg) =>
+    ((isDaytime(x.s, x.e, x.h) ? day : segs)[night] ||= []).push(x);
   for (const i of items) {
     if (!i || typeof i !== "object") continue;
     if (isSummary(i)) {
-      const h = summaryHours(i, units);
-      if (h == null) continue;
       const s = String(i.sleepStart || i.inBedStart || ""),
         e = String(i.sleepEnd || i.inBedEnd || "");
-      if (
-        parseTs(s) != null &&
-        parseTs(e) != null &&
-        parseTs(e)! > parseTs(s)!
-      ) {
+      const a = parseTs(s),
+        b = parseTs(e);
+      const win = a != null && b != null && b > a ? (b - a) / HOUR : null;
+      const h = summaryHours(i, units, win);
+      if (h == null) continue;
+      if (win != null) {
         const night = nightOf(e);
         if (night) put(night, { s, e, h: r2(h) });
       } else {
@@ -160,15 +165,24 @@ export function collectSleep(items: Rec[], units: string): NightPieces {
   }
   for (const [night, iv] of Object.entries(raw))
     for (const x of blocksFromSamples(iv)) put(night, x);
-  return { segs, loose, naps };
+  return { segs, day, loose };
 }
 
-// Pick the non-overlapping windows with the most sleep (weighted interval scheduling). Windows that overlap by
-// five minutes or less still count as separate pieces, since a sync boundary can repeat a sample's edge.
-const SLACK = 5 * 60000;
+type P = { s: string; e: string; h: number; a: number; b: number };
+const overlap = (x: P, y: P) => Math.min(x.b, y.b) - Math.max(x.a, y.a);
+// the same sleep sent twice: one window inside the other (give or take SLACK), or sharing half the shorter one
+const isDup = (x: P, y: P) => {
+  const ov = overlap(x, y);
+  if (ov <= SLACK) return false;
+  const inside = (p: P, q: P) => p.a >= q.a - SLACK && p.b <= q.b + SLACK;
+  return (
+    inside(x, y) || inside(y, x) || ov >= 0.5 * Math.min(x.b - x.a, y.b - y.a)
+  );
+};
+
 export function mergeSegs(prev: unknown, add: Seg[]): Seg[] {
   const seen = new Set<string>();
-  const all = [...(Array.isArray(prev) ? (prev as Seg[]) : []), ...add]
+  const all: P[] = [...(Array.isArray(prev) ? (prev as Seg[]) : []), ...add]
     .filter(
       (x) =>
         x &&
@@ -192,19 +206,38 @@ export function mergeSegs(prev: unknown, add: Seg[]): Seg[] {
       seen.add(k);
       return true;
     })
+    .sort((p, q) => p.a - q.a || q.b - p.b);
+  // neighbours that overlap a little: trim the later one to start where the earlier one ends, keeping its share
+  for (let j = 0; j < all.length; j++) {
+    for (let i = 0; i < j; i++) {
+      const x = all[i],
+        y = all[j];
+      if (y.b <= y.a || overlap(x, y) <= SLACK || isDup(x, y)) continue;
+      if (x.a <= y.a && x.b < y.b)
+        all[j] = {
+          s: x.e,
+          e: y.e,
+          a: x.b,
+          b: y.b,
+          h: r2((y.h * (y.b - x.b)) / (y.b - y.a)),
+        };
+    }
+  }
+  const list = all
+    .filter((x) => x.b > x.a && x.h > 0)
     .sort((p, q) => p.b - q.b || p.a - q.a);
-  const n = all.length;
+  // then keep the non-overlapping set with the most sleep (weighted interval scheduling)
+  const n = list.length;
   const best: number[] = new Array(n + 1).fill(0);
   const take: boolean[] = new Array(n).fill(false);
-  const prevOk: number[] = all.map((x, i) => {
+  const prevOk = list.map((x, i) => {
     let j = i - 1;
-    while (j >= 0 && all[j].b - SLACK > x.a) j--;
+    while (j >= 0 && list[j].b - SLACK > x.a) j--;
     return j;
   });
   for (let i = 0; i < n; i++) {
-    const withIt = all[i].h + best[prevOk[i] + 1],
+    const withIt = list[i].h + best[prevOk[i] + 1],
       without = best[i];
-    // on a tie, keep the piece being looked at (same sleep either way)
     if (withIt >= without) {
       best[i + 1] = withIt;
       take[i] = true;
@@ -213,7 +246,7 @@ export function mergeSegs(prev: unknown, add: Seg[]): Seg[] {
   const out: Seg[] = [];
   for (let i = n - 1; i >= 0;) {
     if (take[i]) {
-      out.push({ s: all[i].s, e: all[i].e, h: all[i].h });
+      out.push({ s: list[i].s, e: list[i].e, h: list[i].h });
       i = prevOk[i];
     } else i--;
   }
@@ -221,40 +254,57 @@ export function mergeSegs(prev: unknown, add: Seg[]): Seg[] {
 }
 export const segHours = (segs: Seg[]) => r1(segs.reduce((a, x) => a + x.h, 0));
 
-// What a daily row's sleep becomes. Returns the fields to set, or null when nothing changes.
-// The total only ever goes up: a later, fuller sync wins; a partial one never shrinks a night already stored
-// (the coach or the owner may have filled it from the full export).
+// What a daily row's sleep becomes: the fields to set, or null when nothing changes.
+// - The total only goes up: a later, fuller sync wins; a partial one never shrinks a night already stored.
+// - A daytime piece counts as more of the night (back to sleep after waking) when it starts before noon and a
+//   night window ends within about 4 hours (4.5, to allow for a slow start) before it; otherwise it is a nap.
+// - A sleep he typed in (sleepSrc "manual") is never changed by the import.
 export function mergeSleep(
   cur: Rec,
   segs: Seg[] | undefined,
   loose: number | undefined,
+  day?: Seg[],
 ): Rec | null {
+  if (cur.sleepSrc === "manual") return null;
   const out: Rec = {};
   let total = Number(cur.sleep || 0);
-  if (segs && segs.length) {
-    const merged = mergeSegs(cur.sleepSeg, segs);
-    if (JSON.stringify(merged) !== JSON.stringify(cur.sleepSeg || []))
-      out.sleepSeg = merged;
-    const t = segHours(merged);
-    if (t > total) {
-      total = t;
-      out.sleep = t;
-    }
+  let merged = mergeSegs(cur.sleepSeg, segs || []);
+  for (const x of day || []) {
+    const a = parseTs(x.s)!;
+    const after = merged.some((m) => {
+      const b = parseTs(m.e)!;
+      return b <= a + SLACK && a - b <= 4.5 * HOUR;
+    });
+    if (localHour(x.s) < 12 && after) merged = mergeSegs(merged, [x]);
+  }
+  if (
+    merged.length &&
+    JSON.stringify(merged) !== JSON.stringify(cur.sleepSeg || [])
+  )
+    out.sleepSeg = merged;
+  const t = segHours(merged);
+  if (t > total) {
+    total = t;
+    out.sleep = t;
   }
   if (loose != null && r1(loose) > total) out.sleep = r1(loose);
   return Object.keys(out).length ? out : null;
 }
 
 // ---------- HRV: the direct sync sends single HRV readings (one every few hours), not a daily average.
-// Keep each reading on the row keyed by its timestamp (hrvS), so a later payload adds to the day instead of the
-// first reading sticking, and the day's HRV is their mean. A summary item (date at midnight) is one reading
-// for the whole day; a later summary for the same day replaces it.
+// Keep each reading on the row keyed by its time (hrvS, epoch ms as text), so a later payload adds to the day
+// instead of the first reading sticking, and the day's HRV is their mean. A summary item (date at midnight) is
+// one reading for the whole day; a later summary for the same day replaces it.
+export const hrvKey = (date: unknown) => {
+  const t = parseTs(date);
+  return t == null ? String(date) : String(t);
+};
 export function mergeHrv(cur: Rec, add: Record<string, number>): Rec | null {
   const had =
     cur.hrvS && typeof cur.hrvS === "object"
       ? (cur.hrvS as Record<string, number>)
       : null;
-  // an HRV typed in by hand (or filled by the coach) before readings were kept: leave it alone
+  // an HRV typed in by hand (or filled by the coach) without readings kept: leave it alone
   if (!had && cur.hrv != null && cur.hrv !== "") return null;
   const all: Record<string, number> = { ...(had || {}), ...add };
   const vals = Object.values(all).filter((v) => Number.isFinite(v) && v > 0);

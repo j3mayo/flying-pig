@@ -3,6 +3,7 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import {
   collectSleep,
+  hrvKey,
   mergeHrv,
   mergeSegs,
   mergeSleep,
@@ -215,7 +216,9 @@ Deno.test("a daytime nap is not last night's sleep", () => {
     "hr",
   );
   assertEquals(segHours(got.segs["2026-01-05"]), 6.6);
-  assertEquals(got.naps, 1);
+  assertEquals(got.day["2026-01-05"].length, 1);
+  const row = mergeSleep({ date: "2026-01-05" }, got.segs["2026-01-05"], undefined, got.day["2026-01-05"]);
+  assertEquals(row && row.sleep, 6.6); // the 14:00 nap is left out
 });
 
 Deno.test("a stored night is never shrunk by a partial sync", () => {
@@ -304,3 +307,54 @@ Deno.test(
     );
   },
 );
+
+// ---- review fixes (M1, S4, S5)
+const seg = (s: string, e: string, h: number) => ({ s: `2026-01-0${s}`, e: `2026-01-0${e}`, h });
+
+Deno.test("M1: raw blocks from two payloads overlapping 40 min make the whole night (~8.0 h)", () => {
+  const a = collectSleep([stage("Core", "2026-01-04 23:00:00 -0500", "2026-01-05 03:40:00 -0500")], "hr");
+  const b = collectSleep([stage("Core", "2026-01-05 03:00:00 -0500", "2026-01-05 07:00:00 -0500")], "hr");
+  const row: Record<string, unknown> = { date: "2026-01-05" };
+  Object.assign(row, mergeSleep(row, a.segs["2026-01-05"], undefined));
+  Object.assign(row, mergeSleep(row, b.segs["2026-01-05"], undefined));
+  assertEquals(row.sleep, 8);
+});
+
+Deno.test("M1: summaries 23:00-03:20 (4.1 h) then 03:10-07:00 (3.6 h) give ~7.5 h, not 4.1", () => {
+  const out = mergeSegs([seg("4 23:00:00 -0500", "5 03:20:00 -0500", 4.1)], [seg("5 03:10:00 -0500", "5 07:00:00 -0500", 3.6)]);
+  assertEquals(segHours(out), 7.5);
+  assertEquals(out.length, 2);
+  assertEquals(out[1].s, "2026-01-05 03:20:00 -0500"); // the later piece now starts where the earlier ends
+});
+
+Deno.test("M1: a window sharing more than half of another is the same sleep twice", () => {
+  const out = mergeSegs([seg("4 23:00:00 -0500", "5 05:00:00 -0500", 5.6)], [seg("4 23:30:00 -0500", "5 05:30:00 -0500", 5.8)]);
+  assertEquals(segHours(out), 5.8);
+});
+
+Deno.test("S4: totalSleep and asleep repeating the stages are not added to them", () => {
+  const i = { totalSleep: 7, asleep: 7, core: 4, deep: 1, rem: 2 };
+  assertEquals(summaryHours(i, "hr"), 7);
+  assertEquals(summaryHours({ core: 9, deep: 1, rem: 1 }, "hr", 8), 8); // never more than its window
+  const got = collectSleep([{ ...i, date: "2026-01-05 00:00:00 -0500", sleepStart: "2026-01-04 22:00:00 -0500", sleepEnd: "2026-01-05 05:30:00 -0500" }], "hr");
+  assertEquals(segHours(got.segs["2026-01-05"]), 7);
+});
+
+Deno.test("S5: back to sleep after waking (10:05-11:45 after 00:30-06:00) keeps the 1.7 h", () => {
+  const got = collectSleep([
+    stage("Core", "2026-01-05 00:30:00 -0500", "2026-01-05 06:00:00 -0500"),
+    stage("Core", "2026-01-05 10:05:00 -0500", "2026-01-05 11:45:00 -0500"),
+  ], "hr");
+  const row = mergeSleep({ date: "2026-01-05" }, got.segs["2026-01-05"], undefined, got.day["2026-01-05"]);
+  assertEquals(row && row.sleep, 7.2); // 5.5 + 1.7
+});
+
+Deno.test("a sleep he typed in is never changed by the import", () => {
+  const got = collectSleep([night("2026-01-04 22:00:00 -0500", "2026-01-05 05:30:00 -0500", 5.4, 0.6, 1.2)], "hr");
+  assertEquals(mergeSleep({ date: "2026-01-05", sleep: 6, sleepSrc: "manual", sleepSeg: null }, got.segs["2026-01-05"], undefined), null);
+});
+
+Deno.test("HRV readings are keyed by their parsed time", () => {
+  assertEquals(hrvKey("2026-01-05 02:10:00 -0500"), String(Date.parse("2026-01-05T02:10:00-05:00")));
+  assertEquals(hrvKey("2026-01-05 02:10:00 -0500"), hrvKey("2026-01-05T07:10:00Z"));
+});

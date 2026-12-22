@@ -619,7 +619,7 @@ function readySheet(){ const t=todayISO(), r=readiness(t), last=S.daily[t]||{}, 
     ${row("Sleep, last night", r.sleepOld?"Not synced yet":r.sleep!=null?r.sleep+" h":NA, r.sleepOld?`Night before: ${r.sleep} h`:"7 or more hours is the target")}
     ${row("Check-in", last.energy!=null?`Energy ${last.energy} · Soreness ${last.soreness!=null?last.soreness:NA}`:(y.energy!=null?`Yesterday: energy ${y.energy} · soreness ${y.soreness!=null?y.soreness:NA}`:"None yet"), "")}
     </div>
-    <div class="cap" style="padding-top:18px">How it decides</div><div class="group"><p class="para">Your last week is compared with the four weeks before it. Rest or very easy when soreness is 7 or more, or when HRV is well under your usual range while resting HR is up and you feel low. Take it easy when energy is low two days running, HRV is under your usual range (at least 10% under), resting HR is up 3 or more, last night was under 5 hours or under 6 and an hour short of your usual, or soreness is 5 or more. Missing data never counts against you. The coach applies the same rules at its 9 AM review; this is your own read on them.</p></div></div>`); }
+    <div class="cap" style="padding-top:18px">How it decides</div><div class="group"><p class="para">Your last week is compared with the four weeks before it. Rest or very easy when soreness is 7 or more, or when HRV is well under your usual range while resting HR is up and you feel low. Take it easy when energy is low two days running, HRV is under your usual range (at least 10% under), resting HR is up more than usual (at least 3 bpm), last night was under 5 hours or under 6 and an hour short of your usual, or soreness is 5 or more. Missing data never counts against you.</p></div></div>`); }
 function viewToday(){
   const t=todayISO(), d=selDay||t, m=monday(t), wk=weekDays(m);
   const planMi=sum(wk.map(x=>x.p&&x.p.run?x.p.run.miles:0)), actMi=sum(weekRuns(m).map(r=>r.miles));
@@ -1162,6 +1162,8 @@ function dayForm(){
     const n=id=>{ const v=$(id).value; return v===""?null:+v; }; const date=$("#dDate").value; if(!date){ toast("Add a date"); return; }
     /* Send only what differs from the saved row, so watch fields imported meanwhile are kept. */
     const was=S.daily[date]||{}, upd={date}; DAYF.forEach(([id,k])=>{ const v=n("#"+id); if(v!==(was[k]??null)) upd[k]=v; }); const note=$("#dNote").value.trim(); if(note!==(was.note||"")) upd.note=note;
+    /* A typed watch number is his: drop the import's readings for it, so the next sync cannot overwrite it. */
+    if("hrv" in upd) upd.hrvS=null; if("sleep" in upd){ upd.sleepSeg=null; upd.sleepSrc=upd.sleep==null?null:"manual"; } if("rhr" in upd) upd.rhrSrc=null;
     const ok=await save(db.collection("daily").doc(date), upd, "Check-in saved", true); if(ok&&date===todayISO()) feelClear();
   });
 }

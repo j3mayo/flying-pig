@@ -1,0 +1,60 @@
+// deno test supabase/functions/hae/
+// Synthetic payloads shaped like Health Auto Export's (made-up numbers, no real data).
+import { assertEquals } from "jsr:@std/assert@1";
+import { applySoccer, collectDaily, compose, mergeDaily } from "./daily.ts";
+
+const metric = (name: string, units: string, data: unknown[]) => ({ name, units, data });
+
+Deno.test("S1: resting HR takes the day's latest watch reading and keeps updating it", () => {
+  const p1 = collectDaily([metric("resting_heart_rate", "count/min", [{ qty: 58, date: "2026-01-05 06:00:00 -0500" }])]);
+  let row = mergeDaily(null, "2026-01-05", p1.days["2026-01-05"])!;
+  assertEquals([row.rhr, row.rhrSrc], [58, "hae"]);
+  const p2 = collectDaily([metric("resting_heart_rate", "count/min", [
+    { qty: 61, date: "2026-01-05 09:00:00 -0500" },
+    { qty: 63, date: "2026-01-05 20:00:00 -0500" },
+  ])]);
+  row = mergeDaily(row, "2026-01-05", p2.days["2026-01-05"])!;
+  assertEquals(row.rhr, 63);
+});
+
+Deno.test("S1: a resting HR typed in (rhrSrc cleared) is kept", () => {
+  const p = collectDaily([metric("resting_heart_rate", "count/min", [{ qty: 66, date: "2026-01-05 00:00:00 -0500" }])]);
+  assertEquals(mergeDaily({ date: "2026-01-05", rhr: 55, rhrSrc: null }, "2026-01-05", p.days["2026-01-05"]), null);
+  assertEquals(mergeDaily({ date: "2026-01-05", rhr: 55 }, "2026-01-05", p.days["2026-01-05"]), null); // older rows: no Src, left alone
+});
+
+Deno.test("S1: VO2 max follows the same rule", () => {
+  const p = collectDaily([metric("vo2_max", "ml/(kg·min)", [{ qty: 55.12, date: "2026-01-05 00:00:00 -0500" }])]);
+  const row = mergeDaily({ date: "2026-01-05", vo2: 54.8, vo2Src: "hae" }, "2026-01-05", p.days["2026-01-05"])!;
+  assertEquals([row.vo2, row.vo2Src], [55.1, "hae"]);
+});
+
+Deno.test("steps add up per payload and keep the largest total; weight fills only an empty field", () => {
+  const p = collectDaily([
+    metric("step_count", "count", [{ qty: 4000, date: "2026-01-05 08:00:00 -0500" }, { qty: 2500, date: "2026-01-05 12:00:00 -0500" }]),
+    metric("weight_body_mass", "kg", [{ qty: 80, date: "2026-01-05 06:00:00 -0500" }]),
+  ]);
+  const row = mergeDaily({ date: "2026-01-05", steps: 3000, weight: 181 }, "2026-01-05", p.days["2026-01-05"])!;
+  assertEquals([row.steps, row.weight], [6500, 181]);
+  assertEquals(mergeDaily(row, "2026-01-05", p.days["2026-01-05"]), null);
+});
+
+Deno.test("HRV readings average per day; other fields on the row are kept", () => {
+  const p = collectDaily([metric("heart_rate_variability", "ms", [
+    { qty: 120, date: "2026-01-05 02:00:00 -0500" }, { qty: 40, date: "2026-01-05 07:00:00 -0500" },
+  ])]);
+  const row = mergeDaily({ date: "2026-01-05", pt: { a: 1 }, energy: 4 }, "2026-01-05", p.days["2026-01-05"])!;
+  assertEquals([row.hrv, row.energy, (row.pt as Record<string, number>).a], [80, 4, 1]);
+});
+
+Deno.test("a re-read row is merged again (what a version clash retry does)", () => {
+  const p = collectDaily([metric("sleep_analysis", "hr", [{
+    date: "2026-01-05 00:00:00 -0500", sleepStart: "2026-01-04 22:00:00 -0500", sleepEnd: "2026-01-05 05:30:00 -0500",
+    core: 5, deep: 1, rem: 1.2, awake: 0.2, totalSleep: 7.2,
+  }])]);
+  const op = compose("2026-01-05", [(c) => mergeDaily(c, "2026-01-05", p.days["2026-01-05"]), (c) => applySoccer(c, "2026-01-05", true)]);
+  const first = op({ date: "2026-01-05" })!;
+  const meanwhile = { date: "2026-01-05", energy: 2, note: "tired" }; // the app saved a check-in in between
+  const retry = op(meanwhile)!;
+  assertEquals([first.sleep, retry.sleep, retry.energy, retry.soccer, retry.note], [7.2, 7.2, 2, true, "tired"]);
+});
