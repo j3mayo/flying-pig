@@ -1,6 +1,9 @@
 // Taps every visible control on every tab (and every day of the week on Today), one level into each sheet, and reports script errors.
 const {chromium,devices}=require(process.argv[2]+'/node_modules/playwright');const fs=require('fs'),path=require('path');
-const REPO=process.argv[2],OUT=process.argv[3];fs.mkdirSync(OUT,{recursive:true});const DIR=path.join(REPO,'src/pwa'),EXP=path.join(REPO,'src/export');
+const REPO=process.argv[2],OUT=process.argv[3];fs.mkdirSync(OUT,{recursive:true});const DIR=path.join(REPO,'src/pwa');
+// Fixtures: FP_EXPORT when set (for example src/export for real rows), else fresh synthetic ones for today in OUT/export.
+let EXP=process.env.FP_EXPORT;
+if(!EXP){EXP=path.join(OUT,'export');fs.rmSync(EXP,{recursive:true,force:true});require('child_process').execFileSync('python3',[path.join(REPO,'src/tools/make_fixtures.py'),'--out',EXP,'--today',new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(new Date())],{stdio:'inherit'});}
 const seed={};for(const c of fs.readdirSync(EXP))for(const f of fs.readdirSync(path.join(EXP,c)))seed[c+'/'+f.replace(/\.json$/,'')]=JSON.parse(fs.readFileSync(path.join(EXP,c,f)));
 const html=fs.readFileSync(path.join(DIR,'app.html'),'utf8');
 const mockSb=require(path.join(DIR,'mock-sb.js')).replace('__SEED__',()=>JSON.stringify(seed));

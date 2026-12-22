@@ -12,14 +12,19 @@ function signedOut(){ ended = true; if(onOut){ try{ onOut(); }catch(e){ console.
 if(sb && sb.auth.onAuthStateChange) sb.auth.onAuthStateChange(evt=>{ if(evt==="SIGNED_OUT") signedOut(); });
 const ls = { get(k){ try{ return localStorage.getItem(k); }catch(_){ return null; } }, set(k,v){ try{ localStorage.setItem(k,v); }catch(_){} } };
 
-/* Errors a retry can fix (no signal, timeout, expired sign-in) keep the change on the phone in an outbox; hard ones (no permission) roll back. */
+/* Errors a retry can fix (no signal, timeout, expired sign-in, a server or gateway hiccup, rate limit) keep the change on
+   the phone in an outbox; hard ones (no permission, a request the server rejects) roll back. */
 const authErr = e => !!e && (e.status===401 || e.code==="PGRST301" || /JWT expired/i.test(e.message||""));
 function retryable(e){
   if(!e) return false;
   if(e.code==="42501" || e.status===403) return false;
   if(e.name==="AbortError" || e instanceof TypeError || authErr(e)) return true;
+  const st = +e.status || 0;
+  if(st>=500 || st===408 || st===429) return true;
   if(/fetch|network|timeout|offline|abort/i.test(String(e.message||""))) return true;
-  return !e.code && !e.status;
+  if(st>=400) return false;
+  /* No status, or no PostgREST error code: an empty or non-JSON reply from a gateway, not a refusal. */
+  return !e.code;
 }
 /* Every request gives up after 8 s so a weak signal can't hold a save forever. */
 async function timed(q){
@@ -65,17 +70,31 @@ function makeDb(uid){
     chains.set(k, p); p.catch(()=>{}).then(()=>{ if(chains.get(k)===p) chains.delete(k); });
     return p;
   }
-  /* Sends one write. A patch reads the server row first and merges into it, so fields written elsewhere (watch import, coach) are kept. */
+  /* Sends one write. A patch reads the server row first and merges into it, so fields written elsewhere (watch import, coach)
+     are kept, then writes only if the row's version is still the one read (the docs_touch trigger bumps it on every update).
+     A row that appeared meanwhile, or a version that moved, means someone else wrote: read again and merge again. */
   async function send(op, coll, id, data){
     if(op==="delete"){ await timed(sb.from("docs").delete().match({coll, id})); return undefined; }
-    let row = data;
-    if(op==="patch"){ const r = await timed(sb.from("docs").select("data").eq("coll", coll).eq("id", id).maybeSingle()); row = Object.assign({}, (r.data&&r.data.data)||{}, data); }
-    await timed(sb.from("docs").upsert({coll, id, data:row}, {onConflict:"coll,id"}));
-    return row;
+    if(op!=="patch"){ await timed(sb.from("docs").upsert({coll, id, data}, {onConflict:"coll,id"})); return data; }
+    for(let i=0; i<4; i++){
+      const r = await timed(sb.from("docs").select("data,version").eq("coll", coll).eq("id", id).maybeSingle());
+      const have = r.data, row = Object.assign({}, (have&&have.data)||{}, data);
+      let w;
+      if(have && have.version!=null) w = await timed(sb.from("docs").update({data:row}).eq("coll", coll).eq("id", id).eq("version", have.version).select("id"));
+      else if(have) w = await timed(sb.from("docs").update({data:row}).eq("coll", coll).eq("id", id).select("id"));
+      else w = await timed(sb.from("docs").upsert({coll, id, data:row}, {onConflict:"coll,id", ignoreDuplicates:true}).select("id"));
+      if(w && w.data && w.data.length) return row;
+    }
+    /* No code: retryable, so the change waits in the outbox and is merged again later. */
+    const e = new Error("changed elsewhere on every try"); e.name = "VersionClash"; throw e;
   }
   let refreshing = null;
   function refreshAuth(){ if(refreshing || !sb.auth.refreshSession) return; refreshing = sb.auth.refreshSession().then(r=>{ if(r && !r.error) flushOutbox(); }).catch(()=>{}).finally(()=>{ refreshing=null; }); }
   const inflight = new Map();
+  /* Rows whose cached value changed after the running load sent its request (a write that landed, a realtime event).
+     The load's copy of those rows is older, so the load keeps the cached value for them. */
+  let during = null;
+  const touch = k => { if(during) during.add(k); };
   function write(op, coll, id, data){
     const k=key(coll,id), prev=cache.get(k);
     applyTo(k, op, data); const mine=cache.get(k), tok={op, data:clone(data)}; inflight.set(k, tok);
@@ -84,7 +103,7 @@ function makeDb(uid){
       try{
         if(readOb()[k]){ enqueue(op, coll, id, data); flushOutbox(); return {queued:true}; }
         try{
-          const row = await send(op, coll, id, data); synced();
+          const row = await send(op, coll, id, data); synced(); touch(k);
           if(op==="patch" && same(cache.get(k), mine) && !same(row, mine)){ cache.set(k, row); emit(coll); persist(); }
           return {saved:true};
         }catch(e){
@@ -107,7 +126,7 @@ function makeDb(uid){
         const r = await chain(k, async()=>{
           const cur = readOb()[k]; if(!cur) return "ok";
           try{
-            const row = await send(cur.op, cur.coll, cur.id, cur.data);
+            const row = await send(cur.op, cur.coll, cur.id, cur.data); touch(k);
             const ob = readOb();
             /* Take the merged server row only when no newer change to it is on its way. */
             if(same(ob[k], cur)){ delete ob[k]; writeOb(ob); if(cur.op==="patch" && row && !inflight.has(k)){ cache.set(k, row); emit(cur.coll); persist(); } }
@@ -120,7 +139,6 @@ function makeDb(uid){
         if(r==="stop") break;
       }
       tellSync(); armTimer();
-      /* A refused write was dropped: read the server rows again so the screen stops showing it. */
       /* A refused write was dropped: read the server rows again so the screen stops showing it. A load already
          running is enough: it reads the outbox only after its rows arrive, so it no longer sees the dropped change. */
       if(dropped) load().catch(()=>{});
@@ -134,7 +152,7 @@ function makeDb(uid){
   let loading = null;
   function load(){ if(loading) return loading; loading = loadAll().finally(()=>{ loading=null; }); return loading; }
   async function loadAll(){
-    loadState="loading"; loadStart=Date.now(); tellSync();
+    loadState="loading"; loadStart=Date.now(); tellSync(); during = new Set();
     try{
     let all=[], from=0;
     for(;;){ const {data} = await timed(sb.from("docs").select("coll,id,data").range(from, from+999)); all=all.concat(data||[]); if(!data || data.length<1000) break; from+=1000; }
@@ -143,21 +161,23 @@ function makeDb(uid){
       /* Online with no session means the sign-in has ended: show the sign-in screen instead of a stale copy. */
       if(navigator.onLine!==false) session().then(s=>{ if(!s) signedOut(); }).catch(()=>{});
       const e=new Error("empty-result"); e.code="empty-result"; throw e; }
+    const keep = new Map(); during.forEach(k=>keep.set(k, cache.get(k)));
     cache.clear(); all.forEach(r=>cache.set(key(r.coll,r.id), r.data));
+    keep.forEach((v,k)=>{ if(v===undefined) cache.delete(k); else cache.set(k, v); });
     Object.values(readOb()).sort((a,b)=>a.ts-b.ts).forEach(e=>applyTo(key(e.coll,e.id), e.op, e.data));
     inflight.forEach((f,k)=>applyTo(k, f.op, f.data));
     fromCache=false; synced(); persist(); loadState="ok";
     subs.forEach(fire);
     }catch(e){ loadState="failed"; if(authErr(e)) refreshAuth(); throw e; }
-    finally{ tellSync(); }
+    finally{ during = null; tellSync(); }
   }
   /* A realtime row replaces the cached one, but a change still waiting to be sent (or on its way) stays on top. */
   function keepMine(k){ const q=readOb()[k]; if(q) applyTo(k, q.op, q.data); const f=inflight.get(k); if(f) applyTo(k, f.op, f.data); }
   let joined = false;
   function listen(){
     sb.channel("docs-live").on("postgres_changes", {event:"*", schema:"public", table:"docs"}, p=>{
-      if(p.eventType==="DELETE"){ const o=p.old||{}; if(o.coll){ const k=key(o.coll,o.id); cache.delete(k); keepMine(k); emit(o.coll); } }
-      else { const n=p.new, k=key(n.coll,n.id); cache.set(k, n.data); keepMine(k); emit(n.coll); }
+      if(p.eventType==="DELETE"){ const o=p.old||{}; if(o.coll){ const k=key(o.coll,o.id); cache.delete(k); touch(k); keepMine(k); emit(o.coll); } }
+      else { const n=p.new, k=key(n.coll,n.id); cache.set(k, n.data); touch(k); keepMine(k); emit(n.coll); }
       persist();
     }).subscribe(status=>{
       /* After a dropped connection the channel joins again: read everything, since changes made in the gap were missed. */

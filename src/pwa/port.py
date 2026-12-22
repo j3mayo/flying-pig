@@ -66,11 +66,11 @@ assert '/_blob/' not in src
 rep('      entry.id=r.id; entry.uploading=false;\n',
     '      entry.id=r.id; entry.uploading=false;\n      entry.ocr=FP.extractText(blob, isPdf).then(t=>{ entry.text=t; }).finally(()=>{ entry.ocr=null; });\n')
 rep('''  const id=Date.now().toString(36);
-  await save(db.collection("requests").doc(id),''',
+  /* A failed save''',
 '''  const reading=reqDraft.files.filter(f=>f.ocr).map(f=>f.ocr);
   if(reading.length){ toast("Reading your attachment…"); await Promise.race([Promise.all(reading), new Promise(r=>setTimeout(r,45000))]); }
   const id=Date.now().toString(36);
-  await save(db.collection("requests").doc(id),''')
+  /* A failed save''')
 rep('attachments:reqDraft.files.map(f=>({id:f.id, name:f.name, type:f.type}))',
     'attachments:reqDraft.files.map(f=>({id:f.id, name:f.name, type:f.type, text:f.text||""}))')
 

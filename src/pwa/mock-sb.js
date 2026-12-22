@@ -1,9 +1,16 @@
 // Fake Supabase client for the test suites, the crawler and screenshot scripts. Exported as the script text with a
 // __SEED__ placeholder: require('./mock-sb.js').replace('__SEED__', () => JSON.stringify(seed)).
 // Test switches (set on window in the page):
-//   __failNext = true | 'network' | 'jwt' | 'rls'  the next upsert or delete fails once with that error
-//   __offline = true                              every select, upsert and delete fails as a network error
-//   __delay = ms                                  each upsert waits this long before it lands
+//   __failNext = true | 'network' | 'jwt' | 'rls'  the next upsert, update or delete fails once with that error
+//   __failNext = 503 (any HTTP status number)     the same, as a gateway reply: that status, a non-JSON body and no error
+//                                                 code (520 sends an empty body)
+//   __offline = true                              every select, upsert, update and delete fails as a network error
+//   __delay = ms                                  each upsert or update waits this long before it lands
+//   __rangeDelay = ms                             the full-table read takes its rows at once and answers this much later
+//   __beforeWrite = fn                            called once just before the next upsert or update lands (another
+//                                                 writer slipping in between a patch's read and its write); use __bump(k)
+//   __ver[k], __bump(k)                           row versions: every write bumps one, as the docs_touch trigger does;
+//                                                 update().eq('version', v) changes nothing when the version moved
 //   localStorage 'mock-empty' = '1'               the full-table select returns no rows (signed-out RLS)
 //   __refreshed                                   counts auth.refreshSession() calls
 //   __authHang = true                             auth.getSession() never answers (expired token, no signal)
@@ -27,6 +34,12 @@ function mockSupabase() {
     const f = window.__authEnded ? "rls" : window.__failNext;
     if (!f) return null;
     window.__failNext = false;
+    if (typeof f === "number")
+      return {
+        error: { message: f === 520 ? "" : "<html><body>Bad gateway</body></html>" },
+        status: f,
+        data: null,
+      };
     if (f === "jwt")
       return {
         error: { code: "PGRST301", message: "JWT expired" },
@@ -43,6 +56,14 @@ function mockSupabase() {
         data: null,
       };
     return NET;
+  };
+  window.__ver = {};
+  const ver = (k) => window.__ver[k] || 1;
+  window.__bump = (k) => (window.__ver[k] = ver(k) + 1);
+  const before = () => {
+    const fn = window.__beforeWrite;
+    window.__beforeWrite = null;
+    if (fn) fn();
   };
   const rows = () =>
     Object.entries(window.__store).map(([k, v]) => {
@@ -119,17 +140,21 @@ function mockSupabase() {
             select() {
               const f = {};
               const b = {
-                range: async (a, z) =>
-                  window.__authEnded
-                    ? new Promise((r) =>
-                        setTimeout(() => r({ data: [], error: null }), 120),
-                      )
-                    : offline() || {
+                range: async (a, z) => {
+                  if (window.__authEnded)
+                    return new Promise((r) =>
+                      setTimeout(() => r({ data: [], error: null }), 120),
+                    );
+                  const res = offline() || {
                     data: LS.getItem("mock-empty")
                       ? []
-                      : rows().slice(a, z + 1),
+                      : JSON.parse(JSON.stringify(rows().slice(a, z + 1))),
                     error: null,
-                  },
+                  };
+                  const d = window.__rangeDelay;
+                  if (d) await new Promise((r) => setTimeout(r, d));
+                  return res;
+                },
                 eq(k, v) {
                   f[k] = v;
                   return b;
@@ -142,7 +167,10 @@ function mockSupabase() {
                     data:
                       v === undefined
                         ? null
-                        : { data: JSON.parse(JSON.stringify(v)) },
+                        : {
+                            data: JSON.parse(JSON.stringify(v)),
+                            version: ver(f.coll + "/" + f.id),
+                          },
                     error: null,
                   };
                 },
@@ -155,21 +183,53 @@ function mockSupabase() {
                   const e = failOnce();
                   if (e) return e;
                   delete window.__store[m.coll + "/" + m.id];
+                  window.__bump(m.coll + "/" + m.id);
                   save();
                   return { error: null };
                 },
               };
             },
-            upsert: async (row) => {
-              const e = failOnce();
-              if (e) return e;
-              const d = window.__delay;
-              if (d) await new Promise((r) => setTimeout(r, d));
-              window.__store[row.coll + "/" + row.id] = JSON.parse(
-                JSON.stringify(row.data),
-              );
-              save();
-              return { error: null, status: 201 };
+            upsert(row, opts) {
+              const p = (async () => {
+                const e = failOnce();
+                if (e) return e;
+                const d = window.__delay;
+                if (d) await new Promise((r) => setTimeout(r, d));
+                before();
+                const k = row.coll + "/" + row.id;
+                if (opts && opts.ignoreDuplicates && k in window.__store)
+                  return { data: [], error: null, status: 201 };
+                window.__store[k] = JSON.parse(JSON.stringify(row.data));
+                window.__bump(k);
+                save();
+                return { data: [{ id: row.id }], error: null, status: 201 };
+              })();
+              p.select = () => p;
+              return p;
+            },
+            update(patch) {
+              const f = {};
+              const b = {
+                eq(k, v) {
+                  f[k] = v;
+                  return b;
+                },
+                select: async () => {
+                  const e = failOnce();
+                  if (e) return e;
+                  const d = window.__delay;
+                  if (d) await new Promise((r) => setTimeout(r, d));
+                  before();
+                  const k = f.coll + "/" + f.id;
+                  if (!(k in window.__store) || ("version" in f && f.version !== ver(k)))
+                    return { data: [], error: null, status: 200 };
+                  window.__store[k] = JSON.parse(JSON.stringify(patch.data));
+                  window.__bump(k);
+                  save();
+                  return { data: [{ id: f.id }], error: null, status: 200 };
+                },
+              };
+              return b;
             },
           };
         },

@@ -464,14 +464,19 @@ function signedOut(){ ended = true; if(onOut){ try{ onOut(); }catch(e){ console.
 if(sb && sb.auth.onAuthStateChange) sb.auth.onAuthStateChange(evt=>{ if(evt==="SIGNED_OUT") signedOut(); });
 const ls = { get(k){ try{ return localStorage.getItem(k); }catch(_){ return null; } }, set(k,v){ try{ localStorage.setItem(k,v); }catch(_){} } };
 
-/* Errors a retry can fix (no signal, timeout, expired sign-in) keep the change on the phone in an outbox; hard ones (no permission) roll back. */
+/* Errors a retry can fix (no signal, timeout, expired sign-in, a server or gateway hiccup, rate limit) keep the change on
+   the phone in an outbox; hard ones (no permission, a request the server rejects) roll back. */
 const authErr = e => !!e && (e.status===401 || e.code==="PGRST301" || /JWT expired/i.test(e.message||""));
 function retryable(e){
   if(!e) return false;
   if(e.code==="42501" || e.status===403) return false;
   if(e.name==="AbortError" || e instanceof TypeError || authErr(e)) return true;
+  const st = +e.status || 0;
+  if(st>=500 || st===408 || st===429) return true;
   if(/fetch|network|timeout|offline|abort/i.test(String(e.message||""))) return true;
-  return !e.code && !e.status;
+  if(st>=400) return false;
+  /* No status, or no PostgREST error code: an empty or non-JSON reply from a gateway, not a refusal. */
+  return !e.code;
 }
 /* Every request gives up after 8 s so a weak signal can't hold a save forever. */
 async function timed(q){
@@ -517,17 +522,31 @@ function makeDb(uid){
     chains.set(k, p); p.catch(()=>{}).then(()=>{ if(chains.get(k)===p) chains.delete(k); });
     return p;
   }
-  /* Sends one write. A patch reads the server row first and merges into it, so fields written elsewhere (watch import, coach) are kept. */
+  /* Sends one write. A patch reads the server row first and merges into it, so fields written elsewhere (watch import, coach)
+     are kept, then writes only if the row's version is still the one read (the docs_touch trigger bumps it on every update).
+     A row that appeared meanwhile, or a version that moved, means someone else wrote: read again and merge again. */
   async function send(op, coll, id, data){
     if(op==="delete"){ await timed(sb.from("docs").delete().match({coll, id})); return undefined; }
-    let row = data;
-    if(op==="patch"){ const r = await timed(sb.from("docs").select("data").eq("coll", coll).eq("id", id).maybeSingle()); row = Object.assign({}, (r.data&&r.data.data)||{}, data); }
-    await timed(sb.from("docs").upsert({coll, id, data:row}, {onConflict:"coll,id"}));
-    return row;
+    if(op!=="patch"){ await timed(sb.from("docs").upsert({coll, id, data}, {onConflict:"coll,id"})); return data; }
+    for(let i=0; i<4; i++){
+      const r = await timed(sb.from("docs").select("data,version").eq("coll", coll).eq("id", id).maybeSingle());
+      const have = r.data, row = Object.assign({}, (have&&have.data)||{}, data);
+      let w;
+      if(have && have.version!=null) w = await timed(sb.from("docs").update({data:row}).eq("coll", coll).eq("id", id).eq("version", have.version).select("id"));
+      else if(have) w = await timed(sb.from("docs").update({data:row}).eq("coll", coll).eq("id", id).select("id"));
+      else w = await timed(sb.from("docs").upsert({coll, id, data:row}, {onConflict:"coll,id", ignoreDuplicates:true}).select("id"));
+      if(w && w.data && w.data.length) return row;
+    }
+    /* No code: retryable, so the change waits in the outbox and is merged again later. */
+    const e = new Error("changed elsewhere on every try"); e.name = "VersionClash"; throw e;
   }
   let refreshing = null;
   function refreshAuth(){ if(refreshing || !sb.auth.refreshSession) return; refreshing = sb.auth.refreshSession().then(r=>{ if(r && !r.error) flushOutbox(); }).catch(()=>{}).finally(()=>{ refreshing=null; }); }
   const inflight = new Map();
+  /* Rows whose cached value changed after the running load sent its request (a write that landed, a realtime event).
+     The load's copy of those rows is older, so the load keeps the cached value for them. */
+  let during = null;
+  const touch = k => { if(during) during.add(k); };
   function write(op, coll, id, data){
     const k=key(coll,id), prev=cache.get(k);
     applyTo(k, op, data); const mine=cache.get(k), tok={op, data:clone(data)}; inflight.set(k, tok);
@@ -536,7 +555,7 @@ function makeDb(uid){
       try{
         if(readOb()[k]){ enqueue(op, coll, id, data); flushOutbox(); return {queued:true}; }
         try{
-          const row = await send(op, coll, id, data); synced();
+          const row = await send(op, coll, id, data); synced(); touch(k);
           if(op==="patch" && same(cache.get(k), mine) && !same(row, mine)){ cache.set(k, row); emit(coll); persist(); }
           return {saved:true};
         }catch(e){
@@ -559,7 +578,7 @@ function makeDb(uid){
         const r = await chain(k, async()=>{
           const cur = readOb()[k]; if(!cur) return "ok";
           try{
-            const row = await send(cur.op, cur.coll, cur.id, cur.data);
+            const row = await send(cur.op, cur.coll, cur.id, cur.data); touch(k);
             const ob = readOb();
             /* Take the merged server row only when no newer change to it is on its way. */
             if(same(ob[k], cur)){ delete ob[k]; writeOb(ob); if(cur.op==="patch" && row && !inflight.has(k)){ cache.set(k, row); emit(cur.coll); persist(); } }
@@ -572,7 +591,6 @@ function makeDb(uid){
         if(r==="stop") break;
       }
       tellSync(); armTimer();
-      /* A refused write was dropped: read the server rows again so the screen stops showing it. */
       /* A refused write was dropped: read the server rows again so the screen stops showing it. A load already
          running is enough: it reads the outbox only after its rows arrive, so it no longer sees the dropped change. */
       if(dropped) load().catch(()=>{});
@@ -586,7 +604,7 @@ function makeDb(uid){
   let loading = null;
   function load(){ if(loading) return loading; loading = loadAll().finally(()=>{ loading=null; }); return loading; }
   async function loadAll(){
-    loadState="loading"; loadStart=Date.now(); tellSync();
+    loadState="loading"; loadStart=Date.now(); tellSync(); during = new Set();
     try{
     let all=[], from=0;
     for(;;){ const {data} = await timed(sb.from("docs").select("coll,id,data").range(from, from+999)); all=all.concat(data||[]); if(!data || data.length<1000) break; from+=1000; }
@@ -595,21 +613,23 @@ function makeDb(uid){
       /* Online with no session means the sign-in has ended: show the sign-in screen instead of a stale copy. */
       if(navigator.onLine!==false) session().then(s=>{ if(!s) signedOut(); }).catch(()=>{});
       const e=new Error("empty-result"); e.code="empty-result"; throw e; }
+    const keep = new Map(); during.forEach(k=>keep.set(k, cache.get(k)));
     cache.clear(); all.forEach(r=>cache.set(key(r.coll,r.id), r.data));
+    keep.forEach((v,k)=>{ if(v===undefined) cache.delete(k); else cache.set(k, v); });
     Object.values(readOb()).sort((a,b)=>a.ts-b.ts).forEach(e=>applyTo(key(e.coll,e.id), e.op, e.data));
     inflight.forEach((f,k)=>applyTo(k, f.op, f.data));
     fromCache=false; synced(); persist(); loadState="ok";
     subs.forEach(fire);
     }catch(e){ loadState="failed"; if(authErr(e)) refreshAuth(); throw e; }
-    finally{ tellSync(); }
+    finally{ during = null; tellSync(); }
   }
   /* A realtime row replaces the cached one, but a change still waiting to be sent (or on its way) stays on top. */
   function keepMine(k){ const q=readOb()[k]; if(q) applyTo(k, q.op, q.data); const f=inflight.get(k); if(f) applyTo(k, f.op, f.data); }
   let joined = false;
   function listen(){
     sb.channel("docs-live").on("postgres_changes", {event:"*", schema:"public", table:"docs"}, p=>{
-      if(p.eventType==="DELETE"){ const o=p.old||{}; if(o.coll){ const k=key(o.coll,o.id); cache.delete(k); keepMine(k); emit(o.coll); } }
-      else { const n=p.new, k=key(n.coll,n.id); cache.set(k, n.data); keepMine(k); emit(n.coll); }
+      if(p.eventType==="DELETE"){ const o=p.old||{}; if(o.coll){ const k=key(o.coll,o.id); cache.delete(k); touch(k); keepMine(k); emit(o.coll); } }
+      else { const n=p.new, k=key(n.coll,n.id); cache.set(k, n.data); touch(k); keepMine(k); emit(n.coll); }
       persist();
     }).subscribe(status=>{
       /* After a dropped connection the channel joins again: read everything, since changes made in the gap were missed. */
@@ -890,7 +910,7 @@ function progOf(pr){
 }
 const phaseAt=d=>{ const ph=prog().phases||[]; let hit=null; ph.forEach(p=>{ if(p.start<=d&&d<=p.end) hit=p; }); return hit; };
 const unlockText=()=>{ const u=prog().unlock; if(!u||u.unlocked===true) return ""; const d=u.around||u.date; return d?"Faster running unlocks around "+shortDate(d):""; };
-/* Words for Josh: the coach writes a "you" field in second person; without it, its own note shows only when it has no internal terms. */
+/* Words for the owner: the coach writes a "you" field in second person; without it, its own note shows only when it has no internal terms. */
 const COACH_RX=/\bnotify\b|ref5k|gonogo|\bfallback\b|\bhe\b|\bhis\b|\bhim\b/i;
 const forYou=(you, coach)=>{ if(typeof you==="string"&&you.trim()) return you; if(you&&typeof you==="object"&&Object.keys(you).length) return you; const c=coach||""; return c&&!COACH_RX.test(typeof c==="string"?c:JSON.stringify(c))?c:""; };
 const checkYou=c=>{ const y=(c&&c.you&&typeof c.you==="object")?c.you:{}; return {pass:forYou(y.pass, c.pass), ifNot:forYou(y.ifNot, c.ifNot)}; };
@@ -1549,7 +1569,10 @@ window.addEventListener("scroll",()=>{ $("#nav").classList.toggle("scrolled", wi
 /* ---------- sheets ---------- */
 const dlg=$("#dlg"), sh=$("#sh");
 sh.addEventListener("change", e=>{ const n=e.target.closest("textarea[data-ptnote]"); if(n){ ptNote(n.dataset.ptnote, n.value); } });
-function openSheet(html, full){ dlg.className = full?"full":"sheet"; delete sh.dataset.slot; delete sh.dataset.pdate; delete sh.dataset.warm; delete sh.dataset.ptsess; delete sh.dataset.sync; sh.innerHTML=html; const tt=sh.querySelector(".ttl"); sh.dataset.key=(tt?tt.textContent:"")+"|"+((sh.querySelector("[data-i]")||{}).dataset||{}).i; draftRestore(); if(!dlg.open) dlg.showModal(); try{ sh.focus({preventScroll:true}); }catch(_){} }
+/* sheetTok changes whenever another sheet opens or the sheet closes (a redraw of the same sheet keeps it), so a save that
+   finishes late acts only on the sheet it came from. */
+let sheetTok=0; dlg.addEventListener("close", ()=>{ sheetTok++; });
+function openSheet(html, full){ const was=dlg.open?sh.dataset.key:null; dlg.className = full?"full":"sheet"; delete sh.dataset.slot; delete sh.dataset.pdate; delete sh.dataset.warm; delete sh.dataset.ptsess; delete sh.dataset.sync; sh.innerHTML=html; const tt=sh.querySelector(".ttl"); sh.dataset.key=(tt?tt.textContent:"")+"|"+((sh.querySelector("[data-i]")||{}).dataset||{}).i; if(was!==sh.dataset.key) sheetTok++; draftRestore(); if(!dlg.open) dlg.showModal(); try{ sh.focus({preventScroll:true}); }catch(_){} }
 function closeSheet(){ if(dlg.open){ dlg.querySelectorAll(".toast").forEach(t=>document.body.appendChild(t)); dlg.close(); } }
 const navBar=(l,title,r)=>`<div class="sh-nav"><div class="l">${l||""}</div><div class="ttl">${title}</div><div class="r">${r||""}</div></div>`;
 const navBtn=(act,label,extra)=>`<button class="nav-btn" type="button" data-act="${act}" ${extra||""}>${label}</button>`;
@@ -1642,8 +1665,11 @@ async function saveReq(){
   const reading=reqDraft.files.filter(f=>f.ocr).map(f=>f.ocr);
   if(reading.length){ toast("Reading your attachment…"); await Promise.race([Promise.all(reading), new Promise(r=>setTimeout(r,45000))]); }
   const id=Date.now().toString(36);
-  await save(db.collection("requests").doc(id), {created:new Date().toISOString(), text: text || (kind==="pt"?"New PT plan attached":"See attachment"), kind, status:"pending", reply:"", attachments:reqDraft.files.map(f=>({id:f.id, name:f.name, type:f.type, text:f.text||""}))}, SENT);
+  /* A failed save keeps the draft (text and attachments) and the inline error: the thread is redrawn only after it worked. */
+  const ok=await save(db.collection("requests").doc(id), {created:new Date().toISOString(), text: text || (kind==="pt"?"New PT plan attached":"See attachment"), kind, status:"pending", reply:"", attachments:reqDraft.files.map(f=>({id:f.id, name:f.name, type:f.type, text:f.text||""}))}, SENT);
+  if(!ok) return false;
   reqDraft={kind:"change", files:[]};
+  return true;
 }
 const attLinks=r=>(r.attachments||[]).length?`<span class="att">${r.attachments.map(a=>/^image\//.test(a.type)?`<a class="a" href="${esc(FP.blobSrc(a.id))}" target="_blank" rel="noopener"><img src="${esc(FP.blobSrc(a.id))}" alt="${esc(a.name)}"></a>`:`<a class="a" href="${esc(FP.blobSrc(a.id))}" target="_blank" rel="noopener">PDF<br>${esc(a.name)}</a>`).join("")}</span>`:"";
 /* The one place to message the coach. pre fills the box (from a gate answer, an exercise or New request). */
@@ -1718,12 +1744,16 @@ function dayForm(){
   </div><div class="cap" style="margin-top:22px">From your watch (optional)</div><div class="group">
     ${num("dSl","Sleep (h)",c.sleep,"7.5","0.1")}${num("dHrv","HRV (ms)",c.hrv,"45")}${num("dRhr","Resting HR",c.rhr,"60")}${num("dWt","Weight (lb)",c.weight,"175","0.1")}
   </div><div class="sec group"><div class="frow"><textarea id="dNote" placeholder="Anything sore, sick or stressful" aria-label="Note">${esc(c.note||"")}</textarea></div></div></form></div>`);
+  /* The saved row as the form opened it (or as a new date loaded it): only boxes changed from it are sent, so a watch
+     import that lands while the form is open is not overwritten by the older number still in its box. */
+  const rowAt=d=>({date:d, v:JSON.parse(JSON.stringify(S.daily[d]||{}))});
+  let opened=rowAt($("#dDate").value||t);
   /* A new date loads that day's numbers, so today's watch data is never copied onto another day. */
-  $("#dDate").addEventListener("change", e=>{ const v=dayVals(e.target.value); DAYF.forEach(([id,k])=>{ $("#"+id).value=v[k]??""; }); $("#dNote").value=v.note||""; draftSave(); });
+  $("#dDate").addEventListener("change", e=>{ const v=dayVals(e.target.value); opened=rowAt(e.target.value); DAYF.forEach(([id,k])=>{ $("#"+id).value=v[k]??""; }); $("#dNote").value=v.note||""; draftSave(); });
   $("#fDay").addEventListener("submit", async e=>{ e.preventDefault();
     const n=id=>{ const v=$(id).value; return v===""?null:+v; }; const date=$("#dDate").value; if(!date){ toast("Add a date"); return; }
-    /* Send only what differs from the saved row, so watch fields imported meanwhile are kept. */
-    const was=S.daily[date]||{}, upd={date}; DAYF.forEach(([id,k])=>{ const v=n("#"+id); if(v!==(was[k]??null)) upd[k]=v; }); const note=$("#dNote").value.trim(); if(note!==(was.note||"")) upd.note=note;
+    /* Send only what differs from the row the form opened with, so watch fields imported meanwhile are kept. */
+    const was=opened.date===date?opened.v:(S.daily[date]||{}), upd={date}; DAYF.forEach(([id,k])=>{ const v=n("#"+id); if(v!==(was[k]??null)) upd[k]=v; }); const note=$("#dNote").value.trim(); if(note!==(was.note||"")) upd.note=note;
     /* A typed watch number is his: drop the import's readings for it, so the next sync cannot overwrite it. */
     if("hrv" in upd) upd.hrvS=null; if("sleep" in upd){ upd.sleepSeg=null; upd.sleepSrc=upd.sleep==null?null:"manual"; } if("rhr" in upd) upd.rhrSrc=null;
     const ok=await save(db.collection("daily").doc(date), upd, "Check-in saved", true); if(ok&&date===todayISO()) feelClear();
@@ -1748,12 +1778,13 @@ function liftForm(){
 async function save(ref, doc, msg, patch){
   if(!db){ toast("Saving isn't available here"); return false; }
   const inSheet=dlg.open&&!W, btn=inSheet?[...sh.querySelectorAll('.sh-nav .r button, .sh-nav .r [type="submit"]')].pop():null, lbl=btn?btn.textContent:"";
+  const tok=sheetTok, key=sh.dataset.key, mine=()=>inSheet&&dlg.open&&sheetTok===tok;
   const old=sh.querySelector(".sh-err"); if(old) old.remove();
   if(btn){ btn.disabled=true; btn.textContent="Saving…"; }
-  try{ const r=await (patch?ref.update(doc):ref.set(doc)); draftClear(); closeSheet(); toast(r&&r.queued?QUEUED:msg); return true; }
+  try{ const r=await (patch?ref.update(doc):ref.set(doc)); draftClear(inSheet?key:undefined); if(mine()||!inSheet) closeSheet(); toast(r&&r.queued?QUEUED:msg); return true; }
   catch(err){
     if(btn){ btn.disabled=false; btn.textContent=lbl; }
-    const body=inSheet&&dlg.open&&sh.querySelector(".sh-body");
+    const body=mine()&&sh.querySelector(".sh-body");
     if(body){ const e=document.createElement("div"); e.className="sh-err"; e.setAttribute("role","alert"); e.textContent="Couldn't save. Try again."; body.prepend(e); } else failed(err);
     return false; }
 }
@@ -2189,7 +2220,8 @@ function draftSave(){ if(W||!dlg.open) return; const key=sh.dataset.key; if(!key
   try{ localStorage.setItem(DRAFT, JSON.stringify({key, at:Date.now(), v})); }catch(_){} }
 function draftRestore(){ let d=null; try{ d=JSON.parse(localStorage.getItem(DRAFT)||"null"); }catch(_){} if(!d||d.key!==sh.dataset.key||Date.now()-d.at>3*864e5) return;
   Object.entries(d.v).forEach(([id,val])=>{ const el=sh.querySelector("#"+CSS.escape(id)); if(!el) return; if(el.type==="checkbox") el.checked=!!val; else el.value=val; }); }
-function draftClear(){ try{ localStorage.removeItem(DRAFT); }catch(_){} }
+/* With a key, clears the draft only when it belongs to that sheet (another sheet may have opened while a save ran). */
+function draftClear(key){ try{ if(key!==undefined){ const d=JSON.parse(localStorage.getItem(DRAFT)||"null"); if(d&&d.key!==key) return; } localStorage.removeItem(DRAFT); }catch(_){} }
 
 /* ---------- events ---------- */
 document.addEventListener("click", e=>{
@@ -2206,7 +2238,7 @@ document.addEventListener("click", e=>{
   ({allruns:allRunsSheet, healthwhy:healthWhySheet, fueltime:()=>fuelTimeSheet(+a.dataset.i||0), tailored:myPlanSheet, myplan:myPlanSheet, check:()=>checkSheet(a.dataset.k, a.dataset.i), phase:()=>phaseSheet(a.dataset.p), prefill:()=>coachThread(a.dataset.t||""), alllifts:allLiftsSheet, fuelinfo:()=>fuelInfoSheet(a.dataset.i), logrun:()=>runForm(a.dataset.d), logday:dayForm, loglift:liftForm, feelsave:saveFeel, runsheet:()=>runSheet(a.dataset.d), checkin:checkinSheet, warmup:()=>warmSheet(a.dataset.d), warmtick:()=>warmTick(a.dataset.id), metric:()=>metricSheet(a.dataset.k), mrange:()=>{ mRange=+a.dataset.n||90; metricSheet(a.dataset.k); }, sug:()=>sugSheet(a.dataset.id), rundetail:()=>runDetail(a.dataset.id),  
     ptslot:()=>ptSlotSheet(a.dataset.slot), updates:updList, checkins:checkinList,
     pttick:()=>ptTick(a.dataset.id), ptall:ptAll, ptsess:()=>ptSessSheet(a.dataset.d), ptsesstick:()=>ptSessTick(a.dataset.id), ptsessall:()=>ptSessTick(null,true), soccertick:async()=>{ const d=a.dataset.d, cur=Object.assign({}, S.daily[d]||{}); const on=!cur.soccer; const p=db.collection("daily").doc(d).update({date:d, soccer:on}); toast(on?"Soccer logged":"Soccer unmarked"); try{ await p; }catch(err){ failed(err); } },
-    runquick:()=>quickRun(a.dataset.d), rundone:()=>runDoneTap(a.dataset.d), rundel:()=>runDel(a.dataset.id),    paces:pacesSheet, pacesave:savePaces, sync:syncSheet, syncnow:()=>syncNow(a), thread:()=>coachThread(), threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; await saveReq(); coachThread(); }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copyurl:()=>{ const t=($("#haeUrl")||{}).textContent||""; if(!/^https:/.test(t)){ toast("No URL yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>coachThread(a.dataset.pre||null), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; if(a.dataset.k){ reqDraft.kind=a.dataset.k; reqDraft.kt=a.dataset.t; } t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
+    runquick:()=>quickRun(a.dataset.d), rundone:()=>runDoneTap(a.dataset.d), rundel:()=>runDel(a.dataset.id),    paces:pacesSheet, pacesave:savePaces, sync:syncSheet, syncnow:()=>syncNow(a), thread:()=>coachThread(), threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; if(await saveReq()) coachThread(); }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copyurl:()=>{ const t=($("#haeUrl")||{}).textContent||""; if(!/^https:/.test(t)){ toast("No URL yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>coachThread(a.dataset.pre||null), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; if(a.dataset.k){ reqDraft.kind=a.dataset.k; reqDraft.kt=a.dataset.t; } t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
     gear:()=>gearSheet(a.dataset.id), gearsave:()=>saveGear(a.dataset.id), gearretire:()=>saveGear(a.dataset.id,true), ms:msSheet, mssave:saveMs, upd:()=>updSheet(a.dataset.id), exinfo:()=>exSheet(a.dataset.id),
     goal:()=>goalSheet(a.dataset.i), goalsave:()=>saveGoal(a.dataset.i), goaldel:()=>saveGoal(a.dataset.i,true),
     daysheet:()=>daySheet(a.dataset.d), ptedit:()=>{ if(dlg.open) draftClear(); ptEditSheet(); }, ptitem:()=>ptItemSheet(a.dataset.i), ptitemsave:()=>ptItemSave(a.dataset.i), ptitemdel:()=>ptItemSave(a.dataset.i,true), ptex:()=>ptExSheet(a.dataset.id), ptexsave:()=>ptExSave(a.dataset.id), ptexdel:()=>ptExSave(a.dataset.id,true), sugadd:()=>sugAct(a.dataset.id,true), sugno:()=>sugAct(a.dataset.id,false),
@@ -2261,6 +2293,6 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.22.1853";</script>
+<script>window.FP_VERSION="2026.12.22.1920";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>

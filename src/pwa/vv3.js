@@ -630,6 +630,55 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
   if(btn) await pg.tap('.toast .toast-act');await W(400);const n2=await n();
   ok('today\'s Mark done logs in one tap and the toast offers a 44 pt Undo',n1===1&&!!btn&&btn.t==='Undo'&&btn.h>=44&&btn.msg.startsWith('Run logged')&&n2===0,JSON.stringify([n1,btn,n2]));
   ok('run undo: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ // ---- PR 2 review: retries, version-checked patches, loads racing writes, stale forms, late saves ----
+ {const {ctx,pg,errs}=await openAt(FP_NOW);await ptSheet(pg);const bad=[];
+  for(const st of [500,502,503,504,520,429,408]){
+   await pg.evaluate(s=>{window.__failNext=s;},st);await pg.tap('.sh [data-act="pttick"] >> nth=0');await W(300);
+   const q=await pg.evaluate(t=>!!JSON.parse(localStorage.getItem('fp-outbox')||'{}')['daily/'+t]&&!document.querySelector('.sh [role="alert"]'),TDAY);
+   await pg.evaluate(()=>FP.sync.flush());await W(200);
+   const r=await pg.evaluate(t=>({ob:localStorage.getItem('fp-outbox'),v:((__store['daily/'+t]||{}).pt||{})['doorway-am']||0,on:document.querySelector('.sh [data-act="pttick"]').getAttribute('aria-pressed')}),TDAY);
+   if(!q||r.ob||(r.v>=1)!==(r.on==='true'))bad.push(st+':'+JSON.stringify([q,r]));}
+  ok('a save that meets a server error, gateway page, timeout or rate limit is kept on the phone and sent later',!bad.length,bad.join(' '));
+  await pg.evaluate(()=>{localStorage.setItem('fp-outbox',JSON.stringify({'zz/flush':{op:'patch',coll:'zz',id:'flush',data:{x:1},ts:1}}));window.__failNext=503;});
+  await pg.evaluate(()=>FP.sync.flush());await W(100);const kept=await pg.evaluate(()=>!!JSON.parse(localStorage.getItem('fp-outbox')||'{}')['zz/flush']);
+  await pg.evaluate(()=>FP.sync.flush());await W(100);const sent=await pg.evaluate(()=>({ob:localStorage.getItem('fp-outbox'),row:__store['zz/flush']}));
+  ok('a queued change that meets a 503 stays queued and lands on the next try',kept&&!sent.ob&&!!sent.row&&sent.row.x===1,JSON.stringify([kept,sent]));
+  ok('retryable errors: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ {const {ctx,pg,errs}=await openAt(FP_NOW);await ptSheet(pg);
+  await pg.evaluate(t=>{window.__beforeWrite=()=>{const k='daily/'+t;__store[k]=Object.assign({},__store[k]||{date:t},{sleep:6.1,sleepSeg:[{s:'a',e:'b',h:6.1}]});__bump(k);};},TDAY);
+  await pg.tap('.sh [data-act="pttick"] >> nth=0');await W(600);
+  const r=await pg.evaluate(t=>__store['daily/'+t]||{},TDAY);
+  ok('a watch import that lands between a tick\'s read and its write is kept (version check, read and merged again)',r.sleep===6.1&&Array.isArray(r.sleepSeg)&&!!r.pt&&r.pt['doorway-am']>=1,JSON.stringify({sleep:r.sleep,seg:r.sleepSeg,pt:r.pt}));
+  ok('version-checked patch: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ {const {ctx,pg,errs}=await openAt(FP_NOW);await ptSheet(pg);
+  const before=await pg.evaluate(t=>((__store['daily/'+t]||{}).pt||{})['doorway-am']||0,TDAY);
+  await pg.evaluate(()=>{window.__rangeDelay=700;document.dispatchEvent(new Event('visibilitychange'));});await W(100);
+  await pg.tap('.sh [data-act="pttick"] >> nth=0');await W(150);
+  await pg.evaluate(()=>{__rt({eventType:'INSERT',new:{coll:'zz',id:'rt',data:{marker:7}}});});
+  await W(1500);await pg.evaluate(()=>{window.__rangeDelay=0;});
+  const r=await pg.evaluate(t=>{const c=new Map(JSON.parse(localStorage.getItem('fp-cache')).rows);return {pt:((c.get('daily/'+t)||{}).pt||{})['doorway-am']||0,srv:((__store['daily/'+t]||{}).pt||{})['doorway-am']||0,rt:c.get('zz/rt')||null,on:document.querySelector('.sh [data-act="pttick"]').getAttribute('aria-pressed')};},TDAY);
+  ok('a load that began before a save landed keeps the save and a realtime change made meanwhile',r.pt===r.srv&&r.srv!==before&&!!r.rt&&r.rt.marker===7&&r.on===(r.srv>=1?'true':'false'),JSON.stringify([before,r]));
+  ok('load racing a save: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ {const {ctx,pg,errs}=await openAt(FP_NOW);
+  await pg.evaluate(t=>{const d=Object.assign({date:t},__store['daily/'+t]||{},{sleep:5.9,hrv:44,hrvS:{'1':44},rhr:60,rhrSrc:'hae'});__store['daily/'+t]=d;__rt({eventType:'UPDATE',new:{coll:'daily',id:t,data:d}});},TDAY);await W(300);
+  await pg.tap('#view [data-act="checkin"]');await W(250);await pg.tap('.sh [data-act="logday"]');await W(300);
+  await pg.evaluate(t=>{const d=Object.assign({},__store['daily/'+t],{sleep:7.8,sleepSeg:[{s:'x',e:'y',h:7.8}],sleepSrc:'hae',hrv:61,hrvS:{'2':61},rhr:55,rhrSrc:'hae'});__store['daily/'+t]=d;__rt({eventType:'UPDATE',new:{coll:'daily',id:t,data:d}});},TDAY);await W(300);
+  await pg.fill('#dEn','2');await pg.tap('.sh-nav button[type="submit"]');await W(500);
+  const r=await pg.evaluate(t=>__store['daily/'+t]||{},TDAY);
+  ok('a check-in saved after a watch import landed keeps the imported sleep, HRV and resting HR',r.energy===2&&r.sleep===7.8&&r.sleepSrc==='hae'&&Array.isArray(r.sleepSeg)&&r.hrv===61&&!!r.hrvS&&r.rhr===55&&r.rhrSrc==='hae',JSON.stringify({en:r.energy,sleep:r.sleep,src:r.sleepSrc,seg:r.sleepSeg,hrv:r.hrv,hrvS:r.hrvS,rhr:r.rhr,rhrSrc:r.rhrSrc}));
+  ok('stale check-in form: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ {const {ctx,pg,errs}=await openAt(FP_NOW);await pg.tap('.tab[data-tab="you"]');await W(250);await pg.tap('[data-act="thread"]');await W(300);
+  const n0=await pg.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('requests/')).length);
+  await pg.fill('#reqText','Message that must not be lost');await pg.evaluate(()=>{window.__failNext='rls';});await pg.tap('.sh [data-act="threadsend"]');await W(500);
+  const r=await pg.evaluate(()=>({open:document.getElementById('dlg').open,alert:(document.querySelector('.sh [role="alert"]')||{}).textContent||'',text:(document.querySelector('#reqText')||{}).value||'',n:Object.keys(__store).filter(k=>k.startsWith('requests/')).length}));
+  ok('a coach message that fails to save keeps the text and shows the error',r.open&&r.alert==="Couldn't save. Try again."&&r.text==='Message that must not be lost'&&r.n===n0,JSON.stringify(r));
+  ok('failed coach message: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ {const {ctx,pg,errs}=await openAt(FP_NOW);await pg.tap('.tab[data-tab="you"]');await W(250);await pg.tap('[data-act="goal"][data-i="new"]');await W(250);
+  await pg.fill('#gT','Slow goal');await pg.evaluate(()=>{window.__delay=800;});await pg.tap('[data-act="goalsave"]');await W(50);
+  await pg.tap('.sh [data-act="close"]');await W(150);await pg.tap('[data-act="thread"]');await W(150);await pg.evaluate(()=>{window.__delay=0;});await W(1000);
+  const r=await pg.evaluate(()=>({open:document.getElementById('dlg').open,ttl:((document.querySelector('.sh-nav .ttl')||{}).textContent||'').trim(),saved:((__store['settings/goals']||{}).items||[]).some(g=>g.title==='Slow goal')}));
+  ok('a slow save does not close a sheet opened after it',r.open&&r.ttl.startsWith('Coach')&&r.saved,JSON.stringify(r));
+  ok('slow save: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 }
 // ---- sign-in ended on the server (L1 review) ----
 // fp-auth is still on the phone, but supabase-js ends the session while starting (SIGNED_OUT before the app subscribes)
