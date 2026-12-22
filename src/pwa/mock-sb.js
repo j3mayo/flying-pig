@@ -5,11 +5,13 @@
 //   __failNext = 503 (any HTTP status number)     the same, as a gateway reply: that status, a non-JSON body and no error
 //                                                 code (520 sends an empty body)
 //   __offline = true                              every select, upsert, update and delete fails as a network error
-//   __delay = ms                                  each upsert or update waits this long before it lands
+//   __delay = ms                                  each upsert or update waits this long before it lands (an upsert also
+//                                                 before it fails)
 //   __failNext = 'portal'                         a captive portal: status 0 and a JSON parse error (postgrest-js's shape)
 //   __failAll = status                            every write fails with that status and a PostgREST code (an outage)
 //   __writeN                                      counts write attempts (upsert, update, delete)
 //   __failKey = {"coll/id": status}               every write to that row fails with that status and a PostgREST code
+//   __readDelay = ms                              each one-row read waits this long
 //   __rangeDelay = ms                             the full-table read takes its rows at once and answers this much later
 //   __beforeWrite = fn                            called once just before the next upsert or update lands (another
 //                                                 writer slipping in between a patch's read and its write); use __bump(k)
@@ -177,6 +179,8 @@ function mockSupabase() {
                   return b;
                 },
                 maybeSingle: async () => {
+                  const rd = window.__readDelay;
+                  if (rd) await new Promise((r) => setTimeout(r, rd));
                   const o = offline();
                   if (o) return o;
                   const v = window.__store[f.coll + "/" + f.id];
@@ -208,10 +212,10 @@ function mockSupabase() {
             },
             upsert(row, opts) {
               const p = (async () => {
-                const e = failOnce() || failKey(row.coll + "/" + row.id);
-                if (e) return e;
                 const d = window.__delay;
                 if (d) await new Promise((r) => setTimeout(r, d));
+                const e = failOnce() || failKey(row.coll + "/" + row.id);
+                if (e) return e;
                 before();
                 const k = row.coll + "/" + row.id;
                 if (opts && opts.ignoreDuplicates && k in window.__store)

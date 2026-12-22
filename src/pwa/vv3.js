@@ -707,7 +707,7 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
   ok('a single row with a lasting 500 and nothing else queued reaches the Sync sheet with Try again and Discard',!!b.ob['zz/solo']&&b.ob['zz/solo'].tries===3&&b.pill==='1 change waiting'&&b.failed===0&&hasStuck&&/Server keeps refusing this change/.test(shTxt)&&/zz · solo/.test(shTxt),JSON.stringify([b,shTxt.slice(0,200)]));
   if(hasStuck){await pg.tap('.sh [data-act="syncretry"]');await W(300);}
   const afterRetry=await pg.evaluate(()=>({tries:(JSON.parse(localStorage.getItem('fp-outbox')||'{}')['zz/solo']||{}).tries,listed:!!document.querySelector('.sh [data-act="syncdiscard"]')}));
-  ok('Try again starts the count over (the row leaves the list until it fails 3 more times)',afterRetry.tries===1&&!afterRetry.listed,JSON.stringify(afterRetry));
+  ok('Try again that fails again keeps the row listed (until it is sent or discarded)',afterRetry.tries===4&&afterRetry.listed,JSON.stringify(afterRetry));
   for(let i=0;i<2;i++){await pg.evaluate(()=>FP.sync.flush());await W(150);}
   await pg.tap('.sh [data-act="close"]');await W(200);await pg.tap('#syncRow');await W(300);
   if(await pg.$('.sh [data-act="syncdiscard"]')){await pg.tap('.sh [data-act="syncdiscard"]');await W(200);}
@@ -723,12 +723,29 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
   ok('a fresh edit merged into a stuck change keeps its count (and both edits)',!!m&&m.tries>=3&&m.data.note==='old'&&!!m.data.pt,JSON.stringify(m));
   await pg.tap('.sh [data-act="close"]');await W(200);
   await pg.evaluate(()=>{window.__failKey={};});await pg.evaluate(()=>FP.sync.flush());await W(300);
-  // discard puts the server's row back on screen at once; when that row can't be read, the discarded value leaves the screen and the phone's copy
-  const cached=()=>pg.evaluate(()=>{const r=JSON.parse(localStorage.getItem('fp-cache')||'{"rows":[]}').rows.find(x=>x[0]==='zz/d1');return r?r[1]:null;});
-  const stage=async()=>{await pg.evaluate(()=>{__store['zz/d1']={x:1};window.__failKey={'zz/d1':500};localStorage.setItem('fp-outbox',JSON.stringify({'zz/d1':{op:'set',coll:'zz',id:'d1',data:{x:9},ts:1,tries:3}}));});await pg.evaluate(()=>FP.sync.now());await W(600);return cached();};
-  const s1=await stage();await pg.evaluate(()=>{window.__offline=true;});await pg.evaluate(()=>FP.sync.discard('zz/d1'));await W(600);const off=await cached();await pg.evaluate(()=>{window.__offline=false;});
-  const s2=await stage();await pg.evaluate(()=>FP.sync.discard('zz/d1'));await W(600);const on=await cached();await pg.evaluate(()=>{window.__failKey={};});
-  ok('discard shows the server row at once, and with a failing read drops the discarded value from screen and cache',!!s1&&s1.x===9&&!(off&&off.x===9)&&!!s2&&s2.x===9&&!!on&&on.x===1,JSON.stringify([s1,off,s2,on]));
+  // discard reads the server row first: offline it changes nothing and says so; online it shows the server row; an edit made during the read stays
+  const cached=k=>pg.evaluate(k=>{const r=JSON.parse(localStorage.getItem('fp-cache')||'{"rows":[]}').rows.find(x=>x[0]===k);return r?r[1]:null;},k);
+  const stage=async()=>{await pg.evaluate(()=>{__store['zz/d1']={x:1};window.__failKey={'zz/d1':500};localStorage.setItem('fp-outbox',JSON.stringify({'zz/d1':{op:'set',coll:'zz',id:'d1',data:{x:9},ts:1,tries:3}}));});await pg.evaluate(()=>FP.sync.now());await W(600);return cached('zz/d1');};
+  const s1=await stage();await pg.evaluate(()=>{window.__offline=true;});await pg.tap('#syncRow');await W(300);
+  if(await pg.$('.sh [data-act="syncdiscard"]')){await pg.tap('.sh [data-act="syncdiscard"]');await W(150);await pg.tap('.sh [data-act="syncdiscard"]');await W(600);}
+  const off={msg:await pg.evaluate(()=>((document.querySelector('.sh [role="alert"]')||{}).textContent||'')),kept:await pg.evaluate(()=>!!JSON.parse(localStorage.getItem('fp-outbox')||'{}')['zz/d1']),row:await cached('zz/d1')};
+  await pg.evaluate(()=>{window.__offline=false;});await pg.tap('.sh [data-act="close"]');await W(200);
+  ok('discard while the server can\'t be reached keeps the change and the screen as they were, and says so',!!s1&&s1.x===9&&off.msg==="Couldn't reach the server. Try again."&&off.kept&&!!off.row&&off.row.x===9,JSON.stringify([s1,off]));
+  const ok2=await pg.evaluate(()=>FP.sync.discard('zz/d1'));await W(600);const on=await cached('zz/d1');const obOn=await pg.evaluate(()=>!!JSON.parse(localStorage.getItem('fp-outbox')||'{}')['zz/d1']);
+  ok('discard online shows the server row at once',ok2===true&&!!on&&on.x===1&&!obOn,JSON.stringify([ok2,on,obOn]));
+  await pg.evaluate(t=>{window.__failKey={['daily/'+t]:500};localStorage.setItem('fp-outbox',JSON.stringify({['daily/'+t]:{op:'patch',coll:'daily',id:t,data:{date:t,note:'queued note'},ts:1,tries:3}}));},TDAY);
+  await ptSheet(pg);await pg.evaluate(t=>{window.__readDelay=500;window.__dp=FP.sync.discard('daily/'+t);},TDAY);await W(80);
+  const was=await pg.evaluate(()=>document.querySelector('.sh [data-act="pttick"]').getAttribute('aria-pressed'));
+  await pg.evaluate(()=>{window.__readDelay=0;});await pg.tap('.sh [data-act="pttick"] >> nth=0');await pg.evaluate(()=>window.__dp);await W(700);
+  const ed=await pg.evaluate(t=>({row:JSON.parse(localStorage.getItem('fp-cache')).rows.find(x=>x[0]==='daily/'+t)[1],on:document.querySelector('.sh [data-act="pttick"]').getAttribute('aria-pressed')}),TDAY);
+  ok('an edit made while a discard reads the server row is not hidden',ed.on!==was&&!!ed.row.pt&&(ed.row.pt['doorway-am']>=1)===(ed.on==='true')&&ed.row.note!=='queued note',JSON.stringify([was,ed.on,ed.row.pt,ed.row.note]));
+  await pg.tap('.sh [data-act="close"]');await W(200);await pg.evaluate(()=>{window.__failKey={};});await pg.evaluate(()=>FP.sync.flush());await W(300);
+  // a try counts only for the entry that was sent, not one that replaced it meanwhile
+  await pg.evaluate(()=>{window.__failKey={'zz/t1':500};window.__delay=400;localStorage.setItem('fp-outbox',JSON.stringify({'zz/t1':{op:'set',coll:'zz',id:'t1',data:{x:1},ts:1}}));FP.sync.flush();});await W(100);
+  await pg.evaluate(()=>{window.__delay=0;localStorage.setItem('fp-outbox',JSON.stringify({'zz/t1':{op:'set',coll:'zz',id:'t1',data:{x:2},ts:2}}));});await W(700);
+  const tt=await pg.evaluate(()=>JSON.parse(localStorage.getItem('fp-outbox')||'{}')['zz/t1']||null);
+  ok('a failed send does not count a try against a newer change that replaced it meanwhile',!!tt&&tt.ts===2&&!tt.tries,JSON.stringify(tt));
+  await pg.evaluate(()=>{window.__failKey={};});await pg.evaluate(()=>FP.sync.flush());await W(300);
   ok('outbox stuck rows: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
  // (c) an outage: every row fails, so the wait backs off; nothing is lost
  {const {ctx,pg,errs}=await openAt(FP_NOW);
@@ -770,17 +787,20 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
   ok('a coach message sent, then the thread closed and opened again: the thread redraws with the message and an empty box',r.open&&r.box===''&&r.shown,JSON.stringify(r));
   ok('thread reopened during send: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
  {const {ctx,pg,errs}=await openAt(FP_NOW);await pg.tap('.tab[data-tab="you"]');await W(250);await pg.tap('[data-act="thread"]');await W(300);
-  await pg.fill('#reqText','First message');await pg.evaluate(()=>{window.__delay=800;});await pg.tap('.sh [data-act="threadsend"]');await W(50);
-  await pg.fill('#reqText','First message and more');await pg.evaluate(()=>{window.__delay=0;});await W(1200);
-  const box=await pg.inputValue('#reqText');
-  ok('typing on during a slow send leaves only the new words in the box',box==='and more',JSON.stringify(box));
-  await pg.fill('#reqText','Second');await pg.evaluate(()=>{window.__delay=800;});await pg.tap('.sh [data-act="threadsend"]');await W(50);
-  await pg.setInputFiles('#fileIn',path.join(DIR,'../../icon-192.png'));await pg.tap('.sh [data-act="reqtpl"][data-k="pt"]');await pg.evaluate(()=>{window.__delay=0;});await W(1500);
-  const box2=await pg.inputValue('#reqText'),att=await pg.$$eval('#attList .a',x=>x.length);
-  await pg.tap('.sh [data-act="threadsend"]');await W(1000);
-  const last=await pg.evaluate(()=>Object.entries(__store).filter(([k])=>k.startsWith('requests/')).map(([,v])=>v).sort((a,b)=>String(a.created).localeCompare(String(b.created))).pop());
-  ok('a file attached and a chip tapped during a slow send stay for the next message',att===1&&/^My PT changed my plan/.test(box2)&&!!last&&last.kind==='pt'&&(last.attachments||[]).length===1&&!/Second/.test(last.text),JSON.stringify([att,box2,last&&{kind:last.kind,text:last.text,n:(last.attachments||[]).length}]));
-  ok('typing and attaching during a send: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+  const st=()=>pg.evaluate(()=>{const q=x=>document.querySelector(x)||{};const s=q('.sh [data-act="threadsend"]');return {ta:!!q('#reqText').disabled,chips:[...document.querySelectorAll('.sh .chip[data-act="reqtpl"]')].every(c=>c.disabled),att:!!q('.sh [data-act="attach"]').disabled,send:s.textContent,sendDis:!!s.disabled,box:q('#reqText').value,files:document.querySelectorAll('#attList .a').length,alert:q('.sh [role="alert"]').textContent||''};});
+  const reqs=()=>pg.evaluate(()=>Object.entries(__store).filter(([k])=>k.startsWith('requests/')).map(([,v])=>v).sort((a,b)=>String(a.created).localeCompare(String(b.created))));
+  await pg.fill('#reqText','Locked message');await pg.evaluate(()=>{window.__delay=800;});await pg.tap('.sh [data-act="threadsend"]');await W(100);const a1=await st();
+  await pg.evaluate(()=>{window.__delay=0;});await W(1200);const a2=await st();const shown=await pg.evaluate(()=>[...document.querySelectorAll('.sh .msg.me')].some(e=>e.textContent.includes('Locked message')));
+  ok('while a coach message saves, the box, chips, Attach and Send are locked and Send reads Sending',a1.ta&&a1.chips&&a1.att&&a1.sendDis&&a1.send==='Sending\u2026',JSON.stringify(a1));
+  ok('after the message saves, the thread redraws with it and an empty, unlocked box',shown&&!a2.ta&&!a2.sendDis&&a2.send==='Send'&&a2.box==='',JSON.stringify(a2));
+  await pg.tap('.sh [data-act="reqtpl"][data-k="pt"]');await pg.setInputFiles('#fileIn',path.join(DIR,'../../icon-192.png'));await W(800);
+  await pg.evaluate(()=>{window.__delay=400;window.__failNext='rls';});await pg.tap('.sh [data-act="threadsend"]');await W(100);const b1=await st();await W(900);const b2=await st();
+  await pg.evaluate(()=>{window.__delay=0;});await pg.tap('.sh [data-act="threadsend"]');await W(1000);const last=(await reqs()).pop();
+  ok('a message that fails to save unlocks with its text, file, chip and the error kept',b1.ta&&b1.sendDis&&!b2.ta&&!b2.sendDis&&b2.send==='Send'&&/^My PT changed my plan/.test(b2.box)&&b2.files===1&&b2.alert==="Couldn't save. Try again."&&!!last&&last.kind==='pt'&&(last.attachments||[]).length===1,JSON.stringify([b1,b2,last&&{kind:last.kind,n:(last.attachments||[]).length}]));
+  await pg.fill('#reqText','Keep me');await pg.evaluate(()=>{window.__delay=600;window.__failNext='rls';});await pg.tap('.sh [data-act="threadsend"]');await W(50);
+  await pg.tap('.sh [data-act="close"]');await W(1000);await pg.evaluate(()=>{window.__delay=0;});await pg.tap('[data-act="thread"]');await W(300);const c1=await st();
+  ok('closing the thread while a message fails to save keeps the message for the next open',c1.box==='Keep me'&&!c1.ta&&!c1.sendDis,JSON.stringify(c1));
+  ok('coach composer lock: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 }
 // ---- sign-in ended on the server (L1 review) ----
 // fp-auth is still on the phone, but supabase-js ends the session while starting (SIGNED_OUT before the app subscribes)

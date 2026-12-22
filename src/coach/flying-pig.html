@@ -1300,6 +1300,10 @@ async function addFiles(list){
     const b2=$("#attList"); if(b2) b2.innerHTML=attHtml();
   }
 }
+/* While a message saves, its box, chips, Attach and Send are locked (Send reads "Sending…"), here and in a thread opened again meanwhile. */
+let reqSending=false;
+function lockCompose(){ sh.querySelectorAll('#reqText, .chip[data-act="reqtpl"], [data-act="attach"], [data-act="threadsend"]').forEach(el=>{ el.disabled=reqSending; });
+  const b=sh.querySelector('[data-act="threadsend"]'); if(b) b.textContent=reqSending?"Sending\u2026":"Send"; }
 async function saveReq(){
   const text=(($("#reqText")||{}).value||"").trim();
   if(reqDraft.files.some(f=>f.uploading)){ toast("Wait for the upload to finish"); return; }
@@ -1308,11 +1312,9 @@ async function saveReq(){
   const kt=String(reqDraft.kt||"").trim().toLowerCase(), kind=reqDraft.kind!=="change"&&(!text||(kt&&text.toLowerCase().includes(kt))||(reqDraft.kind==="pt"&&reqDraft.files.length))?reqDraft.kind:"change";
   const id=Date.now().toString(36);
   /* A failed save keeps the draft (text and attachments) and the inline error: the thread is redrawn only after it worked. */
-  const sentFiles=[...reqDraft.files], sentKind=reqDraft.kind;
   const ok=await save(db.collection("requests").doc(id), {created:new Date().toISOString(), text: text || (kind==="pt"?"New PT plan attached":"See attachment"), kind, status:"pending", reply:"", attachments:reqDraft.files.map(f=>({id:f.id, name:f.name, type:f.type}))}, SENT, false, true);
   if(!ok) return false;
-  /* Clear only what this message took: files attached or a chip tapped while it was sending stay for the next one. */
-  reqDraft.files=reqDraft.files.filter(f=>!sentFiles.includes(f)); if(reqDraft.kind===sentKind){ reqDraft.kind="change"; delete reqDraft.kt; } reqDraft.text="";
+  reqDraft={kind:"change", files:[]};
   return true;
 }
 const attLinks=r=>(r.attachments||[]).length?`<span class="att">${r.attachments.map(a=>/^image\//.test(a.type)?`<a class="a" href="/_blob/${esc(a.id)}" target="_blank" rel="noopener"><img src="/_blob/${esc(a.id)}" alt="${esc(a.name)}"></a>`:`<a class="a" href="/_blob/${esc(a.id)}" target="_blank" rel="noopener">PDF<br>${esc(a.name)}</a>`).join("")}</span>`:"";
@@ -1327,7 +1329,7 @@ function coachThread(pre){ const all=[...S.requests].sort((a,b)=>String(a.create
   openSheet(navBar(navBtn("close","Close"),"Coach","")+`<div class="sh-body thread">${late?`<div class="group" style="margin-bottom:14px">${late}</div>`:""}<div class="msgs">${msgs||`<div class="empty" style="text-align:center">Your conversation with the coach starts here. Replies arrive at the next review, ${esc(nextReviewText())}.</div>`}</div>
     <div class="compose"><div class="chips" style="margin-bottom:8px">${REQ_TPL.map(([l,t,k])=>`<button type="button" class="chip" data-act="reqtpl" data-t="${esc(t)}"${k?` data-k="${k}"`:""}>${esc(l)}</button>`).join("")}</div>
     <div class="cbox"><textarea class="ta" id="reqText" rows="2" placeholder="Message the coach" aria-label="Message">${esc(reqDraft.text||"")}</textarea><div class="att" id="attList" style="margin:0">${attHtml()}</div><div class="crow">${assets?`<button class="lnk" type="button" data-act="attach">Attach</button>`:"<span></span>"}<button class="go lift" type="button" data-act="threadsend" style="color:#fff;background:var(--tint)">Send</button></div></div></div></div>`);
-  const b=sh.querySelector(".sh-body"); if(b) b.scrollTop=b.scrollHeight; if(pre!=null){ const ta=$("#reqText"); if(ta){ ta.focus(); ta.setSelectionRange(ta.value.length,ta.value.length); } } }
+  lockCompose(); const b=sh.querySelector(".sh-body"); if(b) b.scrollTop=b.scrollHeight; if(pre!=null){ const ta=$("#reqText"); if(ta){ ta.focus(); ta.setSelectionRange(ta.value.length,ta.value.length); } } }
 function updSheet(id){ const u=S.updates.find(x=>x.id===id); if(!u) return;
   openSheet(navBar(navBtn("close","Close"),"Update","")+`<div class="sh-body"><div class="hero"><div class="big" style="font-size:22px">${esc(u.title)}</div><div class="pills"><span class="pill">${esc(fmtDate(u.date))}</span></div></div><div class="cap">Why</div><div class="group"><p class="para">${esc(u.detail||"")}</p></div></div>`); }
 function updList(){ const ups=[...S.updates].sort((a,b)=>String(b.date+b.id).localeCompare(String(a.date+a.id)));
@@ -1892,14 +1894,11 @@ document.addEventListener("click", e=>{
     ptslot:()=>ptSlotSheet(a.dataset.slot), updates:updList, checkins:checkinList,
     pttick:()=>ptTick(a.dataset.id), ptall:ptAll, ptsess:()=>ptSessSheet(a.dataset.d), ptsesstick:()=>ptSessTick(a.dataset.id), ptsessall:()=>ptSessTick(null,true), soccertick:async()=>{ const d=a.dataset.d, cur=Object.assign({}, S.daily[d]||{}); const on=!cur.soccer; const p=db.collection("daily").doc(d).update({date:d, soccer:on}); toast(on?"Soccer logged":"Soccer unmarked"); try{ await p; }catch(err){ failed(err); } },
     runquick:()=>quickRun(a.dataset.d), rundone:()=>runDoneTap(a.dataset.d), rundel:()=>runDel(a.dataset.id),    paces:pacesSheet, pacesave:savePaces, sync:syncSheet, syncnow:()=>syncNow(a), syncdismiss:()=>{ FP.sync.clearFailed(); syncSheet(); updSync(); },
-    syncretry:async()=>{ await FP.sync.retry(a.dataset.k); if(dlg.open&&sh.dataset.sync) syncSheet(); updSync(); },
+    syncretry:async()=>{ await FP.sync.retry(); if(dlg.open&&sh.dataset.sync) syncSheet(); updSync(); },
     /* Discard asks once: the first tap turns the row into the confirmation. */
-    syncdiscard:async()=>{ if(a.dataset.armed!=="1"){ a.dataset.armed="1"; const t=a.querySelector(".t"); if(t) t.textContent="Confirm discard"; return; } await FP.sync.discard(a.dataset.k); if(dlg.open&&sh.dataset.sync) syncSheet(); updSync(); }, thread:()=>coachThread(), threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; const sent=String(reqDraft.text||"").trim();
-      /* After a send, redraw the thread if it is the open sheet (also when it was closed and opened again meanwhile), keeping
-         only what was typed after the sent text, so the box never offers the same message twice; never draw it over another sheet. */
-      if(await saveReq()&&dlg.open&&$("#reqText")){ const now=$("#reqText").value.trim(); reqDraft.text=sent&&now.startsWith(sent)?now.slice(sent.length).trim():now===sent?"":now;
-        /* Leaving the box saves it as a draft (change on blur): do that first, drop that draft, then draw the kept words. */
-        const ae=document.activeElement; if(ae&&ae.id==="reqText") ae.blur(); draftClear(sh.dataset.key); const keep=reqDraft.text; coachThread(); const ta=$("#reqText"); if(ta&&ta.value!==keep){ ta.value=keep; draftSave(); } } }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copyurl:()=>{ const t=($("#haeUrl")||{}).textContent||""; if(!/^https:/.test(t)){ toast("No URL yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>coachThread(a.dataset.pre||null), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; if(a.dataset.k){ reqDraft.kind=a.dataset.k; reqDraft.kt=a.dataset.t; } t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
+    syncdiscard:async()=>{ if(a.dataset.armed!=="1"){ a.dataset.armed="1"; const t=a.querySelector(".t"); if(t) t.textContent="Confirm discard"; return; } const ok=await FP.sync.discard(a.dataset.k); if(dlg.open&&sh.dataset.sync){ syncSheet(); if(!ok){ const e=document.createElement("div"); e.className="sh-err"; e.setAttribute("role","alert"); e.textContent="Couldn't reach the server. Try again."; sh.querySelector(".sh-body").prepend(e); } } updSync(); }, thread:()=>coachThread(), threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqSending=true; lockCompose();
+      /* The composer is locked while the message saves; after it worked the thread is redrawn (empty) if it is the open sheet. */
+      const ok=await saveReq(); reqSending=false; if(dlg.open&&$("#reqText")){ if(ok) coachThread(); else lockCompose(); } }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copyurl:()=>{ const t=($("#haeUrl")||{}).textContent||""; if(!/^https:/.test(t)){ toast("No URL yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>coachThread(a.dataset.pre||null), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; if(a.dataset.k){ reqDraft.kind=a.dataset.k; reqDraft.kt=a.dataset.t; } t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
     gear:()=>gearSheet(a.dataset.id), gearsave:()=>saveGear(a.dataset.id), gearretire:()=>saveGear(a.dataset.id,true), ms:msSheet, mssave:saveMs, upd:()=>updSheet(a.dataset.id), exinfo:()=>exSheet(a.dataset.id),
     goal:()=>goalSheet(a.dataset.i), goalsave:()=>saveGoal(a.dataset.i), goaldel:()=>saveGoal(a.dataset.i,true),
     daysheet:()=>daySheet(a.dataset.d), ptedit:()=>{ if(dlg.open) draftClear(); ptEditSheet(); }, ptitem:()=>ptItemSheet(a.dataset.i), ptitemsave:()=>ptItemSave(a.dataset.i), ptitemdel:()=>ptItemSave(a.dataset.i,true), ptex:()=>ptExSheet(a.dataset.id), ptexsave:()=>ptExSave(a.dataset.id), ptexdel:()=>ptExSave(a.dataset.id,true), sugadd:()=>sugAct(a.dataset.id,true), sugno:()=>sugAct(a.dataset.id,false),

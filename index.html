@@ -511,8 +511,8 @@ function makeDb(uid){
 
   /* Outbox: localStorage "fp-outbox", one entry per row {op:"set"|"patch"|"delete", coll, id, data, ts, tries?, lastFailAt?}.
      A retryable failure is never dropped. tries counts server failures of that row (5xx, 408, 429, version clash; never a
-     link failure) and is only shown: the Sync sheet lists a row at 3. It starts over on Try again or when a set or delete
-     replaces the entry (a merged edit keeps it). A change the server refuses outright goes to "fp-failed" at once. */
+     link failure) and is only shown: the Sync sheet lists a row at 3 until it is sent or discarded. It starts over only
+     when a set or delete replaces the entry (a merged edit keeps it). A change the server refuses outright goes to "fp-failed" at once. */
   const FAILED = "fp-failed", STUCK_AT = 3;
   const readFailed = () => { try{ const a=JSON.parse(ls.get(FAILED)||"[]"); return Array.isArray(a)?a:[]; }catch(_){ return []; } };
   const addFailed = (k, err) => { const a=readFailed(); a.push({k, at:Date.now(), why:String((err&&(err.message||err.code))||"refused").slice(0,120)}); ls.set(FAILED, JSON.stringify(a.slice(-20))); };
@@ -605,7 +605,7 @@ function makeDb(uid){
             if(retryable(err)){
               if(transportErr(err)){ if(authErr(err)) refreshAuth(); link = true; return "stop"; }
               /* A server failure of this row (5xx, 408, 429, version clash): counted for display, never a reason to drop it. */
-              rowFails.push(k); const ob = readOb(), x = ob[k]; if(x){ x.tries=(x.tries||0)+1; x.lastFailAt=Date.now(); writeOb(ob); } return "next";
+              rowFails.push(k); const ob = readOb(), x = ob[k]; if(x && x.op===cur.op && x.ts===cur.ts){ x.tries=(x.tries||0)+1; x.lastFailAt=Date.now(); writeOb(ob); } return "next";
             }
             answered = true;
             const ob = readOb(); if(same(ob[k], cur)){ delete ob[k]; writeOb(ob); addFailed(k, err); }
@@ -629,16 +629,16 @@ function makeDb(uid){
   function armTimer(){ if(pendingN() && !timer) timer=setTimeout(()=>{ timer=null; if(pendingN()) flushOutbox(); }, backoff); }
   /* Rows the server keeps failing on (STUCK_AT tries or more), for the Sync sheet. */
   const stuck = () => Object.entries(readOb()).filter(([,x])=>(x.tries||0)>=STUCK_AT).map(([k,x])=>({k, coll:x.coll, id:x.id, tries:x.tries, lastFailAt:x.lastFailAt||0}));
-  /* Drops a waiting change and puts the server's copy of that row back on screen at once. If the row can't be read now,
-     the discarded value is removed from the screen and the phone's copy, and the next load fills the row in. */
-  async function discard(k){ const ob=readOb(), x=ob[k]; if(!x) return; delete ob[k]; writeOb(ob); tellSync();
+  /* Drops a waiting change, in turn with that row's other writes: reads the server's copy first and changes nothing if
+     that read fails (resolves false). Otherwise the server row goes back on screen, with any newer change kept on top. */
+  function discard(k){ return chain(k, async()=>{
+    const x = readOb()[k]; if(!x) return true;
+    let r; try{ r = await timed(sb.from("docs").select("data").eq("coll", x.coll).eq("id", x.id).maybeSingle()); }catch(_){ return false; }
+    const ob = readOb(); if(!same(ob[k], x)) return true; delete ob[k]; writeOb(ob); tellSync();
     if(during) during.delete(k);
-    const put = v => { if(inflight.has(k)) return; if(v===undefined) cache.delete(k); else cache.set(k, v); emit(x.coll); persist(); };
-    try{ const r = await timed(sb.from("docs").select("data").eq("coll", x.coll).eq("id", x.id).maybeSingle()); put(r.data ? r.data.data : undefined); }
-    catch(_){ put(undefined); }
-  }
-  /* Try again: the row's count starts over, then everything waiting is sent. */
-  function retry(k){ const ob=readOb(); if(k && ob[k]){ delete ob[k].tries; delete ob[k].lastFailAt; writeOb(ob); } return flushOutbox(); }
+    if(r.data) cache.set(k, r.data.data); else cache.delete(k);
+    keepMine(k); emit(x.coll); persist(); return true;
+  }); }
 
   /* Reads every row. Never waits on the sign-in check (with an expired token and no signal that can take 50 s); each page of rows gives up after 8 s. */
   let loading = null;
@@ -692,9 +692,9 @@ function makeDb(uid){
   window.FP.sync = { pending: pendingN, get lastSync(){ return lastSync; }, get online(){ return navigator.onLine!==false; }, get load(){ return loadState; }, get loadStart(){ return loadStart; }, flush: flushOutbox,
     /* Changes the server refused outright: [{k, at, why}]. clearFailed() once the owner has seen them. */
     failed: readFailed,
-    /* Waiting changes the server keeps failing on: [{k, coll, id, tries, lastFailAt}]. discard(k) drops one (the screen
-       reloads the server rows); retry() is a flush. get retryIn: the current wait between automatic tries, in ms. */
-    stuck, discard, retry, get retryIn(){ return backoff; }, clearFailed(){ try{ localStorage.removeItem(FAILED); }catch(_){} tellSync(); },
+    /* Waiting changes the server keeps failing on: [{k, coll, id, tries, lastFailAt}]. discard(k) drops one (resolves false,
+       changing nothing, when the server can't be reached); retry() is a flush. get retryIn: the current wait between automatic tries, in ms. */
+    stuck, discard, retry: () => flushOutbox(), get retryIn(){ return backoff; }, clearFailed(){ try{ localStorage.removeItem(FAILED); }catch(_){} tellSync(); },
     /* Sync now: send what waits, then read everything again. Resolves true when both worked. */
     async now(){ await flushOutbox(); try{ await load(); }catch(_){ return false; } return !pendingN(); } };
   function ref(coll, id){ return {
@@ -1709,6 +1709,10 @@ async function addFiles(list){
     const b2=$("#attList"); if(b2) b2.innerHTML=attHtml();
   }
 }
+/* While a message saves, its box, chips, Attach and Send are locked (Send reads "Sending…"), here and in a thread opened again meanwhile. */
+let reqSending=false;
+function lockCompose(){ sh.querySelectorAll('#reqText, .chip[data-act="reqtpl"], [data-act="attach"], [data-act="threadsend"]').forEach(el=>{ el.disabled=reqSending; });
+  const b=sh.querySelector('[data-act="threadsend"]'); if(b) b.textContent=reqSending?"Sending\u2026":"Send"; }
 async function saveReq(){
   const text=(($("#reqText")||{}).value||"").trim();
   if(reqDraft.files.some(f=>f.uploading)){ toast("Wait for the upload to finish"); return; }
@@ -1719,11 +1723,9 @@ async function saveReq(){
   if(reading.length){ toast("Reading your attachment…"); await Promise.race([Promise.all(reading), new Promise(r=>setTimeout(r,45000))]); }
   const id=Date.now().toString(36);
   /* A failed save keeps the draft (text and attachments) and the inline error: the thread is redrawn only after it worked. */
-  const sentFiles=[...reqDraft.files], sentKind=reqDraft.kind;
   const ok=await save(db.collection("requests").doc(id), {created:new Date().toISOString(), text: text || (kind==="pt"?"New PT plan attached":"See attachment"), kind, status:"pending", reply:"", attachments:reqDraft.files.map(f=>({id:f.id, name:f.name, type:f.type, text:f.text||""}))}, SENT, false, true);
   if(!ok) return false;
-  /* Clear only what this message took: files attached or a chip tapped while it was sending stay for the next one. */
-  reqDraft.files=reqDraft.files.filter(f=>!sentFiles.includes(f)); if(reqDraft.kind===sentKind){ reqDraft.kind="change"; delete reqDraft.kt; } reqDraft.text="";
+  reqDraft={kind:"change", files:[]};
   return true;
 }
 const attLinks=r=>(r.attachments||[]).length?`<span class="att">${r.attachments.map(a=>/^image\//.test(a.type)?`<a class="a" href="${esc(FP.blobSrc(a.id))}" target="_blank" rel="noopener"><img src="${esc(FP.blobSrc(a.id))}" alt="${esc(a.name)}"></a>`:`<a class="a" href="${esc(FP.blobSrc(a.id))}" target="_blank" rel="noopener">PDF<br>${esc(a.name)}</a>`).join("")}</span>`:"";
@@ -1738,7 +1740,7 @@ function coachThread(pre){ const all=[...S.requests].sort((a,b)=>String(a.create
   openSheet(navBar(navBtn("close","Close"),"Coach","")+`<div class="sh-body thread">${late?`<div class="group" style="margin-bottom:14px">${late}</div>`:""}<div class="msgs">${msgs||`<div class="empty" style="text-align:center">Your conversation with the coach starts here. Replies arrive at the next review, ${esc(nextReviewText())}.</div>`}</div>
     <div class="compose"><div class="chips" style="margin-bottom:8px">${REQ_TPL.map(([l,t,k])=>`<button type="button" class="chip" data-act="reqtpl" data-t="${esc(t)}"${k?` data-k="${k}"`:""}>${esc(l)}</button>`).join("")}</div>
     <div class="cbox"><textarea class="ta" id="reqText" rows="2" placeholder="Message the coach" aria-label="Message">${esc(reqDraft.text||"")}</textarea><div class="att" id="attList" style="margin:0">${attHtml()}</div><div class="crow">${assets?`<button class="lnk" type="button" data-act="attach">Attach</button>`:"<span></span>"}<button class="go lift" type="button" data-act="threadsend" style="color:#fff;background:var(--tint)">Send</button></div></div></div></div>`);
-  const b=sh.querySelector(".sh-body"); if(b) b.scrollTop=b.scrollHeight; if(pre!=null){ const ta=$("#reqText"); if(ta){ ta.focus(); ta.setSelectionRange(ta.value.length,ta.value.length); } } }
+  lockCompose(); const b=sh.querySelector(".sh-body"); if(b) b.scrollTop=b.scrollHeight; if(pre!=null){ const ta=$("#reqText"); if(ta){ ta.focus(); ta.setSelectionRange(ta.value.length,ta.value.length); } } }
 function updSheet(id){ const u=S.updates.find(x=>x.id===id); if(!u) return;
   openSheet(navBar(navBtn("close","Close"),"Update","")+`<div class="sh-body"><div class="hero"><div class="big" style="font-size:22px">${esc(u.title)}</div><div class="pills"><span class="pill">${esc(fmtDate(u.date))}</span></div></div><div class="cap">Why</div><div class="group"><p class="para">${esc(u.detail||"")}</p></div></div>`); }
 function updList(){ const ups=[...S.updates].sort((a,b)=>String(b.date+b.id).localeCompare(String(a.date+a.id)));
@@ -2303,14 +2305,11 @@ document.addEventListener("click", e=>{
     ptslot:()=>ptSlotSheet(a.dataset.slot), updates:updList, checkins:checkinList,
     pttick:()=>ptTick(a.dataset.id), ptall:ptAll, ptsess:()=>ptSessSheet(a.dataset.d), ptsesstick:()=>ptSessTick(a.dataset.id), ptsessall:()=>ptSessTick(null,true), soccertick:async()=>{ const d=a.dataset.d, cur=Object.assign({}, S.daily[d]||{}); const on=!cur.soccer; const p=db.collection("daily").doc(d).update({date:d, soccer:on}); toast(on?"Soccer logged":"Soccer unmarked"); try{ await p; }catch(err){ failed(err); } },
     runquick:()=>quickRun(a.dataset.d), rundone:()=>runDoneTap(a.dataset.d), rundel:()=>runDel(a.dataset.id),    paces:pacesSheet, pacesave:savePaces, sync:syncSheet, syncnow:()=>syncNow(a), syncdismiss:()=>{ FP.sync.clearFailed(); syncSheet(); updSync(); },
-    syncretry:async()=>{ await FP.sync.retry(a.dataset.k); if(dlg.open&&sh.dataset.sync) syncSheet(); updSync(); },
+    syncretry:async()=>{ await FP.sync.retry(); if(dlg.open&&sh.dataset.sync) syncSheet(); updSync(); },
     /* Discard asks once: the first tap turns the row into the confirmation. */
-    syncdiscard:async()=>{ if(a.dataset.armed!=="1"){ a.dataset.armed="1"; const t=a.querySelector(".t"); if(t) t.textContent="Confirm discard"; return; } await FP.sync.discard(a.dataset.k); if(dlg.open&&sh.dataset.sync) syncSheet(); updSync(); }, thread:()=>coachThread(), threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; const sent=String(reqDraft.text||"").trim();
-      /* After a send, redraw the thread if it is the open sheet (also when it was closed and opened again meanwhile), keeping
-         only what was typed after the sent text, so the box never offers the same message twice; never draw it over another sheet. */
-      if(await saveReq()&&dlg.open&&$("#reqText")){ const now=$("#reqText").value.trim(); reqDraft.text=sent&&now.startsWith(sent)?now.slice(sent.length).trim():now===sent?"":now;
-        /* Leaving the box saves it as a draft (change on blur): do that first, drop that draft, then draw the kept words. */
-        const ae=document.activeElement; if(ae&&ae.id==="reqText") ae.blur(); draftClear(sh.dataset.key); const keep=reqDraft.text; coachThread(); const ta=$("#reqText"); if(ta&&ta.value!==keep){ ta.value=keep; draftSave(); } } }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copyurl:()=>{ const t=($("#haeUrl")||{}).textContent||""; if(!/^https:/.test(t)){ toast("No URL yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>coachThread(a.dataset.pre||null), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; if(a.dataset.k){ reqDraft.kind=a.dataset.k; reqDraft.kt=a.dataset.t; } t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
+    syncdiscard:async()=>{ if(a.dataset.armed!=="1"){ a.dataset.armed="1"; const t=a.querySelector(".t"); if(t) t.textContent="Confirm discard"; return; } const ok=await FP.sync.discard(a.dataset.k); if(dlg.open&&sh.dataset.sync){ syncSheet(); if(!ok){ const e=document.createElement("div"); e.className="sh-err"; e.setAttribute("role","alert"); e.textContent="Couldn't reach the server. Try again."; sh.querySelector(".sh-body").prepend(e); } } updSync(); }, thread:()=>coachThread(), threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqSending=true; lockCompose();
+      /* The composer is locked while the message saves; after it worked the thread is redrawn (empty) if it is the open sheet. */
+      const ok=await saveReq(); reqSending=false; if(dlg.open&&$("#reqText")){ if(ok) coachThread(); else lockCompose(); } }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copyurl:()=>{ const t=($("#haeUrl")||{}).textContent||""; if(!/^https:/.test(t)){ toast("No URL yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>coachThread(a.dataset.pre||null), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; if(a.dataset.k){ reqDraft.kind=a.dataset.k; reqDraft.kt=a.dataset.t; } t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
     gear:()=>gearSheet(a.dataset.id), gearsave:()=>saveGear(a.dataset.id), gearretire:()=>saveGear(a.dataset.id,true), ms:msSheet, mssave:saveMs, upd:()=>updSheet(a.dataset.id), exinfo:()=>exSheet(a.dataset.id),
     goal:()=>goalSheet(a.dataset.i), goalsave:()=>saveGoal(a.dataset.i), goaldel:()=>saveGoal(a.dataset.i,true),
     daysheet:()=>daySheet(a.dataset.d), ptedit:()=>{ if(dlg.open) draftClear(); ptEditSheet(); }, ptitem:()=>ptItemSheet(a.dataset.i), ptitemsave:()=>ptItemSave(a.dataset.i), ptitemdel:()=>ptItemSave(a.dataset.i,true), ptex:()=>ptExSheet(a.dataset.id), ptexsave:()=>ptExSave(a.dataset.id), ptexdel:()=>ptExSave(a.dataset.id,true), sugadd:()=>sugAct(a.dataset.id,true), sugno:()=>sugAct(a.dataset.id,false),
@@ -2365,6 +2364,6 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.22.2052";</script>
+<script>window.FP_VERSION="2026.12.22.2208";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>
