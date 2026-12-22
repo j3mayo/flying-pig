@@ -26,6 +26,13 @@ function retryable(e){
   /* No status, or no PostgREST error code: an empty or non-JSON reply from a gateway, not a refusal. */
   return !e.code;
 }
+/* A failure of the link itself (no signal, timeout, expired sign-in): every row would fail the same way, so a flush stops.
+   Anything else retryable (a server error on this row, a version clash) is that row's problem: the flush moves on. */
+function transportErr(e){
+  if(!e) return false;
+  if(e.name==="AbortError" || e instanceof TypeError || authErr(e) || navigator.onLine===false) return true;
+  return !(+e.status) && e.name!=="VersionClash" && /fetch|network|timeout|offline|abort/i.test(String(e.message||""));
+}
 /* Every request gives up after 8 s so a weak signal can't hold a save forever. */
 async function timed(q){
   const ac = new AbortController(); let to;
@@ -48,7 +55,12 @@ function makeDb(uid){
   let pt; function persist(){ clearTimeout(pt); pt=setTimeout(()=>ls.set("fp-cache", JSON.stringify({uid, rows:[...cache]})), 400); }
   const same = (a,b) => JSON.stringify(a)===JSON.stringify(b);
 
-  /* Outbox: localStorage "fp-outbox", one entry per row {op:"set"|"patch"|"delete", coll, id, data, ts}. */
+  /* Outbox: localStorage "fp-outbox", one entry per row {op:"set"|"patch"|"delete", coll, id, data, ts, tries?, failAt?}.
+     tries and failAt count server failures of that row only (never a lost signal). A row that keeps failing is dropped
+     after 8 tries over at least an hour, or after 24 h, and listed in "fp-failed" so the app can say it was not saved. */
+  const FAILED = "fp-failed", GIVE_UP_TRIES = 8, GIVE_UP_MIN = 3600e3, GIVE_UP_MAX = 24*3600e3;
+  const readFailed = () => { try{ const a=JSON.parse(ls.get(FAILED)||"[]"); return Array.isArray(a)?a:[]; }catch(_){ return []; } };
+  const addFailed = (k, err) => { const a=readFailed(); a.push({k, at:Date.now(), why:String((err&&(err.message||err.code))||"refused").slice(0,120)}); ls.set(FAILED, JSON.stringify(a.slice(-20))); };
   const OB = "fp-outbox";
   const readOb = () => { try{ return JSON.parse(ls.get(OB)||"{}")||{}; }catch(_){ return {}; } };
   const writeOb = ob => { if(Object.keys(ob).length) ls.set(OB, JSON.stringify(ob)); else { try{ localStorage.removeItem(OB); }catch(_){} } };
@@ -132,8 +144,15 @@ function makeDb(uid){
             if(same(ob[k], cur)){ delete ob[k]; writeOb(ob); if(cur.op==="patch" && row && !inflight.has(k)){ cache.set(k, row); emit(cur.coll); persist(); } }
             synced(); return "ok";
           }catch(err){
-            if(retryable(err)){ if(authErr(err)) refreshAuth(); return "stop"; }
-            const ob = readOb(); if(same(ob[k], cur)){ delete ob[k]; writeOb(ob); } console.warn("dropped a queued write", k, err); dropped = true; return "ok";
+            if(retryable(err) && transportErr(err)){ if(authErr(err)) refreshAuth(); return "stop"; }
+            const ob = readOb(), e2 = ob[k];
+            if(retryable(err) && e2){
+              e2.tries = (e2.tries||0) + 1; e2.failAt = e2.failAt || Date.now();
+              const age = Date.now() - e2.failAt;
+              if(!((e2.tries>=GIVE_UP_TRIES && age>=GIVE_UP_MIN) || age>=GIVE_UP_MAX)){ writeOb(ob); return "next"; }
+            }
+            if(same(ob[k], cur) || (e2 && retryable(err))){ delete ob[k]; writeOb(ob); addFailed(k, err); }
+            console.warn("dropped a queued write", k, err); dropped = true; return "ok";
           }
         }).catch(()=>"stop");
         if(r==="stop") break;
@@ -198,6 +217,8 @@ function makeDb(uid){
     armTimer();
   }
   window.FP.sync = { pending: pendingN, get lastSync(){ return lastSync; }, get online(){ return navigator.onLine!==false; }, get load(){ return loadState; }, get loadStart(){ return loadStart; }, flush: flushOutbox,
+    /* Changes the server would not take and that were given up on: [{k, at, why}]. clearFailed() once the owner has seen them. */
+    failed: readFailed, clearFailed(){ try{ localStorage.removeItem(FAILED); }catch(_){} tellSync(); },
     /* Sync now: send what waits, then read everything again. Resolves true when both worked. */
     async now(){ await flushOutbox(); try{ await load(); }catch(_){ return false; } return !pendingN(); } };
   function ref(coll, id){ return {

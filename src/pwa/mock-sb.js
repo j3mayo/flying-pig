@@ -6,6 +6,7 @@
 //                                                 code (520 sends an empty body)
 //   __offline = true                              every select, upsert, update and delete fails as a network error
 //   __delay = ms                                  each upsert or update waits this long before it lands
+//   __failKey = {"coll/id": status}               every write to that row fails with that status and a PostgREST code
 //   __rangeDelay = ms                             the full-table read takes its rows at once and answers this much later
 //   __beforeWrite = fn                            called once just before the next upsert or update lands (another
 //                                                 writer slipping in between a patch's read and its write); use __bump(k)
@@ -56,6 +57,12 @@ function mockSupabase() {
         data: null,
       };
     return NET;
+  };
+  const failKey = (k) => {
+    const st = (window.__failKey || {})[k];
+    return st
+      ? { error: { code: "XX000", message: "internal error" }, status: st, data: null }
+      : null;
   };
   window.__ver = {};
   const ver = (k) => window.__ver[k] || 1;
@@ -180,7 +187,7 @@ function mockSupabase() {
             delete() {
               return {
                 match: async (m) => {
-                  const e = failOnce();
+                  const e = failOnce() || failKey(m.coll + "/" + m.id);
                   if (e) return e;
                   delete window.__store[m.coll + "/" + m.id];
                   window.__bump(m.coll + "/" + m.id);
@@ -191,7 +198,7 @@ function mockSupabase() {
             },
             upsert(row, opts) {
               const p = (async () => {
-                const e = failOnce();
+                const e = failOnce() || failKey(row.coll + "/" + row.id);
                 if (e) return e;
                 const d = window.__delay;
                 if (d) await new Promise((r) => setTimeout(r, d));
@@ -215,7 +222,7 @@ function mockSupabase() {
                   return b;
                 },
                 select: async () => {
-                  const e = failOnce();
+                  const e = failOnce() || failKey(f.coll + "/" + f.id);
                   if (e) return e;
                   const d = window.__delay;
                   if (d) await new Promise((r) => setTimeout(r, d));

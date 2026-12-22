@@ -679,6 +679,44 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
   const r=await pg.evaluate(()=>({open:document.getElementById('dlg').open,ttl:((document.querySelector('.sh-nav .ttl')||{}).textContent||'').trim(),saved:((__store['settings/goals']||{}).items||[]).some(g=>g.title==='Slow goal')}));
   ok('a slow save does not close a sheet opened after it',r.open&&r.ttl.startsWith('Coach')&&r.saved,JSON.stringify(r));
   ok('slow save: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ // ---- PR 2 second review: drafts, a row that never saves, saves started with no sheet, late thread redraws ----
+ {const {ctx,pg,errs}=await openAt(FP_NOW);
+  await pg.evaluate(t=>{const d=Object.assign({date:t},__store['daily/'+t]||{},{sleep:5.9,sleepSrc:'hae',hrv:44,hrvS:{'1':44},rhr:60,rhrSrc:'hae'});__store['daily/'+t]=d;__rt({eventType:'UPDATE',new:{coll:'daily',id:t,data:d}});},TDAY);await W(300);
+  await pg.tap('#view [data-act="checkin"]');await W(250);await pg.tap('.sh [data-act="logday"]');await W(300);
+  await pg.fill('#dNote','Legs fine');await W(100);const drafted=await pg.evaluate(()=>(localStorage.getItem('fp-draft')||'').includes('Legs fine'));
+  await pg.reload();await W(1000);
+  await pg.evaluate(t=>{const d=Object.assign({},__store['daily/'+t],{sleep:7.8,sleepSeg:[{s:'x',e:'y',h:7.8}],sleepSrc:'hae',hrv:61,hrvS:{'2':61},rhr:55,rhrSrc:'hae'});__store['daily/'+t]=d;__rt({eventType:'UPDATE',new:{coll:'daily',id:t,data:d}});},TDAY);await W(300);
+  await pg.tap('#view [data-act="checkin"]');await W(250);await pg.tap('.sh [data-act="logday"]');await W(300);
+  const box={note:await pg.inputValue('#dNote'),rhr:await pg.inputValue('#dRhr'),sl:await pg.inputValue('#dSl')};
+  await pg.fill('#dEn','2');await pg.tap('.sh-nav button[type="submit"]');await W(500);
+  const r=await pg.evaluate(t=>__store['daily/'+t]||{},TDAY);
+  ok('a check-in reopened from a saved draft keeps watch numbers imported since, and the boxes it never changed show them',drafted&&box.note==='Legs fine'&&box.rhr==='55'&&box.sl==='7.8'&&r.energy===2&&r.note==='Legs fine'&&r.sleep===7.8&&r.sleepSrc==='hae'&&Array.isArray(r.sleepSeg)&&r.hrv===61&&!!r.hrvS&&r.rhr===55&&r.rhrSrc==='hae',JSON.stringify({drafted,box,en:r.energy,note:r.note,sleep:r.sleep,src:r.sleepSrc,hrv:r.hrv,hrvS:r.hrvS,rhr:r.rhr,rhrSrc:r.rhrSrc}));
+  ok('check-in draft: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ {const {ctx,pg,errs}=await openAt(FP_NOW);const obN=()=>pg.evaluate(()=>JSON.parse(localStorage.getItem('fp-outbox')||'{}'));
+  await pg.evaluate(()=>{window.__failKey={'zz/bad':500};localStorage.setItem('fp-outbox',JSON.stringify({'zz/bad':{op:'set',coll:'zz',id:'bad',data:{x:1},ts:1},'zz/good':{op:'set',coll:'zz',id:'good',data:{x:2},ts:2}}));});
+  await pg.evaluate(()=>FP.sync.flush());await W(150);const a=await obN(),good=await pg.evaluate(()=>__store['zz/good']||null);
+  ok('a row the server keeps failing does not hold up the rest of the outbox',!!good&&good.x===2&&!!a['zz/bad']&&a['zz/bad'].tries===1&&!a['zz/good'],JSON.stringify([a,good]));
+  await pg.evaluate(()=>{window.__offline=true;});await pg.evaluate(()=>FP.sync.flush());await W(150);await pg.evaluate(()=>{window.__offline=false;});const a2=await obN();
+  ok('a lost signal does not count as a failed try',!!a2['zz/bad']&&a2['zz/bad'].tries===1,JSON.stringify(a2));
+  await pg.evaluate(()=>{const ob=JSON.parse(localStorage.getItem('fp-outbox'));ob['zz/bad'].tries=7;ob['zz/bad'].failAt=Date.now()-2*3600e3;localStorage.setItem('fp-outbox',JSON.stringify(ob));});
+  await pg.evaluate(()=>FP.sync.flush());await W(500);
+  const b=await pg.evaluate(()=>({ob:localStorage.getItem('fp-outbox'),failed:FP.sync.failed().length,pill:(document.querySelector('#syncRow')||{}).textContent||''}));
+  await pg.tap('#syncRow');await W(300);const shTxt=await pg.evaluate(()=>document.querySelector('#sh').innerText);
+  await pg.tap('.sh [data-act="syncdismiss"]');await W(300);const c=await pg.evaluate(()=>({failed:FP.sync.failed().length,pill:!!document.querySelector('#syncRow')}));
+  ok('after 8 failed tries over an hour the change is dropped and the pill and Sync sheet say it was not saved until dismissed',!b.ob&&b.failed===1&&b.pill==='1 change not saved'&&/Not saved\s*1 change/.test(shTxt)&&c.failed===0&&!c.pill,JSON.stringify([b,shTxt.slice(0,160),c]));
+  ok('outbox give-up: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ {const {ctx,pg,errs}=await openAt(FP_NOW);await pg.tap('.tab[data-tab="you"]');await W(250);await pg.tap('[data-act="goal"][data-i="new"]');await W(250);
+  await pg.fill('#gT','Goal saved with no sheet');await pg.evaluate(()=>{window.__delay=800;const d=document.getElementById('dlg');d.close();document.querySelector('[data-act="goalsave"]').click();});await W(100);
+  await pg.tap('[data-act="thread"]');await W(150);await pg.fill('#reqText','Draft that must stay');await pg.evaluate(()=>{window.__delay=0;});await W(1200);
+  const r=await pg.evaluate(()=>({open:document.getElementById('dlg').open,ttl:((document.querySelector('.sh-nav .ttl')||{}).textContent||'').trim(),draft:(localStorage.getItem('fp-draft')||'').includes('Draft that must stay'),saved:((__store['settings/goals']||{}).items||[]).some(g=>g.title==='Goal saved with no sheet')}));
+  ok('a save started with no sheet open leaves a sheet opened meanwhile, and its draft, alone',r.open&&r.ttl.startsWith('Coach')&&r.draft&&r.saved,JSON.stringify(r));
+  ok('save with no sheet: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ {const {ctx,pg,errs}=await openAt(FP_NOW);await pg.tap('.tab[data-tab="you"]');await W(250);await pg.tap('[data-act="thread"]');await W(300);
+  await pg.fill('#reqText','Slow message');await pg.evaluate(()=>{window.__delay=800;});await pg.tap('.sh [data-act="threadsend"]');await W(50);
+  await pg.tap('.sh [data-act="close"]');await W(150);await pg.tap('[data-act="goal"][data-i="new"]');await W(150);await pg.evaluate(()=>{window.__delay=0;});await W(1200);
+  const r=await pg.evaluate(()=>({open:document.getElementById('dlg').open,ttl:((document.querySelector('.sh-nav .ttl')||{}).textContent||'').trim(),sent:Object.values(__store).some(v=>v&&v.text==='Slow message')}));
+  ok('a slow coach message does not redraw the thread over a sheet opened meanwhile',r.open&&r.ttl==='New goal'&&r.sent,JSON.stringify(r));
+  ok('slow coach message: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 }
 // ---- sign-in ended on the server (L1 review) ----
 // fp-auth is still on the phone, but supabase-js ends the session while starting (SIGNED_OUT before the app subscribes)

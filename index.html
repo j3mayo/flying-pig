@@ -478,6 +478,13 @@ function retryable(e){
   /* No status, or no PostgREST error code: an empty or non-JSON reply from a gateway, not a refusal. */
   return !e.code;
 }
+/* A failure of the link itself (no signal, timeout, expired sign-in): every row would fail the same way, so a flush stops.
+   Anything else retryable (a server error on this row, a version clash) is that row's problem: the flush moves on. */
+function transportErr(e){
+  if(!e) return false;
+  if(e.name==="AbortError" || e instanceof TypeError || authErr(e) || navigator.onLine===false) return true;
+  return !(+e.status) && e.name!=="VersionClash" && /fetch|network|timeout|offline|abort/i.test(String(e.message||""));
+}
 /* Every request gives up after 8 s so a weak signal can't hold a save forever. */
 async function timed(q){
   const ac = new AbortController(); let to;
@@ -500,7 +507,12 @@ function makeDb(uid){
   let pt; function persist(){ clearTimeout(pt); pt=setTimeout(()=>ls.set("fp-cache", JSON.stringify({uid, rows:[...cache]})), 400); }
   const same = (a,b) => JSON.stringify(a)===JSON.stringify(b);
 
-  /* Outbox: localStorage "fp-outbox", one entry per row {op:"set"|"patch"|"delete", coll, id, data, ts}. */
+  /* Outbox: localStorage "fp-outbox", one entry per row {op:"set"|"patch"|"delete", coll, id, data, ts, tries?, failAt?}.
+     tries and failAt count server failures of that row only (never a lost signal). A row that keeps failing is dropped
+     after 8 tries over at least an hour, or after 24 h, and listed in "fp-failed" so the app can say it was not saved. */
+  const FAILED = "fp-failed", GIVE_UP_TRIES = 8, GIVE_UP_MIN = 3600e3, GIVE_UP_MAX = 24*3600e3;
+  const readFailed = () => { try{ const a=JSON.parse(ls.get(FAILED)||"[]"); return Array.isArray(a)?a:[]; }catch(_){ return []; } };
+  const addFailed = (k, err) => { const a=readFailed(); a.push({k, at:Date.now(), why:String((err&&(err.message||err.code))||"refused").slice(0,120)}); ls.set(FAILED, JSON.stringify(a.slice(-20))); };
   const OB = "fp-outbox";
   const readOb = () => { try{ return JSON.parse(ls.get(OB)||"{}")||{}; }catch(_){ return {}; } };
   const writeOb = ob => { if(Object.keys(ob).length) ls.set(OB, JSON.stringify(ob)); else { try{ localStorage.removeItem(OB); }catch(_){} } };
@@ -584,8 +596,15 @@ function makeDb(uid){
             if(same(ob[k], cur)){ delete ob[k]; writeOb(ob); if(cur.op==="patch" && row && !inflight.has(k)){ cache.set(k, row); emit(cur.coll); persist(); } }
             synced(); return "ok";
           }catch(err){
-            if(retryable(err)){ if(authErr(err)) refreshAuth(); return "stop"; }
-            const ob = readOb(); if(same(ob[k], cur)){ delete ob[k]; writeOb(ob); } console.warn("dropped a queued write", k, err); dropped = true; return "ok";
+            if(retryable(err) && transportErr(err)){ if(authErr(err)) refreshAuth(); return "stop"; }
+            const ob = readOb(), e2 = ob[k];
+            if(retryable(err) && e2){
+              e2.tries = (e2.tries||0) + 1; e2.failAt = e2.failAt || Date.now();
+              const age = Date.now() - e2.failAt;
+              if(!((e2.tries>=GIVE_UP_TRIES && age>=GIVE_UP_MIN) || age>=GIVE_UP_MAX)){ writeOb(ob); return "next"; }
+            }
+            if(same(ob[k], cur) || (e2 && retryable(err))){ delete ob[k]; writeOb(ob); addFailed(k, err); }
+            console.warn("dropped a queued write", k, err); dropped = true; return "ok";
           }
         }).catch(()=>"stop");
         if(r==="stop") break;
@@ -650,6 +669,8 @@ function makeDb(uid){
     armTimer();
   }
   window.FP.sync = { pending: pendingN, get lastSync(){ return lastSync; }, get online(){ return navigator.onLine!==false; }, get load(){ return loadState; }, get loadStart(){ return loadStart; }, flush: flushOutbox,
+    /* Changes the server would not take and that were given up on: [{k, at, why}]. clearFailed() once the owner has seen them. */
+    failed: readFailed, clearFailed(){ try{ localStorage.removeItem(FAILED); }catch(_){} tellSync(); },
     /* Sync now: send what waits, then read everything again. Resolves true when both worked. */
     async now(){ await flushOutbox(); try{ await load(); }catch(_){ return false; } return !pendingN(); } };
   function ref(coll, id){ return {
@@ -1540,10 +1561,13 @@ function render(){
 /* Offline and unsynced state (D9): one small pill under the large title on every tab, shown only when it matters.
    "Offline" at once with no connection; "2 changes waiting" at once when the outbox holds changes; "Updated 2 h ago"
    only when the last load failed or has run for more than 5 s and the last sync is over 10 minutes old. */
+/* Changes the server kept refusing were given up on (platform.js): say so until the owner dismisses it in the Sync sheet. */
+const lostN=()=>{ const y=window.FP&&FP.sync; return y&&y.failed?y.failed().length:0; };
 function syncState(){ const y=window.FP&&FP.sync; if(!y) return null;
   const off=!y.online, n=y.pending(), last=y.lastSync, stale=(y.load==="failed"||(y.load==="loading"&&Date.now()-y.loadStart>5000))&&Date.now()-last>600000;
   const waiting=n?`${n} ${n===1?"change":"changes"} waiting`:"", upd=last?`updated ${ago(new Date(last).toISOString())}`:"not synced yet";
   if(off) return "Offline"+(waiting?" \u00b7 "+waiting:last?" \u00b7 "+upd:"");
+  const lost=lostN(); if(lost) return `${lost} ${lost===1?"change":"changes"} not saved`;
   if(waiting) return waiting.charAt(0).toUpperCase()+waiting.slice(1);
   if(stale) return upd.charAt(0).toUpperCase()+upd.slice(1);
   return null; }
@@ -1556,7 +1580,8 @@ setInterval(updSync, 30000);
 function syncSheet(){ const y=FP.sync, n=y.pending(), last=y.lastSync;
   const row=(k,v)=>`<div class="row"><div class="main"><div class="t">${k}</div></div><div class="v">${esc(v)}</div></div>`;
   openSheet(navBar(navBtn("close","Done"),"Sync","")+`<div class="sh-body"><div class="group">
-    ${row("Connection", y.online?"Online":"Offline")}${row("Last synced", last?ago(new Date(last).toISOString()):"Not yet")}${row("Waiting to sync", n?`${n} ${n===1?"change":"changes"}`:"None")}</div>
+    ${row("Connection", y.online?"Online":"Offline")}${row("Last synced", last?ago(new Date(last).toISOString()):"Not yet")}${row("Waiting to sync", n?`${n} ${n===1?"change":"changes"}`:"None")}${lostN()?row("Not saved", `${lostN()} ${lostN()===1?"change":"changes"}`):""}</div>
+    ${lostN()?'<div class="foot" style="padding-top:10px">The server refused these after several tries.</div><button class="btn-big sec2" type="button" data-act="syncdismiss" style="margin-top:14px">Dismiss</button>':""}
     ${y.online?'<button class="btn-big" type="button" data-act="syncnow" style="margin-top:22px">Sync now</button>':'<div class="foot" id="syncOff" style="padding-top:14px">Syncs when you\'re back online</div>'}</div>`);
   sh.dataset.sync="1"; }
 let syncBusy=false;
@@ -1666,7 +1691,7 @@ async function saveReq(){
   if(reading.length){ toast("Reading your attachment…"); await Promise.race([Promise.all(reading), new Promise(r=>setTimeout(r,45000))]); }
   const id=Date.now().toString(36);
   /* A failed save keeps the draft (text and attachments) and the inline error: the thread is redrawn only after it worked. */
-  const ok=await save(db.collection("requests").doc(id), {created:new Date().toISOString(), text: text || (kind==="pt"?"New PT plan attached":"See attachment"), kind, status:"pending", reply:"", attachments:reqDraft.files.map(f=>({id:f.id, name:f.name, type:f.type, text:f.text||""}))}, SENT);
+  const ok=await save(db.collection("requests").doc(id), {created:new Date().toISOString(), text: text || (kind==="pt"?"New PT plan attached":"See attachment"), kind, status:"pending", reply:"", attachments:reqDraft.files.map(f=>({id:f.id, name:f.name, type:f.type, text:f.text||""}))}, SENT, false, true);
   if(!ok) return false;
   reqDraft={kind:"change", files:[]};
   return true;
@@ -1735,25 +1760,32 @@ function runForm(day){
 }
 const dayVals=d=>Object.assign({}, S.daily[d]||{}, d===todayISO()?feel():{});
 const DAYF=[["dEn","energy"],["dSo","soreness"],["dMo","motivation"],["dSl","sleep"],["dHrv","hrv"],["dRhr","rhr"],["dWt","weight"]];
+/* The saved row a check-in form was filled from. It rides in a hidden box, so a saved draft keeps the row its boxes came from. */
+const rowAt=d=>({date:d, v:JSON.parse(JSON.stringify(S.daily[d]||{}))});
 function dayForm(){
   const t=todayISO(), c=dayVals(t);
   const num=(id,lab,v,ph,step)=>frow(`<span id="${id}L">${lab}</span>`,`<input id="${id}" type="number" step="any" placeholder="${ph}" aria-labelledby="${id}L" value="${v??""}">`);
-  openSheet(navBar(navBtn("close","Cancel"),"Check-in",`<button class="nav-btn" type="submit" form="fDay" style="font-weight:600">Save</button>`)+`<div class="sh-body"><form id="fDay"><div class="group">
+  openSheet(navBar(navBtn("close","Cancel"),"Check-in",`<button class="nav-btn" type="submit" form="fDay" style="font-weight:600">Save</button>`)+`<div class="sh-body"><form id="fDay"><input type="hidden" id="dWas" value="${esc(JSON.stringify(rowAt(t)))}"><div class="group">
     ${frow('<span id="dDL">Date</span>',`<input id="dDate" type="date" value="${t}" aria-labelledby="dDL">`)}
     ${num("dEn","Energy (1–5)",c.energy,"4")}${num("dSo","Leg soreness (0–10)",c.soreness,"2")}${num("dMo","Motivation (1–5)",c.motivation,"4")}
   </div><div class="cap" style="margin-top:22px">From your watch (optional)</div><div class="group">
     ${num("dSl","Sleep (h)",c.sleep,"7.5","0.1")}${num("dHrv","HRV (ms)",c.hrv,"45")}${num("dRhr","Resting HR",c.rhr,"60")}${num("dWt","Weight (lb)",c.weight,"175","0.1")}
   </div><div class="sec group"><div class="frow"><textarea id="dNote" placeholder="Anything sore, sick or stressful" aria-label="Note">${esc(c.note||"")}</textarea></div></div></form></div>`);
-  /* The saved row as the form opened it (or as a new date loaded it): only boxes changed from it are sent, so a watch
-     import that lands while the form is open is not overwritten by the older number still in its box. */
-  const rowAt=d=>({date:d, v:JSON.parse(JSON.stringify(S.daily[d]||{}))});
-  let opened=rowAt($("#dDate").value||t);
+  /* Only boxes changed from the row the form was filled from are sent, so a watch import that lands while the form is open
+     (or after a draft was saved) is not overwritten by the older number still in its box. A box a restored draft did not
+     change takes the current value, and the form then counts from the current row. */
+  const wasOf=()=>{ try{ const w=JSON.parse($("#dWas").value||"null"); if(w&&w.v) return w; }catch(_){} return rowAt($("#dDate").value||t); };
+  const setWas=d=>{ $("#dWas").value=JSON.stringify(rowAt(d)); };
+  { const d=$("#dDate").value||t, w=wasOf(); if(w.date===d){ const cur=dayVals(d);
+      DAYF.forEach(([id,k])=>{ const el=$("#"+id); if(el.value===String(w.v[k]??"")) el.value=cur[k]??""; });
+      if($("#dNote").value===(w.v.note||"")) $("#dNote").value=cur.note||""; }
+    setWas(d); }
   /* A new date loads that day's numbers, so today's watch data is never copied onto another day. */
-  $("#dDate").addEventListener("change", e=>{ const v=dayVals(e.target.value); opened=rowAt(e.target.value); DAYF.forEach(([id,k])=>{ $("#"+id).value=v[k]??""; }); $("#dNote").value=v.note||""; draftSave(); });
+  $("#dDate").addEventListener("change", e=>{ const v=dayVals(e.target.value); setWas(e.target.value); DAYF.forEach(([id,k])=>{ $("#"+id).value=v[k]??""; }); $("#dNote").value=v.note||""; draftSave(); });
   $("#fDay").addEventListener("submit", async e=>{ e.preventDefault();
     const n=id=>{ const v=$(id).value; return v===""?null:+v; }; const date=$("#dDate").value; if(!date){ toast("Add a date"); return; }
     /* Send only what differs from the row the form opened with, so watch fields imported meanwhile are kept. */
-    const was=opened.date===date?opened.v:(S.daily[date]||{}), upd={date}; DAYF.forEach(([id,k])=>{ const v=n("#"+id); if(v!==(was[k]??null)) upd[k]=v; }); const note=$("#dNote").value.trim(); if(note!==(was.note||"")) upd.note=note;
+    const opened=wasOf(), was=opened.date===date?opened.v:(S.daily[date]||{}), upd={date}; DAYF.forEach(([id,k])=>{ const v=n("#"+id); if(v!==(was[k]??null)) upd[k]=v; }); const note=$("#dNote").value.trim(); if(note!==(was.note||"")) upd.note=note;
     /* A typed watch number is his: drop the import's readings for it, so the next sync cannot overwrite it. */
     if("hrv" in upd) upd.hrvS=null; if("sleep" in upd){ upd.sleepSeg=null; upd.sleepSrc=upd.sleep==null?null:"manual"; } if("rhr" in upd) upd.rhrSrc=null;
     const ok=await save(db.collection("daily").doc(date), upd, "Check-in saved", true); if(ok&&date===todayISO()) feelClear();
@@ -1774,14 +1806,15 @@ function liftForm(){
     await save(db.collection("liftlog").doc(sessId(date, day)), {date, day, notes:$("#lNotes").value.trim(), done, source:"manual"}, "Session saved");
   });
 }
-/* Waits for the write before closing: a hard failure keeps the sheet and the draft open with an inline error. patch sends only the given keys. */
-async function save(ref, doc, msg, patch){
+/* Waits for the write before closing: a hard failure keeps the sheet and the draft open with an inline error. patch sends only the given keys.
+   It closes (or marks) only the sheet it was started from, if that sheet is still the open one; stay keeps it open (the caller redraws it). */
+async function save(ref, doc, msg, patch, stay){
   if(!db){ toast("Saving isn't available here"); return false; }
   const inSheet=dlg.open&&!W, btn=inSheet?[...sh.querySelectorAll('.sh-nav .r button, .sh-nav .r [type="submit"]')].pop():null, lbl=btn?btn.textContent:"";
   const tok=sheetTok, key=sh.dataset.key, mine=()=>inSheet&&dlg.open&&sheetTok===tok;
   const old=sh.querySelector(".sh-err"); if(old) old.remove();
   if(btn){ btn.disabled=true; btn.textContent="Saving…"; }
-  try{ const r=await (patch?ref.update(doc):ref.set(doc)); draftClear(inSheet?key:undefined); if(mine()||!inSheet) closeSheet(); toast(r&&r.queued?QUEUED:msg); return true; }
+  try{ const r=await (patch?ref.update(doc):ref.set(doc)); if(inSheet) draftClear(key); if(mine()&&!stay) closeSheet(); toast(r&&r.queued?QUEUED:msg); return true; }
   catch(err){
     if(btn){ btn.disabled=false; btn.textContent=lbl; }
     const body=mine()&&sh.querySelector(".sh-body");
@@ -2238,7 +2271,7 @@ document.addEventListener("click", e=>{
   ({allruns:allRunsSheet, healthwhy:healthWhySheet, fueltime:()=>fuelTimeSheet(+a.dataset.i||0), tailored:myPlanSheet, myplan:myPlanSheet, check:()=>checkSheet(a.dataset.k, a.dataset.i), phase:()=>phaseSheet(a.dataset.p), prefill:()=>coachThread(a.dataset.t||""), alllifts:allLiftsSheet, fuelinfo:()=>fuelInfoSheet(a.dataset.i), logrun:()=>runForm(a.dataset.d), logday:dayForm, loglift:liftForm, feelsave:saveFeel, runsheet:()=>runSheet(a.dataset.d), checkin:checkinSheet, warmup:()=>warmSheet(a.dataset.d), warmtick:()=>warmTick(a.dataset.id), metric:()=>metricSheet(a.dataset.k), mrange:()=>{ mRange=+a.dataset.n||90; metricSheet(a.dataset.k); }, sug:()=>sugSheet(a.dataset.id), rundetail:()=>runDetail(a.dataset.id),  
     ptslot:()=>ptSlotSheet(a.dataset.slot), updates:updList, checkins:checkinList,
     pttick:()=>ptTick(a.dataset.id), ptall:ptAll, ptsess:()=>ptSessSheet(a.dataset.d), ptsesstick:()=>ptSessTick(a.dataset.id), ptsessall:()=>ptSessTick(null,true), soccertick:async()=>{ const d=a.dataset.d, cur=Object.assign({}, S.daily[d]||{}); const on=!cur.soccer; const p=db.collection("daily").doc(d).update({date:d, soccer:on}); toast(on?"Soccer logged":"Soccer unmarked"); try{ await p; }catch(err){ failed(err); } },
-    runquick:()=>quickRun(a.dataset.d), rundone:()=>runDoneTap(a.dataset.d), rundel:()=>runDel(a.dataset.id),    paces:pacesSheet, pacesave:savePaces, sync:syncSheet, syncnow:()=>syncNow(a), thread:()=>coachThread(), threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; if(await saveReq()) coachThread(); }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copyurl:()=>{ const t=($("#haeUrl")||{}).textContent||""; if(!/^https:/.test(t)){ toast("No URL yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>coachThread(a.dataset.pre||null), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; if(a.dataset.k){ reqDraft.kind=a.dataset.k; reqDraft.kt=a.dataset.t; } t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
+    runquick:()=>quickRun(a.dataset.d), rundone:()=>runDoneTap(a.dataset.d), rundel:()=>runDel(a.dataset.id),    paces:pacesSheet, pacesave:savePaces, sync:syncSheet, syncnow:()=>syncNow(a), syncdismiss:()=>{ FP.sync.clearFailed(); syncSheet(); updSync(); }, thread:()=>coachThread(), threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; const tok=sheetTok; if(await saveReq()&&dlg.open&&sheetTok===tok) coachThread(); }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copyurl:()=>{ const t=($("#haeUrl")||{}).textContent||""; if(!/^https:/.test(t)){ toast("No URL yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>coachThread(a.dataset.pre||null), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; if(a.dataset.k){ reqDraft.kind=a.dataset.k; reqDraft.kt=a.dataset.t; } t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
     gear:()=>gearSheet(a.dataset.id), gearsave:()=>saveGear(a.dataset.id), gearretire:()=>saveGear(a.dataset.id,true), ms:msSheet, mssave:saveMs, upd:()=>updSheet(a.dataset.id), exinfo:()=>exSheet(a.dataset.id),
     goal:()=>goalSheet(a.dataset.i), goalsave:()=>saveGoal(a.dataset.i), goaldel:()=>saveGoal(a.dataset.i,true),
     daysheet:()=>daySheet(a.dataset.d), ptedit:()=>{ if(dlg.open) draftClear(); ptEditSheet(); }, ptitem:()=>ptItemSheet(a.dataset.i), ptitemsave:()=>ptItemSave(a.dataset.i), ptitemdel:()=>ptItemSave(a.dataset.i,true), ptex:()=>ptExSheet(a.dataset.id), ptexsave:()=>ptExSave(a.dataset.id), ptexdel:()=>ptExSave(a.dataset.id,true), sugadd:()=>sugAct(a.dataset.id,true), sugno:()=>sugAct(a.dataset.id,false),
@@ -2293,6 +2326,6 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.22.1920";</script>
+<script>window.FP_VERSION="2026.12.22.1954";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>
