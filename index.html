@@ -876,23 +876,35 @@ function weekStrip(m, sel){ const t=todayISO();
   return `<div class="ws" role="group" aria-label="This week">${Array.from({length:7},(_,i)=>{ const d=addDays(m,i), p=S.plan[d]||{}, x=parse(d);
     const dl=p.run&&p.run.miles>0?[`${r1(p.run.miles)} mi`,"var(--run)"]:p.soccer?["Soccer","var(--soc)"]:p.lift?["Lift","var(--lift)"]:p.extra?["PT","var(--pt)"]:["Rest","var(--label-2)"];
     return `<button type="button" class="wd${d===sel?" on":""}${d<t&&dayStatus(d)==="done"?" past":""}" data-sday="${d}" aria-pressed="${d===sel}" aria-label="${esc(longDate(d))}"><small>${DOW[x.getDay()][0]}</small><b>${x.getDate()}</b><span class="dl" style="color:${dl[1]}">${dl[0]}</span></button>`; }).join("")}</div>`; }
+// Readiness compares the last week with his own baseline (the four weeks before it), inside a tolerance band.
+// HRV arrives as single readings that swing a lot, so it uses medians and a band of half his usual spread (on the
+// log scale, at least 10%) before it counts as low (Plews et al., Sports Med, 2013). Missing data never counts as poor.
+const median=a=>{ if(!a.length) return null; const b=[...a].sort((x,y)=>x-y), m=b.length>>1; return b.length%2?b[m]:(b[m-1]+b[m])/2; };
 function readiness(t){
-  const hrv7=mean(dvals("hrv",addDays(t,-6),t)), hrvB=mean(dvals("hrv",addDays(t,-20),addDays(t,-7)));
-  const rhr7=mean(dvals("rhr",addDays(t,-6),t)), rhrB=mean(dvals("rhr",addDays(t,-20),addDays(t,-7)));
+  const h7=dvals("hrv",addDays(t,-6),t).filter(v=>v>0), hB=dvals("hrv",addDays(t,-34),addDays(t,-7)).filter(v=>v>0);
+  const r7=dvals("rhr",addDays(t,-6),t), rB=dvals("rhr",addDays(t,-34),addDays(t,-7));
+  const hrv7=h7.length>=3?median(h7):null, hrvB=hB.length>=7?median(hB):null;
+  const rhr7=r7.length>=3?mean(r7):null, rhrB=rB.length>=7?mean(rB):null;
+  const lnB=hB.map(Math.log), lnMed=median(lnB), hrvBand=hrvB?Math.max(.10, .5*1.4826*median(lnB.map(x=>Math.abs(x-lnMed)))):null;
+  const rhrBand=rhrB!=null?Math.max(3, Math.sqrt(sum(rB.map(x=>(x-rhrB)**2))/Math.max(1,rB.length-1))):null;
   const last=S.daily[t]||{}, y=S.daily[addDays(t,-1)]||{};
-  const has=v=>v!=null&&v!=="", sleepOld=!has(last.sleep)&&has(y.sleep), sleep=has(last.sleep)?+last.sleep:(sleepOld?+y.sleep:null);
+  // last night = today's row; the night before is shown when it has not synced yet, but never judged
+  const has=v=>v!=null&&v!==""&&!isNaN(+v)&&+v>0, sleepOld=!has(last.sleep)&&has(y.sleep), sleep=has(last.sleep)?+last.sleep:(sleepOld?+y.sleep:null);
+  const sB=dvals("sleep",addDays(t,-14),addDays(t,-1)).filter(v=>v>0), sleepUsual=sB.length>=5?median(sB):null;
+  const sleepShort=sleep!=null&&!sleepOld&&(sleep<5||(sleep<6&&(sleepUsual==null||sleepUsual-sleep>=1)));
   const sore=Math.max(last.soreness!=null?+last.soreness:-1, y.soreness!=null?+y.soreness:-1);
-  const lowE=[last,y].filter(x=>x.energy!=null&&+x.energy<=2).length;
-  const hrvCh=hrv7!=null&&hrvB?(hrv7-hrvB)/hrvB:null, rhrUp=rhr7!=null&&rhrB!=null?rhr7-rhrB:null;
-  const facts={hrv7, hrvB, rhr7, rhrB, sleep, sleepOld, sore, lowE, hrvCh, rhrUp};
+  const lowE=[last,y].filter(x=>x.energy!=null&&x.energy!==""&&+x.energy<=2).length;
+  const hrvLn=hrv7!=null&&hrvB?Math.log(hrv7/hrvB):null, hrvCh=hrv7!=null&&hrvB?(hrv7-hrvB)/hrvB:null, rhrUp=rhr7!=null&&rhrB!=null?rhr7-rhrB:null;
+  const hrvLow=hrvLn!=null&&hrvLn<-hrvBand, hrvVeryLow=hrvLn!=null&&hrvLn<-2*hrvBand, rhrHigh=rhrUp!=null&&rhrUp>=rhrBand;
+  const facts={hrv7, hrvB, rhr7, rhrB, sleep, sleepOld, sleepUsual, sore, lowE, hrvCh, rhrUp};
   if(hrv7==null&&rhr7==null&&sleep==null&&!lowE&&sore<0) return Object.assign({lvl:"none", t:"Readiness unknown", s:"Needs watch data or a check-in", c:"var(--label-3)"}, facts);
   if(sore>=7) return Object.assign({lvl:"low", t:"Rest or very easy", s:`Soreness ${sore} of 10, keep loads where they are`, c:"var(--bad)"}, facts);
-  if(hrvCh!=null&&hrvCh<=-.15&&rhrUp!=null&&rhrUp>=2&&(lowE||sore>=5)) return Object.assign({lvl:"low", t:"Rest or very easy", s:`HRV ${Math.round(hrv7)}, ${Math.round(-hrvCh*100)}% under baseline, resting HR up ${Math.round(rhrUp)}`, c:"var(--bad)"}, facts);
+  if(hrvVeryLow&&rhrHigh&&(lowE||sore>=5)) return Object.assign({lvl:"low", t:"Rest or very easy", s:`HRV ${Math.round(hrv7)}, ${Math.round(-hrvCh*100)}% under baseline, resting HR up ${Math.round(rhrUp)}`, c:"var(--bad)"}, facts);
   const why=[];
   if(lowE>=2) why.push("Energy low two check-ins in a row");
-  if(hrvCh!=null&&hrvCh<=-.10) why.push(`HRV ${Math.round(hrv7)}, ${Math.round(-hrvCh*100)}% under your baseline`);
-  if(rhrUp!=null&&rhrUp>=3) why.push(`Resting HR up ${Math.round(rhrUp)} bpm on the week`);
-  if(sleep!=null&&!sleepOld&&sleep<6) why.push(`Slept ${sleep} h`);
+  if(hrvLow) why.push(`HRV ${Math.round(hrv7)}, ${Math.round(-hrvCh*100)}% under your baseline`);
+  if(rhrHigh) why.push(`Resting HR up ${Math.round(rhrUp)} bpm on the week`);
+  if(sleepShort) why.push(`Slept ${sleep} h`);
   if(sore>=5) why.push(`Soreness ${sore} of 10`);
   if(why.length) return Object.assign({lvl:"watch", t:"Take it easy today", s:why[0], c:"var(--warn)"}, facts);
   const ok=[]; if(hrv7!=null) ok.push(`HRV ${Math.round(hrv7)}`); if(rhr7!=null) ok.push(`RHR ${Math.round(rhr7)}`); if(sleepOld) ok.push("last night's sleep not synced"); else if(sleep!=null) ok.push(`${sleep} h sleep`);
@@ -903,12 +915,12 @@ function readySheet(){ const t=todayISO(), r=readiness(t), last=S.daily[t]||{}, 
   const pct=(a,b)=>a!=null&&b?`${Math.round((a-b)/b*100)>0?"+":""}${Math.round((a-b)/b*100)}% vs baseline`:"No baseline yet";
   openSheet(navBar(navBtn("close","Close"),"Readiness","")+`<div class="sh-body"><div class="hero"><div class="big" style="color:${r.c}">${esc(r.t)}</div><div class="foot" style="padding:4px 0 0">${esc(r.s)}</div></div>
     <div class="cap">What it looks at</div><div class="group">
-    ${row("HRV, 7-day average", r.hrv7!=null?Math.round(r.hrv7)+" ms":NA, pct(r.hrv7,r.hrvB))}
+    ${row("HRV, 7-day median", r.hrv7!=null?Math.round(r.hrv7)+" ms":NA, pct(r.hrv7,r.hrvB))}
     ${row("Resting HR, 7-day average", r.rhr7!=null?Math.round(r.rhr7)+" bpm":NA, r.rhrUp!=null?`${r.rhrUp>0?"+":""}${Math.round(r.rhrUp)} bpm vs baseline`:"No baseline yet")}
     ${row("Sleep, last night", r.sleepOld?"Not synced yet":r.sleep!=null?r.sleep+" h":NA, r.sleepOld?`Night before: ${r.sleep} h`:"7 or more hours is the target")}
     ${row("Check-in", last.energy!=null?`Energy ${last.energy} · Soreness ${last.soreness!=null?last.soreness:NA}`:(y.energy!=null?`Yesterday: energy ${y.energy} · soreness ${y.soreness!=null?y.soreness:NA}`:"None yet"), "")}
     </div>
-    <div class="cap" style="padding-top:18px">How it decides</div><div class="group"><p class="para">Rest or very easy when soreness is 7 or more, or when HRV is 15% or more under your two-week baseline while resting HR is up and you feel low. Take it easy when energy is low two days running, HRV is 10% under baseline, resting HR is up 3 or more, sleep was under 6 hours, or soreness is 5 or more. Otherwise, go as planned. The coach applies the same rules at its 9 AM review; this is your own read on them.</p></div></div>`); }
+    <div class="cap" style="padding-top:18px">How it decides</div><div class="group"><p class="para">Your last week is compared with the four weeks before it. Rest or very easy when soreness is 7 or more, or when HRV is well under your usual range while resting HR is up and you feel low. Take it easy when energy is low two days running, HRV is under your usual range (at least 10% under), resting HR is up 3 or more, last night was under 5 hours or under 6 and an hour short of your usual, or soreness is 5 or more. Missing data never counts against you. The coach applies the same rules at its 9 AM review; this is your own read on them.</p></div></div>`); }
 function viewToday(){
   const t=todayISO(), d=selDay||t, m=monday(t), wk=weekDays(m);
   const planMi=sum(wk.map(x=>x.p&&x.p.run?x.p.run.miles:0)), actMi=sum(weekRuns(m).map(r=>r.miles));
@@ -1983,6 +1995,6 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.15.2254";</script>
+<script>window.FP_VERSION="2026.12.22.1355";</script>
 <script>if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel) return; fpRel=true; if(!document.getElementById("dlg").open) location.reload(); });</script>
 </body></html>

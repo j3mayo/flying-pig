@@ -5,6 +5,7 @@
 // nightly coach used to from Drive. Add ?dry=1 to see what would be written without writing.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { collectSleep, mergeHrv, mergeSleep, summaryHours, type Seg } from "./sleep.ts";
 
 type Row = { coll: string; id: string; data: Record<string, unknown>; version?: number };
 
@@ -34,69 +35,13 @@ const unitsOf = (v: unknown, fallback: string) =>
 const METRICS: Record<string, [string, (item: Record<string, unknown>, units: string) => number | null]> = {
   resting_heart_rate: ["rhr", (i) => (num(i.qty) == null ? null : Math.round(num(i.qty)!))],
   heart_rate_variability: ["hrv", (i) => (num(i.qty) == null ? null : Math.round(num(i.qty)!))],
-  sleep_analysis: ["sleep", (i) => {
-    // Apple sleep stages leave "asleep" at 0 and put the night in totalSleep or in core + deep + rem
-    const pos = (x: number | null) => (x != null && x > 0 ? x : null);
-    const stages = [i.core, i.deep, i.rem].map(num).filter((x): x is number => x != null && x > 0);
-    const v = pos(num(i.totalSleep)) ?? pos(num(i.asleep)) ?? pos(stages.length ? stages.reduce((a, b) => a + b, 0) : null) ?? pos(num(i.qty));
-    return v == null ? null : r1(v);
-  }],
+  sleep_analysis: ["sleep", (i, u) => { const h = summaryHours(i, u); return h == null ? null : r1(h); }], // read in sleep.ts
   weight_body_mass: ["weight", (i, u) => (num(i.qty) == null ? null : r1(toLb(num(i.qty)!, u)))],
   vo2_max: ["vo2", (i) => (num(i.qty) == null ? null : r1(num(i.qty)!))],
   step_count: ["steps", (i) => (num(i.qty) == null ? null : Math.round(num(i.qty)!))],
 };
 
-// Sleep sent as raw stage samples (one item per Core / Deep / REM / Awake stretch, no totalSleep) instead of one
-// summary per night: add the asleep stages up per night. A night belongs to the date it ends on; a stretch that
-// ends in the evening (after 6 PM) belongs to the next morning's night.
-const isSegment = (i: Record<string, unknown>) =>
-  i.totalSleep == null && i.core == null && (i.value != null || i.stage != null || i.endDate != null || i.end != null);
-function nightOf(end: string): string | null {
-  const d = localDate(end);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
-  if (Number(end.slice(11, 13)) < 18) return d;
-  const n = new Date(d + "T12:00:00Z");
-  n.setUTCDate(n.getUTCDate() + 1);
-  return n.toISOString().slice(0, 10);
-}
-function sleepFromSegments(items: Array<Record<string, unknown>>, units: string): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const i of items) {
-    if (!isSegment(i)) continue;
-    const stage = String(i.value ?? i.stage ?? "");
-    if (!/core|deep|rem|asleep/i.test(stage)) continue; // awake and in-bed time are not sleep
-    const end = String(i.endDate ?? i.end ?? i.date ?? "");
-    const night = nightOf(end);
-    let h = num(i.qty);
-    if (h == null) {
-      const a = Date.parse(String(i.startDate ?? i.start ?? "").replace(" ", "T").replace(/ ([+-]\d{2})(\d{2})$/, "$1:$2"));
-      const b = Date.parse(end.replace(" ", "T").replace(/ ([+-]\d{2})(\d{2})$/, "$1:$2"));
-      h = Number.isFinite(a) && Number.isFinite(b) ? (b - a) / 3600000 : null;
-    } else if (/min/i.test(units)) h = h / 60;
-    else if (/^s|sec/i.test(units)) h = h / 3600;
-    if (!night || h == null || h <= 0) continue;
-    out[night] = (out[night] || 0) + h;
-  }
-  return out;
-}
-
-// The phone's direct sync sends only samples new since its last sync, so one night can arrive in pieces
-// (23:05 to 03:20 in one payload, 03:20 to 05:48 in the next). Keep every piece's window on the daily row
-// (sleepSeg: [{s, e, h}]) and add the pieces up; a piece whose window lies inside another is the same sleep twice.
-type Seg = { s: string; e: string; h: number };
-const parseTs = (v: unknown) => { const t = Date.parse(String(v || "").replace(" ", "T").replace(/ ([+-]\d{2})(\d{2})$/, "$1:$2")); return Number.isFinite(t) ? t : null; };
-function mergeSegs(prev: unknown, add: Seg[]): Seg[] {
-  const all: Seg[] = [...(Array.isArray(prev) ? (prev as Seg[]) : []), ...add].filter((x) => x && x.s && x.e && x.h > 0);
-  const out: Seg[] = [];
-  for (const x of all) {
-    const xs = parseTs(x.s)!, xe = parseTs(x.e)!;
-    if (out.some((o) => parseTs(o.s)! <= xs && parseTs(o.e)! >= xe)) continue; // inside one we already have
-    for (let i = out.length - 1; i >= 0; i--) { const o = out[i]; if (xs <= parseTs(o.s)! && xe >= parseTs(o.e)!) out.splice(i, 1); } // swallows an earlier piece
-    out.push(x);
-  }
-  return out.sort((a, b) => a.s.localeCompare(b.s));
-}
-const segHours = (segs: Seg[]) => r1(segs.reduce((a, x) => a + x.h, 0));
+// Sleep (raw stages, nightly summaries, nights split over payloads) and HRV readings: see sleep.ts.
 
 async function ownerId(): Promise<string> {
   const { data, error } = await sb.auth.admin.listUsers({ perPage: 10 });
@@ -134,7 +79,9 @@ Deno.serve(async (req: Request) => {
 
   // ---- daily metrics: fill only empty fields
   const dailyPatch: Record<string, Record<string, unknown>> = {};
-  const sleepSegs: Record<string, Seg[]> = {}; // night date -> pieces in this payload
+  const sleepSegs: Record<string, Seg[]> = {}; // night date -> windows in this payload
+  const sleepLoose: Record<string, number> = {}; // night date -> hours from items with no window
+  const hrvRead: Record<string, Record<string, number>> = {}; // day -> {sample time: ms}
   let sleepSeen: Array<Record<string, unknown>> = []; // what the phone sent, kept on settings/import for tracing
   let sleepSample: Record<string, unknown> | null = null; // shape of the sleep items, kept in settings/import so a wrong number can be traced
   for (const m of metrics) {
@@ -142,31 +89,32 @@ Deno.serve(async (req: Request) => {
     if (!spec) continue;
     const [field, fn] = spec;
     const units = String(m.units || "");
+    const items = (Array.isArray(m.data) ? m.data : []) as Array<Record<string, unknown>>;
     if (field === "sleep") {
-      const items = (m.data || []) as Array<Record<string, unknown>>;
-      sleepSample = { n: items.length, keys: Object.keys(items[0] || {}).sort(), units };
-      for (const [d, h] of Object.entries(sleepFromSegments(items, units))) {
-        (dailyPatch[d] ||= {}).sleep = Math.max(Number(dailyPatch[d].sleep || 0), r1(h));
-      }
-      for (const i of items) {
-        const end = String(i.sleepEnd || i.inBedEnd || ""), start = String(i.sleepStart || i.inBedStart || "");
-        const h = fn(i, units);
-        sleepSeen.push({ date: localDate(String(i.date || "")), start: start.slice(0, 16), end: end.slice(0, 16), h });
-        // a piece with a real window belongs to the night that ends on end's local date, whatever its date field says
-        if (h != null && parseTs(start) != null && parseTs(end) != null) { const night = nightOf(end); if (night) (sleepSegs[night] ||= []).push({ s: start, e: end, h }); }
+      const got = collectSleep(items, units);
+      sleepSample = { n: items.length, keys: Object.keys(items[0] || {}).sort(), units, naps: got.naps };
+      for (const [d, segs] of Object.entries(got.segs)) (sleepSegs[d] ||= []).push(...segs);
+      for (const [d, h] of Object.entries(got.loose)) sleepLoose[d] = Math.max(sleepLoose[d] || 0, h);
+      for (const i of items.slice(-8)) {
+        sleepSeen.push({
+          date: String(i.date || "").slice(0, 16), start: String(i.sleepStart || i.inBedStart || i.startDate || "").slice(0, 16),
+          end: String(i.sleepEnd || i.inBedEnd || i.endDate || "").slice(0, 16), stage: i.value ?? i.stage ?? null,
+          total: num(i.totalSleep), core: num(i.core), deep: num(i.deep), rem: num(i.rem), asleep: num(i.asleep), awake: num(i.awake), qty: num(i.qty),
+        });
       }
       if (sleepSeen.length > 8) sleepSeen = sleepSeen.slice(-8);
+      continue;
     }
-    for (const item of (m.data || []) as Array<Record<string, unknown>>) {
-      if (field === "sleep" && (isSegment(item) || (parseTs(item.sleepEnd || item.inBedEnd) != null && parseTs(item.sleepStart || item.inBedStart) != null))) continue; // handled as a window above
+    for (const item of items) {
       const d = localDate(String(item.date || ""));
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
       const v = fn(item, units);
       if (v == null) continue;
-      (dailyPatch[d] ||= {})[field] = field === "steps" ? Number(dailyPatch[d][field] || 0) + v : field === "sleep" ? Math.max(Number(dailyPatch[d][field] || 0), v) : v; // steps arrive as samples: add them up per day
+      if (field === "hrv") { (hrvRead[d] ||= {})[String(item.date)] = Math.round(num(item.qty)! * 10) / 10; continue; }
+      (dailyPatch[d] ||= {})[field] = field === "steps" ? Number(dailyPatch[d][field] || 0) + v : v; // steps arrive as samples: add them up per day
     }
   }
-  for (const d of Object.keys(sleepSegs)) dailyPatch[d] ||= {};
+  for (const d of [...Object.keys(sleepSegs), ...Object.keys(sleepLoose), ...Object.keys(hrvRead)]) dailyPatch[d] ||= {};
   const dayIds = Object.keys(dailyPatch);
   const existingDaily = dayIds.length ? await fetchRows("daily", dayIds) : [];
   const dailyWrites: Row[] = [];
@@ -175,15 +123,13 @@ Deno.serve(async (req: Request) => {
     const cur = (have?.data || { date: d }) as Record<string, unknown>;
     const next = { ...cur };
     let changed = false;
-    if (sleepSegs[d]) {
-      const segs = mergeSegs(cur.sleepSeg, sleepSegs[d]), total = segHours(segs);
-      if (JSON.stringify(segs) !== JSON.stringify(cur.sleepSeg || [])) { next.sleepSeg = segs; changed = true; }
-      if (total > Number(next.sleep || 0)) { next.sleep = total; changed = true; }
-      delete dailyPatch[d].sleep;
-    }
+    const sl = mergeSleep(next, sleepSegs[d], sleepLoose[d]);
+    if (sl) { Object.assign(next, sl); changed = true; }
+    const hv = hrvRead[d] ? mergeHrv(next, hrvRead[d]) : null;
+    if (hv) { Object.assign(next, hv); changed = true; }
     for (const [k, v] of Object.entries(dailyPatch[d])) {
-      if (k === "steps" || k === "sleep") {
-        // partial exports can re-send a day (a sync at 3 AM sends half a night): keep the largest total seen for that day
+      if (k === "steps") {
+        // partial exports can re-send a day: keep the largest total seen for that day
         const cur = Number(next[k] || 0);
         if (Number(v) > cur) { next[k] = v; changed = true; }
       } else if (next[k] == null || next[k] === "") {
@@ -303,7 +249,8 @@ Deno.serve(async (req: Request) => {
     const { error } = await sb.from("docs").update({ data: r.data }).eq("coll", "runs").eq("id", r.id);
     if (error) return json({ ok: false, error: error.message }, 500);
   }
-  const stamp = { lastAt: new Date().toISOString(), source: "hae", runsAdded: runWrites.length, runsUpdated: runUpdates.length, days: summary.days, ...(sleepSample ? { sleepShape: sleepSample, sleepSeen } : {}), shape: { metrics: metrics.map((m) => m.name), workouts: workouts.length } };
+  const { data: prevStamp } = await sb.from("docs").select("data").eq("coll", "settings").eq("id", "import").maybeSingle();
+  const stamp = { ...((prevStamp?.data as Record<string, unknown>) || {}), lastAt: new Date().toISOString(), source: "hae", runsAdded: runWrites.length, runsUpdated: runUpdates.length, days: summary.days, ...(sleepSample ? { sleepShape: sleepSample, sleepSeen, lastSleepAt: new Date().toISOString() } : {}), shape: { metrics: metrics.map((m) => m.name), workouts: workouts.length } };
   await sb.from("docs").upsert([{ owner, coll: "settings", id: "import", data: stamp }], { onConflict: "coll,id" });
   return json(summary);
 });
