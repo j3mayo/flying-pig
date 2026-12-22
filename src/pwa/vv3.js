@@ -698,35 +698,46 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
   ok('a row the server keeps failing does not hold up the rest of the outbox',!!good&&good.x===2&&!!a['zz/bad']&&a['zz/bad'].tries===1&&!a['zz/good'],JSON.stringify([a,good]));
   await pg.evaluate(()=>{window.__offline=true;});await pg.evaluate(()=>FP.sync.flush());await W(150);await pg.evaluate(()=>{window.__offline=false;});const a2=await obN();
   ok('a lost signal does not count as a failed try',!!a2['zz/bad']&&a2['zz/bad'].tries===1,JSON.stringify(a2));
-  // (d) a row that fails while others land counts tries; at 3 the Sync sheet offers Try again and Discard (asks once)
-  await pg.evaluate(()=>{const ob=JSON.parse(localStorage.getItem('fp-outbox'));ob['zz/bad'].tries=2;ob['zz/good2']={op:'set',coll:'zz',id:'good2',data:{x:3},ts:3};localStorage.setItem('fp-outbox',JSON.stringify(ob));});
-  await pg.evaluate(()=>FP.sync.flush());await W(300);
+  // (d) a row failing on its own counts a try per server failure; at 3 the Sync sheet offers Try again (count starts over) and Discard (asks once)
+  await pg.evaluate(()=>{window.__failKey={'zz/solo':500};localStorage.setItem('fp-outbox',JSON.stringify({'zz/solo':{op:'set',coll:'zz',id:'solo',data:{x:1},ts:1}}));});
+  for(let i=0;i<3;i++){await pg.evaluate(()=>FP.sync.flush());await W(150);}
   const b=await pg.evaluate(()=>({ob:JSON.parse(localStorage.getItem('fp-outbox')||'{}'),pill:(document.querySelector('#syncRow')||{}).textContent||'',failed:FP.sync.failed().length}));
   await pg.tap('#syncRow');await W(300);const shTxt=await pg.evaluate(()=>document.querySelector('#sh').innerText);
-  const hasStuck=!!(await pg.$('.sh [data-act="syncdiscard"]'));
+  const hasStuck=!!(await pg.$('.sh [data-act="syncretry"]'))&&!!(await pg.$('.sh [data-act="syncdiscard"]'));
+  ok('a single row with a lasting 500 and nothing else queued reaches the Sync sheet with Try again and Discard',!!b.ob['zz/solo']&&b.ob['zz/solo'].tries===3&&b.pill==='1 change waiting'&&b.failed===0&&hasStuck&&/Server keeps refusing this change/.test(shTxt)&&/zz · solo/.test(shTxt),JSON.stringify([b,shTxt.slice(0,200)]));
   if(hasStuck){await pg.tap('.sh [data-act="syncretry"]');await W(300);}
-  const afterRetry=await pg.evaluate(()=>({tries:(JSON.parse(localStorage.getItem('fp-outbox')||'{}')['zz/bad']||{}).tries,listed:!!document.querySelector('.sh [data-act="syncdiscard"]')}));
-  if(hasStuck){await pg.tap('.sh [data-act="syncdiscard"]');await W(200);}
-  const asked=await pg.evaluate(()=>({t:((document.querySelector('.sh [data-act="syncdiscard"] .t')||{}).textContent||''),kept:!!JSON.parse(localStorage.getItem('fp-outbox')||'{}')['zz/bad']}));
-  if(hasStuck){await pg.tap('.sh [data-act="syncdiscard"]');await W(400);}
+  const afterRetry=await pg.evaluate(()=>({tries:(JSON.parse(localStorage.getItem('fp-outbox')||'{}')['zz/solo']||{}).tries,listed:!!document.querySelector('.sh [data-act="syncdiscard"]')}));
+  ok('Try again starts the count over (the row leaves the list until it fails 3 more times)',afterRetry.tries===1&&!afterRetry.listed,JSON.stringify(afterRetry));
+  for(let i=0;i<2;i++){await pg.evaluate(()=>FP.sync.flush());await W(150);}
+  await pg.tap('.sh [data-act="close"]');await W(200);await pg.tap('#syncRow');await W(300);
+  if(await pg.$('.sh [data-act="syncdiscard"]')){await pg.tap('.sh [data-act="syncdiscard"]');await W(200);}
+  const asked=await pg.evaluate(()=>({t:((document.querySelector('.sh [data-act="syncdiscard"] .t')||{}).textContent||''),kept:!!JSON.parse(localStorage.getItem('fp-outbox')||'{}')['zz/solo']}));
+  if(asked.t==='Confirm discard'){await pg.tap('.sh [data-act="syncdiscard"]');await W(400);}
   const gone=await pg.evaluate(()=>({ob:localStorage.getItem('fp-outbox'),pill:!!document.querySelector('#syncRow'),failed:FP.sync.failed().length,listed:!!document.querySelector('.sh [data-act="syncdiscard"]')}));
-  ok('a change the server keeps failing (3 tries while others land) waits, shows as waiting, and the Sync sheet offers Try again and a Discard that asks once',b.ob['zz/bad']&&b.ob['zz/bad'].tries===3&&!b.ob['zz/good2']&&b.pill==='1 change waiting'&&b.failed===0&&/Server keeps refusing this change/.test(shTxt)&&/zz · bad/.test(shTxt)&&afterRetry.listed&&afterRetry.tries===3&&asked.t==='Confirm discard'&&asked.kept&&!gone.ob&&!gone.pill&&gone.failed===0&&!gone.listed,JSON.stringify([b,shTxt.slice(0,200),afterRetry,asked,gone]));
+  ok('Discard asks once, then drops the change without calling it a refusal',asked.t==='Confirm discard'&&asked.kept&&!gone.ob&&!gone.pill&&gone.failed===0&&!gone.listed,JSON.stringify([asked,gone]));
   await pg.tap('.sh [data-act="close"]');await W(200);
-  // a fresh edit merged into a stuck entry resets its tries
+  // a fresh edit merged into a stuck entry keeps its count, so an often-edited failing row still shows
   await pg.evaluate(t=>{window.__failKey={['daily/'+t]:500};localStorage.setItem('fp-outbox',JSON.stringify({['daily/'+t]:{op:'patch',coll:'daily',id:t,data:{date:t,note:'old'},ts:1,tries:3,lastFailAt:Date.now()}}));},TDAY);
   await ptSheet(pg);await pg.tap('.sh [data-act="pttick"] >> nth=0');await W(400);
   const m=await pg.evaluate(t=>JSON.parse(localStorage.getItem('fp-outbox')||'{}')['daily/'+t]||null,TDAY);
-  ok('a fresh edit merged into a stuck change resets its tries and keeps both edits',!!m&&!m.tries&&m.data.note==='old'&&!!m.data.pt,JSON.stringify(m));
+  ok('a fresh edit merged into a stuck change keeps its count (and both edits)',!!m&&m.tries>=3&&m.data.note==='old'&&!!m.data.pt,JSON.stringify(m));
+  await pg.tap('.sh [data-act="close"]');await W(200);
   await pg.evaluate(()=>{window.__failKey={};});await pg.evaluate(()=>FP.sync.flush());await W(300);
+  // discard puts the server's row back on screen at once; when that row can't be read, the discarded value leaves the screen and the phone's copy
+  const cached=()=>pg.evaluate(()=>{const r=JSON.parse(localStorage.getItem('fp-cache')||'{"rows":[]}').rows.find(x=>x[0]==='zz/d1');return r?r[1]:null;});
+  const stage=async()=>{await pg.evaluate(()=>{__store['zz/d1']={x:1};window.__failKey={'zz/d1':500};localStorage.setItem('fp-outbox',JSON.stringify({'zz/d1':{op:'set',coll:'zz',id:'d1',data:{x:9},ts:1,tries:3}}));});await pg.evaluate(()=>FP.sync.now());await W(600);return cached();};
+  const s1=await stage();await pg.evaluate(()=>{window.__offline=true;});await pg.evaluate(()=>FP.sync.discard('zz/d1'));await W(600);const off=await cached();await pg.evaluate(()=>{window.__offline=false;});
+  const s2=await stage();await pg.evaluate(()=>FP.sync.discard('zz/d1'));await W(600);const on=await cached();await pg.evaluate(()=>{window.__failKey={};});
+  ok('discard shows the server row at once, and with a failing read drops the discarded value from screen and cache',!!s1&&s1.x===9&&!(off&&off.x===9)&&!!s2&&s2.x===9&&!!on&&on.x===1,JSON.stringify([s1,off,s2,on]));
   ok('outbox stuck rows: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
- // (c) an outage: every row fails, so no try counts and the wait backs off; nothing is lost
+ // (c) an outage: every row fails, so the wait backs off; nothing is lost
  {const {ctx,pg,errs}=await openAt(FP_NOW);
   await pg.evaluate(()=>{window.__failAll=503;window.__writeN=0;localStorage.setItem('fp-outbox',JSON.stringify({'zz/o1':{op:'set',coll:'zz',id:'o1',data:{x:1},ts:1},'zz/o2':{op:'set',coll:'zz',id:'o2',data:{x:2},ts:2}}));FP.sync.flush();});await W(200);
   for(let i=0;i<14;i++){await pg.clock.runFor(5*60e3);await W(150);}
   const mid=await pg.evaluate(()=>({ob:JSON.parse(localStorage.getItem('fp-outbox')||'{}'),failed:(FP.sync.failed?FP.sync.failed():[]).length,n:window.__writeN,wait:FP.sync.retryIn}));
   await pg.evaluate(()=>{window.__failAll=0;});await pg.evaluate(()=>FP.sync.flush());await W(300);
   const end=await pg.evaluate(()=>({ob:localStorage.getItem('fp-outbox'),o1:__store['zz/o1']||null,o2:__store['zz/o2']||null}));
-  ok('a 70-minute 503 outage loses nothing: both changes wait with no counted try, retries back off to 10 min, both land after',!!mid.ob['zz/o1']&&!!mid.ob['zz/o2']&&!mid.ob['zz/o1'].tries&&!mid.ob['zz/o2'].tries&&mid.failed===0&&mid.n>2&&mid.n<60&&mid.wait===600000&&!end.ob&&!!end.o1&&end.o1.x===1&&!!end.o2&&end.o2.x===2,JSON.stringify([mid,end]));
+  ok('a 70-minute 503 outage loses nothing: both changes wait (tries shown, never dropped), retries back off to 10 min, both land after',!!mid.ob['zz/o1']&&!!mid.ob['zz/o2']&&mid.ob['zz/o1'].tries>=1&&mid.ob['zz/o2'].tries>=1&&mid.failed===0&&mid.n>2&&mid.n<60&&mid.wait===600000&&!end.ob&&!!end.o1&&end.o1.x===1&&!!end.o2&&end.o2.x===2,JSON.stringify([mid,end]));
   // a captive portal (status 0, a page that is not JSON) is the link's fault: the flush stops and no try counts
   await pg.evaluate(()=>{localStorage.setItem('fp-outbox',JSON.stringify({'zz/p1':{op:'set',coll:'zz',id:'p1',data:{x:1},ts:1},'zz/p2':{op:'set',coll:'zz',id:'p2',data:{x:2},ts:2}}));window.__failNext='portal';});
   await pg.evaluate(()=>FP.sync.flush());await W(200);const pa=await pg.evaluate(()=>JSON.parse(localStorage.getItem('fp-outbox')||'{}'));
@@ -758,6 +769,18 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
   const r=await pg.evaluate(()=>({open:document.getElementById('dlg').open,box:(document.querySelector('#reqText')||{}).value,shown:[...document.querySelectorAll('.sh .msg.me')].some(e=>e.textContent.includes('Sent while away'))}));
   ok('a coach message sent, then the thread closed and opened again: the thread redraws with the message and an empty box',r.open&&r.box===''&&r.shown,JSON.stringify(r));
   ok('thread reopened during send: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ {const {ctx,pg,errs}=await openAt(FP_NOW);await pg.tap('.tab[data-tab="you"]');await W(250);await pg.tap('[data-act="thread"]');await W(300);
+  await pg.fill('#reqText','First message');await pg.evaluate(()=>{window.__delay=800;});await pg.tap('.sh [data-act="threadsend"]');await W(50);
+  await pg.fill('#reqText','First message and more');await pg.evaluate(()=>{window.__delay=0;});await W(1200);
+  const box=await pg.inputValue('#reqText');
+  ok('typing on during a slow send leaves only the new words in the box',box==='and more',JSON.stringify(box));
+  await pg.fill('#reqText','Second');await pg.evaluate(()=>{window.__delay=800;});await pg.tap('.sh [data-act="threadsend"]');await W(50);
+  await pg.setInputFiles('#fileIn',path.join(DIR,'../../icon-192.png'));await pg.tap('.sh [data-act="reqtpl"][data-k="pt"]');await pg.evaluate(()=>{window.__delay=0;});await W(1500);
+  const box2=await pg.inputValue('#reqText'),att=await pg.$$eval('#attList .a',x=>x.length);
+  await pg.tap('.sh [data-act="threadsend"]');await W(1000);
+  const last=await pg.evaluate(()=>Object.entries(__store).filter(([k])=>k.startsWith('requests/')).map(([,v])=>v).sort((a,b)=>String(a.created).localeCompare(String(b.created))).pop());
+  ok('a file attached and a chip tapped during a slow send stay for the next message',att===1&&/^My PT changed my plan/.test(box2)&&!!last&&last.kind==='pt'&&(last.attachments||[]).length===1&&!/Second/.test(last.text),JSON.stringify([att,box2,last&&{kind:last.kind,text:last.text,n:(last.attachments||[]).length}]));
+  ok('typing and attaching during a send: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 }
 // ---- sign-in ended on the server (L1 review) ----
 // fp-auth is still on the phone, but supabase-js ends the session while starting (SIGNED_OUT before the app subscribes)
