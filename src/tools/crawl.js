@@ -1,16 +1,19 @@
 // Taps every visible control on every tab (and every day of the week on Today), one level into each sheet, and reports script errors.
 const {chromium,devices}=require(process.argv[2]+'/node_modules/playwright');const fs=require('fs'),path=require('path');
-const REPO=process.argv[2],OUT=process.argv[3];fs.mkdirSync(OUT,{recursive:true});const DIR=path.join(REPO,'src/pwa'),EXP=path.join(REPO,'src/export');
+const REPO=process.argv[2],OUT=process.argv[3];fs.mkdirSync(OUT,{recursive:true});const DIR=path.join(REPO,'src/pwa');
+// Fixtures: FP_EXPORT when set (for example src/export for real rows), else fresh synthetic ones for today in OUT/export.
+let EXP=process.env.FP_EXPORT;
+if(!EXP){EXP=path.join(OUT,'export');fs.rmSync(EXP,{recursive:true,force:true});require('child_process').execFileSync('python3',[path.join(REPO,'src/tools/make_fixtures.py'),'--out',EXP,'--today',new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(new Date())],{stdio:'inherit'});}
 const seed={};for(const c of fs.readdirSync(EXP))for(const f of fs.readdirSync(path.join(EXP,c)))seed[c+'/'+f.replace(/\.json$/,'')]=JSON.parse(fs.readFileSync(path.join(EXP,c,f)));
 const html=fs.readFileSync(path.join(DIR,'app.html'),'utf8');
-const src=fs.readFileSync(path.join(DIR,'vv2.js'),'utf8');const mockSb=eval(src.match(/const mockSb=(`[\s\S]*?`);/)[1].replace('${JSON.stringify(seed)}','__SEED__')).replace('__SEED__',JSON.stringify(seed));
+const mockSb=require(path.join(DIR,'mock-sb.js')).replace('__SEED__',()=>JSON.stringify(seed));
 const W=ms=>new Promise(r=>setTimeout(r,ms));
 const SKIP_ACT=new Set(['signout']);
 const SKIP_W=new Set(['discard','finish','rmex','delset']);
 const NOISE=/Failed to load resource|net::ERR|ERR_FAILED|Blocked by route/;
 (async()=>{const b=await chromium.launch();const ctx=await b.newContext({...devices['iPhone 13'],serviceWorkers:'block',colorScheme:'dark'});const pg=await ctx.newPage();
 const errors=[];pg.on('pageerror',e=>errors.push('pageerror: '+e.message.split('\n')[0]));pg.on('console',m=>{if(m.type()==='error'&&!NOISE.test(m.text()))errors.push('console: '+m.text().slice(0,200));});
-await pg.route('**/*',r=>{const u=r.request().url();if(u.startsWith('https://app.test/')&&/\.png$/.test(u))return r.fulfill({contentType:'image/png',body:fs.readFileSync(path.join(REPO,u.split('/').pop()))});if(u.startsWith('https://app.test/')&&/\.(webmanifest|js)$/.test(u))return r.fulfill({body:fs.readFileSync(path.join(REPO,u.split('/').pop()))});if(u.startsWith('https://app.test/'))return r.fulfill({contentType:'text/html',body:html.replace(/<script src="https:\/\/cdn\.jsdelivr\.net[^>]*><\/script>/,`<script>${mockSb}</script>`)});return r.abort();});
+await pg.route('**/*',r=>{const u=r.request().url();if(u.includes('supabase-js'))return r.fulfill({contentType:'application/javascript',body:mockSb});if(u.startsWith('https://app.test/')&&/\.png$/.test(u))return r.fulfill({contentType:'image/png',body:fs.readFileSync(path.join(REPO,u.split('/').pop()))});if(u.startsWith('https://app.test/')&&/\.(webmanifest|js)$/.test(u))return r.fulfill({body:fs.readFileSync(path.join(REPO,u.split('/').pop()))});if(u.startsWith('https://app.test/'))return r.fulfill({contentType:'text/html',body:html});return r.abort();});
 await pg.addInitScript(()=>{localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));});
 await pg.goto('https://app.test/');await W(900);
 const log=[];let clicks=0;
