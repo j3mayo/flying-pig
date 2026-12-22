@@ -12,10 +12,10 @@ const mockTess=`window.Tesseract={recognize:async()=>({data:{text:'Side plank 3 
 const mockPdf=`window.pdfjsLib={GlobalWorkerOptions:{},getDocument:()=>({promise:Promise.resolve({numPages:1,getPage:async()=>({getTextContent:async()=>({items:[{str:'PT plan: Wall slides 3 x 10, prone Y 3 x 12, chin tucks daily.'}]})})})})};`;
 const R=[];process.on('unhandledRejection',e=>{console.log(R.join('\n'));console.log('FAIL crash: '+String(e&&e.message||e).split('\n')[0]);process.exit(1);});const ok=(n,c,x)=>R.push((c?'PASS ':'FAIL ')+n+(x?' :: '+x:''));
 async function route(pg){await pg.route('**/*',r=>{const u=r.request().url();
+ if(u.includes('supabase-js'))return r.fulfill({contentType:'application/javascript',body:mockSb});
  if(u.startsWith('https://app.test/')&&/\.png$/.test(u))return r.fulfill({contentType:'image/png',body:fs.readFileSync(path.join(DIR,'../..',u.split('/').pop()))});
  if(u.startsWith('https://app.test/')&&/\.(webmanifest|js)$/.test(u))return r.fulfill({contentType:'application/octet-stream',body:fs.readFileSync(path.join(DIR,'../..',u.split('/').pop()))});
  if(u.startsWith('https://app.test/'))return r.fulfill({contentType:'text/html',body:html});
- if(u.includes('supabase-js'))return r.fulfill({contentType:'application/javascript',body:mockSb});
  if(u.includes('tesseract'))return r.fulfill({contentType:'application/javascript',body:mockTess});
  if(u.includes('pdf.min.js'))return r.fulfill({contentType:'application/javascript',body:mockPdf});
  if(u.includes('functions/v1/app?f=icon'))return r.fulfill({contentType:'image/png',body:fs.readFileSync(path.join(DIR,'../../apple-touch-icon.png'))});
@@ -26,15 +26,17 @@ async function route(pg){await pg.route('**/*',r=>{const u=r.request().url();
  await pg.goto('https://app.test/');await pg.waitForTimeout(500);
  ok('auth: sign-in screen shows when signed out',await pg.isVisible('.auth #auIn'));
  await pg.screenshot({path:out+'-auth.png'});
- await pg.tap('#auUp');await pg.fill('#auE','owner@example.com');await pg.fill('#auP','short');await pg.tap('#auIn');await pg.waitForTimeout(150);
- ok('auth: short password rejected',(await pg.textContent('#auM')).includes('8 characters'));
- await pg.fill('#auP','correct-horse-1');await pg.tap('#auIn');await pg.waitForTimeout(900);
- ok('auth: create account then signed in, plan loads',!(await pg.$('.auth'))&&!!(await pg.$('#view .dt1')));
- await pg.evaluate(()=>{localStorage.removeItem('mock-sess');});await pg.reload();await pg.waitForTimeout(500);
- await pg.tap('#auUp');await pg.fill('#auE','someone@else.com');await pg.fill('#auP','another-pass-1');await pg.tap('#auIn');await pg.waitForTimeout(200);
- ok('auth: second account blocked',(await pg.textContent('#auM')).includes('already has its owner'));
- await pg.tap('#auUp');await pg.fill('#auE','owner@example.com');await pg.fill('#auP','wrong-pass-1');await pg.tap('#auIn');await pg.waitForTimeout(200);
+ const au=await pg.evaluate(()=>{const h=document.querySelector('.auth h1'),r=h.getBoundingClientRect(),cs=getComputedStyle(h);return {btn:document.querySelector('#auIn').textContent,up:!!document.querySelector('#auUp'),txt:document.querySelector('.auth').textContent,mid:Math.abs((r.left+r.right)/2-innerWidth/2),align:cs.textAlign};});
+ ok('auth: sentence case button, no sign-up path, centred title',au.btn==='Sign in'&&!au.up&&!/Create|Sign In/.test(au.txt)&&au.mid<2&&au.align==='center',JSON.stringify(au));
+ await pg.fill('#auE','owner@example.com');await pg.fill('#auP','wrong-pass-1');await pg.tap('#auIn');await pg.waitForTimeout(200);
  ok('auth: wrong password message',(await pg.textContent('#auM')).includes('incorrect'));
+ await pg.evaluate(()=>{window.__offline=true;});await pg.tap('#auIn');await pg.waitForTimeout(200);
+ ok('auth: no signal gives plain words, not "Failed to fetch"',(await pg.textContent('#auM')).startsWith('No connection')&&!(await pg.textContent('#auM')).includes('Failed'),await pg.textContent('#auM'));
+ await pg.evaluate(()=>{window.__offline=false;window.__authDelay=600;});await pg.fill('#auP','correct-horse-1');await pg.tap('#auIn');await pg.waitForTimeout(150);
+ const busy=await pg.evaluate(()=>{const b=document.querySelector('#auIn');return {d:b.disabled,t:b.textContent};});
+ await pg.evaluate(()=>document.querySelector('#auIn').click());await pg.waitForTimeout(1300);
+ ok('auth: button is disabled while signing in (no double sign-in)',busy.d&&busy.t.startsWith('Signing in'),JSON.stringify(busy));
+ ok('auth: signed in, plan loads and the session is kept on the phone',!(await pg.$('.auth'))&&!!(await pg.$('#view .dt1'))&&await pg.evaluate(()=>!!localStorage.getItem('fp-auth')));
  ok('auth: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // ---- app, light + dark ----
 for(const scheme of ['light','dark']){
@@ -106,6 +108,84 @@ for(const scheme of ['light','dark']){
  const after=await pg.evaluate(()=>({rows:JSON.parse(localStorage.getItem('fp-cache')).rows.length,tli:document.querySelectorAll('#view .tli').length}));
  ok('an empty read does not wipe the cached plan',after.rows===rows&&after.tli>=1,JSON.stringify([rows,after]));
  ok('platform checks: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+// ---- launch and offline (L1) ----
+{const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+ await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}
+  const m=sessionStorage.getItem('mode');if(m==='expired'){window.__offline=true;window.__authHang=true;}if(m==='off')window.__offline=true;});
+ await pg.goto('https://app.test/');await pg.waitForTimeout(1000);
+ ok('a normal launch shows no sync pill',!(await pg.$('#syncRow')));
+ // expired token, no signal: the saved user draws the cached plan at once, never the sign-in screen
+ await pg.evaluate(()=>{localStorage.removeItem('mock-sess');localStorage.setItem('fp-auth',JSON.stringify({access_token:'x',expires_at:1,user:{id:'u1'}}));localStorage.setItem('fp-last-sync',String(Date.now()-3*3600e3));sessionStorage.setItem('mode','expired');});
+ await pg.reload();await pg.waitForTimeout(800);
+ const ex=await pg.evaluate(()=>({auth:!!document.querySelector('.auth'),tli:document.querySelectorAll('#view .tli').length,pill:(document.querySelector('#syncRow')||{}).textContent||'',v:document.querySelector('#view').textContent.slice(0,200)}));
+ ok('expired sign-in with no signal: cached plan shows within 1 s, no sign-in screen',!ex.auth&&ex.tli>=1,JSON.stringify(ex));
+ ok('a failed load with an old sync shows "Updated 3 h ago"',ex.pill==='Updated 3 h ago',ex.pill);
+ await pg.evaluate(()=>{sessionStorage.removeItem('mode');localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));});await pg.reload();await pg.waitForTimeout(900);
+ ok('back online: the pill goes away after a good load',!(await pg.$('#syncRow')));
+ // no connection: pill at once, changes wait, then sync when the signal is back
+ const goOff=v=>pg.evaluate(v=>{Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>!v});window.dispatchEvent(new Event(v?'offline':'online'));},v);
+ await goOff(true);await pg.waitForTimeout(150);
+ ok('offline shows "Offline" at once',((await pg.textContent('#syncRow'))||'').startsWith('Offline'));
+ await pg.evaluate(t=>{const v=Object.assign({},__store['plan/'+t]||{},{date:t,soccer:true});__store['plan/'+t]=v;__rt({eventType:'UPDATE',new:{coll:'plan',id:t,data:v}});},TDAY);await pg.waitForTimeout(300);
+ const was=await pg.evaluate(t=>!!(__store['daily/'+t]||{}).soccer,TDAY);
+ await pg.tap('#view [data-act="soccertick"]');await pg.waitForTimeout(400);
+ ok('a change made offline shows "Offline · 1 change waiting"',(await pg.textContent('#syncRow'))==='Offline \u00b7 1 change waiting',await pg.textContent('#syncRow'));
+ // a realtime echo of the old row must not hide the waiting change
+ await pg.evaluate(t=>{__rt({eventType:'UPDATE',new:{coll:'daily',id:t,data:Object.assign({},__store['daily/'+t]||{date:t})}});},TDAY);await pg.waitForTimeout(600);
+ ok('a realtime row does not undo a change still waiting to sync',await pg.evaluate(([t,w])=>{const c=JSON.parse(localStorage.getItem('fp-cache'));const r=c.rows.find(x=>x[0]==='daily/'+t);return !!r&&!!r[1].soccer===!w;},[TDAY,was]));
+ await pg.tap('#syncRow');await pg.waitForTimeout(300);
+ const ss=await pg.evaluate(()=>({t:(document.querySelector('.sh-nav .ttl')||{}).textContent,b:document.querySelector('.sh-body').textContent}));
+ ok('tapping the pill opens Sync with connection, last synced and waiting',ss.t==='Sync'&&/Offline/.test(ss.b)&&/Last synced/.test(ss.b)&&/1 change/.test(ss.b)&&/Sync now/.test(ss.b),JSON.stringify(ss));
+ await goOff(false);await pg.waitForTimeout(800);
+ ok('back online: the waiting change is sent and the pill goes away',await pg.evaluate(t=>!!(__store['daily/'+t]||{}).soccer,TDAY)===!was&&!(await pg.$('#syncRow'))&&!(await pg.evaluate(()=>localStorage.getItem('fp-outbox'))),await pg.evaluate(()=>localStorage.getItem('fp-outbox')));
+ ok('the Sync sheet follows the change',/Online/.test(await pg.textContent('.sh-body'))&&/None/.test(await pg.textContent('.sh-body')));
+ await pg.tap('.sh [data-act="syncnow"]');await pg.waitForTimeout(500);
+ ok('Sync now reports up to date',((await pg.textContent('.toast'))||'').includes('Up to date'));
+ await pg.evaluate(()=>{const c=document.querySelector('.sh [data-act="close"]');if(c)c.click();});await pg.waitForTimeout(200);
+ // realtime rejoin after a gap reads everything again
+ await pg.evaluate(t=>{__store['updates/'+t+'-gap']={date:t,title:'Gap test update',detail:'Made while the channel was down'};__rtStatus('CLOSED');__rtStatus('SUBSCRIBED');},TDAY);await pg.waitForTimeout(500);
+ await pg.tap('.tab[data-tab="you"]');await pg.waitForTimeout(250);
+ ok('a realtime rejoin reloads rows changed during the gap',(await pg.textContent('#view')).includes('Gap test update'));
+ await pg.evaluate(t=>{__store['updates/'+t+'-on']={date:t,title:'Online test update',detail:'x'};window.dispatchEvent(new Event('online'));},TDAY);await pg.waitForTimeout(500);
+ ok('the online event reloads too',(await pg.textContent('#view')).includes('Online test update'));
+ await pg.evaluate(()=>{window.__offline=true;sessionStorage.setItem('mode','off');});await pg.tap('.tab[data-tab="today"]');await pg.waitForTimeout(200);await pg.tap('#view [data-act="soccertick"]');await pg.waitForTimeout(400);
+ await pg.reload();await pg.waitForTimeout(900);
+ const relaunch=await pg.evaluate(()=>({toast:(document.querySelector('.toast')||{}).textContent||'',ob:Object.keys(JSON.parse(localStorage.getItem('fp-outbox')||'{}')).length,pill:(document.querySelector('#syncRow')||{}).textContent||''}));
+ ok('a relaunch with changes still waiting shows the pill, not the "Saved on this phone" toast again',relaunch.ob===1&&!/Saved on this phone/.test(relaunch.toast)&&relaunch.pill==='1 change waiting',JSON.stringify(relaunch));
+ await pg.evaluate(()=>{sessionStorage.removeItem('mode');window.__offline=false;window.__failNext='rls';FP.sync.flush();});await pg.waitForTimeout(1200);
+ ok('a queued change the server refuses is dropped and the screen goes back to the server row',await pg.evaluate(t=>{const c=JSON.parse(localStorage.getItem('fp-cache'));const r=c.rows.find(x=>x[0]==='daily/'+t);return !localStorage.getItem('fp-outbox')&&!!(r&&r[1].soccer)===!!(__store['daily/'+t]||{}).soccer;},TDAY));
+ ok('launch and offline: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+// ---- service worker: real install, offline relaunch, slow network ----
+{const http=require('http');const ROOT=path.resolve(DIR,'../..');const MIME={'.js':'application/javascript','.png':'image/png','.webmanifest':'application/manifest+json','.html':'text/html'};let mode='up';
+ const srv=http.createServer((q,s)=>{if(mode==='down'){q.socket.destroy();return;}const u=decodeURIComponent(q.url.split('?')[0]);const send=()=>{
+   if(u==='/'||u==='/index.html'){s.writeHead(200,{'content-type':'text/html'});return s.end(html);}
+   if(u.includes('supabase-js')){s.writeHead(200,{'content-type':'application/javascript'});return s.end(mockSb);}
+   const f=path.join(ROOT,u);if(!f.startsWith(ROOT+path.sep)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){s.writeHead(404);return s.end();}
+   s.writeHead(200,{'content-type':MIME[path.extname(f)]||'application/octet-stream'});s.end(fs.readFileSync(f));};
+  if(mode==='slow')setTimeout(()=>{if(!s.destroyed)send();},15000);else send();});
+ await new Promise(r=>srv.listen(0,r));const URL0='http://localhost:'+srv.address().port+'/';
+ const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:'dark',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));
+ await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}if(sessionStorage.getItem('off'))window.__offline=true;});
+ let navs=0;pg.on('framenavigated',f=>{if(f===pg.mainFrame())navs++;});await pg.goto(URL0);await pg.evaluate(()=>{window.__mark=1;});
+ const ctl=await pg.evaluate(async()=>{await navigator.serviceWorker.ready;for(let i=0;i<40&&!navigator.serviceWorker.controller;i++)await new Promise(r=>setTimeout(r,100));return !!navigator.serviceWorker.controller;});
+ await pg.waitForTimeout(400);
+ ok('service worker installs and controls the page',ctl);
+ ok('the first install does not reload the page',navs===1&&await pg.evaluate(()=>window.__mark===1),'navigations '+navs);
+ const keys=await pg.evaluate(async()=>{const out=[];for(const n of await caches.keys()){const c=await caches.open(n);(await c.keys()).forEach(r=>out.push(new URL(r.url).pathname));}return out;});
+ ok('the offline shell stores supabase-js and the page',keys.some(k=>/vendor\/supabase-js-[\d.]+\.js$/.test(k))&&keys.includes('/'),JSON.stringify(keys));
+ mode='down';await pg.evaluate(()=>sessionStorage.setItem('off','1'));await pg.reload();await pg.waitForTimeout(1200);
+ const off=await pg.evaluate(()=>({ready:!!(window.FP&&FP.ready),tli:document.querySelectorAll('#view .tli').length,txt:document.querySelector('#view').textContent.slice(0,120)}));
+ ok('with no network at all the app opens from the shell and shows the cached plan',off.ready&&off.tli>=1&&!/Couldn't load/.test(off.txt),JSON.stringify(off));
+ mode='slow';const t0=Date.now();await pg.reload({waitUntil:'commit',timeout:12000}).catch(()=>{});let shown=false;while(!shown&&Date.now()-t0<9000){await pg.waitForTimeout(200);shown=await pg.evaluate(()=>document.querySelectorAll('#view .tli').length>0).catch(()=>false);}
+ ok('on a signal that never answers, the shell opens within about 3 s',shown&&Date.now()-t0<6000,(Date.now()-t0)+' ms');
+ ok('service worker: no script errors',errs.length===0,errs.join('|'));
+ await ctx.close();srv.closeAllConnections();srv.close();}
+// ---- build output: theme colour, manifest, vendored library ----
+{const ROOT=path.resolve(DIR,'../..');const bg=(fs.readFileSync(path.join(ROOT,'src/coach/flying-pig.html'),'utf8').match(/--bg:(#[0-9A-Fa-f]{6})/)||[])[1];
+ const man=JSON.parse(fs.readFileSync(path.join(ROOT,'manifest.webmanifest'),'utf8')),sw=fs.readFileSync(path.join(ROOT,'sw.js'),'utf8');const src=(html.match(/<script src="([^"]*supabase-js[^"]*)"><\/script>/)||[])[1];
+ ok('theme colour, manifest colours and the page colour match',!!bg&&html.includes(`<meta name="theme-color" content="${bg}">`)&&man.theme_color===bg&&man.background_color===bg&&man.id==='./',JSON.stringify([bg,man.theme_color,man.id]));
+ ok('supabase-js loads from this site and the shell list includes it',!!src&&!/^https?:/.test(src)&&fs.existsSync(path.join(ROOT,src))&&fs.statSync(path.join(ROOT,src)).size>100000&&sw.includes(`const SB = "${src}"`)&&/SHELL = \[[^\]]*SB/.test(sw),src);
+ ok('launch images include the iPhone Air size',JSON.parse(fs.readFileSync(path.join(ROOT,'src/tools/splash_sizes.json'),'utf8')).some(([w,h,r])=>w===420&&h===912&&r===3)&&fs.existsSync(path.join(ROOT,'splash/1260x2736.png')));}
 ok('no em dashes in app',!html.includes('\u2014'));
 ok('no secret keys in app (publishable key only)',!/service_role|sb_secret_/.test(html));
 console.log(R.join('\n'));await b.close();})();

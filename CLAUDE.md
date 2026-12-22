@@ -8,7 +8,7 @@ A private, single-user training app (running, lifting, physical therapy, health 
   - `src/coach/flying-pig.html`: all UI (Today, Plan, Health, You tabs, workout mode, sheets). One IIFE script.
   - `src/pwa/platform.js`: data layer over Supabase (same API the UI uses: `db.collection(c).doc(id).set/update/delete/onSnapshot`), sign-in screen, photo and PDF text reading.
   - `src/pwa/port.py`: builds `src/pwa/app.html` (head tags, Supabase script, version stamp). `src/build.sh` copies it to `index.html`.
-  - `sw.js`, `manifest.webmanifest`, icons: home-screen app shell.
+  - `sw.js`, `manifest.webmanifest`, icons, `vendor/supabase-js-*.js`: home-screen app shell (works with no signal; see `src/BUILD.md`).
 - **Data:** Supabase project `jpfvrrdxulcawectrozo`, one table `public.docs(owner, coll, id, data jsonb, version, updated_at)`, key `(coll, id)`. Row level security is owner-only and sign-ups are locked to the one owner. The client uses only the publishable key. Never add secret keys to this repo.
 - **Watch data:** Health Auto Export posts straight to the `hae` edge function (`supabase/functions/hae`), which writes `daily/*` metrics and `runs/*` and stamps `settings/import`. The Google Drive folder ("Flying Pig Export") is the fallback the coach reads only when that stamp is missing or stale.
 - **Backend:** `supabase/functions/hae` (watch import), `supabase/functions/push` (web push: subscribe, send, VAPID setup), `supabase/migrations/20261108_push_and_import.sql` (keys in Vault, `fp_secret` readers, the `fp_notify` trigger that pushes on a new `notify/*` row or a request reply). Deploy functions with the Supabase connector; apply the migration in the SQL editor. Secrets are generated inside Postgres and never live in this repo.

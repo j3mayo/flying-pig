@@ -23,10 +23,10 @@ const html=fs.readFileSync(path.join(DIR,'app.html'),'utf8');
 const mockSb=require('./mock-sb.js').replace('__SEED__',()=>JSON.stringify(seed));
 const R=[];process.on('unhandledRejection',e=>{console.log(R.join('\n'));console.log('FAIL crash: '+String(e&&e.message||e).split('\n')[0]);process.exit(1);});const ok=(n,c,x)=>R.push((c?'PASS ':'FAIL ')+n+(x?' :: '+x:''));
 async function route(pg){await pg.route('**/*',r=>{const u=r.request().url();
+ if(u.includes('supabase-js'))return r.fulfill({contentType:'application/javascript',body:mockSb});
  if(u.startsWith('https://app.test/')&&/\.png$/.test(u))return r.fulfill({contentType:'image/png',body:fs.readFileSync(path.join(DIR,'../..',u.split('/').pop()))});
  if(u.startsWith('https://app.test/')&&/\.(webmanifest|js)$/.test(u))return r.fulfill({body:fs.readFileSync(path.join(DIR,'../..',u.split('/').pop()))});
  if(u.startsWith('https://app.test/'))return r.fulfill({contentType:'text/html',body:html});
- if(u.includes('supabase-js'))return r.fulfill({contentType:'application/javascript',body:mockSb});
  return r.abort();});}
 const W=ms=>new Promise(r=>setTimeout(r,ms));
 // Days picked from the seed, so the checks below run the same on every weekday
@@ -498,5 +498,17 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
   ok('today\'s Mark done logs in one tap and the toast offers a 44 pt Undo',n1===1&&!!btn&&btn.t==='Undo'&&btn.h>=44&&btn.msg.startsWith('Run logged')&&n2===0,JSON.stringify([n1,btn,n2]));
   ok('run undo: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 }
+// ---- sync pill (D9) on every tab at iPhone SE width, and a toast above the workout screen ----
+{const ctx=await b.newContext({...devices['iPhone SE'],viewport:{width:320,height:568},colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+ await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}
+  Object.defineProperty(Navigator.prototype,'onLine',{configurable:true,get:()=>false});});
+ await pg.goto('https://app.test/');await W(900);
+ await pg.evaluate(()=>{localStorage.setItem('fp-outbox',JSON.stringify({'daily/a':{op:'patch',coll:'daily',id:'a',data:{x:1},ts:1},'daily/b':{op:'patch',coll:'daily',id:'b',data:{x:1},ts:2},'daily/c':{op:'patch',coll:'daily',id:'c',data:{x:1},ts:3}}));window.dispatchEvent(new Event('offline'));});await W(200);
+ const bad=[];for(const tb of ['today','plan','health','fuel','you']){await pg.tap(`.tab[data-tab="${tb}"]`);await W(250);
+  const m=await pg.evaluate(()=>{const e=document.getElementById('syncRow');if(!e)return null;const p=e.firstChild,r=e.getBoundingClientRect(),h=document.querySelector('#view > h1.large');return {t:p.textContent,h:r.height,one:p.scrollWidth<=p.clientWidth+1&&p.getBoundingClientRect().height<26,afterTitle:e.previousElementSibling===h,side:document.documentElement.scrollWidth>innerWidth};});
+  if(!m||m.t!=='Offline \u00b7 3 changes waiting'||m.h<44||!m.one||!m.afterTitle||m.side)bad.push(tb+':'+JSON.stringify(m));}
+ ok('320: the sync pill shows under the title on every tab, one line, 44 pt, no side scroll',!bad.length,bad.join(' '));
+ await pg.evaluate(()=>localStorage.removeItem('fp-outbox'));
+ ok('sync pill: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 ok('no em dashes',!html.includes('\u2014'));
 console.log(R.join('\n'));await b.close();})();

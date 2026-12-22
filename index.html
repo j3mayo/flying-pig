@@ -5,7 +5,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Healthspan">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#0D0D0D">
 <meta name="format-detection" content="telephone=no">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -19,6 +19,7 @@
 <link rel="apple-touch-startup-image" media="screen and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1179x2556.png">
 <link rel="apple-touch-startup-image" media="screen and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1290x2796.png">
 <link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1206x2622.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1260x2736.png">
 <link rel="apple-touch-startup-image" media="screen and (device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1320x2868.png">
 <title>Healthspan</title>
 <style>
@@ -208,6 +209,8 @@ dialog.sheet .sh-nav{padding-top:0;min-height:50px;background:transparent;-webki
 .toast.act{display:flex;align-items:center;gap:6px;padding:0 4px 0 16px;text-align:left}.toast.act span{flex:1;min-width:0;padding:11px 0}
 .toast-act{flex:none;min-height:44px;min-width:44px;padding:0 12px;border:0;background:none;color:var(--tint-2);font:600 15px var(--font);cursor:pointer}
 .go.tint{background:var(--tint);color:#000}
+.syncrow{display:flex;align-items:center;min-height:44px;max-width:100%;margin:0;padding:0;border:0;background:none;cursor:pointer;color:inherit}
+.syncrow .pill{background:var(--fill-2);color:var(--label);overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .sh-err{color:var(--bad);font-size:15px;padding:10px 16px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:380px){.sg{grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 40px;gap:6px;padding:6px 8px}}
 
@@ -390,8 +393,10 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .auth input{width:100%;border:0;background:transparent;font:inherit;color:var(--label);padding:2px 0;outline:none}
 .auth input::placeholder{color:var(--label-2)}
 .auth .btn-big{margin-top:14px}
+.auth .btn-big:disabled{opacity:.6}
+.auth-h{font:700 30px/1.12 var(--font-d);letter-spacing:.01em;margin:0;text-align:center}
+.auth-sub{text-align:center;padding:4px 0 18px}
 .auth-msg{min-height:20px;color:var(--label-2);font-size:13px;padding:8px 16px 0;text-align:center}
-.auth-alt{display:block;margin:16px auto 0;background:none;border:0;color:var(--tint);font-size:15px}
 </style>
 </head><body>
 
@@ -411,7 +416,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 
 <dialog id="dlg"><div class="sh" id="sh" tabindex="-1"></div></dialog>
 <input type="file" id="fileIn" accept="image/*,application/pdf" multiple hidden>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="vendor/supabase-js-2.45.4.js"></script>
 <script>window.FP_ICON='apple-touch-icon.png';
 /* Platform layer: Supabase-backed db/assets with the same API the UI uses, sign-in gate, attachment text extraction. */
 window.FP = (function(){
@@ -441,7 +446,8 @@ async function timed(q){
 
 function makeDb(uid){
   const cache = new Map(), subs = [];
-  let fromCache = true, started = false, lastSync = 0;
+  let fromCache = true, started = false, lastSync = +(ls.get("fp-last-sync")||0)||0, loadState = "idle", loadStart = 0;
+  const synced = () => { lastSync = Date.now(); ls.set("fp-last-sync", String(lastSync)); };
   try{ const c = JSON.parse(ls.get("fp-cache")||"null"); if(c && c.uid===uid) c.rows.forEach(([k,v])=>cache.set(k,v)); }catch(_){}
   const key = (c,i)=>c+"/"+i;
   function snapColl(coll){ const docs=[]; for(const [k,v] of cache){ const j=k.indexOf("/"); if(k.slice(0,j)===coll) docs.push({id:k.slice(j+1), data:()=>clone(v)}); } return {docs, metadata:{fromCache}}; }
@@ -456,7 +462,7 @@ function makeDb(uid){
   const readOb = () => { try{ return JSON.parse(ls.get(OB)||"{}")||{}; }catch(_){ return {}; } };
   const writeOb = ob => { if(Object.keys(ob).length) ls.set(OB, JSON.stringify(ob)); else { try{ localStorage.removeItem(OB); }catch(_){} } };
   const pendingN = () => Object.keys(readOb()).length;
-  const tellSync = () => { try{ window.dispatchEvent(new CustomEvent("fp-sync", {detail:{pending:pendingN()}})); }catch(_){} };
+  const tellSync = () => { try{ window.dispatchEvent(new CustomEvent("fp-sync", {detail:{pending:pendingN(), load:loadState}})); }catch(_){} };
   function enqueue(op, coll, id, data){
     const ob=readOb(), k=key(coll,id), old=ob[k];
     if(op==="patch" && old && old.op!=="delete") old.data=Object.assign({}, old.data||{}, clone(data));
@@ -492,7 +498,7 @@ function makeDb(uid){
       try{
         if(readOb()[k]){ enqueue(op, coll, id, data); flushOutbox(); return {queued:true}; }
         try{
-          const row = await send(op, coll, id, data); lastSync = Date.now();
+          const row = await send(op, coll, id, data); synced();
           if(op==="patch" && same(cache.get(k), mine) && !same(row, mine)){ cache.set(k, row); emit(coll); persist(); }
           return {saved:true};
         }catch(e){
@@ -508,7 +514,7 @@ function makeDb(uid){
   function flushOutbox(){
     if(flushing) return flushing;
     flushing = (async()=>{
-      const list = Object.values(readOb()).sort((a,b)=>a.ts-b.ts);
+      const list = Object.values(readOb()).sort((a,b)=>a.ts-b.ts); let dropped = false;
       for(const e of list){
         const k = key(e.coll, e.id);
         const r = await chain(k, async()=>{
@@ -516,24 +522,31 @@ function makeDb(uid){
           try{
             const row = await send(cur.op, cur.coll, cur.id, cur.data);
             const ob = readOb();
-            if(same(ob[k], cur)){ delete ob[k]; writeOb(ob); if(cur.op==="patch" && row){ cache.set(k, row); emit(cur.coll); persist(); } }
-            lastSync = Date.now(); return "ok";
+            /* Take the merged server row only when no newer change to it is on its way. */
+            if(same(ob[k], cur)){ delete ob[k]; writeOb(ob); if(cur.op==="patch" && row && !inflight.has(k)){ cache.set(k, row); emit(cur.coll); persist(); } }
+            synced(); return "ok";
           }catch(err){
             if(retryable(err)){ if(authErr(err)) refreshAuth(); return "stop"; }
-            const ob = readOb(); if(same(ob[k], cur)){ delete ob[k]; writeOb(ob); } console.warn("dropped a queued write", k, err); return "ok";
+            const ob = readOb(); if(same(ob[k], cur)){ delete ob[k]; writeOb(ob); } console.warn("dropped a queued write", k, err); dropped = true; return "ok";
           }
         }).catch(()=>"stop");
         if(r==="stop") break;
       }
       tellSync(); armTimer();
+      /* A refused write was dropped: read the server rows again so the screen stops showing it. */
+      if(dropped) load().catch(()=>{});
     })().finally(()=>{ flushing=null; });
     return flushing;
   }
   let timer = null;
   function armTimer(){ if(pendingN() && !timer) timer=setInterval(()=>{ if(!pendingN()){ clearInterval(timer); timer=null; return; } flushOutbox(); }, 30000); }
 
-  async function load(){
-    const s = await session(); if(!s) return;
+  /* Reads every row. Never waits on the sign-in check (with an expired token and no signal that can take 50 s); each page of rows gives up after 8 s. */
+  let loading = null;
+  function load(){ if(loading) return loading; loading = loadAll().finally(()=>{ loading=null; }); return loading; }
+  async function loadAll(){
+    loadState="loading"; loadStart=Date.now(); tellSync();
+    try{
     let all=[], from=0;
     for(;;){ const {data} = await timed(sb.from("docs").select("coll,id,data").range(from, from+999)); all=all.concat(data||[]); if(!data || data.length<1000) break; from+=1000; }
     /* A signed-out read returns no rows with no error: never let that wipe the copy on the phone. */
@@ -541,15 +554,23 @@ function makeDb(uid){
     cache.clear(); all.forEach(r=>cache.set(key(r.coll,r.id), r.data));
     Object.values(readOb()).sort((a,b)=>a.ts-b.ts).forEach(e=>applyTo(key(e.coll,e.id), e.op, e.data));
     inflight.forEach((f,k)=>applyTo(k, f.op, f.data));
-    fromCache=false; lastSync=Date.now(); persist();
+    fromCache=false; synced(); persist(); loadState="ok";
     subs.forEach(fire);
+    }catch(e){ loadState="failed"; if(authErr(e)) refreshAuth(); throw e; }
+    finally{ tellSync(); }
   }
+  /* A realtime row replaces the cached one, but a change still waiting to be sent (or on its way) stays on top. */
+  function keepMine(k){ const q=readOb()[k]; if(q) applyTo(k, q.op, q.data); const f=inflight.get(k); if(f) applyTo(k, f.op, f.data); }
+  let joined = false;
   function listen(){
     sb.channel("docs-live").on("postgres_changes", {event:"*", schema:"public", table:"docs"}, p=>{
-      if(p.eventType==="DELETE"){ const o=p.old||{}; if(o.coll){ cache.delete(key(o.coll,o.id)); emit(o.coll); } }
-      else { const n=p.new; cache.set(key(n.coll,n.id), n.data); emit(n.coll); }
+      if(p.eventType==="DELETE"){ const o=p.old||{}; if(o.coll){ const k=key(o.coll,o.id); cache.delete(k); keepMine(k); emit(o.coll); } }
+      else { const n=p.new, k=key(n.coll,n.id); cache.set(k, n.data); keepMine(k); emit(n.coll); }
       persist();
-    }).subscribe();
+    }).subscribe(status=>{
+      /* After a dropped connection the channel joins again: read everything, since changes made in the gap were missed. */
+      if(status==="SUBSCRIBED"){ if(joined) load().catch(()=>{}); joined=true; }
+    });
   }
   async function start(){
     if(started) return; started=true;
@@ -557,14 +578,17 @@ function makeDb(uid){
     flushOutbox();
     listen();
     document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible"){ flushOutbox(); load().catch(()=>{}); } });
-    window.addEventListener("online", ()=>{ flushOutbox(); });
+    window.addEventListener("online", ()=>{ flushOutbox(); load().catch(()=>{}); tellSync(); });
+    window.addEventListener("offline", tellSync);
     if(sb.auth.onAuthStateChange) sb.auth.onAuthStateChange(evt=>{
       if(evt==="SIGNED_OUT"){ try{ window.FP.onSignedOut && window.FP.onSignedOut(); }catch(e){ console.error(e); } }
-      if(evt==="TOKEN_REFRESHED") flushOutbox();
+      if(evt==="TOKEN_REFRESHED"){ flushOutbox(); if(loadState==="failed") load().catch(()=>{}); }
     });
     armTimer();
   }
-  window.FP.sync = { pending: pendingN, get lastSync(){ return lastSync; }, get online(){ return navigator.onLine!==false; }, flush: flushOutbox };
+  window.FP.sync = { pending: pendingN, get lastSync(){ return lastSync; }, get online(){ return navigator.onLine!==false; }, get load(){ return loadState; }, get loadStart(){ return loadStart; }, flush: flushOutbox,
+    /* Sync now: send what waits, then read everything again. Resolves true when both worked. */
+    async now(){ await flushOutbox(); try{ await load(); }catch(_){ return false; } return !pendingN(); } };
   function ref(coll, id){ return {
     id,
     set: d => write("set", coll, id, d),
@@ -572,10 +596,10 @@ function makeDb(uid){
     update: d => write("patch", coll, id, d),
     get: async () => snapDoc(coll, id),
     delete: () => write("delete", coll, id),
-    onSnapshot(cb, err){ const s={coll, id, cb, err}; subs.push(s); if(cache.size) fire(s); return ()=>subs.splice(subs.indexOf(s),1); }
+    onSnapshot(cb, err){ const s={coll, id, cb, err}; subs.push(s); if(cache.size) fire(s); return ()=>{ const i=subs.indexOf(s); if(i>=0) subs.splice(i,1); }; }
   }; }
   return {
-    collection: coll => ({ doc: id => ref(coll, id), onSnapshot(cb, err){ const s={coll, cb, err}; subs.push(s); if(cache.size) fire(s); return ()=>subs.splice(subs.indexOf(s),1); } }),
+    collection: coll => ({ doc: id => ref(coll, id), onSnapshot(cb, err){ const s={coll, cb, err}; subs.push(s); if(cache.size) fire(s); return ()=>{ const i=subs.indexOf(s); if(i>=0) subs.splice(i,1); }; } }),
     doc: path => { const [c,i] = path.split("/"); return ref(c, i); },
     start
   };
@@ -630,30 +654,38 @@ async function extractText(blob, isPdf){ try{ const t = isPdf ? await pdfText(bl
 
 /* Sign-in gate */
 async function session(){ if(!sb) return null; const {data} = await sb.auth.getSession(); return data && data.session; }
+/* The signed-in user saved on this phone. supabase-js keeps it in "fp-auth" even when the token has expired and can't be refreshed offline. */
+function storedUser(){ try{ const s=JSON.parse(ls.get("fp-auth")||"null"); const u=s&&(s.user||(s.currentSession&&s.currentSession.user)); return u&&u.id?String(u.id):null; }catch(_){ return null; } }
+const netErr = e => !!e && (e instanceof TypeError || e.name==="AuthRetryableFetchError" || /fetch|network|timeout|offline|load failed/i.test(String(e.message||e)));
+function authMsg(e){
+  if(netErr(e) || navigator.onLine===false) return "No connection. Try again when you're back online.";
+  if(/Invalid login/i.test(String(e.message||""))) return "Email or password is incorrect";
+  if(/rate|too many/i.test(String(e.message||""))) return "Too many tries. Wait a minute and try again.";
+  return "Couldn't sign in. Try again.";
+}
 function showAuth(done){
   const el = document.createElement("div"); el.className="auth";
-  el.innerHTML = `<div class="auth-in"><img class="auth-ic" src="${window.FP_ICON||""}" alt=""><h1 class="large" style="padding:0;text-align:center">Healthspan</h1>
-    <div class="sub" style="text-align:center;padding:0 0 18px">Sign in to your training plan</div>
-    <div class="group"><label class="row"><input id="auE" type="email" autocomplete="username" inputmode="email" placeholder="Email" autocapitalize="off"></label><label class="row"><input id="auP" type="password" autocomplete="current-password" placeholder="Password"></label></div>
+  el.innerHTML = `<div class="auth-in"><img class="auth-ic" src="${window.FP_ICON||""}" alt=""><h1 class="auth-h">Healthspan</h1>
+    <div class="sub auth-sub">Sign in to your training plan</div>
+    <div class="group"><label class="row"><input id="auE" type="email" autocomplete="username" inputmode="email" placeholder="Email" autocapitalize="off" aria-label="Email"></label><label class="row"><input id="auP" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password"></label></div>
     <div class="auth-msg" id="auM" role="status"></div>
-    <button class="btn-big" type="button" id="auIn">Sign In</button>
-    <button class="lnk auth-alt" type="button" id="auUp">First time here? Create your account</button></div>`;
+    <button class="btn-big" type="button" id="auIn">Sign in</button></div>`;
   document.body.appendChild(el);
   const msg = t => { el.querySelector("#auM").textContent = t; };
-  const vals = () => [el.querySelector("#auE").value.trim(), el.querySelector("#auP").value];
-  let mode = "in";
-  el.querySelector("#auUp").onclick = () => { mode = mode==="in" ? "up" : "in"; el.querySelector("#auIn").textContent = mode==="in" ? "Sign In" : "Create Account"; el.querySelector("#auUp").textContent = mode==="in" ? "First time here? Create your account" : "Have an account? Sign in"; el.querySelector("#auP").autocomplete = mode==="in" ? "current-password" : "new-password"; msg(""); };
-  el.querySelector("#auIn").onclick = async () => {
-    const [email, password] = vals();
+  const btn = el.querySelector("#auIn");
+  let busy = false;
+  btn.onclick = async () => {
+    if(busy) return;
+    const email = el.querySelector("#auE").value.trim(), password = el.querySelector("#auP").value;
     if(!email || !password){ msg("Enter your email and password"); return; }
-    if(mode==="up" && password.length < 8){ msg("Use at least 8 characters"); return; }
-    msg(mode==="in" ? "Signing in…" : "Creating your account…");
-    if(mode==="up"){ const {error} = await sb.auth.signUp({email, password}); if(error){ msg(/closed|Database error/i.test(error.message) ? "This app already has its owner. Sign in instead." : error.message); return; } }
-    const {error} = await sb.auth.signInWithPassword({email, password});
-    if(error){ msg(/Invalid login/i.test(error.message) ? "Email or password is incorrect" : error.message); return; }
+    busy = true; btn.disabled = true; btn.textContent = "Signing in\u2026"; msg("");
+    let error = null;
+    try{ const r = await sb.auth.signInWithPassword({email, password}); error = r && r.error; }catch(e){ error = e; }
+    busy = false; btn.disabled = false; btn.textContent = "Sign in";
+    if(error){ msg(authMsg(error)); return; }
     el.remove(); done();
   };
-  el.querySelector("#auP").addEventListener("keydown", e=>{ if(e.key==="Enter") el.querySelector("#auIn").click(); });
+  el.querySelector("#auP").addEventListener("keydown", e=>{ if(e.key==="Enter") btn.click(); });
 }
 async function signOut(){ await sb.auth.signOut(); try{ localStorage.removeItem("fp-cache"); }catch(_){} location.reload(); }
 
@@ -678,7 +710,7 @@ async function pushSubscribe(){
 }
 async function pushUnsubscribe(){ try{ const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); if(sub) await sub.unsubscribe(); }catch(_){} return "off"; }
 
-return { ready: !!sb, onSignedOut: null, sync: null, makeDb, makeAssets, blobSrc, extractText, session, showAuth, signOut, rpc, standalone, pushState, pushSubscribe, pushUnsubscribe, set onUrl(f){ onUrl=f; } };
+return { ready: !!sb, onSignedOut: null, sync: null, makeDb, makeAssets, blobSrc, extractText, session, storedUser, showAuth, signOut, rpc, standalone, pushState, pushSubscribe, pushUnsubscribe, set onUrl(f){ onUrl=f; } };
 })();
 </script>
 
@@ -741,7 +773,8 @@ function toast(msg, opts){ document.querySelectorAll(".toast").forEach(t=>t.remo
   else t.textContent=msg;
   const d=document.getElementById("dlg"); (d&&d.open?d:document.body).appendChild(t); setTimeout(()=>t.remove(), act?5000:2600); }
 /* One notice when a change first waits in the outbox (no signal); the nav indicator takes over after that. */
-let syncWaiting=0; window.addEventListener("fp-sync", e=>{ const n=(e.detail&&e.detail.pending)||0; if(n>0&&syncWaiting===0) toast(QUEUED); syncWaiting=n; if(n===0) retryPendingW(); });
+/* syncWaiting starts unknown (-1), so changes already waiting from an earlier session don't toast again at launch. */
+let syncWaiting=-1; window.addEventListener("fp-sync", e=>{ const n=(e.detail&&e.detail.pending)||0; if(n>0&&syncWaiting===0) toast(QUEUED); syncWaiting=n; if(n===0) retryPendingW(); if(typeof updSync==="function") updSync(); if(dlg.open&&sh.dataset.sync) syncSheet(); });
 /* Number boxes open the iPhone keyboard on its number side; letters are one tap away but a number-only box can't keep them, so say so. */
 let badT=0; document.addEventListener("input", e=>{ const x=e.target; if(x&&x.type==="number"&&x.validity&&x.validity.badInput&&Date.now()-badT>2500){ badT=Date.now(); toast("Numbers only in this box"); } }, true);
 /* Never redraw under a focused box (it closes the keyboard); redraw once he leaves it. */
@@ -1207,7 +1240,7 @@ function viewYou(){
   <div class="sec"><div class="sec-h"><h2>Shoes</h2><button class="lnk" type="button" data-act="gear" data-id="new">Add</button></div><div class="group">${gear.map(g=>{ const mi=shoeMiles(g), pct=Math.min(100,Math.round(mi/500*100)); return `<button class="row" type="button" data-act="gear" data-id="${esc(g.id)}"><div class="main"><div class="t">${esc(g.name)}</div><div class="meter"><div style="width:${pct}%;background:${mi>=400?"var(--warn)":"var(--run)"}"></div></div><div class="s">${g.default?"Default · ":""}since ${g.since?esc(shortDate(g.since)):"?"}</div></div><div class="v" style="color:${mi>=400?"var(--warn)":"var(--label)"};font-weight:600">${mi} mi</div>${CHEV}</button>`; }).join("")||'<button class="row" type="button" data-act="gear" data-id="new"><div class="main"><div class="t" style="color:var(--tint)">Add your running shoes</div><div class="s">Tracks miles so you know when to replace them</div></div></button>'}</div>${gear.length?'<div class="foot">Replace around 300 to 500 mi</div>':""}</div>
   <div class="sec"><div class="sec-h"><h2>Settings</h2></div><div class="group"><button class="row" type="button" data-act="push"><div class="main"><div class="t">Notifications</div><div class="s" id="pushS">${esc(pushLabel())}</div></div>${CHEV}</button><button class="row" type="button" data-act="paces"><div class="main"><div class="t">Training paces</div><div class="s">${paces().ok?esc(paces().ref.label):"Set a 5K time for pace targets"}</div></div>${CHEV}</button><button class="row" type="button" data-act="watchsync"><div class="main"><div class="t">Watch sync</div><div class="s">${esc(syncLabel())}</div></div>${CHEV}</button></div></div>
   <div class="sec"><div class="sec-h"><h2>History</h2></div><div class="group"><button class="row" type="button" data-act="checkins"><div class="main"><div class="t">All check-ins</div></div>${CHEV}</button><button class="row" type="button" data-act="logday"><div class="main"><div class="t">Add a check-in for another day</div></div>${CHEV}</button></div></div>
-  <div class="sec"><div class="group"><button class="row" type="button" data-act="signout"><div class="main"><div class="t" style="color:var(--bad)">Sign Out</div></div></button></div><div class="foot" style="text-align:center;padding-top:10px">Healthspan · version ${esc(window.FP_VERSION||"")}</div></div>`;
+  <div class="sec"><div class="group"><button class="row" type="button" data-act="signout"><div class="main"><div class="t" style="color:var(--bad)">Sign out</div></div></button></div><div class="foot" style="text-align:center;padding-top:10px">Healthspan · version ${esc(window.FP_VERSION||"")}</div></div>`;
 }
 const DEFAULT_MS=[{date:"2026-12-13",title:"9 mi long run checkpoint"},{date:"2026-12-16",title:"5K time trial"},{date:"2026-12-27",title:"Go / no-go for 18-week build"},{date:"2027-03-20",title:"Tune-up race 1"},{date:"2027-04-03",title:"Tune-up race 2"},{date:"2027-05-02",title:"Flying Pig Marathon"}];
 const msItems=()=>[...((S.milestones&&S.milestones.items)||DEFAULT_MS)].sort((a,b)=>a.date.localeCompare(b.date));
@@ -1253,15 +1286,43 @@ function exRow(e){ if((e.block==="Prep"||e.block==="Finish")&&/,/.test(e.name||"
 function render(){
   document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-current", b.dataset.tab===tab?"page":"false"));
   $("#navTitle").textContent = {today:"Today",plan:"Plan",health:"Health",fuel:"Fuel",you:"You"}[tab];
-  if(!S.loaded && !Object.keys(S.plan).length) return;
+  if(!S.loaded && !Object.keys(S.plan).length){ updSync(); return; }
   $("#view").innerHTML = tab==="plan"?viewPlan():tab==="health"?viewHealth():tab==="fuel"?viewFuel():tab==="you"?viewYou():viewToday();
+  updSync();
 }
+/* Offline and unsynced state (D9): one small pill under the large title on every tab, shown only when it matters.
+   "Offline" at once with no connection; "2 changes waiting" at once when the outbox holds changes; "Updated 2 h ago"
+   only when the last load failed or has run for more than 5 s and the last sync is over 10 minutes old. */
+function syncState(){ const y=window.FP&&FP.sync; if(!y) return null;
+  const off=!y.online, n=y.pending(), last=y.lastSync, stale=(y.load==="failed"||(y.load==="loading"&&Date.now()-y.loadStart>5000))&&Date.now()-last>600000;
+  const waiting=n?`${n} ${n===1?"change":"changes"} waiting`:"", upd=last?`updated ${ago(new Date(last).toISOString())}`:"not synced yet";
+  if(off) return "Offline"+(waiting?" \u00b7 "+waiting:last?" \u00b7 "+upd:"");
+  if(waiting) return waiting.charAt(0).toUpperCase()+waiting.slice(1);
+  if(stale) return upd.charAt(0).toUpperCase()+upd.slice(1);
+  return null; }
+function updSync(){ const t=syncState(), h=document.querySelector("#view > h1.large"); let el=document.getElementById("syncRow");
+  if(!t||!h){ if(el) el.remove(); return; }
+  if(!el||el.previousElementSibling!==h){ if(el) el.remove(); el=document.createElement("button"); el.type="button"; el.id="syncRow"; el.className="syncrow"; el.dataset.act="sync"; el.innerHTML='<span class="pill"></span>'; h.after(el); }
+  el.firstChild.textContent=t; el.setAttribute("aria-label", t+". Sync details"); }
+["online","offline"].forEach(ev=>window.addEventListener(ev, ()=>{ updSync(); if(dlg.open&&sh.dataset.sync) syncSheet(); }));
+setInterval(updSync, 30000);
+function syncSheet(){ const y=FP.sync, n=y.pending(), last=y.lastSync;
+  const row=(k,v)=>`<div class="row"><div class="main"><div class="t">${k}</div></div><div class="v">${esc(v)}</div></div>`;
+  openSheet(navBar(navBtn("close","Done"),"Sync","")+`<div class="sh-body"><div class="group">
+    ${row("Connection", y.online?"Online":"Offline")}${row("Last synced", last?ago(new Date(last).toISOString()):"Not yet")}${row("Waiting to sync", n?`${n} ${n===1?"change":"changes"}`:"None")}</div>
+    <button class="btn-big" type="button" data-act="syncnow" style="margin-top:22px">Sync now</button></div>`);
+  sh.dataset.sync="1"; }
+let syncBusy=false;
+async function syncNow(btn){ if(syncBusy) return; syncBusy=true; if(btn){ btn.disabled=true; btn.textContent="Syncing\u2026"; }
+  let ok=false; try{ ok=await FP.sync.now(); }catch(_){ ok=false; } syncBusy=false;
+  if(dlg.open&&sh.dataset.sync) syncSheet(); updSync();
+  toast(ok?"Up to date":FP.sync.pending()?"Couldn't sync. Your changes are kept on this phone.":"Couldn't reach the server. Try again when you're back online."); }
 window.addEventListener("scroll",()=>{ $("#nav").classList.toggle("scrolled", window.scrollY>30); },{passive:true});
 
 /* ---------- sheets ---------- */
 const dlg=$("#dlg"), sh=$("#sh");
 sh.addEventListener("change", e=>{ const n=e.target.closest("textarea[data-ptnote]"); if(n){ ptNote(n.dataset.ptnote, n.value); } });
-function openSheet(html, full){ dlg.className = full?"full":"sheet"; delete sh.dataset.slot; delete sh.dataset.pdate; delete sh.dataset.warm; delete sh.dataset.ptsess; sh.innerHTML=html; const tt=sh.querySelector(".ttl"); sh.dataset.key=(tt?tt.textContent:"")+"|"+((sh.querySelector("[data-i]")||{}).dataset||{}).i; draftRestore(); if(!dlg.open) dlg.showModal(); try{ sh.focus({preventScroll:true}); }catch(_){} }
+function openSheet(html, full){ dlg.className = full?"full":"sheet"; delete sh.dataset.slot; delete sh.dataset.pdate; delete sh.dataset.warm; delete sh.dataset.ptsess; delete sh.dataset.sync; sh.innerHTML=html; const tt=sh.querySelector(".ttl"); sh.dataset.key=(tt?tt.textContent:"")+"|"+((sh.querySelector("[data-i]")||{}).dataset||{}).i; draftRestore(); if(!dlg.open) dlg.showModal(); try{ sh.focus({preventScroll:true}); }catch(_){} }
 function closeSheet(){ if(dlg.open){ dlg.querySelectorAll(".toast").forEach(t=>document.body.appendChild(t)); dlg.close(); } }
 const navBar=(l,title,r)=>`<div class="sh-nav"><div class="l">${l||""}</div><div class="ttl">${title}</div><div class="r">${r||""}</div></div>`;
 const navBtn=(act,label,extra)=>`<button class="nav-btn" type="button" data-act="${act}" ${extra||""}>${label}</button>`;
@@ -1626,8 +1687,8 @@ let wRetrying=false;
 async function retryPendingW(){ if(!db||wRetrying) return; wRetrying=true;
   try{ for(const k of ["fp-w-pending","fp-w"]){ let loc=null; try{ loc=JSON.parse(localStorage.getItem(k)||"null"); }catch(_){} if(!loc||loc.status!=="done"||!loc.pending) continue;
       const row=JSON.parse(JSON.stringify(loc)), id=row.docId||row.date; delete row.docId; delete row.pending;
-      try{ await db.collection("liftlog").doc(id).set(row); }catch(_){ continue; }
-      try{ localStorage.removeItem(k); }catch(_){} await saveHistory(loc); toast("Workout saved"); } }
+      let r=null; try{ r=await db.collection("liftlog").doc(id).set(row); }catch(_){ continue; }
+      try{ localStorage.removeItem(k); }catch(_){} await saveHistory(loc); toast(r&&r.queued?QUEUED:"Workout saved"); } }
   finally{ wRetrying=false; } }
 window.addEventListener("online", ()=>{ retryPendingW(); });
 function grabNotes(){ const n=document.getElementById("wNotes"); if(n&&W) W.notes=n.value; }
@@ -1932,7 +1993,7 @@ document.addEventListener("click", e=>{
   ({allruns:allRunsSheet, healthwhy:healthWhySheet, fueltime:()=>fuelTimeSheet(+a.dataset.i||0), tailored:tailoredSheet, alllifts:allLiftsSheet, fuelinfo:()=>fuelInfoSheet(a.dataset.i), logrun:()=>runForm(a.dataset.d), logday:dayForm, loglift:liftForm, feelsave:saveFeel, runsheet:()=>runSheet(a.dataset.d), checkin:checkinSheet, warmup:()=>warmSheet(a.dataset.d), warmtick:()=>warmTick(a.dataset.id), metric:()=>metricSheet(a.dataset.k), mrange:()=>{ mRange=+a.dataset.n||90; metricSheet(a.dataset.k); }, sug:()=>sugSheet(a.dataset.id), rundetail:()=>runDetail(a.dataset.id), notfeeling:notFeelingSheet, nfsend:sendNotFeeling,
     nfpick:()=>{ nfPick=NF[+a.dataset.i]||""; sh.querySelectorAll('[data-act="nfpick"]').forEach(b=>b.setAttribute("aria-pressed", b===a)); }, ptslot:()=>ptSlotSheet(a.dataset.slot), updates:updList, checkins:checkinList, reqsave:saveReq,
     pttick:()=>ptTick(a.dataset.id), ptall:ptAll, ptsess:()=>ptSessSheet(a.dataset.d), ptsesstick:()=>ptSessTick(a.dataset.id), ptsessall:()=>ptSessTick(null,true), soccertick:async()=>{ const d=a.dataset.d, cur=Object.assign({}, S.daily[d]||{}); const on=!cur.soccer; const p=db.collection("daily").doc(d).update({date:d, soccer:on}); toast(on?"Soccer logged":"Soccer unmarked"); try{ await p; }catch(err){ failed(err); } },
-    runquick:()=>quickRun(a.dataset.d), rundone:()=>runDoneTap(a.dataset.d), rundel:()=>runDel(a.dataset.id),    paces:pacesSheet, pacesave:savePaces, thread:coachThread, threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; await saveReq(); coachThread(); }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copyurl:()=>{ const t=($("#haeUrl")||{}).textContent||""; if(!/^https:/.test(t)){ toast("No URL yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>reqForm(a.dataset.pre), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
+    runquick:()=>quickRun(a.dataset.d), rundone:()=>runDoneTap(a.dataset.d), rundel:()=>runDel(a.dataset.id),    paces:pacesSheet, pacesave:savePaces, sync:syncSheet, syncnow:()=>syncNow(a), thread:coachThread, threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; await saveReq(); coachThread(); }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copyurl:()=>{ const t=($("#haeUrl")||{}).textContent||""; if(!/^https:/.test(t)){ toast("No URL yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>reqForm(a.dataset.pre), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
     gear:()=>gearSheet(a.dataset.id), gearsave:()=>saveGear(a.dataset.id), gearretire:()=>saveGear(a.dataset.id,true), ms:msSheet, mssave:saveMs, req:()=>reqSheet(a.dataset.id), upd:()=>updSheet(a.dataset.id), exinfo:()=>exSheet(a.dataset.id),
     goal:()=>goalSheet(a.dataset.i), goalsave:()=>saveGoal(a.dataset.i), goaldel:()=>saveGoal(a.dataset.i,true),
     daysheet:()=>daySheet(a.dataset.d), ptedit:()=>{ if(dlg.open) draftClear(); ptEditSheet(); }, ptitem:()=>ptItemSheet(a.dataset.i), ptitemsave:()=>ptItemSave(a.dataset.i), ptitemdel:()=>ptItemSave(a.dataset.i,true), ptex:()=>ptExSheet(a.dataset.id), ptexsave:()=>ptExSave(a.dataset.id), ptexdel:()=>ptExSave(a.dataset.id,true), sugadd:()=>sugAct(a.dataset.id,true), sugno:()=>sugAct(a.dataset.id,false),
@@ -1949,11 +2010,14 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
 (async function boot(){
   render();
   if(!FP.ready){ $("#view").innerHTML='<h1 class="large">Today</h1><div class="group"><div class="empty">Couldn\'t load. Check your connection and reopen the app.</div></div>'; return; }
-  const sess = await FP.session();
-  if(!sess){ FP.showAuth(()=>location.reload()); return; }
-  db = FP.makeDb(sess.user.id); assets = FP.makeAssets(sess.user.id); FP.onUrl = queue;
+  /* Draw from the copy on this phone at once. Only ask the network about the sign-in when no user is saved here
+     (with an expired token and no signal that check can take 50 s). The sign-in screen shows only when nobody is
+     signed in on this phone, or when the server says the sign-in has ended (SIGNED_OUT). */
+  let uid = FP.storedUser();
+  if(!uid){ const sess = await FP.session(); if(!sess){ FP.showAuth(()=>location.reload()); return; } uid = sess.user.id; }
+  db = FP.makeDb(uid); assets = FP.makeAssets(uid); FP.onUrl = queue;
   FP.onSignedOut = () => { if(!document.querySelector(".auth")) FP.showAuth(()=>location.reload()); };
-  const timer=setTimeout(()=>{ if(!S.loaded) toast("Still loading. Data may be out of date."); },10000);
+  const timer=setTimeout(updSync, 5100);
   let reopened=false;
   let retried=false;
   const mark=s=>{ if(!s.metadata.fromCache){ S.loaded=true; clearTimeout(timer); } queue();
@@ -1983,6 +2047,6 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.15.2254";</script>
-<script>if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel) return; fpRel=true; if(!document.getElementById("dlg").open) location.reload(); });</script>
+<script>window.FP_VERSION="2026.12.22.1404";</script>
+<script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>

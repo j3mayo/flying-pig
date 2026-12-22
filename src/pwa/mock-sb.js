@@ -6,6 +6,11 @@
 //   __delay = ms                                  each upsert waits this long before it lands
 //   localStorage 'mock-empty' = '1'               the full-table select returns no rows (signed-out RLS)
 //   __refreshed                                   counts auth.refreshSession() calls
+//   __authHang = true                             auth.getSession() never answers (expired token, no signal)
+//   __authDelay = ms                              signInWithPassword waits this long
+//   __rtStatus(status)                            calls the realtime channel's subscribe callback ('SUBSCRIBED' again = rejoin)
+//   navigator.onLine === false                    counts as __offline
+// Signing in writes localStorage 'fp-auth' (as supabase-js does); signing out removes it.
 function mockSupabase() {
   const LS = localStorage;
   const seed = __SEED__;
@@ -13,9 +18,10 @@ function mockSupabase() {
   window.__uploads = [];
   const save = () => LS.setItem("mock-store", JSON.stringify(window.__store));
   const NET = { error: { message: "Failed to fetch" }, data: null };
-  const offline = () => (window.__offline ? NET : null);
+  const isOff = () => window.__offline || navigator.onLine === false;
+  const offline = () => (isOff() ? NET : null);
   const failOnce = () => {
-    if (window.__offline) return NET;
+    if (isOff()) return NET;
     const f = window.__failNext;
     if (!f) return null;
     window.__failNext = false;
@@ -55,7 +61,10 @@ function mockSupabase() {
         });
       return {
         auth: {
-          getSession: async () => ({ data: { session: sess } }),
+          getSession: () =>
+            window.__authHang
+              ? new Promise(() => {})
+              : Promise.resolve({ data: { session: sess } }),
           refreshSession: async () => {
             window.__refreshed = (window.__refreshed || 0) + 1;
             setTimeout(() => fire("TOKEN_REFRESHED"), 0);
@@ -72,14 +81,25 @@ function mockSupabase() {
             return { data: {} };
           },
           signInWithPassword: async ({ password }) => {
+            if (window.__authDelay)
+              await new Promise((r) => setTimeout(r, window.__authDelay));
+            if (isOff())
+              return {
+                error: {
+                  name: "AuthRetryableFetchError",
+                  message: "Failed to fetch",
+                },
+              };
             if (password !== "correct-horse-1")
               return { error: { message: "Invalid login credentials" } };
             sess = { user: { id: "u1" } };
             LS.setItem("mock-sess", JSON.stringify(sess));
+            LS.setItem("fp-auth", JSON.stringify(sess));
             return { data: { session: sess } };
           },
           signOut: async () => {
             LS.removeItem("mock-sess");
+            LS.removeItem("fp-auth");
             sess = null;
             fire("SIGNED_OUT");
           },
@@ -145,7 +165,9 @@ function mockSupabase() {
               window.__rt = cb;
               return ch;
             },
-            subscribe() {
+            subscribe(cb) {
+              window.__rtStatus = (st) => cb && cb(st);
+              setTimeout(() => cb && cb("SUBSCRIBED"), 0);
               return ch;
             },
           };

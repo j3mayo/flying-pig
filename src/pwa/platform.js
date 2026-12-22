@@ -26,7 +26,8 @@ async function timed(q){
 
 function makeDb(uid){
   const cache = new Map(), subs = [];
-  let fromCache = true, started = false, lastSync = 0;
+  let fromCache = true, started = false, lastSync = +(ls.get("fp-last-sync")||0)||0, loadState = "idle", loadStart = 0;
+  const synced = () => { lastSync = Date.now(); ls.set("fp-last-sync", String(lastSync)); };
   try{ const c = JSON.parse(ls.get("fp-cache")||"null"); if(c && c.uid===uid) c.rows.forEach(([k,v])=>cache.set(k,v)); }catch(_){}
   const key = (c,i)=>c+"/"+i;
   function snapColl(coll){ const docs=[]; for(const [k,v] of cache){ const j=k.indexOf("/"); if(k.slice(0,j)===coll) docs.push({id:k.slice(j+1), data:()=>clone(v)}); } return {docs, metadata:{fromCache}}; }
@@ -41,7 +42,7 @@ function makeDb(uid){
   const readOb = () => { try{ return JSON.parse(ls.get(OB)||"{}")||{}; }catch(_){ return {}; } };
   const writeOb = ob => { if(Object.keys(ob).length) ls.set(OB, JSON.stringify(ob)); else { try{ localStorage.removeItem(OB); }catch(_){} } };
   const pendingN = () => Object.keys(readOb()).length;
-  const tellSync = () => { try{ window.dispatchEvent(new CustomEvent("fp-sync", {detail:{pending:pendingN()}})); }catch(_){} };
+  const tellSync = () => { try{ window.dispatchEvent(new CustomEvent("fp-sync", {detail:{pending:pendingN(), load:loadState}})); }catch(_){} };
   function enqueue(op, coll, id, data){
     const ob=readOb(), k=key(coll,id), old=ob[k];
     if(op==="patch" && old && old.op!=="delete") old.data=Object.assign({}, old.data||{}, clone(data));
@@ -77,7 +78,7 @@ function makeDb(uid){
       try{
         if(readOb()[k]){ enqueue(op, coll, id, data); flushOutbox(); return {queued:true}; }
         try{
-          const row = await send(op, coll, id, data); lastSync = Date.now();
+          const row = await send(op, coll, id, data); synced();
           if(op==="patch" && same(cache.get(k), mine) && !same(row, mine)){ cache.set(k, row); emit(coll); persist(); }
           return {saved:true};
         }catch(e){
@@ -93,7 +94,7 @@ function makeDb(uid){
   function flushOutbox(){
     if(flushing) return flushing;
     flushing = (async()=>{
-      const list = Object.values(readOb()).sort((a,b)=>a.ts-b.ts);
+      const list = Object.values(readOb()).sort((a,b)=>a.ts-b.ts); let dropped = false;
       for(const e of list){
         const k = key(e.coll, e.id);
         const r = await chain(k, async()=>{
@@ -101,24 +102,31 @@ function makeDb(uid){
           try{
             const row = await send(cur.op, cur.coll, cur.id, cur.data);
             const ob = readOb();
-            if(same(ob[k], cur)){ delete ob[k]; writeOb(ob); if(cur.op==="patch" && row){ cache.set(k, row); emit(cur.coll); persist(); } }
-            lastSync = Date.now(); return "ok";
+            /* Take the merged server row only when no newer change to it is on its way. */
+            if(same(ob[k], cur)){ delete ob[k]; writeOb(ob); if(cur.op==="patch" && row && !inflight.has(k)){ cache.set(k, row); emit(cur.coll); persist(); } }
+            synced(); return "ok";
           }catch(err){
             if(retryable(err)){ if(authErr(err)) refreshAuth(); return "stop"; }
-            const ob = readOb(); if(same(ob[k], cur)){ delete ob[k]; writeOb(ob); } console.warn("dropped a queued write", k, err); return "ok";
+            const ob = readOb(); if(same(ob[k], cur)){ delete ob[k]; writeOb(ob); } console.warn("dropped a queued write", k, err); dropped = true; return "ok";
           }
         }).catch(()=>"stop");
         if(r==="stop") break;
       }
       tellSync(); armTimer();
+      /* A refused write was dropped: read the server rows again so the screen stops showing it. */
+      if(dropped) load().catch(()=>{});
     })().finally(()=>{ flushing=null; });
     return flushing;
   }
   let timer = null;
   function armTimer(){ if(pendingN() && !timer) timer=setInterval(()=>{ if(!pendingN()){ clearInterval(timer); timer=null; return; } flushOutbox(); }, 30000); }
 
-  async function load(){
-    const s = await session(); if(!s) return;
+  /* Reads every row. Never waits on the sign-in check (with an expired token and no signal that can take 50 s); each page of rows gives up after 8 s. */
+  let loading = null;
+  function load(){ if(loading) return loading; loading = loadAll().finally(()=>{ loading=null; }); return loading; }
+  async function loadAll(){
+    loadState="loading"; loadStart=Date.now(); tellSync();
+    try{
     let all=[], from=0;
     for(;;){ const {data} = await timed(sb.from("docs").select("coll,id,data").range(from, from+999)); all=all.concat(data||[]); if(!data || data.length<1000) break; from+=1000; }
     /* A signed-out read returns no rows with no error: never let that wipe the copy on the phone. */
@@ -126,15 +134,23 @@ function makeDb(uid){
     cache.clear(); all.forEach(r=>cache.set(key(r.coll,r.id), r.data));
     Object.values(readOb()).sort((a,b)=>a.ts-b.ts).forEach(e=>applyTo(key(e.coll,e.id), e.op, e.data));
     inflight.forEach((f,k)=>applyTo(k, f.op, f.data));
-    fromCache=false; lastSync=Date.now(); persist();
+    fromCache=false; synced(); persist(); loadState="ok";
     subs.forEach(fire);
+    }catch(e){ loadState="failed"; if(authErr(e)) refreshAuth(); throw e; }
+    finally{ tellSync(); }
   }
+  /* A realtime row replaces the cached one, but a change still waiting to be sent (or on its way) stays on top. */
+  function keepMine(k){ const q=readOb()[k]; if(q) applyTo(k, q.op, q.data); const f=inflight.get(k); if(f) applyTo(k, f.op, f.data); }
+  let joined = false;
   function listen(){
     sb.channel("docs-live").on("postgres_changes", {event:"*", schema:"public", table:"docs"}, p=>{
-      if(p.eventType==="DELETE"){ const o=p.old||{}; if(o.coll){ cache.delete(key(o.coll,o.id)); emit(o.coll); } }
-      else { const n=p.new; cache.set(key(n.coll,n.id), n.data); emit(n.coll); }
+      if(p.eventType==="DELETE"){ const o=p.old||{}; if(o.coll){ const k=key(o.coll,o.id); cache.delete(k); keepMine(k); emit(o.coll); } }
+      else { const n=p.new, k=key(n.coll,n.id); cache.set(k, n.data); keepMine(k); emit(n.coll); }
       persist();
-    }).subscribe();
+    }).subscribe(status=>{
+      /* After a dropped connection the channel joins again: read everything, since changes made in the gap were missed. */
+      if(status==="SUBSCRIBED"){ if(joined) load().catch(()=>{}); joined=true; }
+    });
   }
   async function start(){
     if(started) return; started=true;
@@ -142,14 +158,17 @@ function makeDb(uid){
     flushOutbox();
     listen();
     document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible"){ flushOutbox(); load().catch(()=>{}); } });
-    window.addEventListener("online", ()=>{ flushOutbox(); });
+    window.addEventListener("online", ()=>{ flushOutbox(); load().catch(()=>{}); tellSync(); });
+    window.addEventListener("offline", tellSync);
     if(sb.auth.onAuthStateChange) sb.auth.onAuthStateChange(evt=>{
       if(evt==="SIGNED_OUT"){ try{ window.FP.onSignedOut && window.FP.onSignedOut(); }catch(e){ console.error(e); } }
-      if(evt==="TOKEN_REFRESHED") flushOutbox();
+      if(evt==="TOKEN_REFRESHED"){ flushOutbox(); if(loadState==="failed") load().catch(()=>{}); }
     });
     armTimer();
   }
-  window.FP.sync = { pending: pendingN, get lastSync(){ return lastSync; }, get online(){ return navigator.onLine!==false; }, flush: flushOutbox };
+  window.FP.sync = { pending: pendingN, get lastSync(){ return lastSync; }, get online(){ return navigator.onLine!==false; }, get load(){ return loadState; }, get loadStart(){ return loadStart; }, flush: flushOutbox,
+    /* Sync now: send what waits, then read everything again. Resolves true when both worked. */
+    async now(){ await flushOutbox(); try{ await load(); }catch(_){ return false; } return !pendingN(); } };
   function ref(coll, id){ return {
     id,
     set: d => write("set", coll, id, d),
@@ -157,10 +176,10 @@ function makeDb(uid){
     update: d => write("patch", coll, id, d),
     get: async () => snapDoc(coll, id),
     delete: () => write("delete", coll, id),
-    onSnapshot(cb, err){ const s={coll, id, cb, err}; subs.push(s); if(cache.size) fire(s); return ()=>subs.splice(subs.indexOf(s),1); }
+    onSnapshot(cb, err){ const s={coll, id, cb, err}; subs.push(s); if(cache.size) fire(s); return ()=>{ const i=subs.indexOf(s); if(i>=0) subs.splice(i,1); }; }
   }; }
   return {
-    collection: coll => ({ doc: id => ref(coll, id), onSnapshot(cb, err){ const s={coll, cb, err}; subs.push(s); if(cache.size) fire(s); return ()=>subs.splice(subs.indexOf(s),1); } }),
+    collection: coll => ({ doc: id => ref(coll, id), onSnapshot(cb, err){ const s={coll, cb, err}; subs.push(s); if(cache.size) fire(s); return ()=>{ const i=subs.indexOf(s); if(i>=0) subs.splice(i,1); }; } }),
     doc: path => { const [c,i] = path.split("/"); return ref(c, i); },
     start
   };
@@ -215,30 +234,38 @@ async function extractText(blob, isPdf){ try{ const t = isPdf ? await pdfText(bl
 
 /* Sign-in gate */
 async function session(){ if(!sb) return null; const {data} = await sb.auth.getSession(); return data && data.session; }
+/* The signed-in user saved on this phone. supabase-js keeps it in "fp-auth" even when the token has expired and can't be refreshed offline. */
+function storedUser(){ try{ const s=JSON.parse(ls.get("fp-auth")||"null"); const u=s&&(s.user||(s.currentSession&&s.currentSession.user)); return u&&u.id?String(u.id):null; }catch(_){ return null; } }
+const netErr = e => !!e && (e instanceof TypeError || e.name==="AuthRetryableFetchError" || /fetch|network|timeout|offline|load failed/i.test(String(e.message||e)));
+function authMsg(e){
+  if(netErr(e) || navigator.onLine===false) return "No connection. Try again when you're back online.";
+  if(/Invalid login/i.test(String(e.message||""))) return "Email or password is incorrect";
+  if(/rate|too many/i.test(String(e.message||""))) return "Too many tries. Wait a minute and try again.";
+  return "Couldn't sign in. Try again.";
+}
 function showAuth(done){
   const el = document.createElement("div"); el.className="auth";
-  el.innerHTML = `<div class="auth-in"><img class="auth-ic" src="${window.FP_ICON||""}" alt=""><h1 class="large" style="padding:0;text-align:center">Healthspan</h1>
-    <div class="sub" style="text-align:center;padding:0 0 18px">Sign in to your training plan</div>
-    <div class="group"><label class="row"><input id="auE" type="email" autocomplete="username" inputmode="email" placeholder="Email" autocapitalize="off"></label><label class="row"><input id="auP" type="password" autocomplete="current-password" placeholder="Password"></label></div>
+  el.innerHTML = `<div class="auth-in"><img class="auth-ic" src="${window.FP_ICON||""}" alt=""><h1 class="auth-h">Healthspan</h1>
+    <div class="sub auth-sub">Sign in to your training plan</div>
+    <div class="group"><label class="row"><input id="auE" type="email" autocomplete="username" inputmode="email" placeholder="Email" autocapitalize="off" aria-label="Email"></label><label class="row"><input id="auP" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password"></label></div>
     <div class="auth-msg" id="auM" role="status"></div>
-    <button class="btn-big" type="button" id="auIn">Sign In</button>
-    <button class="lnk auth-alt" type="button" id="auUp">First time here? Create your account</button></div>`;
+    <button class="btn-big" type="button" id="auIn">Sign in</button></div>`;
   document.body.appendChild(el);
   const msg = t => { el.querySelector("#auM").textContent = t; };
-  const vals = () => [el.querySelector("#auE").value.trim(), el.querySelector("#auP").value];
-  let mode = "in";
-  el.querySelector("#auUp").onclick = () => { mode = mode==="in" ? "up" : "in"; el.querySelector("#auIn").textContent = mode==="in" ? "Sign In" : "Create Account"; el.querySelector("#auUp").textContent = mode==="in" ? "First time here? Create your account" : "Have an account? Sign in"; el.querySelector("#auP").autocomplete = mode==="in" ? "current-password" : "new-password"; msg(""); };
-  el.querySelector("#auIn").onclick = async () => {
-    const [email, password] = vals();
+  const btn = el.querySelector("#auIn");
+  let busy = false;
+  btn.onclick = async () => {
+    if(busy) return;
+    const email = el.querySelector("#auE").value.trim(), password = el.querySelector("#auP").value;
     if(!email || !password){ msg("Enter your email and password"); return; }
-    if(mode==="up" && password.length < 8){ msg("Use at least 8 characters"); return; }
-    msg(mode==="in" ? "Signing in…" : "Creating your account…");
-    if(mode==="up"){ const {error} = await sb.auth.signUp({email, password}); if(error){ msg(/closed|Database error/i.test(error.message) ? "This app already has its owner. Sign in instead." : error.message); return; } }
-    const {error} = await sb.auth.signInWithPassword({email, password});
-    if(error){ msg(/Invalid login/i.test(error.message) ? "Email or password is incorrect" : error.message); return; }
+    busy = true; btn.disabled = true; btn.textContent = "Signing in\u2026"; msg("");
+    let error = null;
+    try{ const r = await sb.auth.signInWithPassword({email, password}); error = r && r.error; }catch(e){ error = e; }
+    busy = false; btn.disabled = false; btn.textContent = "Sign in";
+    if(error){ msg(authMsg(error)); return; }
     el.remove(); done();
   };
-  el.querySelector("#auP").addEventListener("keydown", e=>{ if(e.key==="Enter") el.querySelector("#auIn").click(); });
+  el.querySelector("#auP").addEventListener("keydown", e=>{ if(e.key==="Enter") btn.click(); });
 }
 async function signOut(){ await sb.auth.signOut(); try{ localStorage.removeItem("fp-cache"); }catch(_){} location.reload(); }
 
@@ -263,5 +290,5 @@ async function pushSubscribe(){
 }
 async function pushUnsubscribe(){ try{ const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); if(sub) await sub.unsubscribe(); }catch(_){} return "off"; }
 
-return { ready: !!sb, onSignedOut: null, sync: null, makeDb, makeAssets, blobSrc, extractText, session, showAuth, signOut, rpc, standalone, pushState, pushSubscribe, pushUnsubscribe, set onUrl(f){ onUrl=f; } };
+return { ready: !!sb, onSignedOut: null, sync: null, makeDb, makeAssets, blobSrc, extractText, session, storedUser, showAuth, signOut, rpc, standalone, pushState, pushSubscribe, pushUnsubscribe, set onUrl(f){ onUrl=f; } };
 })();

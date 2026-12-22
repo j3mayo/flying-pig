@@ -187,6 +187,8 @@ dialog.sheet .sh-nav{padding-top:0;min-height:50px;background:transparent;-webki
 .toast.act{display:flex;align-items:center;gap:6px;padding:0 4px 0 16px;text-align:left}.toast.act span{flex:1;min-width:0;padding:11px 0}
 .toast-act{flex:none;min-height:44px;min-width:44px;padding:0 12px;border:0;background:none;color:var(--tint-2);font:600 15px var(--font);cursor:pointer}
 .go.tint{background:var(--tint);color:#000}
+.syncrow{display:flex;align-items:center;min-height:44px;max-width:100%;margin:0;padding:0;border:0;background:none;cursor:pointer;color:inherit}
+.syncrow .pill{background:var(--fill-2);color:var(--label);overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .sh-err{color:var(--bad);font-size:15px;padding:10px 16px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:380px){.sg{grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 40px;gap:6px;padding:6px 8px}}
 
@@ -440,7 +442,8 @@ function toast(msg, opts){ document.querySelectorAll(".toast").forEach(t=>t.remo
   else t.textContent=msg;
   const d=document.getElementById("dlg"); (d&&d.open?d:document.body).appendChild(t); setTimeout(()=>t.remove(), act?5000:2600); }
 /* One notice when a change first waits in the outbox (no signal); the nav indicator takes over after that. */
-let syncWaiting=0; window.addEventListener("fp-sync", e=>{ const n=(e.detail&&e.detail.pending)||0; if(n>0&&syncWaiting===0) toast(QUEUED); syncWaiting=n; if(n===0) retryPendingW(); });
+/* syncWaiting starts unknown (-1), so changes already waiting from an earlier session don't toast again at launch. */
+let syncWaiting=-1; window.addEventListener("fp-sync", e=>{ const n=(e.detail&&e.detail.pending)||0; if(n>0&&syncWaiting===0) toast(QUEUED); syncWaiting=n; if(n===0) retryPendingW(); if(typeof updSync==="function") updSync(); if(dlg.open&&sh.dataset.sync) syncSheet(); });
 /* Number boxes open the iPhone keyboard on its number side; letters are one tap away but a number-only box can't keep them, so say so. */
 let badT=0; document.addEventListener("input", e=>{ const x=e.target; if(x&&x.type==="number"&&x.validity&&x.validity.badInput&&Date.now()-badT>2500){ badT=Date.now(); toast("Numbers only in this box"); } }, true);
 /* Never redraw under a focused box (it closes the keyboard); redraw once he leaves it. */
@@ -951,15 +954,43 @@ function exRow(e){ if((e.block==="Prep"||e.block==="Finish")&&/,/.test(e.name||"
 function render(){
   document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-current", b.dataset.tab===tab?"page":"false"));
   $("#navTitle").textContent = {today:"Today",plan:"Plan",health:"Health",fuel:"Fuel",you:"You"}[tab];
-  if(!S.loaded && !Object.keys(S.plan).length) return;
+  if(!S.loaded && !Object.keys(S.plan).length){ updSync(); return; }
   $("#view").innerHTML = tab==="plan"?viewPlan():tab==="health"?viewHealth():tab==="fuel"?viewFuel():tab==="you"?viewYou():viewToday();
+  updSync();
 }
+/* Offline and unsynced state (D9): one small pill under the large title on every tab, shown only when it matters.
+   "Offline" at once with no connection; "2 changes waiting" at once when the outbox holds changes; "Updated 2 h ago"
+   only when the last load failed or has run for more than 5 s and the last sync is over 10 minutes old. */
+function syncState(){ const y=window.FP&&FP.sync; if(!y) return null;
+  const off=!y.online, n=y.pending(), last=y.lastSync, stale=(y.load==="failed"||(y.load==="loading"&&Date.now()-y.loadStart>5000))&&Date.now()-last>600000;
+  const waiting=n?`${n} ${n===1?"change":"changes"} waiting`:"", upd=last?`updated ${ago(new Date(last).toISOString())}`:"not synced yet";
+  if(off) return "Offline"+(waiting?" \u00b7 "+waiting:last?" \u00b7 "+upd:"");
+  if(waiting) return waiting.charAt(0).toUpperCase()+waiting.slice(1);
+  if(stale) return upd.charAt(0).toUpperCase()+upd.slice(1);
+  return null; }
+function updSync(){ const t=syncState(), h=document.querySelector("#view > h1.large"); let el=document.getElementById("syncRow");
+  if(!t||!h){ if(el) el.remove(); return; }
+  if(!el||el.previousElementSibling!==h){ if(el) el.remove(); el=document.createElement("button"); el.type="button"; el.id="syncRow"; el.className="syncrow"; el.dataset.act="sync"; el.innerHTML='<span class="pill"></span>'; h.after(el); }
+  el.firstChild.textContent=t; el.setAttribute("aria-label", t+". Sync details"); }
+["online","offline"].forEach(ev=>window.addEventListener(ev, ()=>{ updSync(); if(dlg.open&&sh.dataset.sync) syncSheet(); }));
+setInterval(updSync, 30000);
+function syncSheet(){ const y=FP.sync, n=y.pending(), last=y.lastSync;
+  const row=(k,v)=>`<div class="row"><div class="main"><div class="t">${k}</div></div><div class="v">${esc(v)}</div></div>`;
+  openSheet(navBar(navBtn("close","Done"),"Sync","")+`<div class="sh-body"><div class="group">
+    ${row("Connection", y.online?"Online":"Offline")}${row("Last synced", last?ago(new Date(last).toISOString()):"Not yet")}${row("Waiting to sync", n?`${n} ${n===1?"change":"changes"}`:"None")}</div>
+    <button class="btn-big" type="button" data-act="syncnow" style="margin-top:22px">Sync now</button></div>`);
+  sh.dataset.sync="1"; }
+let syncBusy=false;
+async function syncNow(btn){ if(syncBusy) return; syncBusy=true; if(btn){ btn.disabled=true; btn.textContent="Syncing\u2026"; }
+  let ok=false; try{ ok=await FP.sync.now(); }catch(_){ ok=false; } syncBusy=false;
+  if(dlg.open&&sh.dataset.sync) syncSheet(); updSync();
+  toast(ok?"Up to date":FP.sync.pending()?"Couldn't sync. Your changes are kept on this phone.":"Couldn't reach the server. Try again when you're back online."); }
 window.addEventListener("scroll",()=>{ $("#nav").classList.toggle("scrolled", window.scrollY>30); },{passive:true});
 
 /* ---------- sheets ---------- */
 const dlg=$("#dlg"), sh=$("#sh");
 sh.addEventListener("change", e=>{ const n=e.target.closest("textarea[data-ptnote]"); if(n){ ptNote(n.dataset.ptnote, n.value); } });
-function openSheet(html, full){ dlg.className = full?"full":"sheet"; delete sh.dataset.slot; delete sh.dataset.pdate; delete sh.dataset.warm; delete sh.dataset.ptsess; sh.innerHTML=html; const tt=sh.querySelector(".ttl"); sh.dataset.key=(tt?tt.textContent:"")+"|"+((sh.querySelector("[data-i]")||{}).dataset||{}).i; draftRestore(); if(!dlg.open) dlg.showModal(); try{ sh.focus({preventScroll:true}); }catch(_){} }
+function openSheet(html, full){ dlg.className = full?"full":"sheet"; delete sh.dataset.slot; delete sh.dataset.pdate; delete sh.dataset.warm; delete sh.dataset.ptsess; delete sh.dataset.sync; sh.innerHTML=html; const tt=sh.querySelector(".ttl"); sh.dataset.key=(tt?tt.textContent:"")+"|"+((sh.querySelector("[data-i]")||{}).dataset||{}).i; draftRestore(); if(!dlg.open) dlg.showModal(); try{ sh.focus({preventScroll:true}); }catch(_){} }
 function closeSheet(){ if(dlg.open){ dlg.querySelectorAll(".toast").forEach(t=>document.body.appendChild(t)); dlg.close(); } }
 const navBar=(l,title,r)=>`<div class="sh-nav"><div class="l">${l||""}</div><div class="ttl">${title}</div><div class="r">${r||""}</div></div>`;
 const navBtn=(act,label,extra)=>`<button class="nav-btn" type="button" data-act="${act}" ${extra||""}>${label}</button>`;
@@ -1321,8 +1352,8 @@ let wRetrying=false;
 async function retryPendingW(){ if(!db||wRetrying) return; wRetrying=true;
   try{ for(const k of ["fp-w-pending","fp-w"]){ let loc=null; try{ loc=JSON.parse(localStorage.getItem(k)||"null"); }catch(_){} if(!loc||loc.status!=="done"||!loc.pending) continue;
       const row=JSON.parse(JSON.stringify(loc)), id=row.docId||row.date; delete row.docId; delete row.pending;
-      try{ await db.collection("liftlog").doc(id).set(row); }catch(_){ continue; }
-      try{ localStorage.removeItem(k); }catch(_){} await saveHistory(loc); toast("Workout saved"); } }
+      let r=null; try{ r=await db.collection("liftlog").doc(id).set(row); }catch(_){ continue; }
+      try{ localStorage.removeItem(k); }catch(_){} await saveHistory(loc); toast(r&&r.queued?QUEUED:"Workout saved"); } }
   finally{ wRetrying=false; } }
 window.addEventListener("online", ()=>{ retryPendingW(); });
 function grabNotes(){ const n=document.getElementById("wNotes"); if(n&&W) W.notes=n.value; }
@@ -1627,7 +1658,7 @@ document.addEventListener("click", e=>{
   ({allruns:allRunsSheet, healthwhy:healthWhySheet, fueltime:()=>fuelTimeSheet(+a.dataset.i||0), tailored:tailoredSheet, alllifts:allLiftsSheet, fuelinfo:()=>fuelInfoSheet(a.dataset.i), logrun:()=>runForm(a.dataset.d), logday:dayForm, loglift:liftForm, feelsave:saveFeel, runsheet:()=>runSheet(a.dataset.d), checkin:checkinSheet, warmup:()=>warmSheet(a.dataset.d), warmtick:()=>warmTick(a.dataset.id), metric:()=>metricSheet(a.dataset.k), mrange:()=>{ mRange=+a.dataset.n||90; metricSheet(a.dataset.k); }, sug:()=>sugSheet(a.dataset.id), rundetail:()=>runDetail(a.dataset.id), notfeeling:notFeelingSheet, nfsend:sendNotFeeling,
     nfpick:()=>{ nfPick=NF[+a.dataset.i]||""; sh.querySelectorAll('[data-act="nfpick"]').forEach(b=>b.setAttribute("aria-pressed", b===a)); }, ptslot:()=>ptSlotSheet(a.dataset.slot), updates:updList, checkins:checkinList, reqsave:saveReq,
     pttick:()=>ptTick(a.dataset.id), ptall:ptAll, ptsess:()=>ptSessSheet(a.dataset.d), ptsesstick:()=>ptSessTick(a.dataset.id), ptsessall:()=>ptSessTick(null,true), soccertick:async()=>{ const d=a.dataset.d, cur=Object.assign({}, S.daily[d]||{}); const on=!cur.soccer; const p=db.collection("daily").doc(d).update({date:d, soccer:on}); toast(on?"Soccer logged":"Soccer unmarked"); try{ await p; }catch(err){ failed(err); } },
-    runquick:()=>quickRun(a.dataset.d), rundone:()=>runDoneTap(a.dataset.d), rundel:()=>runDel(a.dataset.id),    paces:pacesSheet, pacesave:savePaces, thread:coachThread, threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; await saveReq(); coachThread(); }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copyurl:()=>{ const t=($("#haeUrl")||{}).textContent||""; if(!/^https:/.test(t)){ toast("No URL yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>reqForm(a.dataset.pre), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
+    runquick:()=>quickRun(a.dataset.d), rundone:()=>runDoneTap(a.dataset.d), rundel:()=>runDel(a.dataset.id),    paces:pacesSheet, pacesave:savePaces, sync:syncSheet, syncnow:()=>syncNow(a), thread:coachThread, threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; await saveReq(); coachThread(); }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copyurl:()=>{ const t=($("#haeUrl")||{}).textContent||""; if(!/^https:/.test(t)){ toast("No URL yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>reqForm(a.dataset.pre), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
     gear:()=>gearSheet(a.dataset.id), gearsave:()=>saveGear(a.dataset.id), gearretire:()=>saveGear(a.dataset.id,true), ms:msSheet, mssave:saveMs, req:()=>reqSheet(a.dataset.id), upd:()=>updSheet(a.dataset.id), exinfo:()=>exSheet(a.dataset.id),
     goal:()=>goalSheet(a.dataset.i), goalsave:()=>saveGoal(a.dataset.i), goaldel:()=>saveGoal(a.dataset.i,true),
     daysheet:()=>daySheet(a.dataset.d), ptedit:()=>{ if(dlg.open) draftClear(); ptEditSheet(); }, ptitem:()=>ptItemSheet(a.dataset.i), ptitemsave:()=>ptItemSave(a.dataset.i), ptitemdel:()=>ptItemSave(a.dataset.i,true), ptex:()=>ptExSheet(a.dataset.id), ptexsave:()=>ptExSave(a.dataset.id), ptexdel:()=>ptExSave(a.dataset.id,true), sugadd:()=>sugAct(a.dataset.id,true), sugno:()=>sugAct(a.dataset.id,false),
@@ -1645,7 +1676,7 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
   render();
   const c=window.claude; db = c&&c.use ? await c.use("db") : null; if(c&&c.use) c.use("assets").then(a=>{ assets=a; }).catch(()=>{});
   if(!db){ $("#view").innerHTML='<h1 class="large">Today</h1><div class="group"><div class="empty">Your plan can\'t be reached in this view. Open it from your artifacts while signed in to Claude.</div></div>'; return; }
-  const timer=setTimeout(()=>{ if(!S.loaded) toast("Still loading. Data may be out of date."); },10000);
+  const timer=setTimeout(updSync, 5100);
   let reopened=false;
   let retried=false;
   const mark=s=>{ if(!s.metadata.fromCache){ S.loaded=true; clearTimeout(timer); } queue();
