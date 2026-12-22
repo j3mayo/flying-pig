@@ -978,7 +978,7 @@ function syncSheet(){ const y=FP.sync, n=y.pending(), last=y.lastSync;
   const row=(k,v)=>`<div class="row"><div class="main"><div class="t">${k}</div></div><div class="v">${esc(v)}</div></div>`;
   openSheet(navBar(navBtn("close","Done"),"Sync","")+`<div class="sh-body"><div class="group">
     ${row("Connection", y.online?"Online":"Offline")}${row("Last synced", last?ago(new Date(last).toISOString()):"Not yet")}${row("Waiting to sync", n?`${n} ${n===1?"change":"changes"}`:"None")}</div>
-    <button class="btn-big" type="button" data-act="syncnow" style="margin-top:22px">Sync now</button></div>`);
+    ${y.online?'<button class="btn-big" type="button" data-act="syncnow" style="margin-top:22px">Sync now</button>':'<div class="foot" id="syncOff" style="padding-top:14px">Syncs when you\'re back online</div>'}</div>`);
   sh.dataset.sync="1"; }
 let syncBusy=false;
 async function syncNow(btn){ if(syncBusy) return; syncBusy=true; if(btn){ btn.disabled=true; btn.textContent="Syncing\u2026"; }

@@ -8,6 +8,8 @@
 //   __refreshed                                   counts auth.refreshSession() calls
 //   __authHang = true                             auth.getSession() never answers (expired token, no signal)
 //   __authDelay = ms                              signInWithPassword waits this long
+//   __authEnded = true                            the server ended the sign-in: SIGNED_OUT fires 30 ms after createClient
+//                                                 (fp-auth removed then), reads wait 120 ms and return no rows, writes are refused (RLS)
 //   __rtStatus(status)                            calls the realtime channel's subscribe callback ('SUBSCRIBED' again = rejoin)
 //   navigator.onLine === false                    counts as __offline
 // Signing in writes localStorage 'fp-auth' (as supabase-js does); signing out removes it.
@@ -22,7 +24,7 @@ function mockSupabase() {
   const offline = () => (isOff() ? NET : null);
   const failOnce = () => {
     if (isOff()) return NET;
-    const f = window.__failNext;
+    const f = window.__authEnded ? "rls" : window.__failNext;
     if (!f) return null;
     window.__failNext = false;
     if (f === "jwt")
@@ -51,6 +53,14 @@ function mockSupabase() {
     createClient() {
       let sess = JSON.parse(LS.getItem("mock-sess") || "null");
       const cbs = [];
+      if (window.__authEnded) {
+        sess = null;
+        setTimeout(() => {
+          LS.removeItem("fp-auth");
+          LS.removeItem("mock-sess");
+          fire("SIGNED_OUT");
+        }, 30);
+      }
       const fire = (evt) =>
         cbs.forEach((cb) => {
           try {
@@ -110,7 +120,11 @@ function mockSupabase() {
               const f = {};
               const b = {
                 range: async (a, z) =>
-                  offline() || {
+                  window.__authEnded
+                    ? new Promise((r) =>
+                        setTimeout(() => r({ data: [], error: null }), 120),
+                      )
+                    : offline() || {
                     data: LS.getItem("mock-empty")
                       ? []
                       : rows().slice(a, z + 1),

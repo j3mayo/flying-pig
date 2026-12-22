@@ -135,10 +135,10 @@ for(const scheme of ['light','dark']){
  ok('a realtime row does not undo a change still waiting to sync',await pg.evaluate(([t,w])=>{const c=JSON.parse(localStorage.getItem('fp-cache'));const r=c.rows.find(x=>x[0]==='daily/'+t);return !!r&&!!r[1].soccer===!w;},[TDAY,was]));
  await pg.tap('#syncRow');await pg.waitForTimeout(300);
  const ss=await pg.evaluate(()=>({t:(document.querySelector('.sh-nav .ttl')||{}).textContent,b:document.querySelector('.sh-body').textContent}));
- ok('tapping the pill opens Sync with connection, last synced and waiting',ss.t==='Sync'&&/Offline/.test(ss.b)&&/Last synced/.test(ss.b)&&/1 change/.test(ss.b)&&/Sync now/.test(ss.b),JSON.stringify(ss));
+ ok('tapping the pill opens Sync with connection, last synced and waiting (offline: no Sync now button, a quiet note)',ss.t==='Sync'&&/Offline/.test(ss.b)&&/Last synced/.test(ss.b)&&/1 change/.test(ss.b)&&!/Sync now/.test(ss.b)&&/Syncs when you're back online/.test(ss.b),JSON.stringify(ss));
  await goOff(false);await pg.waitForTimeout(800);
  ok('back online: the waiting change is sent and the pill goes away',await pg.evaluate(t=>!!(__store['daily/'+t]||{}).soccer,TDAY)===!was&&!(await pg.$('#syncRow'))&&!(await pg.evaluate(()=>localStorage.getItem('fp-outbox'))),await pg.evaluate(()=>localStorage.getItem('fp-outbox')));
- ok('the Sync sheet follows the change',/Online/.test(await pg.textContent('.sh-body'))&&/None/.test(await pg.textContent('.sh-body')));
+ ok('the Sync sheet follows the change (Sync now is back once online)',/Online/.test(await pg.textContent('.sh-body'))&&/None/.test(await pg.textContent('.sh-body'))&&!!(await pg.$('.sh [data-act="syncnow"]')));
  await pg.tap('.sh [data-act="syncnow"]');await pg.waitForTimeout(500);
  ok('Sync now reports up to date',((await pg.textContent('.toast'))||'').includes('Up to date'));
  await pg.evaluate(()=>{const c=document.querySelector('.sh [data-act="close"]');if(c)c.click();});await pg.waitForTimeout(200);

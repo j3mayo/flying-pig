@@ -498,6 +498,19 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
   ok('today\'s Mark done logs in one tap and the toast offers a 44 pt Undo',n1===1&&!!btn&&btn.t==='Undo'&&btn.h>=44&&btn.msg.startsWith('Run logged')&&n2===0,JSON.stringify([n1,btn,n2]));
   ok('run undo: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 }
+// ---- sign-in ended on the server (L1 review) ----
+// fp-auth is still on the phone, but supabase-js ends the session while starting (SIGNED_OUT before the app subscribes)
+{const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+ await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}
+  if(sessionStorage.getItem('mode')==='ended')window.__authEnded=true;});
+ await pg.goto('https://app.test/');await W(900);
+ const rows=await pg.evaluate(()=>JSON.parse(localStorage.getItem('fp-cache')).rows.length);
+ await pg.evaluate(()=>{localStorage.setItem('fp-auth',JSON.stringify({access_token:'x',expires_at:1,user:{id:'u1'}}));localStorage.setItem('fp-outbox',JSON.stringify({'daily/keep':{op:'patch',coll:'daily',id:'keep',data:{x:1},ts:1}}));sessionStorage.setItem('mode','ended');});
+ await pg.reload();await W(900);
+ const r=await pg.evaluate(()=>({auth:!!document.querySelector('.auth #auIn'),ob:JSON.parse(localStorage.getItem('fp-outbox')||'{}'),rows:JSON.parse(localStorage.getItem('fp-cache')||'{"rows":[]}').rows.length,ended:FP.signedOut}));
+ ok('a sign-in the server ended shows the sign-in screen, even when it ends before the app subscribes',r.auth&&r.ended,JSON.stringify({auth:r.auth,ended:r.ended}));
+ ok('signed out by the server: queued changes stay on the phone and the cached plan is kept',!!r.ob['daily/keep']&&r.rows===rows,JSON.stringify([Object.keys(r.ob),r.rows,rows]));
+ ok('signed out by the server: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // ---- sync pill (D9) on every tab at iPhone SE width, and a toast above the workout screen ----
 {const ctx=await b.newContext({...devices['iPhone SE'],viewport:{width:320,height:568},colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
  await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}

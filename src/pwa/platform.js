@@ -4,6 +4,12 @@ const SB_URL = "https://jpfvrrdxulcawectrozo.supabase.co";
 const SB_KEY = "sb_publishable_fcvSMeCg8C95dkbSqm7Xrg_3YyC9dzK";
 const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, autoRefreshToken:true, storageKey:"fp-auth"}}) : null;
 const clone = v => v===undefined ? undefined : JSON.parse(JSON.stringify(v));
+/* The server ended the sign-in (refresh token revoked by a password change, a sign-out elsewhere, reuse detection).
+   supabase-js can say SIGNED_OUT while it is still starting, before the app has drawn, so listen from here, keep the
+   news until the app sets FP.onSignedOut, and stop sending queued changes (they would be refused and lost). */
+let ended = false, onOut = null;
+function signedOut(){ ended = true; if(onOut){ try{ onOut(); }catch(e){ console.error(e); } } }
+if(sb && sb.auth.onAuthStateChange) sb.auth.onAuthStateChange(evt=>{ if(evt==="SIGNED_OUT") signedOut(); });
 const ls = { get(k){ try{ return localStorage.getItem(k); }catch(_){ return null; } }, set(k,v){ try{ localStorage.setItem(k,v); }catch(_){} } };
 
 /* Errors a retry can fix (no signal, timeout, expired sign-in) keep the change on the phone in an outbox; hard ones (no permission) roll back. */
@@ -93,6 +99,7 @@ function makeDb(uid){
   let flushing = null;
   function flushOutbox(){
     if(flushing) return flushing;
+    if(ended) return Promise.resolve();
     flushing = (async()=>{
       const list = Object.values(readOb()).sort((a,b)=>a.ts-b.ts); let dropped = false;
       for(const e of list){
@@ -114,6 +121,8 @@ function makeDb(uid){
       }
       tellSync(); armTimer();
       /* A refused write was dropped: read the server rows again so the screen stops showing it. */
+      /* A refused write was dropped: read the server rows again so the screen stops showing it. A load already
+         running is enough: it reads the outbox only after its rows arrive, so it no longer sees the dropped change. */
       if(dropped) load().catch(()=>{});
     })().finally(()=>{ flushing=null; });
     return flushing;
@@ -130,7 +139,10 @@ function makeDb(uid){
     let all=[], from=0;
     for(;;){ const {data} = await timed(sb.from("docs").select("coll,id,data").range(from, from+999)); all=all.concat(data||[]); if(!data || data.length<1000) break; from+=1000; }
     /* A signed-out read returns no rows with no error: never let that wipe the copy on the phone. */
-    if(!all.length && cache.size>20){ const e=new Error("empty-result"); e.code="empty-result"; throw e; }
+    if(!all.length && cache.size>20){
+      /* Online with no session means the sign-in has ended: show the sign-in screen instead of a stale copy. */
+      if(navigator.onLine!==false) session().then(s=>{ if(!s) signedOut(); }).catch(()=>{});
+      const e=new Error("empty-result"); e.code="empty-result"; throw e; }
     cache.clear(); all.forEach(r=>cache.set(key(r.coll,r.id), r.data));
     Object.values(readOb()).sort((a,b)=>a.ts-b.ts).forEach(e=>applyTo(key(e.coll,e.id), e.op, e.data));
     inflight.forEach((f,k)=>applyTo(k, f.op, f.data));
@@ -154,16 +166,15 @@ function makeDb(uid){
   }
   async function start(){
     if(started) return; started=true;
+    if(sb.auth.onAuthStateChange) sb.auth.onAuthStateChange(evt=>{
+      if(evt==="TOKEN_REFRESHED"){ flushOutbox(); if(loadState==="failed") load().catch(()=>{}); }
+    });
     try{ await load(); }catch(e){ subs.forEach(s=>s.err&&s.err(e)); }
     flushOutbox();
     listen();
     document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible"){ flushOutbox(); load().catch(()=>{}); } });
     window.addEventListener("online", ()=>{ flushOutbox(); load().catch(()=>{}); tellSync(); });
     window.addEventListener("offline", tellSync);
-    if(sb.auth.onAuthStateChange) sb.auth.onAuthStateChange(evt=>{
-      if(evt==="SIGNED_OUT"){ try{ window.FP.onSignedOut && window.FP.onSignedOut(); }catch(e){ console.error(e); } }
-      if(evt==="TOKEN_REFRESHED"){ flushOutbox(); if(loadState==="failed") load().catch(()=>{}); }
-    });
     armTimer();
   }
   window.FP.sync = { pending: pendingN, get lastSync(){ return lastSync; }, get online(){ return navigator.onLine!==false; }, get load(){ return loadState; }, get loadStart(){ return loadStart; }, flush: flushOutbox,
@@ -290,5 +301,5 @@ async function pushSubscribe(){
 }
 async function pushUnsubscribe(){ try{ const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); if(sub) await sub.unsubscribe(); }catch(_){} return "off"; }
 
-return { ready: !!sb, onSignedOut: null, sync: null, makeDb, makeAssets, blobSrc, extractText, session, storedUser, showAuth, signOut, rpc, standalone, pushState, pushSubscribe, pushUnsubscribe, set onUrl(f){ onUrl=f; } };
+return { ready: !!sb, get onSignedOut(){ return onOut; }, set onSignedOut(f){ onOut = f; if(ended && f) signedOut(); }, get signedOut(){ return ended; }, sync: null, makeDb, makeAssets, blobSrc, extractText, session, storedUser, showAuth, signOut, rpc, standalone, pushState, pushSubscribe, pushUnsubscribe, set onUrl(f){ onUrl=f; } };
 })();
