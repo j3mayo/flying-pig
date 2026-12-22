@@ -25,7 +25,6 @@ import re
 from zoneinfo import ZoneInfo
 
 ET = ZoneInfo("America/New_York")
-RACE = datetime.date(2027, 5, 2)
 DEFAULT_NOW = "2026-12-15T10:00:00-05:00"
 
 
@@ -404,6 +403,8 @@ row(
     "coach",
     {
         "reviewedAt": iso(day(-1)),
+        "lastRunAt": datetime.datetime.combine(T, datetime.time(9, 5), ET).astimezone(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
+        "lastRunOk": True,
         "goalsSeen": iso(day(-3)),
         "milestonesSeen": iso(day(-20)),
     },
@@ -428,7 +429,6 @@ for n, (off, title, detail) in enumerate(
     row("updates", f"{d}-{n}", {"date": d, "title": title, "detail": detail})
 
 # ---- milestones around the test day: one just past, five ahead (the You tab lists at most five)
-race = RACE if RACE > T else day(120)
 row(
     "settings",
     "milestones",
@@ -437,33 +437,99 @@ row(
             {"date": iso(day(-3)), "title": "Long run checkpoint"},
             {"date": iso(day(12)), "title": "Mileage checkpoint"},
             {"date": iso(day(20)), "title": "5K time trial"},
-            {"date": iso(day(40)), "title": "Go / no-go for the build"},
+            {"date": iso(day(40)), "title": "Mileage checkpoint 2"},
             {"date": iso(day(80)), "title": "Tune-up race 1"},
             {"date": iso(day(95)), "title": "Tune-up race 2"},
-            {"date": iso(race), "title": "Marathon race day"},
+            {"date": iso(day(125 - T.weekday())), "title": "Marathon race day"},  # the program race date
         ],
         "updated": iso(day(-3)),
     },
 )
 
-# ---- program and an answered request
-p1 = [("2026-11-02", 10, 4), ("2026-11-09", 11, 5), ("2026-11-16", 13, 6), ("2026-11-23", 12, 6), ("2026-11-30", 15, 7), ("2026-12-07", 18, 8), ("2026-12-14", 21, 9), ("2026-12-21", 25, 10)]
-p2 = []
-start2 = datetime.date(2026, 12, 28)
-for n in range(1, 19):
-    s = start2 + datetime.timedelta(days=7 * (n - 1))
-    miles = [29, 33, 36, 38, 40, 43, 45, 47, 49, 51, 53, 55, 50, 54, 48, 42, 34, 20][n - 1]
-    long = [11, 12, 13, 14, 15, 16, 16, 17, 18, 18, 20, 20, 16, 20, 17, 13, 10, 26][n - 1]
-    p2.append({"n": n, "start": iso(s), "miles": miles, "long": long, "sessions": [
-        {"day": "Tue", "type": "Lactate threshold", "miles": 8, "detail": "4 mi at threshold pace"},
-        {"day": "Thu", "type": "Medium-long run", "miles": 11, "detail": "Steady"},
-        {"day": "Sat", "type": "Long run", "miles": long, "detail": "Easy, last 2 mi steady"},
-    ]})
+# ---- program (canonical shape, the one the coach writes): a 7-week rebuild that started the Monday before this week,
+# a 12-week book build after it, the gentler plan, and the weeks before the rebuild (one of them sick).
+WEEK_MI = {}
+for x in rows:
+    if x["coll"] == "plan" and "run" in x["data"]:
+        d = datetime.date.fromisoformat(x["data"]["date"])
+        m = d - datetime.timedelta(days=d.weekday())
+        w = WEEK_MI.setdefault(m, [0, 0])
+        w[0] += x["data"]["run"]["miles"]
+        if x["data"]["run"].get("long"):
+            w[1] = max(w[1], x["data"]["run"]["miles"])
+MON0 = T - datetime.timedelta(days=T.weekday())
+RB = MON0 - datetime.timedelta(days=7)
+RB_END = RB + datetime.timedelta(days=48)
+B_START = RB_END + datetime.timedelta(days=1)
+race = B_START + datetime.timedelta(days=83)
+
+
+def wk(n, start, miles, long, **extra):
+    return {"n": n, "start": iso(start), "miles": miles, "long": long, **extra}
+
+
+rb_weeks = []
+for n in range(1, 8):
+    m = RB + datetime.timedelta(days=7 * (n - 1))
+    mi, lg = WEEK_MI.get(m, [8 + 2 * n, 4 + n])
+    if m == MON0:  # the stored target differs from the live rows this week
+        mi, lg = mi + 4, lg + 1
+    rb_weeks.append(wk(n, m, mi, lg, note="Restart: easy runs" if n == 1 else f"{n + 2} easy runs", sessions=[
+        {"day": "Wed", "type": "Easy run", "miles": 3, "detail": "Easy"},
+        {"day": "Fri", "type": "Easy run", "miles": 3, "detail": "Easy"},
+        {"day": "Sat", "type": "Long run", "miles": lg, "detail": "Easy"}]))
+before = []
+for k, note in [(3, None), (2, "Sick: virus"), (1, None)]:
+    m = RB - datetime.timedelta(days=7 * k)
+    mi, lg = WEEK_MI.get(m, [10, 5])
+    before.append({"start": iso(m), "miles": mi, "long": lg, **({"note": note} if note else {})})
+
+
+def book(n, start):
+    if n == 12:
+        return wk(n, start, 22, 26.2, sessions=[{"day": "Tue", "type": "Recovery", "miles": 6, "detail": ""},
+                                                {"day": "Thu", "type": "Dress rehearsal", "miles": 5, "detail": "2 mi at marathon pace"},
+                                                {"day": "Sun", "type": "Goal marathon", "miles": 26.2, "detail": "Marathon race day"}])
+    lg = 12 + min(n, 8)
+    return wk(n, start, 30 + 2 * n, lg, sessions=[{"day": "Tue", "type": "Lactate threshold", "miles": 8, "detail": "4 mi at threshold pace"},
+                                                  {"day": "Thu", "type": "Medium-long run", "miles": 11, "detail": "Steady"},
+                                                  {"day": "Sat", "type": "Long run", "miles": lg, "detail": "Easy"}])
+
+
+p2 = [book(n, B_START + datetime.timedelta(days=7 * (n - 1))) for n in range(1, 13)]
+fb = [wk(n, B_START + datetime.timedelta(days=7 * (n - 1)), 15 + n, 6 + n // 2, sessions=[{"day": "Sat", "type": "Long run", "miles": 6 + n // 2, "detail": "Easy"}]) for n in range(1, 12)]
+fb.append(wk(12, B_START + datetime.timedelta(days=77), 34.2, 26.2, sessions=[{"day": "Wed", "type": "Easy run", "miles": 8, "detail": "Easy"},
+                                                                          {"day": "Sun", "type": "Marathon", "miles": 26.2, "detail": "Marathon race day"}]))
 row("settings", "program", {
-    "phase1": {"start": "2026-10-24", "end": "2026-12-27", "weeks": [{"start": s, "miles": m, "long": l} for s, m, l in p1]},
-    "phase2": {"start": "2026-12-28", "race": "2027-05-02", "weeks": p2},
-    "tailoring": ["Long runs on Saturday", "Sunday soccer counts as a hard day", "Lifting on Days A, B (trimmed) and D", "Key runs before lifting"],
     "updated": iso(day(-1)),
+    "phases": [
+        {"id": "ramp", "name": "Ramp-up", "start": iso(RB - datetime.timedelta(days=21)), "end": iso(RB - datetime.timedelta(days=15))},
+        {"id": "sick", "name": "Sick", "start": iso(RB - datetime.timedelta(days=14)), "end": iso(RB - datetime.timedelta(days=8)), "reason": "Virus"},
+        {"id": "ramp", "name": "Ramp-up", "start": iso(RB - datetime.timedelta(days=7)), "end": iso(RB - datetime.timedelta(days=1))},
+        {"id": "rebuild", "name": "Rebuild", "start": iso(RB), "end": iso(RB_END)},
+        {"id": "build", "name": "Build", "start": iso(B_START), "end": iso(race - datetime.timedelta(days=14))},
+        {"id": "taper", "name": "Taper", "start": iso(race - datetime.timedelta(days=13)), "end": iso(race)},
+    ],
+    "before": before,
+    "rebuild": {"start": iso(RB), "end": iso(RB_END), "weeks": rb_weeks, "hold": {"miles": 15, "long": 7}},
+    "clearance": {"cleared": True, "date": iso(day(-7)), "unlock": {"unlocked": False, "from": iso(RB), "around": iso(RB + datetime.timedelta(days=14))}},
+    "checks": [
+        {"date": iso(day(3)), "title": "Doctor visit", "pass": "Dropped by the app"},
+        {"date": iso(RB + datetime.timedelta(days=27)), "title": "Checkpoint", "pass": "Most of the planned miles, long run comfortable", "ifNot": "Repeat the week once"},
+        {"date": iso(RB_END - datetime.timedelta(days=4)), "title": "5K time trial", "pass": "Sets the paces", "ifNot": "An easy run instead"},
+        {"date": iso(RB_END), "title": "Safety check", "pass": "See gonogo", "ifNot": "The gentler plan"},
+    ],
+    "gonogo": {"date": iso(RB_END), "kind": "safety", "criteria": [{"n": 1, "kind": "medical", "text": "No illness in the last 14 days"},
+                                                                    {"n": 2, "kind": "medical", "text": "No pain that changes how he runs"},
+                                                                    {"n": 3, "kind": "missed", "text": "Not more than one week lost"}],
+               "pass": "The book build starts as planned.", "fail": {"missed": "More than a week lost: the gentler plan or a recheck.", "medical": "Illness or pain: easy running and a recheck."},
+               "result": None, "decision": "", "answers": {"fallback": "Yes, switch me to the gentle backup.", "recheck": "Recheck next Sunday."}},
+    "phase2": {"name": "Book plan 12/55", "plan": "12/55", "source": "Synthetic book plan, 12 weeks", "start": iso(B_START), "race": iso(race), "confirmed": False, "weeks": p2},
+    "fallback": {"name": "Gentle backup", "plan": "Gentle build", "start": iso(B_START), "race": iso(race), "confirmed": False, "use": "Only if the safety check fails.", "weeks": fb},
+    "replan": {"date": iso(day(-1)), "title": "Plan changed", "sub": "A rebuild leads into the book plan", "changes": [{"what": "Main plan", "was": "Old plan", "now": "Book plan"},
+                                                                                                          {"what": "This week", "was": "6 mi", "now": "9 mi"}],
+               "why": ["Legs feel fine", "Lifting stays gentle"]},
+    "tailoring": ["Long runs on Saturday", "Sunday soccer counts as a hard day", "Lifting on Days A, B (trimmed) and D", "Key runs before lifting"],
 })
 row("requests", "r1", {"created": f"{iso(day(-2))}T18:10:00.000Z", "text": "Swap Smith bench for barbell bench going forward. Equipment: full gym.", "kind": "change",
                        "status": "applied", "reply": "Done. Day A now has barbell bench at 135 for 4 x 6; Smith bench history kept.", "resolvedAt": iso(day(-1)), "attachments": []})

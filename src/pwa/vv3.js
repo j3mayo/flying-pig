@@ -33,6 +33,13 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));
 const planDays=Object.keys(seed).filter(k=>k.startsWith('plan/')).map(k=>k.slice(5)).sort();
 const futLift=planDays.find(d=>d>TDAY&&seed['plan/'+d].lift), futRun=planDays.find(d=>d>TDAY&&seed['plan/'+d].run);
 const sp0=seed['plan/'+TDAY]||{}, soccerOnly=!!sp0.soccer&&!sp0.run&&!sp0.lift&&!sp0.extra;
+// The program as the coach writes it (settings/program); expectations come from it, never from typed dates.
+const PG=seed['settings/program']||{}, MONS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], DOWS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const sd=s=>{const d=new Date(s+'T12:00:00Z');return MONS[d.getUTCMonth()]+' '+d.getUTCDate();}, fd=s=>DOWS[new Date(s+'T12:00:00Z').getUTCDay()]+', '+sd(s);
+const monOf=s=>{const d=new Date(s+'T12:00:00Z');return addD(s,-((d.getUTCDay()+6)%7));}, dBetween=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
+const RBW=(PG.rebuild||{}).weeks||[], RB0=(PG.rebuild||{}).start, RACE=(PG.phase2||{}).race, MON0=monOf(TDAY);
+const stageWant=`Rebuild · week ${Math.floor(dBetween(monOf(RB0),MON0)/7)+1} of ${RBW.length}`;
+const checkWant=(PG.checks||[]).filter(c=>!/doctor/i.test(c.title)&&c.date!==(PG.gonogo||{}).date&&c.date>=TDAY).sort((a,b)=>a.date.localeCompare(b.date))[0];
 const msN=Math.min(5,((seed['settings/milestones']||{}).items||[]).filter(x=>x.date>=TDAY).length);
 (async()=>{const b=await chromium.launch();
 for(const scheme of ['light','dark']){
@@ -51,8 +58,7 @@ for(const scheme of ['light','dark']){
  ok(P+'five tabs: Today, Plan, Health, Fuel, You',(await pg.$$eval('.tab',x=>x.map(e=>e.dataset.tab).join(',')))==='today,plan,health,fuel,you');
  // Today: timeline with a button per session type
  await pg.screenshot({path:out+'-'+scheme+'-today.png',fullPage:true});
- ok(P+'Today shows race countdown and date',/Race in \d+ days/i.test(await pg.textContent('.tk'))&&/^\w+day, \w{3} \d+$/.test(await pg.textContent('.dt1')),await pg.textContent('.dt1'));
- ok(P+'race countdown bar fills toward race day',await pg.$eval('.cdb i',e=>{const w=parseFloat(e.style.width);return w>0&&w<=100;})&&/\d+ days until race day/.test(await pg.getAttribute('.cd','aria-label')));
+ ok(P+'Today shows the date; the race bar lives on Plan, not Today',/^\w+day, \w{3} \d+$/.test(await pg.textContent('.dt1'))&&!(await pg.$('#view .cd, #view .arc')),await pg.textContent('.dt1'));
  ok(P+'three labeled bars: miles, lifts, PT days',(await pg.$$eval('.bars .bxh span',x=>x.map(e=>e.textContent).join(',')))==='Miles,Lifts,PT days'&&(await pg.$$eval('.bars .bxh b',x=>x.every(e=>/^\d+(\.\d)? of \d+(\.\d)?$/.test(e.textContent)))));
  if(soccerOnly) ok(P+'a soccer-only day has no Up next, only the soccer card',await pg.evaluate(()=>!document.querySelector('.tli.next')&&!document.querySelector('.focusbox')&&!!document.querySelector('[data-act="soccertick"]')));
  else ok(P+'Up next sits above the week, with a full-width action',await pg.evaluate(()=>{const f=document.querySelector('.focusbox .tli.next'),b=document.querySelector('.bars');if(!f||!b)return false;const go=f.querySelector('.go');return !!(f.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING)&&!!go&&go.getBoundingClientRect().width>f.querySelector('.tlc').getBoundingClientRect().width*0.8;}));
@@ -149,10 +155,26 @@ for(const scheme of ['light','dark']){
  await pg.tap('.tab[data-tab="plan"]');await W(250);
  const days=await pg.$$('#view .day');ok(P+'Plan schedule shows day cards with date blocks',days.length>=5&&!!(await pg.$('#view .day .dt .n')),String(days.length));
  await pg.tap('#view .day >> nth=0');await W(250);ok(P+'tapping a day opens its detail',(await pg.textContent('.sh-nav .ttl')).length>5&&(await pg.$$('.sh .group')).length>=1);await pg.tap('.sh [data-act="close"]');await W(200);
- ok(P+'plan progress bar shows week and percent',/Week \d+/.test(await pg.textContent('.prog .ph'))&&/\d+% · race in \d+ days/.test(await pg.textContent('.prog .ph'))&&!/· ·/.test(await pg.textContent('.prog .ph')),await pg.textContent('.prog .ph'));
- await pg.tap('[data-act="notfeeling"]');await W(250);await pg.tap('[data-act="nfsend"]');await W(200);ok(P+'Not feeling it needs a reason',(await pg.textContent('.toast')).includes('Pick'));
- await pg.tap('[data-act="nfpick"][data-i="1"]');await pg.fill('#nfNote','Calves tight');await pg.tap('[data-act="nfsend"]');await W(300);
- ok(P+'Not feeling it files a request for tonight',await pg.evaluate(()=>Object.values(__store).some(v=>v&&v.kind==='change'&&v.status==='pending'&&v.text==='Not feeling 100% (Sore): Calves tight. Please ease the next few days.')));
+ // Where you are: the arc from settings/program (week counted from the rebuild start, race from phase2.race)
+ ok(P+'Schedule names the rebuild week from the program',(await pg.textContent('#view .arc-top .t'))===stageWant,await pg.textContent('#view .arc-top .t'));
+ ok(P+'Schedule shows the race countdown from the program race date',(await pg.textContent('#view .arc-top .rl'))===`Race in ${dBetween(TDAY,RACE)} days`);
+ {const cols=await pg.$$eval('#view .arc-cols i',x=>({n:x.length,now:x.filter(e=>e.classList.contains('now')).length,iff:x.filter(e=>e.classList.contains('if')).length}));
+  const want=dBetween(monOf((PG.before||[{start:RB0}])[0].start),monOf(RACE))/7+1;
+  ok(P+'the arc has one column per week to race week and marks this week once',cols.n===want&&cols.now===1,JSON.stringify([cols,want]));
+  ok(P+'an unconfirmed build reads "Build, if ready" with outlined weeks',(await pg.textContent('#view .arc-ph')).includes('Build, if ready')&&cols.iff===(PG.phase2.weeks||[]).length);}
+ ok(P+'faster running unlock date shows as one quiet line',(await pg.textContent('#view .arc-q'))==='Faster running unlocks around '+sd(PG.clearance.unlock.around));
+ {const nr=await pg.$('#view [data-act="check"]');ok(P+'next check row names the earliest open check and its day',!!nr&&!!checkWant&&(await nr.textContent()).includes(checkWant.title)&&(await nr.textContent()).includes(fd(checkWant.date)),checkWant&&checkWant.title);
+  if(nr){await nr.tap();await W(250);ok(P+'the next check opens its own sheet, not the go / no-go',(await pg.textContent('.sh-nav .ttl'))===checkWant.title&&(await pg.textContent('.sh-body')).includes(checkWant.pass));await pg.tap('.sh [data-act="close"]');await W(200);}}
+ ok(P+'next moves to the go / no-go after the checks, and is gone once decided',await pg.evaluate(([after,gd])=>{const a=FPX.nextCheck(after);return !!a&&a.kind==='gate'&&a.date===gd;},[addD((PG.gonogo||{}).date,-1),(PG.gonogo||{}).date]));
+ ok(P+'the not feeling card is gone (it is a chip in the coach thread)',!(await pg.$('#view [data-act="notfeeling"]')));
+ // The first-draft names give the same program
+ {const r=await pg.evaluate(()=>{const pick=()=>{const p=FPX.prog();return JSON.stringify([p.rebuild.start,p.rebuild.weeks.length,p.gate&&p.gate.date,p.checks.length,p.build.name,p.replan&&p.replan.sub,FPX.stage((d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))(new Date())).label]);};
+   const k='settings/program', orig=__store[k], a=pick(), pr=JSON.parse(JSON.stringify(orig));
+   const draft={updated:pr.updated, phase1:{name:'Rebuild', start:pr.before[0].start, rebuildStart:pr.rebuild.start, weeks:[...pr.before, ...pr.rebuild.weeks]}, goNoGo:Object.assign({},pr.gonogo,{ifPass:pr.gonogo.pass,pass:undefined}),
+     gates:{clearance:{confirmed:true}}, checkpoints:pr.checks, phase2:pr.phase2, fallback:Object.assign({},pr.fallback,{chosen:false,confirmed:undefined}), replan:Object.assign({},pr.replan,{reason:pr.replan.sub,sub:undefined}), phases:pr.phases};
+   __store[k]=draft;__rt({eventType:'UPDATE',new:{coll:'settings',id:'program',data:draft}});const b=pick();
+   __store[k]=orig;__rt({eventType:'UPDATE',new:{coll:'settings',id:'program',data:orig}});return [a,b];});
+  ok(P+'prog reads the first-draft names (phase1.rebuildStart, goNoGo, checkpoints, replan.reason) the same way',r[0]===r[1],r.join(' / '));}
  await pg.tap('[data-pseg="runs"]');await W(200);ok(P+'paces list is read out, not hidden behind a label',!(await pg.$('#view [data-act="paces"][aria-label]')));
  ok(P+'Plan shows runs: this week, paces, at most five recent runs',(await pg.textContent('#view')).includes('Recent runs')&&(await pg.$$('#view [data-act="rundetail"]')).length<=5&&!!(await pg.$('#view [data-act="paces"]')));
  {const ar=await pg.$('#view [data-act="allruns"]');let n=-1;if(ar){await ar.tap();await W(300);n=(await pg.$$('.sh [data-act="rundetail"]')).length;}
@@ -368,22 +390,85 @@ for(const scheme of ['light','dark']){
  ok(P+'lift button text is dark on the lift color',await pg.evaluate(()=>{const b=document.createElement('button');b.className='go lift';document.body.appendChild(b);const c=getComputedStyle(b).color;b.remove();return c==='rgb(0, 0, 0)';}));
  // Program view, Coach conversation
  await pg.tap('.tab[data-tab="plan"]');await W(200);await pg.tap('[data-pseg="program"]');await W(300);
- ok(P+'Program shows both phases',(await pg.textContent('#view')).includes('Phase 1')&&(await pg.textContent('#view')).includes('Phase 2'));
- ok(P+'program weeks listed with planned miles',(await pg.$$('[data-act="pweek"]')).length>=20&&/\/ \d+ mi|\d+ mi/.test(await pg.textContent('[data-act="pweek"] >> nth=0')));
+ ok(P+'Program shows the rebuild, the go / no-go and the build stated once as "if ready"',(await pg.$$eval('#view .sec-h h2',x=>x.map(e=>e.textContent).join('|')))==='Rebuild|Build, if ready'&&(await pg.textContent('#view')).includes('Safety check'));
+ ok(P+'program weeks listed with planned miles',(await pg.$$('[data-act="pweek"]')).length===RBW.length+(PG.phase2.weeks||[]).length&&/\d+ mi$/.test(await pg.textContent('[data-act="pweek"] >> nth=0')));
+ {const row=await pg.$(`#view [data-act="pweek"][data-w="${MON0}"]`);const v=row&&await row.$eval('.v',e=>e.textContent);const tbl=RBW.find(w=>w.start===MON0);
+  const live=await pg.evaluate(m=>{const e=new Date(m+'T12:00:00Z');e.setUTCDate(e.getUTCDate()+6);const end=e.toISOString().slice(0,10);return Math.round(Object.entries(__store).filter(([k,v])=>k.startsWith('plan/')&&v&&k.slice(5)>=m&&k.slice(5)<=end&&v.run).reduce((a,[,v])=>a+(+v.run.miles||0),0)*10)/10;},MON0);
+  ok(P+'Program uses the live plan miles this week, not the stored target',!!v&&v.endsWith(` of ${live} mi`)&&tbl.miles!==live&&(await row.textContent()).includes('This week'),v);
+  if(row){await row.tap();await W(250);ok(P+'the week sheet keeps the original target',(await pg.textContent('.sh-body')).includes(`Original target${tbl.miles} mi`),(await pg.textContent('.sh-body')).slice(0,80));await pg.tap('.sh [data-act="close"]');await W(200);}}
+ {const pw=addD(MON0,-7),st=await pg.$eval(`#view [data-act="pweek"][data-w="${pw}"]`,e=>({st:e.dataset.st,pill:!!e.querySelector('.pill')})).catch(()=>null);
+  ok(P+'a finished week reads as plain text, no pill',!!st&&st.st==='done'&&!st.pill,JSON.stringify(st));}
+ {const lw=(PG.phase2.weeks||[]).slice(-1)[0],v=await pg.$eval(`#view [data-act="pweek"][data-w="${lw.start}"] .v`,e=>e.textContent).catch(()=>'');const want=Math.round(lw.sessions.reduce((a,x)=>a+x.miles,0)*10)/10;
+  ok(P+'race week counts the race in its miles',v===`${want} mi`&&lw.miles<want,v);}
+ ok(P+'build weeks say their key session in plain words',await pg.$$eval('#view [data-act="pweek"] .s',x=>x.some(e=>/^Threshold \d+ mi · long \d+/.test(e.textContent))&&x.some(e=>e.textContent.startsWith('Race day'))&&!x.some(e=>/\bLT\b|\bMP\b|Lactate/.test(e.textContent))));
+ await pg.tap('#view [data-act="phase"][data-p="before"]');await W(250);
+ {const sick=(PG.before||[]).find(w=>/^Sick/.test(w.note||''));const r=sick&&await pg.$eval(`.sh [data-w="${sick.start}"]`,e=>({p:(e.querySelector('.pill')||{}).textContent,s:e.querySelector('.s').textContent,v:!!e.querySelector('.v')})).catch(()=>null);
+  ok(P+'Before the rebuild: a sick week shows Sick with its note and no miles ratio',(await pg.textContent('.sh-nav .ttl'))==='Before the rebuild'&&!!r&&r.p==='Sick'&&/virus/i.test(r.s)&&!r.v,JSON.stringify(r));}
+ await pg.tap('.sh [data-act="close"]');await W(200);await pg.tap('#view [data-act="phase"][data-p="fallback"]');await W(250);
+ ok(P+'the gentler plan opens with its weeks',(await pg.textContent('.sh-nav .ttl'))===PG.fallback.name&&(await pg.$$('.sh [data-act="pweek"]')).length===PG.fallback.weeks.length);
+ await pg.tap('.sh [data-act="close"]');await W(200);await pg.tap('#view .arc');await W(250);
+ ok(P+'Your plan: where you are, what changed, why, the road back with one Now',(await pg.textContent('.sh-nav .ttl'))==='Your plan'&&(await pg.textContent('.sh-body')).includes(stageWant)&&(await pg.textContent('.sh-body')).includes('Was '+PG.replan.changes[0].was)&&(await pg.$$eval('.sh .pill.neutral',x=>x.filter(e=>e.textContent==='Now').length))===1);
+ await pg.tap('.sh [data-act="close"]');await W(200);await pg.tap('#view [data-act="check"][data-k="gate"]');await W(250);
+ ok(P+'go / no-go before the result: its criteria and no answer buttons',(await pg.$$('.sh .steps li')).length>=PG.gonogo.criteria.length&&!(await pg.$('.sh [data-act="prefill"]')));
+ await pg.tap('.sh [data-act="close"]');await W(200);
+ {const nReq=await pg.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('requests/')).length);
+  await pg.evaluate(()=>{const p=JSON.parse(JSON.stringify(__store['settings/program']));p.gonogo.result={pass:false,path:'fallback',items:[{text:'No illness',met:true},{text:'Not more than one week lost',met:false,evidence:'Two weeks lost'}]};__store['settings/program']=p;__rt({eventType:'UPDATE',new:{coll:'settings',id:'program',data:p}});});await W(250);
+  await pg.tap('#view [data-act="check"][data-k="gate"]');await W(250);
+  const bt=await pg.$$eval('.sh [data-act="prefill"]',x=>x.map(e=>e.textContent));
+  ok(P+'go / no-go after the result: Met as text, Not met as a pill, two answers',bt.join('|')==='Switch to the gentler plan|Check again next week'&&(await pg.$$eval('.sh .pill',x=>x.filter(e=>e.textContent==='Not met').length))===1,bt.join('|'));
+  await pg.tap('.sh [data-act="prefill"] >> nth=0');await W(300);
+  ok(P+'an answer fills the coach thread and sends nothing',(await pg.textContent('.sh-nav .ttl'))==='Coach'&&(await pg.inputValue('#reqText'))===PG.gonogo.answers.fallback&&(await pg.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('requests/')).length))===nReq);
+  await pg.tap('.sh [data-act="close"]');await W(200);}
+ await pg.evaluate(()=>{const p=JSON.parse(JSON.stringify(__store['settings/program']));p.gonogo.result=null;p.phase2.confirmed=true;__store['settings/program']=p;__rt({eventType:'UPDATE',new:{coll:'settings',id:'program',data:p}});});await W(250);
+ ok(P+'a confirmed build drops "if ready"',(await pg.$$eval('#view .sec-h h2',x=>x.map(e=>e.textContent).join('|')))==='Rebuild|Build'&&!(await pg.$('#view .arc-cols i.if')));
+ ok(P+'Program and its sheets never say fallback or go',!/fallback|If go/i.test(await pg.textContent('#view')));
  ok(P+'program rows stay on one line',await pg.$$eval('[data-act="pweek"] .t, [data-act="pweek"] .s',x=>x.length>0&&x.every(e=>e.scrollHeight<=e.clientHeight+4)));
  await pg.tap('[data-act="pweek"] >> nth=0');await W(250);ok(P+'tapping a week opens its days',(await pg.textContent('.sh-nav .ttl')).startsWith('Week of'));await pg.tap('.sh [data-act="close"]');await W(200);
- {const tr=await pg.$('#view [data-act="tailored"]');if(tr){await tr.tap();await W(250);}
-  ok(P+'tailoring opens as a sheet, not a wall of text on Program',!!tr&&(await pg.$$('.sh .steps li')).length>=1&&!(await pg.$('#view .steps')),tr?'':'no Tailored row');if(tr){await pg.tap('.sh [data-act="close"]');await W(200);}}
+ await pg.tap('#view .arc');await W(250);
+ ok(P+'tailoring sits in the Your plan sheet, not as a wall of text on Program',(await pg.$$('.sh .steps li')).length>=PG.tailoring.length&&!(await pg.$('#view .steps')));await pg.tap('.sh [data-act="close"]');await W(200);
+ {const orig=await pg.evaluate(()=>__store['settings/program']);
+  await pg.evaluate(()=>{const leg={phase1:{weeks:[{start:'2000-01-03',miles:10,long:4}]},phase2:{weeks:[{n:1,start:'2000-01-10',miles:20,long:8}]},tailoring:['x']};__store['settings/program']=leg;__rt({eventType:'UPDATE',new:{coll:'settings',id:'program',data:leg}});});await W(300);
+  ok(P+'an old-shape program still renders both phases',(await pg.$$eval('#view .sec-h h2',x=>x.map(e=>e.textContent).join('|')))==='Phase 1|Phase 2 · Book plan'&&!(await pg.textContent('#view')).includes('Pfitzinger'));
+  await pg.evaluate(o=>{__store['settings/program']=o;},orig);}
  await pg.evaluate(()=>{delete __store['settings/program'];__rt({eventType:'DELETE',old:{coll:'settings',id:'program'}});});await W(300);
- ok(P+'without a program the view says when it arrives',(await pg.textContent('#view')).includes('9 AM review')&&(await pg.$$('[data-act="pweek"]')).length>=4);
+ ok(P+'without a program Program lists the planned weeks',(await pg.textContent('#view')).includes('Planned so far')&&(await pg.$$('[data-act="pweek"]')).length>=4);
+ ok(P+'no stale dated copy anywhere on Plan',!/the Dec 16 time trial|starts Dec 28|before Dec 28|by Dec 21|Phase 1 ramps/.test(await pg.textContent('#view')));
+ await pg.evaluate(o=>{__store['settings/program']=o;__rt({eventType:'UPDATE',new:{coll:'settings',id:'program',data:o}});},seed['settings/program']);await W(200);
  await pg.tap('.tab[data-tab="you"]');await W(250);await pg.tap('[data-act="thread"]');await W(300);
  ok(P+'Coach opens one running conversation',(await pg.textContent('.sh-nav .ttl'))==='Coach'&&(await pg.$$('.sh .msg.me')).length>=1&&(await pg.textContent('.sh .msg.coach .bub')).includes('Day A now has barbell bench')&&!!(await pg.$('.sh #reqText'))&&!!(await pg.$('.sh [data-act="threadsend"]')));
  ok(P+'messages run oldest to newest with the compose box last',await pg.evaluate(()=>{const m=[...document.querySelectorAll('.sh .msg.me .meta')].map(e=>e.textContent);const c=document.querySelector('.sh .compose');return m.length>=1&&!!c&&!!(c.compareDocumentPosition(document.querySelector('.sh .msgs'))&Node.DOCUMENT_POSITION_PRECEDING);}));
- await pg.tap('.sh [data-act="req"]:has-text("Equipment: full gym")');await W(250);
- ok(P+'request detail leads with the coach reply',(await pg.textContent('.sh .cap >> nth=0')).startsWith('Coach')&&((await pg.textContent('.sh .group.reply'))||'').includes('Day A now has barbell bench'),JSON.stringify([await pg.textContent('.sh-nav .ttl'),(await pg.textContent('.sh .cap >> nth=0')).slice(0,40),((await pg.textContent('.sh-body'))||'').slice(0,160)]));
- await pg.tap('.sh [data-act="close"]');await W(200);await pg.tap('.sec-h [data-act="newreq"]');await W(250);
- ok(P+'request templates offered',(await pg.$$('[data-act="reqtpl"]')).length>=4);
- await pg.tap('[data-act="reqtpl"] >> nth=0');await W(150);ok(P+'template fills the request box',(await pg.inputValue('#reqText')).startsWith('Swap ['));
+ ok(P+'coach reply meta has no empty date and shows its status as a pill',await pg.$$eval('.sh .msg.coach .meta',x=>x.length>0&&x.every(e=>!/·\s*·/.test(e.textContent)&&!!e.querySelector('.pill'))));
+ await pg.tap('.sh [data-act="close"]');await W(200);
+ // A message sent late in the evening is dated by the local day, not UTC; with no reply it names the next review
+ {const late=new Date(Date.parse(TDAY+'T12:00:00Z')).toISOString().slice(0,10);const ts=new Date(new Date(FP_NOW).getTime()+13.5*3600e3).toISOString();
+  await pg.evaluate(ts=>{const v={created:ts,text:'Late evening test',kind:'change',status:'pending',reply:'',attachments:[]};__store['requests/zz']=v;__rt({eventType:'INSERT',new:{coll:'requests',id:'zz',data:v}});},ts);await W(200);
+  await pg.tap('[data-act="thread"]');await W(300);const m=await pg.$$eval('.sh .msg.me',x=>{const e=x[x.length-1];return [e.textContent,e.nextElementSibling.textContent];});
+  ok(P+'request dates are the local day',m[0].includes('Late evening test')&&m[0].includes(sd(TDAY)),m[0]+' want '+sd(TDAY)+' '+late);
+  ok(P+'a waiting message names the next review',m[1].startsWith('Waiting for the next review, '+DOWS[new Date(addD(TDAY,1)+'T12:00:00Z').getUTCDay()]+' 9 AM'),m[1]);
+  await pg.tap('.sh [data-act="close"]');await W(200);}
+ // needs chat: Needs you in the thread, a count on You, and one row on Today
+ await pg.evaluate(()=>{const v=Object.assign({},__store['requests/r1'],{status:'needs chat',reply:'Can we talk about the long run this week?'});__store['requests/r1']=v;__rt({eventType:'UPDATE',new:{coll:'requests',id:'r1',data:v}});});await W(250);
+ ok(P+'a reply that needs him shows "1 needs you" on the conversation row',(await pg.$$eval('#view [data-act="thread"] .pill.attn',x=>x.map(e=>e.textContent).join('|')))==='1 needs you');
+ await pg.tap('[data-act="thread"]');await W(300);ok(P+'the thread labels it Needs you',(await pg.$$eval('.sh .msg.coach .pill.attn',x=>x.map(e=>e.textContent))).includes('Needs you'));await pg.tap('.sh [data-act="close"]');await W(200);
+ await pg.tap('.tab[data-tab="today"]');await W(250);
+ {const r=await pg.$('#view .nyou');ok(P+'Today shows Coach needs you with the start of the reply',!!r&&(await r.textContent()).includes('Coach needs you')&&(await r.textContent()).includes('Can we talk about the long run'));
+  if(r){await r.tap();await W(300);ok(P+'Coach needs you opens the thread',(await pg.textContent('.sh-nav .ttl'))==='Coach');await pg.tap('.sh [data-act="close"]');await W(200);}}
+ await pg.evaluate(o=>{__store['requests/r1']=o;__rt({eventType:'UPDATE',new:{coll:'requests',id:'r1',data:o}});},seed['requests/r1']);await W(200);
+ ok(P+'no Coach needs you row when nothing needs him',!(await pg.$('#view .nyou')));
+ // Coach status shows only when the review is late
+ await pg.tap('.tab[data-tab="you"]');await W(250);
+ {const setC=async c=>{await pg.evaluate(c=>{const v=Object.assign({},__store['settings/coach'],c);__store['settings/coach']=v;__rt({eventType:'UPDATE',new:{coll:'settings',id:'coach',data:v}});},c);await W(200);return !!(await pg.$('#view .row.late'));};
+  const at=hm=>etAt(TDAY,hm).toISOString();
+  const ok0=!(await pg.$('#view .row.late'));
+  const old=await setC({lastRunAt:etAt(addD(TDAY,-2),'09:05').toISOString(),lastRunOk:true});const txt=old?await pg.textContent('#view .row.late'):'';
+  const stuck=await setC({lastRunAt:at('09:05'),lastRunOk:false});const running=await setC({lastRunAt:at('09:45'),lastRunOk:false});
+  ok(P+'coach status: nothing when the review ran today; Late when it last ran two days ago or never finished',ok0&&old&&txt.includes('Last ran '+fd(addD(TDAY,-2)))&&txt.includes('Late')&&stuck&&!running,JSON.stringify([ok0,old,txt,stuck,running]));
+  await setC(seed['settings/coach']);}
+ ok(P+'status pills carry an SVG shape, never an emoji character',await pg.evaluate(()=>{const x=[...document.querySelectorAll('.pill.ok,.pill.attn,.pill.miss')];return x.every(e=>e.querySelectorAll('svg[aria-hidden="true"]').length===1&&!/[\u2600-\u27BF]/.test(e.textContent));}));
+ await pg.tap('.sec-h [data-act="newreq"]');await W(250);
+ ok(P+'New request opens the thread with one-tap messages and templates',(await pg.textContent('.sh-nav .ttl'))==='Coach'&&(await pg.$$('[data-act="reqtpl"]')).length>=6);
+ await pg.fill('#reqText','');await pg.tap('[data-act="reqtpl"] >> nth=0');await W(150);ok(P+'a one-tap message fills the box ready to send',(await pg.inputValue('#reqText'))==='Tired today. Please ease the next few days.');
+ await pg.fill('#reqText','');await pg.tap('[data-act="reqtpl"]:has-text("Swap an exercise")');await W(150);ok(P+'template fills the request box',(await pg.inputValue('#reqText')).startsWith('Swap ['));
  await pg.tap('.sh [data-act="close"]');await W(200);await pg.tap('[data-act="updates"]');await W(250);
  ok(P+'Coach Log groups updates by day',(await pg.textContent('.sh-nav .ttl'))==='Coach log'&&(await pg.$$('.sh .cap')).length>=2&&(await pg.$$('.sh [data-act="upd"]')).length>=3);
  await pg.tap('.sh [data-act="close"]');await W(200);
