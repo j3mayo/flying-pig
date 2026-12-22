@@ -386,7 +386,12 @@ for(const scheme of ['light','dark']){
  ok(P+'soccer day offers a one-tap Played check',!!(await pg.$('[data-act="soccertick"]')));
  await pg.tap('[data-act="soccertick"]');await W(300);ok(P+'Played marks soccer done for the day',await pg.evaluate(t=>!!(__store['daily/'+t]&&__store['daily/'+t].soccer),tday)&&!!(await pg.$('.tli.done [data-act="soccertick"]')));
  await pg.tap('[data-act="soccertick"]');await W(300);ok(P+'tapping the check undoes soccer',await pg.evaluate(t=>!__store['daily/'+t].soccer,tday));
- await pg.evaluate(t=>{const p=__store['plan/'+t];p.soccer=false;__rt({eventType:'UPDATE',new:{coll:'plan',id:t,data:p}});},tday);await W(300);
+ {const NOTE='Light soccer only, no full game yet',cnt=(s)=>s.split(NOTE).length-1;
+  await pg.evaluate(([t,n])=>{const p=__store['plan/'+t];p.note=n;__rt({eventType:'UPDATE',new:{coll:'plan',id:t,data:p}});},[tday,NOTE]);await W(300);const onToday=cnt(await pg.textContent('#view'));
+  await pg.evaluate(t=>{const b=document.createElement('button');b.dataset.act='daysheet';b.dataset.d=t;document.getElementById('view').appendChild(b);b.click();b.remove();},tday);await W(300);
+  const inSheet=cnt(await pg.textContent('.sh-body'));await pg.tap('.sh [data-act="close"]');await W(200);
+  ok(P+'a soccer note shows once on Today and once in the day sheet',onToday===1&&inSheet===1,onToday+'/'+inSheet);}
+ await pg.evaluate(t=>{const p=__store['plan/'+t];p.soccer=false;delete p.note;__rt({eventType:'UPDATE',new:{coll:'plan',id:t,data:p}});},tday);await W(300);
  ok(P+'lift button text is dark on the lift color',await pg.evaluate(()=>{const b=document.createElement('button');b.className='go lift';document.body.appendChild(b);const c=getComputedStyle(b).color;b.remove();return c==='rgb(0, 0, 0)';}));
  // Program view, Coach conversation
  await pg.tap('.tab[data-tab="plan"]');await W(200);await pg.tap('[data-pseg="program"]');await W(300);
@@ -400,7 +405,7 @@ for(const scheme of ['light','dark']){
   ok(P+'a finished week reads as plain text, no pill',!!st&&st.st==='done'&&!st.pill,JSON.stringify(st));}
  {const lw=(PG.phase2.weeks||[]).slice(-1)[0],v=await pg.$eval(`#view [data-act="pweek"][data-w="${lw.start}"] .v`,e=>e.textContent).catch(()=>'');const want=Math.round(lw.sessions.reduce((a,x)=>a+x.miles,0)*10)/10;
   ok(P+'race week counts the race in its miles',v===`${want} mi`&&lw.miles<want,v);}
- ok(P+'build weeks say their key session in plain words',await pg.$$eval('#view [data-act="pweek"] .s',x=>x.some(e=>/^Threshold \d+ mi · long \d+/.test(e.textContent))&&x.some(e=>e.textContent.startsWith('Race day'))&&!x.some(e=>/\bLT\b|\bMP\b|Lactate/.test(e.textContent))));
+ ok(P+'build weeks say their key session in plain words',await pg.$$eval('#view [data-act="pweek"] .s',x=>x.some(e=>/^Threshold \d+ · long \d+$/.test(e.textContent))&&x.some(e=>e.textContent==='Race day')&&x.some(e=>/^Long run \d+ mi$/.test(e.textContent))&&!x.some(e=>/\bLT\b|\bMP\b|Lactate/.test(e.textContent))));
  await pg.tap('#view [data-act="phase"][data-p="before"]');await W(250);
  {const sick=(PG.before||[]).find(w=>/^Sick/.test(w.note||''));const r=sick&&await pg.$eval(`.sh [data-w="${sick.start}"]`,e=>({p:(e.querySelector('.pill')||{}).textContent,s:e.querySelector('.s').textContent,v:!!e.querySelector('.v')})).catch(()=>null);
   ok(P+'Before the rebuild: a sick week shows Sick with its note and no miles ratio',(await pg.textContent('.sh-nav .ttl'))==='Before the rebuild'&&!!r&&r.p==='Sick'&&/virus/i.test(r.s)&&!r.v,JSON.stringify(r));}
@@ -411,6 +416,13 @@ for(const scheme of ['light','dark']){
  await pg.tap('.sh [data-act="close"]');await W(200);await pg.tap('#view [data-act="check"][data-k="gate"]');await W(250);
  ok(P+'go / no-go before the result: its criteria and no answer buttons',(await pg.$$('.sh .steps li')).length>=PG.gonogo.criteria.length&&!(await pg.$('.sh [data-act="prefill"]')));
  await pg.tap('.sh [data-act="close"]');await W(200);
+ // Sheets speak to him: the "you" fields show, coach notes with field names or third person never do
+ {const sheet=async ds=>{await pg.evaluate(ds=>{const b=document.createElement('button');Object.assign(b.dataset,ds);document.getElementById('view').appendChild(b);b.click();b.remove();},ds);await W(250);const t=await pg.textContent('.sh-body');await pg.tap('.sh [data-act="close"]');await W(200);return t;};
+  const nC=await pg.evaluate(()=>FPX.prog().checks.length),txt={gate:await sheet({act:'check',k:'gate'}),fb:await sheet({act:'phase',p:'fallback'}),plan:await sheet({act:'myplan'})};
+  for(let i=0;i<nC;i++)txt['c'+i]=await sheet({act:'check',k:'check',i:String(i)});
+  const RX=/\bnotify\b|ref5k|gonogo|\bhe\b|\bhis\b/i,bad=Object.entries(txt).filter(([,t])=>RX.test(t)).map(([k,t])=>k+':'+t.match(RX)[0]);
+  ok(P+'program sheets never show coach notes: no notify, ref5k, gonogo, he or his',nC>0&&!bad.length,bad.join(' '));
+  ok(P+'program sheets show the words written for him',txt.gate.includes(PG.gonogo.you.pass)&&txt.gate.includes(PG.gonogo.you.criteria[1])&&txt.fb.includes(PG.fallback.you)&&Object.values(txt).some(t=>t.includes(PG.checks.find(c=>c.title==='5K time trial').you.pass)));}
  {const nReq=await pg.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('requests/')).length);
   await pg.evaluate(()=>{const p=JSON.parse(JSON.stringify(__store['settings/program']));p.gonogo.result={pass:false,path:'fallback',items:[{text:'No illness',met:true},{text:'Not more than one week lost',met:false,evidence:'Two weeks lost'}]};__store['settings/program']=p;__rt({eventType:'UPDATE',new:{coll:'settings',id:'program',data:p}});});await W(250);
   await pg.tap('#view [data-act="check"][data-k="gate"]');await W(250);
@@ -445,7 +457,13 @@ for(const scheme of ['light','dark']){
   await pg.tap('[data-act="thread"]');await W(300);const m=await pg.$$eval('.sh .msg.me',x=>{const e=x[x.length-1];return [e.textContent,e.nextElementSibling.textContent];});
   ok(P+'request dates are the local day',m[0].includes('Late evening test')&&m[0].includes(sd(TDAY)),m[0]+' want '+sd(TDAY)+' '+late);
   ok(P+'a waiting message names the next review',m[1].startsWith('Waiting for the next review, '+DOWS[new Date(addD(TDAY,1)+'T12:00:00Z').getUTCDay()]+' 9 AM'),m[1]);
-  await pg.tap('.sh [data-act="close"]');await W(200);}
+  await pg.tap('.sh [data-act="close"]');await W(200);
+  const wait=async c=>{await pg.evaluate(c=>{const v=Object.assign({},__store['settings/coach'],c);__store['settings/coach']=v;__rt({eventType:'UPDATE',new:{coll:'settings',id:'coach',data:v}});},c);await W(200);
+   await pg.tap('[data-act="thread"]');await W(300);const t=await pg.$$eval('.sh .msg.me',x=>x[x.length-1].nextElementSibling.textContent);await pg.tap('.sh [data-act="close"]');await W(200);return t;};
+  const todayW='Waiting for the next review, '+DOWS[new Date(TDAY+'T12:00:00Z').getUTCDay()]+' 9 AM';
+  const due=await wait({lastRunAt:etAt(addD(TDAY,-1),'09:05').toISOString(),lastRunOk:true}),run=await wait({lastRunAt:new Date(FP_NOW.getTime()-5*60e3).toISOString(),lastRunOk:false});
+  ok(P+'before today\'s review finishes, the waiting message names today',due.startsWith(todayW)&&run.startsWith(todayW),due+' / '+run);
+  await pg.evaluate(o=>{__store['settings/coach']=o;__rt({eventType:'UPDATE',new:{coll:'settings',id:'coach',data:o}});},seed['settings/coach']);await W(200);}
  // needs chat: Needs you in the thread, a count on You, and one row on Today
  await pg.evaluate(()=>{const v=Object.assign({},__store['requests/r1'],{status:'needs chat',reply:'Can we talk about the long run this week?'});__store['requests/r1']=v;__rt({eventType:'UPDATE',new:{coll:'requests',id:'r1',data:v}});});await W(250);
  ok(P+'a reply that needs him shows "1 needs you" on the conversation row',(await pg.$$eval('#view [data-act="thread"] .pill.attn',x=>x.map(e=>e.textContent).join('|')))==='1 needs you');
@@ -464,11 +482,18 @@ for(const scheme of ['light','dark']){
   const stuck=await setC({lastRunAt:at('09:05'),lastRunOk:false});const running=await setC({lastRunAt:at('09:45'),lastRunOk:false});
   ok(P+'coach status: nothing when the review ran today; Late when it last ran two days ago or never finished',ok0&&old&&txt.includes('Last ran '+fd(addD(TDAY,-2)))&&txt.includes('Late')&&stuck&&!running,JSON.stringify([ok0,old,txt,stuck,running]));
   await setC(seed['settings/coach']);}
- ok(P+'status pills carry an SVG shape, never an emoji character',await pg.evaluate(()=>{const x=[...document.querySelectorAll('.pill.ok,.pill.attn,.pill.miss')];return x.every(e=>e.querySelectorAll('svg[aria-hidden="true"]').length===1&&!/[\u2600-\u27BF]/.test(e.textContent));}));
+ await pg.evaluate(()=>{const v=Object.assign({},__store['requests/r1'],{status:'needs chat'});__store['requests/r1']=v;__rt({eventType:'UPDATE',new:{coll:'requests',id:'r1',data:v}});});await W(250);
+ ok(P+'status pills carry an SVG shape, never an emoji character',await pg.evaluate(()=>{const x=[...document.querySelectorAll('.pill.ok,.pill.attn,.pill.miss')];return x.length>0&&x.every(e=>e.querySelectorAll('svg[aria-hidden="true"]').length===1&&!/[\u2600-\u27BF]/.test(e.textContent));}));
+ await pg.evaluate(o=>{__store['requests/r1']=o;__rt({eventType:'UPDATE',new:{coll:'requests',id:'r1',data:o}});},seed['requests/r1']);await W(200);
  await pg.tap('.sec-h [data-act="newreq"]');await W(250);
  ok(P+'New request opens the thread with one-tap messages and templates',(await pg.textContent('.sh-nav .ttl'))==='Coach'&&(await pg.$$('[data-act="reqtpl"]')).length>=6);
  await pg.fill('#reqText','');await pg.tap('[data-act="reqtpl"] >> nth=0');await W(150);ok(P+'a one-tap message fills the box ready to send',(await pg.inputValue('#reqText'))==='Tired today. Please ease the next few days.');
  await pg.fill('#reqText','');await pg.tap('[data-act="reqtpl"]:has-text("Swap an exercise")');await W(150);ok(P+'template fills the request box',(await pg.inputValue('#reqText')).startsWith('Swap ['));
+ {const send=async()=>{const before=await pg.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('requests/')));await pg.tap('.sh [data-act="threadsend"]');await W(400);
+   return pg.evaluate(b=>{const k=Object.keys(__store).find(k=>k.startsWith('requests/')&&!b.includes(k));const v=k&&__store[k];if(k)delete __store[k];return v?v.kind:'none';},before);};
+  await pg.fill('#reqText','');await pg.tap('[data-act="reqtpl"]:has-text("PT update")');await W(150);await pg.fill('#reqText','Easy run felt fine today');const k1=await send();
+  await pg.fill('#reqText','');await pg.tap('[data-act="reqtpl"]:has-text("PT update")');await W(150);const k2=await send();
+  ok(P+'a chip sets the message kind only while its text is in the box',k1==='change'&&k2==='pt',k1+'/'+k2);}
  await pg.tap('.sh [data-act="close"]');await W(200);await pg.tap('[data-act="updates"]');await W(250);
  ok(P+'Coach Log groups updates by day',(await pg.textContent('.sh-nav .ttl'))==='Coach log'&&(await pg.$$('.sh .cap')).length>=2&&(await pg.$$('.sh [data-act="upd"]')).length>=3);
  await pg.tap('.sh [data-act="close"]');await W(200);
@@ -608,5 +633,18 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
  ok('320: the sync pill shows under the title on every tab, one line, 44 pt, no side scroll',!bad.length,bad.join(' '));
  await pg.evaluate(()=>localStorage.removeItem('fp-outbox'));
  ok('sync pill: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+// ---- 320: Program rows, the arc header and the week header fit on one line ----
+{const ctx=await b.newContext({...devices['iPhone SE'],viewport:{width:320,height:568},colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+ await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});
+ await pg.goto('https://app.test/');await W(900);
+ const d=planDays.find(x=>x>TDAY&&monOf(x)===MON0)||planDays.find(x=>x<TDAY&&monOf(x)===MON0);
+ if(d){await pg.tap(`.wd[data-sday="${d}"]`);await W(250);}
+ const wk=await pg.evaluate(()=>{const c=document.querySelector('.wkh .cap2'),bk=document.querySelector('.lnk.back'),bs=[...document.querySelectorAll('.wkb')].map(e=>e.getBoundingClientRect());return {cap:!!c&&c.scrollWidth<=c.clientWidth+1&&c.textContent.startsWith('Week of'),back:bk?bk.innerText.trim():'',btn:bs.length===2&&bs.every(r=>r.width>=44&&r.height>=44)};});
+ ok('320: with another day picked the week caption is whole, Back to today reads Today, arrows are 44 x 44',!!d&&wk.cap&&wk.back==='Today'&&wk.btn,JSON.stringify(wk));
+ await pg.tap('.tab[data-tab="plan"]');await W(200);await pg.tap('[data-pseg="program"]');await W(300);
+ const pr=await pg.evaluate(()=>{const s=[...document.querySelectorAll('#view .pw .s, #view .pw .t')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.textContent);const rs=document.querySelector('.arc-top .rs'),t=document.querySelector('.arc-top .t');
+  return {clip:s,n:document.querySelectorAll('#view .pw').length,rs:rs&&getComputedStyle(rs).display!=='none'?rs.textContent:'',t:!!t&&t.scrollWidth<=t.clientWidth+1,side:document.documentElement.scrollWidth>innerWidth};});
+ ok('320: no Program row text is cut off and the arc says Race with its countdown',pr.n>0&&!pr.clip.length&&/^Race \d+ d$/.test(pr.rs)&&pr.t&&!pr.side,JSON.stringify(pr));
+ ok('320 layout: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 ok('no em dashes',!html.includes('\u2014'));
 console.log(R.join('\n'));await b.close();})();

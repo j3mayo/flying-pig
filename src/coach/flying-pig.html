@@ -108,7 +108,9 @@ button.row:active{background:var(--fill)}
 .arc-cols{display:flex;align-items:flex-end;gap:2px;height:44px;margin:10px 0 6px}
 .arc-cols i{flex:1 1 0;min-width:0;position:relative;display:flex;align-items:flex-end;border:1px solid var(--label-3);border-radius:2px;overflow:hidden}
 .arc-cols i.if{border-style:dashed}
-.arc-cols i.now{border:1.5px solid var(--label)}
+.arc-cols i.now{border:2px solid var(--label);overflow:visible}
+.arc-cols i.now::after{content:"";position:absolute;left:50%;bottom:-7px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--label)}
+.arc-cols i.now b{border-radius:0 0 1px 1px}
 .arc-cols b{display:block;width:100%;background:var(--run)}
 .arc-ph{display:flex;gap:2px;font-size:12px;color:var(--label-2);white-space:nowrap}
 .arc-ph span{min-width:0;overflow:hidden;text-overflow:ellipsis;border-top:1px solid var(--sep);padding-top:3px}
@@ -300,10 +302,13 @@ dialog.sheet .sh-nav{padding-top:0;min-height:50px;background:transparent;-webki
 .tk{font-size:13px;font-weight:600;color:var(--label-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lnk.back{background:none;border:0;color:var(--tint);font-size:15px;min-height:44px;margin:-8px -4px;padding:0 4px;cursor:pointer;white-space:nowrap}
 .wkc{margin-top:12px;background:var(--card);border-radius:var(--r-card);padding:6px 8px 8px}
-.wkh{display:flex;align-items:center;justify-content:space-between;padding:0 4px 0 8px;min-height:40px}
+.wkh{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 4px 0 8px;min-height:44px}
+/* Short forms at iPhone SE width: .ww is the wide text, .nw the narrow one. */
+.nw{display:none}
+@media (max-width:359px){.ww{display:none}.nw{display:inline}.pw .v{font-size:15px}.arc-top{gap:6px}.arc-top .t{font-size:14px}}
 .wkh .cap2{font-size:13px;font-weight:600;color:var(--label-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wkn{display:flex;flex:none}
-.wkb{width:44px;height:40px;border:0;background:none;color:var(--tint);font:500 26px/1 var(--font);cursor:pointer;padding:0 0 3px;border-radius:var(--r-ctl)}
+.wkb{width:44px;height:44px;border:0;background:none;color:var(--tint);font:500 26px/1 var(--font);cursor:pointer;padding:0 0 3px;border-radius:var(--r-ctl)}
 .wkb:active{background:var(--fill)}
 .ws{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
 .wd{border:0;border-radius:var(--r-ctl);background:none;color:var(--label);padding:4px 0 6px;cursor:pointer;min-height:60px;display:grid;justify-items:center;gap:2px}
@@ -530,7 +535,7 @@ function progOf(pr){
   build.start=build.start||(end?addDays(end,1):""); build.race=build.race||race; build.weeks=(build.weeks||[]).slice().sort(byStart);
   const all=(pr.checks||pr.checkpoints||[]).filter(c=>c&&c.date&&c.title), g0=pr.gonogo||pr.goNoGo||null;
   let gate=null; if(g0&&g0.date){ const same=all.find(c=>c.date===g0.date&&!/doctor|clearance/i.test(c.title));
-    gate=Object.assign({}, g0, {pass:g0.pass||g0.ifPass||"", fail:g0.fail||g0.ifFail||"", decision:g0.decision||"", answers:g0.answers||{},
+    gate=Object.assign({}, g0, {pass:g0.pass||g0.ifPass||"", fail:g0.fail||g0.ifFail||"", decision:g0.decision||"", answers:g0.answers||{}, you:(g0.you&&typeof g0.you==="object")?g0.you:{},
       title:same&&!/go \/ no-go/i.test(same.title)?same.title:"Go / no-go", criteria:(g0.criteria||[]).map(c=>typeof c==="string"?c:(c&&c.text)||"").filter(Boolean)}); }
   const checks=all.filter(c=>!/doctor|clearance|go \/ no-go/i.test(c.title)&&!(gate&&c.date===gate.date)).sort(byDate);
   const cl=pr.clearance||(pr.gates&&pr.gates.clearance)||{};
@@ -543,6 +548,12 @@ function progOf(pr){
 }
 const phaseAt=d=>{ const ph=prog().phases||[]; let hit=null; ph.forEach(p=>{ if(p.start<=d&&d<=p.end) hit=p; }); return hit; };
 const unlockText=()=>{ const u=prog().unlock; if(!u||u.unlocked===true) return ""; const d=u.around||u.date; return d?"Faster running unlocks around "+shortDate(d):""; };
+/* Words for Josh: the coach writes a "you" field in second person; without it, its own note shows only when it has no internal terms. */
+const COACH_RX=/\bnotify\b|ref5k|gonogo|\bfallback\b|\bhe\b|\bhis\b|\bhim\b/i;
+const forYou=(you, coach)=>{ if(typeof you==="string"&&you.trim()) return you; if(you&&typeof you==="object"&&Object.keys(you).length) return you; const c=coach||""; return c&&!COACH_RX.test(typeof c==="string"?c:JSON.stringify(c))?c:""; };
+const checkYou=c=>{ const y=(c&&c.you&&typeof c.you==="object")?c.you:{}; return {pass:forYou(y.pass, c.pass), ifNot:forYou(y.ifNot, c.ifNot)}; };
+const gateYou=g=>{ const y=g.you||{}, yc=Array.isArray(y.criteria)?y.criteria.filter(x=>typeof x==="string"&&x):[];
+  return {criteria:yc.length?yc:g.criteria.some(x=>COACH_RX.test(x))?[]:g.criteria, pass:typeof g.pass==="string"||typeof y.pass==="string"?forYou(y.pass, g.pass):"", fail:forYou(y.fail, g.fail)}; };
 /* The one place that decides which phase a day is in. */
 function stage(t){ const P=prog(), race=P.race;
   if(P.shape!=="new"){ const p=S.plan[t]||{}, ph=p.phase?String(p.phase).replace(/^Phase \d+\s*[:·-]?\s*/i,"").trim():""; return {id:"legacy", label:[p.week!=null?"Week "+p.week:"Plan", ph].filter(Boolean).join(" · "), phase:null}; }
@@ -561,7 +572,7 @@ function nextCheck(t){ const P=prog(); if(P.shape!=="new") return null;
   const items=[...P.checks.map((c,i)=>({kind:"check", i, date:c.date, title:c.title})), ...(P.gate&&!P.gate.decision?[{kind:"gate", i:0, date:P.gate.date, title:P.gate.title}]:[])];
   return items.filter(x=>x.date>=t).sort(byDate)[0]||null; }
 function raceText(t, short){ const race=prog().race; if(!race) return ""; const n=daysBetween(t,race);
-  return n>1?(short?`${n} days`:`Race in ${n} days`):n===1?"Race tomorrow":n===0?"Race day":"Raced "+shortDate(race); }
+  return n>1?(short?`Race ${n} d`:`Race in ${n} days`):n===1?"Race tomorrow":n===0?"Race day":"Raced "+shortDate(race); }
 const inDays=d=>{ const n=daysBetween(todayISO(),d); return n===0?"Today":n===1?"Tomorrow":n>0?`In ${n} days`:shortDate(d); };
 /* Race week counts the race: a week whose sessions hold the marathon is at least the sum of its sessions. */
 function weekMiles(w){ const ss=w.sessions||[], m=+w.miles||0; return ss.some(s=>+s.miles>=26)?Math.max(m, r1(sum(ss.map(s=>+s.miles||0)))):m; }
@@ -578,13 +589,13 @@ function weekView(w){ const live=planWeekMap()[w.start], mt=monday(todayISO()), 
     pause:sick?"Sick":"Paused", note:w.note||"", status:w.status||"", sessions:w.sessions||[]}; }
 const wkPill=v=>v.status?spill("neutral",v.status):v.state==="now"?spill("neutral","This week"):v.state==="short"?spill("neutral","Short"):v.state==="missed"?spill("miss","Missed"):v.state==="paused"?spill("neutral",v.pause):v.state==="holding"?spill("neutral","Holding"):"";
 function progRow(w, label, sub){ const v=weekView(w), right=v.state==="paused"?"":v.ran!=null?`${v.ran} of ${r1(v.miles)} mi`:`${r1(v.miles)} mi`;
-  return `<button class="row pw" type="button" data-act="pweek" data-w="${esc(v.start)}" data-st="${v.state}"><div class="main"><div class="t">${esc(label)}</div><div class="s">${wkPill(v)}${esc(v.state==="paused"&&v.note?v.note.replace(/^(sick|missed)\s*:\s*/i,"").replace(/^./,c=>c.toUpperCase()):sub)}</div></div>${right?`<div class="v">${esc(right)}</div>`:""}${CHEV}</button>`; }
-/* Plain words for the week's key session: "Threshold 8 mi · long 13", "Race day · Flying Pig Marathon". */
+  return `<button class="row pw" type="button" data-act="pweek" data-w="${esc(v.start)}" data-st="${v.state}"><div class="main"><div class="t">${esc(label)}</div><div class="s">${wkPill(v)}${v.state==="now"?`<span class="ww">${esc(sub)}</span>`:esc(v.state==="paused"&&v.note?v.note.replace(/^(sick|missed)\s*:\s*/i,"").replace(/^./,c=>c.toUpperCase()):sub)}</div></div>${right?`<div class="v">${esc(right)}</div>`:""}${CHEV}</button>`; }
+/* Plain words for the week's key session, short enough for one line at 320: "Threshold 8 · long 13", "Long run 4 mi", "Race day". */
 function keySession(w){ const ss=w.sessions||[], race=ss.find(s=>+s.miles>=26);
-  if(race) return "Race day · "+(race.detail||race.type||"Marathon").split(/[.;]/)[0];
-  const name=s=>{ const x=String(s.type||"").toLowerCase(); return /marathon.pace|dress/.test(x)?"Race pace":/threshold|tempo|lactate|\blt\b/.test(x)?"Threshold":/vo2|interval/.test(x)?"Intervals":/medium.long/.test(x)?"Medium-long":""; };
+  if(race) return "Race day";
+  const name=s=>{ const x=String(s.type||"").toLowerCase(); return /marathon.pace|dress/.test(x)?"Race pace":/threshold|tempo|lactate|\blt\b/.test(x)?"Threshold":/vo2|interval/.test(x)?"Intervals":/medium.long/.test(x)?"Mid-long":""; };
   const k=ss.find(s=>name(s)); const long=+w.long||0;
-  return [k?`${name(k)} ${r1(+k.miles||0)} mi`:"", long?`${k?"long":"Long run"} ${r1(long)}${k?"":" mi"}`:""].filter(Boolean).join(" · ")||"Easy week"; }
+  return k&&long?`${name(k)} ${r1(+k.miles||0)} · long ${r1(long)}`:k?`${name(k)} ${r1(+k.miles||0)} mi`:long?`Long run ${r1(long)} mi`:"Easy week"; }
 /* Every stored week of the program by its Monday. */
 function progWeek(m){ const P=prog(); if(P.shape==="none") return null;
   const all=P.shape==="legacy"?[...((P.p1&&P.p1.weeks)||[]), ...((P.p2&&P.p2.weeks)||[])]:[...P.before, ...P.rebuild.weeks, ...P.build.weeks];
@@ -594,7 +605,7 @@ function arcCard(t){ const P=prog(); if(P.shape!=="new"||!P.race) return "";
   const st=stage(t), mt=monday(t), rb=P.rebuild, b=P.build, first=monday((P.before[0]||{}).start||rb.start||t), last=monday(P.race);
   const cols=[]; for(let m=first; m<=last; m=addDays(m,7)){ const w=progWeek(m)||{start:m, miles:0}, v=weekView(w); cols.push({m, v, grp:m<rb.start?"before":m<=rb.end?"rebuild":"build"}); }
   const max=Math.max(1,...cols.map(c=>c.v.miles));
-  const bars=cols.map(c=>{ const h=Math.max(6,Math.round(c.v.miles/max*100)), f=c.v.ran!=null&&c.v.miles>0?Math.min(100,Math.round(c.v.ran/c.v.miles*100)):c.v.ran>0?100:0;
+  const bars=cols.map(c=>{ const h=Math.max(c.m===mt?24:6,Math.round(c.v.miles/max*100)), f=c.v.ran!=null&&c.v.miles>0?Math.min(100,Math.round(c.v.ran/c.v.miles*100)):c.v.ran>0?100:0;
     return `<i class="${c.m===mt?"now":""}${c.grp==="build"&&!b.confirmed?" if":""}" style="height:${h}%"><b style="height:${f}%"></b></i>`; }).join("");
   const groups=[["before","Before"],["rebuild","Rebuild"],["build",b.confirmed?"Build":"Build, if ready"]].map(([k,l])=>({k, l, n:cols.filter(c=>c.grp===k).length})).filter(g=>g.n);
   const cur=(cols.find(c=>c.m===mt)||{}).grp, ul=unlockText(), rt=raceText(t);
@@ -615,7 +626,10 @@ function coachLate(){ const c=S.coach||{}, now=new Date(), t=todayISO(), y=addDa
   if(c.lastRunAt){ const d=localISO(c.lastRunAt); if(c.lastRunOk===false&&now-new Date(c.lastRunAt)>30*60000) return {late:true, last:d}; return {late:d<y||(d<t&&after), last:d}; }
   if(c.reviewedAt){ const rv=c.reviewedAt; return {late:rv<addDays(t,-2)||(rv<y&&after), last:addDays(rv,1)}; }
   return {late:false, last:""}; }
-function nextReviewText(){ const now=new Date(), h=REVIEW_H(), last=S.coach&&S.coach.lastRunAt?localISO(S.coach.lastRunAt):""; let d=todayISO(); if(now.getHours()>=h||last===d) d=addDays(d,1); return `${DOW[parse(d).getDay()]} ${h%12||12} ${h<12?"AM":"PM"}`; }
+/* Tomorrow once today's review has run (or 90 min past the hour, when Late takes over); while today's is due or running, today. */
+function nextReviewText(){ const now=new Date(), h=REVIEW_H(), c=S.coach||{}, last=c.lastRunAt?localISO(c.lastRunAt):"", t=todayISO();
+  const running=last===t&&c.lastRunOk===false&&now-new Date(c.lastRunAt)<=30*60000, past=now.getHours()*60+now.getMinutes()>=h*60+90;
+  let d=t; if((last===t&&!running)||(past&&!running)) d=addDays(t,1); return `${DOW[parse(d).getDay()]} ${h%12||12} ${h<12?"AM":"PM"}`; }
 const waitText=()=>{ const L=coachLate(); return L.late?`Review is late. Last ran ${L.last?fmtDate(L.last):"No data"}`:`Waiting for the next review, ${nextReviewText()}`; };
 const lateRow=()=>{ const L=coachLate(); return L.late?`<div class="row late"><div class="main"><div class="t">Coach review is late</div><div class="s">Last ran ${esc(L.last?fmtDate(L.last):NA)}</div></div>${spill("attn","Late")}</div>`:""; };
 const REQ_L={pending:["neutral","Pending"], applied:["ok","Applied"], done:["ok","Applied"], "needs chat":["attn","Needs you"], declined:["miss","Not applied"]};
@@ -713,7 +727,9 @@ function dayItems(d){
   home("day"); home("pm");
   return out; }
 /* Soccer says what the plan says: the coach's note when it names the intensity, light while faster running is locked. */
-function soccerSub(p){ const n=String((p&&p.note)||"").trim(); if(/^(light|full|no game)/i.test(n)) return n; return unlockText()?"Light only until faster running unlocks":"Full intensity · counts as a hard day"; }
+/* Soccer takes its line from the day note when the note is about soccer; then the note is not printed again. */
+const soccerNote=p=>!!(p&&p.soccer)&&/^(light|full|no game)/i.test(String(p.note||"").trim());
+function soccerSub(p){ if(soccerNote(p)) return String(p.note).trim(); return unlockText()?"Light only until faster running unlocks":"Full intensity · counts as a hard day"; }
 const KCOL={warm:"var(--run)", run:"var(--run)", lift:"var(--lift)", pt:"var(--pt)", home:"var(--pt)", soc:"var(--soc)"};
 function itemBtn(x, d){ const t=todayISO();
   if(x.k==="soc"){ if(x.done) return `<button class="tl-ok" type="button" style="color:${KCOL.soc}" data-act="soccertick" data-d="${d}" aria-label="Soccer played, tap to undo">${CHECK}</button>`; return d<=t?`<button class="go grey" type="button" data-act="soccertick" data-d="${d}">Mark played</button>`:""; }
@@ -783,10 +799,10 @@ function viewToday(){
   ${d===t?needsYouRow():""}
   ${focus?`<div class="tl focusbox">${focus}</div>`:""}
   <div class="bars" role="group" aria-label="This week">${tile(r1(actMi),r1(planMi),"Miles","var(--run)")}${tile(liftsDone,liftPlan,"Lifts","var(--lift)")}${tile(pt.done,pt.n,"PT days","var(--pt)")}</div>
-  <div class="wkc"><div class="wkh"><span class="cap2">Week of ${esc(shortDate(monday(d)))}</span><span class="wkn">${d!==t?`<button class="lnk back" type="button" data-sday="${t}">Back to today</button>`:""}<button class="wkb" type="button" data-sday="${addDays(d,-7)}" aria-label="Previous week">‹</button><button class="wkb" type="button" data-sday="${addDays(d,7)}" aria-label="Next week">›</button></span></div>${weekStrip(monday(d), d)}</div>
+  <div class="wkc"><div class="wkh"><span class="cap2">Week of ${esc(shortDate(monday(d)))}</span><span class="wkn">${d!==t?`<button class="lnk back" type="button" data-sday="${t}" aria-label="Back to today"><span class="ww">Back to today</span><span class="nw">Today</span></button>`:""}<button class="wkb" type="button" data-sday="${addDays(d,-7)}" aria-label="Previous week">‹</button><button class="wkb" type="button" data-sday="${addDays(d,7)}" aria-label="Next week">›</button></span></div>${weekStrip(monday(d), d)}</div>
   ${tl?`<div class="tl">${tl}</div>`:focus?"":`<div class="tl"><div class="tli" style="--c:var(--label-3)"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">Rest day</div><div class="s">Recovery is training too</div></div></div></div></div>`}
   ${rec.length?`<div class="sec-h" style="margin-top:22px"><h2>Recovery</h2><span class="ms-when">${recDone} of ${rec.length} done</span></div><div class="tl rec">${tlr}</div>`:""}
-  ${p.note?`<div class="foot" style="padding:2px 4px 0">${esc(p.note)}</div>`:""}
+  ${p.note&&!soccerNote(p)?`<div class="foot" style="padding:2px 4px 0">${esc(p.note)}</div>`:""}
   ${d===t?`<button class="ckin${checked?" did":""}" type="button" data-act="checkin">${checked?`${CHECK}Checked in`:`<i></i>Check in · 30 sec`}</button>`:""}`; }
 /* PT gym moves (Day P loads) are one checklist on every PT day, Mon, Wed and Fri alike: one tap per move, saved as a
    manual session row liftlog/{date}~P {day:"P", source:"manual", done:[{id, load, scheme}]}. */
@@ -930,7 +946,7 @@ function viewProgram(){ const P=prog(), t=todayISO(), mt=monday(t), upd=P.update
     return sec(P.p1,"Phase 1",w=>w.long?`Long run ${w.long} mi`:"Easy week").replace('class="sec"','class="sec" style="margin-top:0"')+sec(P.p2,"Phase 2 · Book plan",keySession)
       +(P.tailoring.length?`<div class="sec"><div class="group"><button class="row" type="button" data-act="myplan"><div class="main"><div class="t">How the plan is tailored to you</div><div class="s">${P.tailoring.length} adjustments to the book plan</div></div>${CHEV}</button></div></div>`:"")+foot; }
   const rb=P.rebuild, b=P.build, g=P.gate, fb=P.fallback;
-  const rbRows=rb.weeks.map(w=>progRow(w, `Week ${w.n!=null?w.n:""} · ${shortDate(w.start)}`.replace("Week  · ","Week of "), w.note||(w.long?`Long run ${w.long} mi`:"Easy week"))).join("");
+  const rbRows=rb.weeks.map(w=>progRow(w, `Week ${w.n!=null?w.n:""} · ${shortDate(w.start)}`.replace("Week  · ","Week of "), keySession(w))).join("");
   const bRows=b.weeks.map(w=>progRow(w, `Week ${w.n!=null?w.n:""} · ${shortDate(w.start)}`.replace("Week  · ","Week of "), keySession(w))).join("");
   const bf=P.before;
   return `${arcCard(t)}
@@ -938,7 +954,7 @@ function viewProgram(){ const P=prog(), t=todayISO(), mt=monday(t), upd=P.update
   <div class="sec"><div class="sec-h"><h2>Rebuild</h2><span class="ms-when">${esc(shortDate(rb.start))} to ${esc(shortDate(rb.end))}</span></div><div class="group">${rbRows||'<div class="empty">The coach adds these weeks.</div>'}
     ${g?`<button class="row" type="button" data-act="check" data-k="gate" data-i="0"><div class="main"><div class="t">${esc(g.title)}</div><div class="s">${esc(fmtDate(g.date))}${g.decision?" · Decided":g.result?" · Result in":""}</div></div>${g.date>=t?`<div class="v">${esc(inDays(g.date))}</div>`:""}${CHEV}</button>`:""}</div></div>
   <div class="sec"><div class="sec-h"><h2>${b.confirmed?"Build":"Build, if ready"}</h2><span class="ms-when">${esc(shortDate(b.start))} to ${esc(shortDate(P.race||b.race||b.start))}</span></div>${b.name?`<div class="sec-s">${esc(b.name)}</div>`:""}<div class="group">${bRows||'<div class="empty">The coach adds these weeks.</div>'}</div></div>
-  <div class="sec"><div class="group">${fb?`<button class="row" type="button" data-act="phase" data-p="fallback"><div class="main"><div class="t">${esc(fb.name||"Gentler plan")}</div><div class="s">${g?`Used if you are not ready on ${esc(shortDate(g.date))}`:"Used if you are not ready"}</div></div>${CHEV}</button>`:""}
+  <div class="sec"><div class="group">${fb?`<button class="row" type="button" data-act="phase" data-p="fallback"><div class="main"><div class="t">${esc(fb.name||"Gentler plan")}</div><div class="s">${g?`If not ready on ${esc(shortDate(g.date))}`:"If you are not ready"}</div></div>${CHEV}</button>`:""}
     ${bf.length?`<button class="row" type="button" data-act="phase" data-p="before"><div class="main"><div class="t">Before the rebuild</div><div class="s">${esc(shortDate(bf[0].start))} to ${esc(shortDate(addDays(rb.start,-1)))} · ${bf.length} weeks</div></div>${CHEV}</button>`:""}</div></div>
   ${foot}`; }
 function viewSchedule(){ const t=todayISO(), P=prog();
@@ -954,30 +970,30 @@ function myPlanSheet(){ const P=prog(), t=todayISO(), st=stage(t), mt=monday(t),
   const rp=P.replan, changed=rp&&(rp.changes||[]).length?`<div class="group">${rp.changes.map(c=>`<div class="row"><div class="main"><div class="t">${esc(c.what||"")}</div><div class="s">${esc(c.now||"")}</div>${c.was?`<div class="s">Was ${esc(c.was)}</div>`:""}</div></div>`).join("")}</div>`:"";
   const why=rp&&(rp.why||[]).length?`<div class="group"><ul class="steps">${rp.why.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:"";
   const road=(P.phases||[]).length?`<div class="group">${P.phases.map(p=>{ const now=p.start<=t&&t<=p.end, wks=Math.round((daysBetween(p.start,p.end)+1)/7); return `<div class="row"><div class="main"><div class="t">${esc(p.name||p.id||"")}</div><div class="s">${esc(shortDate(p.start))} to ${esc(shortDate(p.end))}${wks?` · ${wks} week${wks>1?"s":""}`:""}</div></div>${now?spill("neutral","Now"):""}</div>`; }).join("")}</div>`:"";
-  const ck=[...(P.checks||[]).map((c,i)=>({kind:"check", i, date:c.date, title:c.title, s:c.pass||""})), ...(P.gate?[{kind:"gate", i:0, date:P.gate.date, title:P.gate.title, s:typeof P.gate.pass==="string"?P.gate.pass:""}]:[])].sort(byDate);
+  const ck=[...(P.checks||[]).map((c,i)=>({kind:"check", i, date:c.date, title:c.title, s:checkYou(c).pass})), ...(P.gate?[{kind:"gate", i:0, date:P.gate.date, title:P.gate.title, s:gateYou(P.gate).pass}]:[])].sort(byDate);
   const checks=ck.length?`<div class="group">${ck.map(c=>`<button class="day" type="button" data-act="check" data-k="${c.kind}" data-i="${c.i}">${dateBlock(c.date)}<div class="acts"><div class="act"><span class="tx">${esc(c.title)}</span></div>${c.s?`<div class="act"><span class="sm">${esc(c.s)}</span></div>`:""}</div>${CHEV}</button>`).join("")}</div>`:"";
   const tail=(P.tailoring||[]).length?`<div class="group"><ul class="steps">${P.tailoring.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:"";
   const by=(rp&&rp.date)||P.updated;
   openSheet(navBar(navBtn("close","Close"),"Your plan","")+`<div class="sh-body">${sec("Where you are",where)}${sec("What changed",changed)}${sec("Why",why)}${sec("The road back",road)}${sec("Checks",checks)}${sec("Tailored to you",tail)}${by?`<div class="foot">Updated ${esc(shortDate(by))} by your coach.</div>`:""}</div>`.replace('<div class="sec"><div class="cap">','<div class="sec" style="margin-top:0"><div class="cap">')); }
-function checkSheet(kind, i){ const P=prog(); if(kind==="gate") return gateSheet(); const c=(P.checks||[])[+i||0]; if(!c) return;
-  openSheet(navBar(navBtn("close","Close"),esc(c.title),"")+`<div class="sh-body"><div class="group"><div class="row"><div class="main"><div class="t">${esc(fmtDate(c.date))}</div></div><div class="v">${esc(inDays(c.date))}</div></div></div>
+function checkSheet(kind, i){ const P=prog(); if(kind==="gate") return gateSheet(); const c0=(P.checks||[])[+i||0]; if(!c0) return; const c=checkYou(c0);
+  openSheet(navBar(navBtn("close","Close"),esc(c0.title),"")+`<div class="sh-body"><div class="group"><div class="row"><div class="main"><div class="t">${esc(fmtDate(c0.date))}</div></div><div class="v">${esc(inDays(c0.date))}</div></div></div>
     ${c.pass?`<div class="sec"><div class="cap">To pass</div><div class="group"><p class="para">${esc(c.pass)}</p></div></div>`:""}${c.ifNot?`<div class="sec"><div class="cap">If not</div><div class="group"><p class="para">${esc(c.ifNot)}</p></div></div>`:""}</div>`); }
 /* The go / no-go: its criteria always; the result and the answer buttons only once the coach has judged it. A button fills in a message; he taps Send. */
-function gateSheet(){ const P=prog(), g=P.gate; if(!g) return; const b=P.build, r=g.result, a=g.answers||{};
-  const fail=typeof g.fail==="string"?(g.fail?`<p class="para">${esc(g.fail)}</p>`:""):g.fail&&typeof g.fail==="object"?`<ul class="steps">${Object.values(g.fail).filter(x=>typeof x==="string").map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"";
+function gateSheet(){ const P=prog(), g=P.gate; if(!g) return; const b=P.build, r=g.result, a=g.answers||{}, y=gateYou(g);
+  const fail=typeof y.fail==="string"?(y.fail?`<p class="para">${esc(y.fail)}</p>`:""):y.fail&&typeof y.fail==="object"?`<ul class="steps">${Object.values(y.fail).filter(x=>typeof x==="string").map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"";
   const btn=(label,text,primary)=>`<button class="btn-big${primary?"":" sec2"}" type="button" data-act="prefill" data-t="${esc(text)}" style="margin-top:10px">${esc(label)}</button>`;
   let res="", acts="";
-  if(r){ res=`<div class="sec"><div class="cap">Result</div><div class="group">${(r.items||[]).map(x=>`<div class="row"><div class="main"><div class="t">${esc(x.text||"")}</div>${x.evidence?`<div class="s">${esc(x.evidence)}</div>`:""}</div>${x.met?'<div class="v">Met</div>':spill("neutral","Not met")}</div>`).join("")||`<div class="empty">${r.pass?"All met":"Not all met"}</div>`}</div></div>`;
+  if(r){ res=`<div class="sec"><div class="cap">Result</div><div class="group">${(r.items||[]).map(x=>`<div class="row"><div class="main"><div class="t">${esc(x.text||"")}</div>${forYou(x.you, x.evidence)?`<div class="s">${esc(forYou(x.you, x.evidence))}</div>`:""}</div>${x.met?'<div class="v">Met</div>':spill("neutral","Not met")}</div>`).join("")||`<div class="empty">${r.pass?"All met":"Not all met"}</div>`}</div></div>`;
     if(!g.decision&&!(r.path==="build"&&b.confirmed)){ acts=r.path==="build"?btn("I'm ready, start the build","I'm ready. Start the build.",true)+btn("Use the gentler plan","Use the gentler plan instead.")
       :r.path==="fallback"?btn("Switch to the gentler plan",a.fallback||"Not yet. Switch me to the gentler plan.",true)+btn(a.recheck?"Check again next week":"Keep rebuilding",a.recheck||"Wait. Keep rebuilding for now.")
       :`<div class="group"><div class="row"><div class="main"><div class="t">Keep rebuilding for now</div><div class="s">The coach checks again at the next review</div></div></div></div>`;
       acts=`<div class="sec">${acts}</div>`; } }
   openSheet(navBar(navBtn("close","Close"),esc(g.title),"")+`<div class="sh-body"><div class="group"><div class="row"><div class="main"><div class="t">${esc(fmtDate(g.date))}</div></div><div class="v">${esc(inDays(g.date))}</div></div></div>
-    ${g.criteria.length?`<div class="sec"><div class="cap">What it checks</div><div class="group"><ul class="steps">${g.criteria.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div></div>`:""}
-    ${g.pass?`<div class="sec"><div class="cap">If ready</div><div class="group"><p class="para">${esc(g.pass)}</p></div></div>`:""}${fail?`<div class="sec"><div class="cap">If not</div><div class="group">${fail}</div></div>`:""}${res}${acts}</div>`); }
+    ${y.criteria.length?`<div class="sec"><div class="cap">What it checks</div><div class="group"><ul class="steps">${y.criteria.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div></div>`:""}
+    ${y.pass?`<div class="sec"><div class="cap">If ready</div><div class="group"><p class="para">${esc(y.pass)}</p></div></div>`:""}${fail?`<div class="sec"><div class="cap">If not</div><div class="group">${fail}</div></div>`:""}${res}${acts}</div>`); }
 function phaseSheet(id){ const P=prog(); if(P.shape!=="new") return;
   if(id==="fallback"){ const fb=P.fallback; if(!fb) return;
-    return openSheet(navBar(navBtn("close","Close"),esc(fb.name||"Gentler plan"),"")+`<div class="sh-body">${fb.plan?`<div class="cap" style="padding-top:0">${esc(fb.plan)}</div>`:""}<div class="group">${(fb.weeks||[]).slice().sort(byStart).map(w=>progRow(w, `Week ${w.n!=null?w.n:""} · ${shortDate(w.start)}`.replace("Week  · ","Week of "), keySession(w))).join("")||'<div class="empty">No weeks yet.</div>'}</div>${fb.use?`<div class="foot">${esc(fb.use)}</div>`:""}</div>`); }
+    return openSheet(navBar(navBtn("close","Close"),esc(fb.name||"Gentler plan"),"")+`<div class="sh-body">${fb.plan?`<div class="cap" style="padding-top:0">${esc(fb.plan)}</div>`:""}<div class="group">${(fb.weeks||[]).slice().sort(byStart).map(w=>progRow(w, `Week ${w.n!=null?w.n:""} · ${shortDate(w.start)}`.replace("Week  · ","Week of "), keySession(w))).join("")||'<div class="empty">No weeks yet.</div>'}</div>${forYou(fb.you, fb.use)?`<div class="foot">${esc(forYou(fb.you, fb.use))}</div>`:""}</div>`); }
   openSheet(navBar(navBtn("close","Close"),"Before the rebuild","")+`<div class="sh-body"><div class="group">${P.before.map(w=>progRow(w, `Week of ${shortDate(w.start)}`, w.long?`Long run ${w.long} mi`:"Easy week")).join("")||'<div class="empty">No weeks yet.</div>'}</div></div>`); }
 function pweekSheet(m){ const days=Array.from({length:7},(_,i)=>addDays(m,i)), have=days.some(d=>S.plan[d]);
   let body="";
@@ -986,7 +1002,8 @@ function pweekSheet(m){ const days=Array.from({length:7},(_,i)=>addDays(m,i)), h
   else { const w=progWeek(m); const ss=(w&&w.sessions)||[];
     body=ss.length?`<div class="group">${ss.map(s=>`<div class="row"><div class="main"><div class="t">${esc(s.type||"Run")}${s.day?` <span class="st">${esc(s.day)}</span>`:""}</div><div class="s">${esc([s.detail, runTarget({label:s.type, detail:s.detail})].filter(Boolean).join(" · "))}</div></div>${s.miles!=null?`<div class="v">${esc(String(s.miles))} mi</div>`:""}</div>`).join("")}</div><div class="foot">The coach writes these into days about two weeks ahead.</div>`:`<div class="group"><div class="empty">${w?`${w.miles} miles planned, long run ${w.long||"?"} mi. Days are written about two weeks ahead.`:"Nothing planned for this week yet."}</div></div>`; }
   const w=progWeek(m), v=w?weekView(w):null, P=prog(), cond=P.shape==="new"&&!P.build.confirmed&&m>=P.build.start;
-  const top=(cond?`<div class="cap" style="padding-top:0">If ready</div>`:"")+(v&&v.diff?`<div class="group" style="margin-bottom:14px"><div class="row"><div class="main"><div class="t">Original target</div></div><div class="v">${esc(r1(v.table.miles))} mi${v.table.long?`, long ${esc(r1(v.table.long))}`:""}</div></div></div>`:"");
+  const top=(cond?`<div class="cap" style="padding-top:0">If ready</div>`:"")+(v&&v.diff?`<div class="group" style="margin-bottom:14px"><div class="row"><div class="main"><div class="t">Original target</div></div><div class="v">${esc(r1(v.table.miles))} mi${v.table.long?`, long ${esc(r1(v.table.long))}`:""}</div></div></div>`:"")
+    +(v&&v.note&&v.state!=="paused"?`<div class="group wnote" style="margin-bottom:14px"><p class="para">${esc(v.note)}</p></div>`:"");
   openSheet(navBar(navBtn("close","Close"),`Week of ${esc(shortDate(m))}`,"")+`<div class="sh-body">${top}${body}</div>`); }
 /* ---------- Lifts ---------- */
 const e1rm = (w,r) => r>0&&r<=12 ? w*(1+r/30) : null;
@@ -1264,8 +1281,10 @@ async function saveReq(){
   const text=(($("#reqText")||{}).value||"").trim();
   if(reqDraft.files.some(f=>f.uploading)){ toast("Wait for the upload to finish"); return; }
   if(!text && !reqDraft.files.length){ toast("Type something or attach a file"); return; }
+  /* A chip's kind holds only while its text is still in the box, or for a PT update while a file is attached. */
+  const kt=String(reqDraft.kt||"").trim().toLowerCase(), kind=reqDraft.kind!=="change"&&(!text||(kt&&text.toLowerCase().includes(kt))||(reqDraft.kind==="pt"&&reqDraft.files.length))?reqDraft.kind:"change";
   const id=Date.now().toString(36);
-  await save(db.collection("requests").doc(id), {created:new Date().toISOString(), text: text || (reqDraft.kind==="pt"?"New PT plan attached":"See attachment"), kind:reqDraft.kind, status:"pending", reply:"", attachments:reqDraft.files.map(f=>({id:f.id, name:f.name, type:f.type}))}, SENT);
+  await save(db.collection("requests").doc(id), {created:new Date().toISOString(), text: text || (kind==="pt"?"New PT plan attached":"See attachment"), kind, status:"pending", reply:"", attachments:reqDraft.files.map(f=>({id:f.id, name:f.name, type:f.type}))}, SENT);
   reqDraft={kind:"change", files:[]};
 }
 const attLinks=r=>(r.attachments||[]).length?`<span class="att">${r.attachments.map(a=>/^image\//.test(a.type)?`<a class="a" href="/_blob/${esc(a.id)}" target="_blank" rel="noopener"><img src="/_blob/${esc(a.id)}" alt="${esc(a.name)}"></a>`:`<a class="a" href="/_blob/${esc(a.id)}" target="_blank" rel="noopener">PDF<br>${esc(a.name)}</a>`).join("")}</span>`:"";
@@ -1705,7 +1724,7 @@ function daySheet(d){ const p=S.plan[d]||{};
   if(p.lift) h+=`<div class="sec"><div class="cap">Day ${esc(p.lift)} · ${esc(LIFT_NAMES[p.lift]||"")}${p.liftNote?" · "+esc(p.liftNote):""}</div><div class="group">${exFor(p.lift).map(exRow).join("")}</div></div>`;
   if(p.extra) h+=`<div class="sec"><div class="cap">PT</div><div class="group"><div class="row"><span class="ico extra">${ICON.extra}</span><div class="main"><div class="t">${esc(String(p.extra).replace(/^PT:\s*/,""))}</div><div class="s">From your PT plan</div></div></div></div></div>`;
   if(p.soccer) h+=`<div class="sec"><div class="cap">Soccer</div><div class="group"><div class="row"><span class="ico soc">${ICON.soc}</span><div class="main"><div class="t">${esc(soccerSub(p))}</div></div></div></div></div>`;
-  if(p.note) h+=`<div class="sec"><div class="cap">Note</div><div class="group"><p class="para">${esc(p.note)}</p></div></div>`;
+  if(p.note&&!soccerNote(p)) h+=`<div class="sec"><div class="cap">Note</div><div class="group"><p class="para">${esc(p.note)}</p></div></div>`;
   openSheet(navBar(navBtn("close","Close"), esc(longDate(d))+(p.week!=null?`<small>Week ${esc(p.week)}</small>`:""), "")+`<div class="sh-body">${h||'<div class="group"><div class="empty">Rest day. Recovery is training too.</div></div>'}</div>`); }
 
 /* ---------- Health ---------- */
@@ -1827,7 +1846,7 @@ document.addEventListener("click", e=>{
   ({allruns:allRunsSheet, healthwhy:healthWhySheet, fueltime:()=>fuelTimeSheet(+a.dataset.i||0), tailored:myPlanSheet, myplan:myPlanSheet, check:()=>checkSheet(a.dataset.k, a.dataset.i), phase:()=>phaseSheet(a.dataset.p), prefill:()=>coachThread(a.dataset.t||""), alllifts:allLiftsSheet, fuelinfo:()=>fuelInfoSheet(a.dataset.i), logrun:()=>runForm(a.dataset.d), logday:dayForm, loglift:liftForm, feelsave:saveFeel, runsheet:()=>runSheet(a.dataset.d), checkin:checkinSheet, warmup:()=>warmSheet(a.dataset.d), warmtick:()=>warmTick(a.dataset.id), metric:()=>metricSheet(a.dataset.k), mrange:()=>{ mRange=+a.dataset.n||90; metricSheet(a.dataset.k); }, sug:()=>sugSheet(a.dataset.id), rundetail:()=>runDetail(a.dataset.id),  
     ptslot:()=>ptSlotSheet(a.dataset.slot), updates:updList, checkins:checkinList,
     pttick:()=>ptTick(a.dataset.id), ptall:ptAll, ptsess:()=>ptSessSheet(a.dataset.d), ptsesstick:()=>ptSessTick(a.dataset.id), ptsessall:()=>ptSessTick(null,true), soccertick:async()=>{ const d=a.dataset.d, cur=Object.assign({}, S.daily[d]||{}); const on=!cur.soccer; const p=db.collection("daily").doc(d).update({date:d, soccer:on}); toast(on?"Soccer logged":"Soccer unmarked"); try{ await p; }catch(err){ failed(err); } },
-    runquick:()=>quickRun(a.dataset.d), rundone:()=>runDoneTap(a.dataset.d), rundel:()=>runDel(a.dataset.id),    paces:pacesSheet, pacesave:savePaces, sync:syncSheet, syncnow:()=>syncNow(a), thread:()=>coachThread(), threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; await saveReq(); coachThread(); }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copyurl:()=>{ const t=($("#haeUrl")||{}).textContent||""; if(!/^https:/.test(t)){ toast("No URL yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>coachThread(a.dataset.pre||null), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; if(a.dataset.k) reqDraft.kind=a.dataset.k; t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
+    runquick:()=>quickRun(a.dataset.d), rundone:()=>runDoneTap(a.dataset.d), rundel:()=>runDel(a.dataset.id),    paces:pacesSheet, pacesave:savePaces, sync:syncSheet, syncnow:()=>syncNow(a), thread:()=>coachThread(), threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; await saveReq(); coachThread(); }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copyurl:()=>{ const t=($("#haeUrl")||{}).textContent||""; if(!/^https:/.test(t)){ toast("No URL yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>coachThread(a.dataset.pre||null), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; if(a.dataset.k){ reqDraft.kind=a.dataset.k; reqDraft.kt=a.dataset.t; } t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
     gear:()=>gearSheet(a.dataset.id), gearsave:()=>saveGear(a.dataset.id), gearretire:()=>saveGear(a.dataset.id,true), ms:msSheet, mssave:saveMs, upd:()=>updSheet(a.dataset.id), exinfo:()=>exSheet(a.dataset.id),
     goal:()=>goalSheet(a.dataset.i), goalsave:()=>saveGoal(a.dataset.i), goaldel:()=>saveGoal(a.dataset.i,true),
     daysheet:()=>daySheet(a.dataset.d), ptedit:()=>{ if(dlg.open) draftClear(); ptEditSheet(); }, ptitem:()=>ptItemSheet(a.dataset.i), ptitemsave:()=>ptItemSave(a.dataset.i), ptitemdel:()=>ptItemSave(a.dataset.i,true), ptex:()=>ptExSheet(a.dataset.id), ptexsave:()=>ptExSave(a.dataset.id), ptexdel:()=>ptExSave(a.dataset.id,true), sugadd:()=>sugAct(a.dataset.id,true), sugno:()=>sugAct(a.dataset.id,false),
