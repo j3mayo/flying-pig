@@ -123,7 +123,7 @@ Deno.serve(async (req: Request) => {
     // a run he marked done by hand ("ran it, fill in from my watch"): take the watch numbers wholesale
     const placeholder = existingRuns.find((r) => String(r.data.date) === date && r.data.awaitWatch === true);
     if (placeholder) {
-      runOps.push({ id: placeholder.id, op: (cur) => fillPlaceholder(cur, run), first: placeholder });
+      runOps.push({ id: placeholder.id, op: (cur) => fillPlaceholder(cur, run), first: { ...placeholder, data: { ...placeholder.data } } }); // a copy: the line below must not hide the wait from the first write
       Object.assign(placeholder.data, { miles: run.miles, startedAt: start, awaitWatch: false }); // a second run that day is matched against the real numbers
       runsUpdated++;
       continue;

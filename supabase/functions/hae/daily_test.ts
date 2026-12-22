@@ -1,7 +1,7 @@
 // deno test supabase/functions/hae/
 // Synthetic payloads shaped like Health Auto Export's (made-up numbers, no real data).
 import { assertEquals } from "jsr:@std/assert@1";
-import { applySoccer, collectDaily, compose, mergeDaily } from "./daily.ts";
+import { applySoccer, collectDaily, compose, fillPlaceholder, mergeDaily } from "./daily.ts";
 
 const metric = (name: string, units: string, data: unknown[]) => ({ name, units, data });
 
@@ -57,4 +57,17 @@ Deno.test("a re-read row is merged again (what a version clash retry does)", () 
   const meanwhile = { date: "2026-01-05", energy: 2, note: "tired" }; // the app saved a check-in in between
   const retry = op(meanwhile)!;
   assertEquals([first.sleep, retry.sleep, retry.energy, retry.soccer, retry.note], [7.2, 7.2, 2, true, "tired"]);
+});
+
+Deno.test("a run marked 'fill from my watch' takes the watch numbers once", () => {
+  const run = { date: "2026-12-23", start: "2026-12-23T07:00:00-05:00", miles: 3.1, timeSec: 1800, avgHR: 140, maxHR: 160, elevFt: 40 };
+  const placeholder = { id: "r1", data: { date: "2026-12-23", awaitWatch: true, miles: 3 } as Record<string, unknown> };
+  // index.ts hands writeDoc a copy, then marks its own list as filled
+  const first = { ...placeholder, data: { ...placeholder.data } };
+  Object.assign(placeholder.data, { miles: run.miles, awaitWatch: false });
+  const out = fillPlaceholder(first.data, run);
+  assertEquals(out?.miles, 3.1);
+  assertEquals(out?.awaitWatch, false);
+  assertEquals(out?.source, "watch");
+  assertEquals(fillPlaceholder(out, run), null);
 });
