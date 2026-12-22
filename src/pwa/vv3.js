@@ -746,6 +746,13 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
   const tt=await pg.evaluate(()=>JSON.parse(localStorage.getItem('fp-outbox')||'{}')['zz/t1']||null);
   ok('a failed send does not count a try against a newer change that replaced it meanwhile',!!tt&&tt.ts===2&&!tt.tries,JSON.stringify(tt));
   await pg.evaluate(()=>{window.__failKey={};});await pg.evaluate(()=>FP.sync.flush());await W(300);
+  // a discard confirmed while a slow failing send and a new edit wait on the row keeps the edited change
+  await pg.evaluate(t=>{window.__failKey={['daily/'+t]:500};localStorage.setItem('fp-outbox',JSON.stringify({['daily/'+t]:{op:'patch',coll:'daily',id:t,data:{date:t,note:'stuck note'},ts:1,tries:3}}));},TDAY);
+  await ptSheet(pg);await pg.evaluate(()=>{window.__readDelay=500;FP.sync.flush();});await W(50);await pg.evaluate(()=>{window.__readDelay=0;});
+  await pg.tap('.sh [data-act="pttick"] >> nth=0');const dr=await pg.evaluate(t=>FP.sync.discard('daily/'+t),TDAY);await W(300);
+  const de=await pg.evaluate(t=>JSON.parse(localStorage.getItem('fp-outbox')||'{}')['daily/'+t]||null,TDAY);
+  ok('a discard confirmed before an edit merged into the change keeps the edited change and says so',dr==='changed'&&!!de&&de.data.note==='stuck note'&&!!de.data.pt,JSON.stringify([dr,de&&de.data]));
+  await pg.tap('.sh [data-act="close"]');await W(200);await pg.evaluate(()=>{window.__failKey={};});await pg.evaluate(()=>FP.sync.flush());await W(300);
   ok('outbox stuck rows: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
  // (c) an outage: every row fails, so the wait backs off; nothing is lost
  {const {ctx,pg,errs}=await openAt(FP_NOW);
@@ -801,6 +808,18 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
   await pg.tap('.sh [data-act="close"]');await W(1000);await pg.evaluate(()=>{window.__delay=0;});await pg.tap('[data-act="thread"]');await W(300);const c1=await st();
   ok('closing the thread while a message fails to save keeps the message for the next open',c1.box==='Keep me'&&!c1.ta&&!c1.sendDis,JSON.stringify(c1));
   ok('coach composer lock: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ {const {ctx,pg,errs}=await openAt(FP_NOW);await pg.tap('.tab[data-tab="you"]');await W(250);await pg.tap('[data-act="thread"]');await W(300);
+  await pg.fill('#reqText','In flight');await pg.evaluate(()=>{window.__delay=2500;});await pg.tap('.sh [data-act="threadsend"]');await W(50);await pg.tap('.sh [data-act="close"]');await W(150);
+  await pg.tap('.tab[data-tab="plan"]');await W(200);await pg.tap('[data-pseg="lifts"]');await W(150);await pg.tap('[data-lday="A"]');await W(150);await pg.tap('[data-act="exinfo"][data-id="a1"]');await W(250);
+  await pg.tap('.sh [data-act="newreq"]');await W(200);const r=await pg.evaluate(()=>({box:(document.querySelector('#reqText')||{}).value,locked:!!(document.querySelector('#reqText')||{}).disabled}));
+  await pg.evaluate(()=>{window.__delay=0;});await W(2600);
+  ok('asking the coach about an exercise while a message saves keeps that message in the box, locked',r.box==='In flight'&&r.locked,JSON.stringify(r));
+  ok('prefill during a send: no script errors',errs.length===0,errs.join('|'));
+  await pg.evaluate(()=>{const d=document.getElementById('dlg');if(d.open)d.close();});await W(200);await pg.tap('.tab[data-tab="you"]');await W(250);await pg.tap('[data-act="thread"]');await W(300);
+  await pg.fill('#reqText','Throws');await pg.evaluate(()=>{const o=Date.now;Date.now=function(){if(window.__throwNow){window.__throwNow=false;throw new Error('boom');}return o.call(Date);};document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-act="threadsend"]'))window.__throwNow=true;},true);});
+  await pg.tap('.sh [data-act="threadsend"]');await W(400);const t=await pg.evaluate(()=>({ta:!!document.querySelector('#reqText').disabled,send:document.querySelector('.sh [data-act="threadsend"]').textContent,box:document.querySelector('#reqText').value}));
+  ok('a send that throws still unlocks the composer with the text kept',!t.ta&&t.send==='Send'&&t.box==='Throws',JSON.stringify(t));
+  await ctx.close();}
 }
 // ---- sign-in ended on the server (L1 review) ----
 // fp-auth is still on the phone, but supabase-js ends the session while starting (SIGNED_OUT before the app subscribes)

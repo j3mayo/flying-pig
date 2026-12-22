@@ -177,12 +177,14 @@ function makeDb(uid){
   function armTimer(){ if(pendingN() && !timer) timer=setTimeout(()=>{ timer=null; if(pendingN()) flushOutbox(); }, backoff); }
   /* Rows the server keeps failing on (STUCK_AT tries or more), for the Sync sheet. */
   const stuck = () => Object.entries(readOb()).filter(([,x])=>(x.tries||0)>=STUCK_AT).map(([k,x])=>({k, coll:x.coll, id:x.id, tries:x.tries, lastFailAt:x.lastFailAt||0}));
-  /* Drops a waiting change, in turn with that row's other writes: reads the server's copy first and changes nothing if
-     that read fails (resolves false). Otherwise the server row goes back on screen, with any newer change kept on top. */
-  function discard(k){ return chain(k, async()=>{
-    const x = readOb()[k]; if(!x) return true;
+  /* Drops a waiting change as it was when Discard was confirmed, in turn with that row's other writes: if the entry was
+     edited since, resolves "changed" and keeps it; reads the server's copy first and changes nothing if that read fails
+     (resolves false). Otherwise the server row goes back on screen, with any newer change kept on top. */
+  const sameEntry = (a,b) => !!a && !!b && a.op===b.op && a.ts===b.ts && same(a.data, b.data);
+  function discard(k){ const snap = clone(readOb()[k]); return chain(k, async()=>{
+    const x = readOb()[k]; if(!x) return true; if(!sameEntry(x, snap)) return "changed";
     let r; try{ r = await timed(sb.from("docs").select("data").eq("coll", x.coll).eq("id", x.id).maybeSingle()); }catch(_){ return false; }
-    const ob = readOb(); if(!same(ob[k], x)) return true; delete ob[k]; writeOb(ob); tellSync();
+    const ob = readOb(); if(!sameEntry(ob[k], snap)) return "changed"; delete ob[k]; writeOb(ob); tellSync();
     if(during) during.delete(k);
     if(r.data) cache.set(k, r.data.data); else cache.delete(k);
     keepMine(k); emit(x.coll); persist(); return true;

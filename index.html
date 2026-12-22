@@ -629,12 +629,14 @@ function makeDb(uid){
   function armTimer(){ if(pendingN() && !timer) timer=setTimeout(()=>{ timer=null; if(pendingN()) flushOutbox(); }, backoff); }
   /* Rows the server keeps failing on (STUCK_AT tries or more), for the Sync sheet. */
   const stuck = () => Object.entries(readOb()).filter(([,x])=>(x.tries||0)>=STUCK_AT).map(([k,x])=>({k, coll:x.coll, id:x.id, tries:x.tries, lastFailAt:x.lastFailAt||0}));
-  /* Drops a waiting change, in turn with that row's other writes: reads the server's copy first and changes nothing if
-     that read fails (resolves false). Otherwise the server row goes back on screen, with any newer change kept on top. */
-  function discard(k){ return chain(k, async()=>{
-    const x = readOb()[k]; if(!x) return true;
+  /* Drops a waiting change as it was when Discard was confirmed, in turn with that row's other writes: if the entry was
+     edited since, resolves "changed" and keeps it; reads the server's copy first and changes nothing if that read fails
+     (resolves false). Otherwise the server row goes back on screen, with any newer change kept on top. */
+  const sameEntry = (a,b) => !!a && !!b && a.op===b.op && a.ts===b.ts && same(a.data, b.data);
+  function discard(k){ const snap = clone(readOb()[k]); return chain(k, async()=>{
+    const x = readOb()[k]; if(!x) return true; if(!sameEntry(x, snap)) return "changed";
     let r; try{ r = await timed(sb.from("docs").select("data").eq("coll", x.coll).eq("id", x.id).maybeSingle()); }catch(_){ return false; }
-    const ob = readOb(); if(!same(ob[k], x)) return true; delete ob[k]; writeOb(ob); tellSync();
+    const ob = readOb(); if(!sameEntry(ob[k], snap)) return "changed"; delete ob[k]; writeOb(ob); tellSync();
     if(during) during.delete(k);
     if(r.data) cache.set(k, r.data.data); else cache.delete(k);
     keepMine(k); emit(x.coll); persist(); return true;
@@ -1734,8 +1736,8 @@ function coachThread(pre){ const all=[...S.requests].sort((a,b)=>String(a.create
   const when=r=>shortDate(localISO(r.created)), kind=r=>r.kind==="pt"?"PT update":r.kind==="app"?"App change":"", wait=waitText();
   const msgs=all.map(r=>`<div class="msg me"><div class="bub">${esc(r.text)}${attLinks(r)}</div><div class="meta">${esc([when(r),kind(r)].filter(Boolean).join(" · "))}</div></div>
     <div class="msg coach"><div class="bub${r.reply?"":" wait"}">${esc(r.reply||wait)}</div><div class="meta">${r.reply?esc(["Coach", r.resolvedAt?shortDate(r.resolvedAt):""].filter(Boolean).join(" · "))+" · ":""}${reqPill(r.status)}</div></div>`).join("");
-  /* pre starts a fresh message; otherwise the unsent draft (text, files, chip) is kept. */
-  reqDraft=pre!=null?{kind:"change", files:[], text:String(pre)}:Object.assign({kind:"change", files:[]}, reqDraft, {text:reqDraft.text||""});
+  /* pre starts a fresh message (ignored while one saves); otherwise the unsent draft (text, files, chip) is kept. */
+  reqDraft=pre!=null&&!reqSending?{kind:"change", files:[], text:String(pre)}:Object.assign({kind:"change", files:[]}, reqDraft, {text:reqDraft.text||""});
   const late=lateRow();
   openSheet(navBar(navBtn("close","Close"),"Coach","")+`<div class="sh-body thread">${late?`<div class="group" style="margin-bottom:14px">${late}</div>`:""}<div class="msgs">${msgs||`<div class="empty" style="text-align:center">Your conversation with the coach starts here. Replies arrive at the next review, ${esc(nextReviewText())}.</div>`}</div>
     <div class="compose"><div class="chips" style="margin-bottom:8px">${REQ_TPL.map(([l,t,k])=>`<button type="button" class="chip" data-act="reqtpl" data-t="${esc(t)}"${k?` data-k="${k}"`:""}>${esc(l)}</button>`).join("")}</div>
@@ -2307,9 +2309,9 @@ document.addEventListener("click", e=>{
     runquick:()=>quickRun(a.dataset.d), rundone:()=>runDoneTap(a.dataset.d), rundel:()=>runDel(a.dataset.id),    paces:pacesSheet, pacesave:savePaces, sync:syncSheet, syncnow:()=>syncNow(a), syncdismiss:()=>{ FP.sync.clearFailed(); syncSheet(); updSync(); },
     syncretry:async()=>{ await FP.sync.retry(); if(dlg.open&&sh.dataset.sync) syncSheet(); updSync(); },
     /* Discard asks once: the first tap turns the row into the confirmation. */
-    syncdiscard:async()=>{ if(a.dataset.armed!=="1"){ a.dataset.armed="1"; const t=a.querySelector(".t"); if(t) t.textContent="Confirm discard"; return; } const ok=await FP.sync.discard(a.dataset.k); if(dlg.open&&sh.dataset.sync){ syncSheet(); if(!ok){ const e=document.createElement("div"); e.className="sh-err"; e.setAttribute("role","alert"); e.textContent="Couldn't reach the server. Try again."; sh.querySelector(".sh-body").prepend(e); } } updSync(); }, thread:()=>coachThread(), threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqSending=true; lockCompose();
+    syncdiscard:async()=>{ if(a.dataset.armed!=="1"){ a.dataset.armed="1"; const t=a.querySelector(".t"); if(t) t.textContent="Confirm discard"; return; } const ok=await FP.sync.discard(a.dataset.k); if(dlg.open&&sh.dataset.sync){ syncSheet(); if(ok!==true){ const e=document.createElement("div"); e.className="sh-err"; e.setAttribute("role","alert"); e.textContent=ok==="changed"?"This change was edited again. Review it and discard again if needed.":"Couldn't reach the server. Try again."; sh.querySelector(".sh-body").prepend(e); } } updSync(); }, thread:()=>coachThread(), threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqSending=true; lockCompose();
       /* The composer is locked while the message saves; after it worked the thread is redrawn (empty) if it is the open sheet. */
-      const ok=await saveReq(); reqSending=false; if(dlg.open&&$("#reqText")){ if(ok) coachThread(); else lockCompose(); } }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copyurl:()=>{ const t=($("#haeUrl")||{}).textContent||""; if(!/^https:/.test(t)){ toast("No URL yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>coachThread(a.dataset.pre||null), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; if(a.dataset.k){ reqDraft.kind=a.dataset.k; reqDraft.kt=a.dataset.t; } t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
+      let ok=false; try{ ok=await saveReq(); } finally { reqSending=false; if(dlg.open&&$("#reqText")){ if(ok) coachThread(); else lockCompose(); } } }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copyurl:()=>{ const t=($("#haeUrl")||{}).textContent||""; if(!/^https:/.test(t)){ toast("No URL yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>coachThread(a.dataset.pre||null), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; if(a.dataset.k){ reqDraft.kind=a.dataset.k; reqDraft.kt=a.dataset.t; } t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
     gear:()=>gearSheet(a.dataset.id), gearsave:()=>saveGear(a.dataset.id), gearretire:()=>saveGear(a.dataset.id,true), ms:msSheet, mssave:saveMs, upd:()=>updSheet(a.dataset.id), exinfo:()=>exSheet(a.dataset.id),
     goal:()=>goalSheet(a.dataset.i), goalsave:()=>saveGoal(a.dataset.i), goaldel:()=>saveGoal(a.dataset.i,true),
     daysheet:()=>daySheet(a.dataset.d), ptedit:()=>{ if(dlg.open) draftClear(); ptEditSheet(); }, ptitem:()=>ptItemSheet(a.dataset.i), ptitemsave:()=>ptItemSave(a.dataset.i), ptitemdel:()=>ptItemSave(a.dataset.i,true), ptex:()=>ptExSheet(a.dataset.id), ptexsave:()=>ptExSave(a.dataset.id), ptexdel:()=>ptExSave(a.dataset.id,true), sugadd:()=>sugAct(a.dataset.id,true), sugno:()=>sugAct(a.dataset.id,false),
@@ -2364,6 +2366,6 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.22.2208";</script>
+<script>window.FP_VERSION="2026.12.22.2255";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>
