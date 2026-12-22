@@ -75,7 +75,8 @@ for i in range(START, 35):
             "detail": "HR under 143",
             "long": False,
         }
-        p["extra"] = "PT: shrug, T/Y, wall slide, hi/low carry"
+        p["extra"] = "PT: T/Y, row, shrug"
+        p["ptGroup"] = "MWF"
     elif wd == 3:
         p["lift"] = "D"
     elif wd == 4:
@@ -240,12 +241,21 @@ ex(
 ex(
     "P",
     [
-        ("p1", "A1", "Shrug", "35s", "3 x 10", True, "shrug"),
-        ("p2", "A2", "Incline T/Y", "2.5s", "3 x 12", True, "lowtrap"),
-        ("p3", "B1", "Banded wall slide", "Band", "3 x 12", True, "lowtrap"),
-        ("p4", "B2", "Hi/low carry", "35/15", "5 x 20 yd/side", True, "carry"),
+        ("p3", "A1", "Incline T/Y", "2.5s", "3 x 12", True, "lowtrap"),
+        ("p5", "B1", "DB row", "25s", "3 x 12", True, "hrow"),
+        ("p1", "C1", "Shrug", "35s", "3 x 10", True, "shrug"),
+        ("p2", "D1", "Banded wall slide", "Band", "3 x 12", True, "lowtrap"),
+        ("p6", "E1", "Banded neck retraction at wall", "Band", "3 x 10", True, "neck"),
+        ("p4", "F1", "Hi/low carry", "35/15", "5 x 20 yd/side", True, "carry"),
     ],
 )
+# The PT split: each Day P move belongs to a group of days; plan rows name the day's group (plan.ptGroup).
+PT_GROUPS = {"MWF": ["Mon", "Wed", "Fri"], "TTS": ["Tue", "Thu", "Sat"]}
+for r in rows:
+    if r["coll"] == "loads" and r["data"]["day"] == "P":
+        g = "MWF" if r["id"] in ("p1", "p3", "p5") else "TTS"
+        r["data"]["ptGroup"] = g
+        r["data"]["ptDays"] = PT_GROUPS[g]
 
 # ---- liftlog: one done session per past lift day in the last 4 weeks
 loads_by_day = {}

@@ -27,7 +27,7 @@ A private, single-user training app (running, lifting, physical therapy, health 
 - Tests mock Supabase, so no network is needed. Tests must not hard-code values from real data or literal dates; derive expectations from the seed and `FP_NOW`.
 
 ## Data shape (collections in public.docs)
-- `plan/{date}`: day plan `{run:{miles,label,detail,long}, lift:"A".."D", extra (PT session text), soccer, note, phase, week}`.
+- `plan/{date}`: day plan `{run:{miles,label,detail,long}, lift:"A".."D", extra (PT session text), ptGroup ("MWF" or "TTS": which Day P moves that day shows), soccer, note, phase, week}`. A Day P load with `ptGroup` (and `ptDays`) shows only on days of that group; one without, or a day with no `ptGroup`, shows all (`ptFor(d)`; the PT edit sheet lists all).
 - `loads/{id}`: exercises and current targets per lift day (A to D, P = PT session). Blocks sharing a letter (A1, A2) are supersets; `Prep` and `Finish` blocks list several moves in one name separated by commas.
 - `liftlog/{date}` and `liftlog/{date}~{day}`: one row per session; always use each row's `date` and `day` fields.
 - `runs/{id}`, `daily/{date}` (check-in, sleep, HRV, RHR, weight, steps, `pt` home PT counts, `warm` run warm-up checks), `requests/{id}`, `updates/{id}`, `settings/*` (goals, goalSuggestions, ptDaily, milestones, gear, main, coach, program, import).

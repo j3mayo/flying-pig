@@ -917,6 +917,8 @@ function dayStatus(d){
 }
 const LIFT_NAMES = {A:"Upper Strength", B:"Lower Strength", C:"Power", D:"Upper Hypertrophy", P:"PT Session"};
 const exFor = day => S.loads.filter(l=>l.day===day).sort((a,b)=>(a.order||0)-(b.order||0));
+/* The PT moves for a date: the plan row's ptGroup picks its group; a move with no ptGroup (or a day with none) shows every PT day. */
+const ptFor = d => { const g=(S.plan[d]||{}).ptGroup, all=exFor("P"); return g?all.filter(e=>!e.ptGroup||e.ptGroup===g):all; };
 
 /* ---------- program: settings/program, written by the coach; the app only reads it ----------
    prog() reads both the current shape (rebuild, gonogo, checks, phase2, fallback) and the first-draft names
@@ -1130,7 +1132,7 @@ function dayItems(d){
     out.push({k:"warm", when:"Before the run", title:tt?"Warm-up · 15 to 20 min":"Warm-up · 5 min", sub:w.all?"Done":w.n?`${w.n} of ${w.list.length} done`:tt?"Easy running, drills, 4 strides":"Walk, leg swings, lunges, high knees", done:w.all||rr.length>0});
     out.push({k:"run", when:p.run.long?"Long run":"Run", title:shortRun(p.run), sub:rr.length?(rr[0].awaitWatch?"Done · waiting for the watch":`${r1(sum(rr.map(r=>r.miles)))} mi · ${paceMi(pace(tot(rr)))}${rr[0].avgHR?" · HR "+rr[0].avgHR:""}`):tt?"All out · even pacing":runTarget(p.run).split(" · ")[0], sub2:!rr.length&&!tt?runTarget(p.run).split(" · ")[1]||"":"", done:rr.length>0, runId:rr.length?rr[0].id:null}); }
   else if(runsOn(d).length){ const rr=runsOn(d); out.push({k:"run", when:"Run", title:`Run · ${r1(sum(rr.map(r=>r.miles)))} mi`, sub:`${paceMi(pace(tot(rr)))}${rr[0].avgHR?" · HR "+rr[0].avgHR:""}`, done:true, runId:rr[0].id}); }
-  if(p.extra){ const ex=exFor("P"), n=ex.length, got=ptSessDone(d), k=ex.filter(e=>got.has(e.id)).length;
+  if(p.extra){ const ex=ptFor(d), n=ex.length, got=ptSessDone(d), k=ex.filter(e=>got.has(e.id)).length;
     out.push({k:"pt", day:"P", when:p.run&&p.run.miles>0?"After the run":p.lift?"After the lift":"PT", title:`PT${n?" · "+n+" moves":""}`, sub:n&&k>=n?"All done":k?`${k} of ${n} done`:ex.map(e=>e.name).join(", ")||String(p.extra).replace(/^PT:\s*/,""), done:n>0&&k>=n, has:n>0}); }
   if(p.soccer) out.push({k:"soc", when:"Soccer", title:"Soccer", sub:soccerSub(p), done:!!(S.daily[d]&&S.daily[d].soccer)});
   home("day"); home("pm");
@@ -1143,7 +1145,7 @@ const KCOL={warm:"var(--run)", run:"var(--run)", lift:"var(--lift)", pt:"var(--p
 function itemBtn(x, d){ const t=todayISO();
   if(x.k==="soc"){ if(x.done) return `<button class="tl-ok" type="button" style="color:${KCOL.soc}" data-act="soccertick" data-d="${d}" aria-label="Soccer played, tap to undo">${CHECK}</button>`; return d<=t?`<button class="go grey" type="button" data-act="soccertick" data-d="${d}">Mark played</button>`:""; }
   if(x.done&&x.k==="run"&&x.runId) return `<button class="tl-ok" type="button" style="color:${KCOL.run}" data-act="rundetail" data-id="${esc(x.runId)}" aria-label="Run details">${CHECK}</button>`;
-  if(x.k==="pt") return d>t?`<button class="go grey" type="button" data-act="liftsheet" data-view="1" data-day="P">View</button>`:x.has?`<button class="go grey" type="button" data-act="ptsess" data-d="${d}">${x.done?"Edit":"Check off"}</button>`:"";
+  if(x.k==="pt") return d>t?`<button class="go grey" type="button" data-act="liftsheet" data-view="1" data-day="P" data-d="${d}">View</button>`:x.has?`<button class="go grey" type="button" data-act="ptsess" data-d="${d}">${x.done?"Edit":"Check off"}</button>`:"";
   if(x.done&&x.k!=="home") return `<span class="tl-ok" style="color:${KCOL[x.k]}" aria-label="Done">${CHECK}</span>`;
   if(x.k==="warm") return d===t?`<button class="go grey" type="button" data-act="warmup" data-d="${d}">${x.done?"Edit":"Check off"}</button>`:d>t?`<button class="go grey" type="button" data-act="runsheet" data-d="${d}">View</button>`:"";
   if(x.k==="home") return d===t?`<button class="go grey" type="button" data-act="ptslot" data-slot="${x.slot}">${x.done?"Edit":"Check off"}</button>`:"";
@@ -1230,14 +1232,14 @@ function viewToday(){
 function ptSessDone(d){ const s=sessOn(d,"P"); if(!s) return new Set();
   if(Array.isArray(s.done)) return new Set(s.done.map(x=>x.id));
   return new Set((s.exercises||[]).filter(e=>(e.sets||[]).some(x=>x.done)).map(e=>String(e.id).split("~")[0])); }
-function ptSessSheet(day){ const t=day||todayISO(), keep=(sh.querySelector(".sh-body")||{}).scrollTop||0, ex=exFor("P"), got=ptSessDone(t), k=ex.filter(e=>got.has(e.id)).length, all=ex.length>0&&k>=ex.length;
+function ptSessSheet(day){ const t=day||todayISO(), keep=(sh.querySelector(".sh-body")||{}).scrollTop||0, ex=ptFor(t), got=ptSessDone(t), k=ex.filter(e=>got.has(e.id)).length, all=ex.length>0&&k>=ex.length;
   const row=e=>{ const on=got.has(e.id), sub=[e.load&&e.load!=="BW"?e.load:"", e.scheme, e.hold].filter(Boolean).join(" · ");
     return `<button type="button" class="pti" data-act="ptsesstick" data-id="${esc(e.id)}" aria-pressed="${on}"><span class="box">${CHECK}</span><span class="main"><span class="t">${esc(e.name)}</span>${sub?`<span class="s">${esc(sub)}</span>`:""}</span></button>`; };
   openSheet(navBar(navBtn("close","Done"),`PT<small>${k} of ${ex.length} done</small>`,navBtn("ptedit","Edit"))+`<div class="sh-body"><div class="group ptl">${ex.map(row).join("")||'<div class="empty">No PT moves yet.</div>'}</div>
     ${ex.length?`<button type="button" class="ptall${all?" undo":""}" data-act="ptsessall">${all?"Clear all":"Mark all done"}</button>`:""}
     <div class="foot">Weights and reps from your PT plan.</div></div>`);
   delete sh.dataset.slot; sh.dataset.pdate=t; sh.dataset.ptsess="1"; const b=sh.querySelector(".sh-body"); if(b&&day) b.scrollTop=keep; }
-async function ptSessTick(id, all){ const t=sh.dataset.pdate||todayISO(), ex=exFor("P"), got=ptSessDone(t);
+async function ptSessTick(id, all){ const t=sh.dataset.pdate||todayISO(), ex=ptFor(t), got=ptSessDone(t);
   if(all){ const every=ex.every(e=>got.has(e.id)); got.clear(); if(!every) ex.forEach(e=>got.add(e.id)); } else if(got.has(id)) got.delete(id); else got.add(id);
   const ses=sessOn(t,"P"), key=ses?(Object.keys(S.liftlog).find(k=>S.liftlog[k]===ses)||t+"~P"):t+"~P", ref=db.collection("liftlog").doc(key);
   const done=ex.filter(e=>got.has(e.id)).map(e=>({id:e.id, load:e.load||"", scheme:e.scheme||""})), every=ex.length>0&&done.length>=ex.length;
@@ -1641,8 +1643,8 @@ function chooser(){
     <button class="row" type="button" data-act="loglift"><span class="ico rest">${ICON.lift}</span><div class="main"><div class="t">Quick lift log</div><div class="s">After the fact</div></div>${CHEV}</button>
   </div></div>`);
 }
-function liftSheet(day, viewOnly){
-  const ex=exFor(day);
+function liftSheet(day, viewOnly, d){
+  const ex=day==="P"&&d?ptFor(d):exFor(day);
   openSheet(navBar(navBtn("close","Close"),day==="P"?"PT":`Day ${esc(day)}<small>${esc(LIFT_NAMES[day]||"")}</small>`,"")+`<div class="sh-body"><div class="group">${ex.map(exRow).join("")}</div>${viewOnly?'<div class="foot">You can start this on the day it is planned.</div>':day==="P"?`<div style="margin-top:14px"><button class="btn-big" type="button" data-act="ptsess" data-d="${todayISO()}">Check off today's PT</button></div>`:`<div style="margin-top:14px"><button class="btn-big" type="button" data-act="workout" data-day="${esc(day)}">Start workout</button></div>`}</div>`);
 }
 let exAlt=[], exAltFor=null;
@@ -2316,7 +2318,7 @@ document.addEventListener("click", e=>{
     goal:()=>goalSheet(a.dataset.i), goalsave:()=>saveGoal(a.dataset.i), goaldel:()=>saveGoal(a.dataset.i,true),
     daysheet:()=>daySheet(a.dataset.d), ptedit:()=>{ if(dlg.open) draftClear(); ptEditSheet(); }, ptitem:()=>ptItemSheet(a.dataset.i), ptitemsave:()=>ptItemSave(a.dataset.i), ptitemdel:()=>ptItemSave(a.dataset.i,true), ptex:()=>ptExSheet(a.dataset.id), ptexsave:()=>ptExSave(a.dataset.id), ptexdel:()=>ptExSave(a.dataset.id,true), sugadd:()=>sugAct(a.dataset.id,true), sugno:()=>sugAct(a.dataset.id,false),
     altreq:()=>{ const x=exAlt[+a.dataset.k]; if(!x||!exAltFor) return; save(db.collection("requests").doc(Date.now().toString(36)), {created:new Date().toISOString(), kind:"change", status:"pending", reply:"", attachments:[], text:`Swap ${exAltFor.name} for ${x.name} going forward (${x.load} · ${x.scheme}). Equipment.`}, SENT); },
-    signout:()=>FP.signOut(), liftsheet:()=>liftSheet(a.dataset.day, a.dataset.view==="1"), workout:()=>startWorkout(a.dataset.day||"A")}[act]||(()=>{}))();
+    signout:()=>FP.signOut(), liftsheet:()=>liftSheet(a.dataset.day, a.dataset.view==="1", a.dataset.d), workout:()=>startWorkout(a.dataset.day||"A")}[act]||(()=>{}))();
 });
 $("#fileIn").addEventListener("change",e=>{ const fs=[...e.target.files]; e.target.value=""; if(fs.length&&assets) addFiles(fs); });
 $("#logBtn").addEventListener("click",()=>{ if(!db){ toast("Saving isn't available here"); return; } chooser(); });
@@ -2366,6 +2368,6 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.22.2255";</script>
+<script>window.FP_VERSION="2026.12.22.2257";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>

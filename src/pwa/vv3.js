@@ -820,6 +820,30 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
   await pg.tap('.sh [data-act="threadsend"]');await W(400);const t=await pg.evaluate(()=>({ta:!!document.querySelector('#reqText').disabled,send:document.querySelector('.sh [data-act="threadsend"]').textContent,box:document.querySelector('#reqText').value}));
   ok('a send that throws still unlocks the composer with the text kept',!t.ta&&t.send==='Send'&&t.box==='Throws',JSON.stringify(t));
   await ctx.close();}
+ // ---- PT split: plan.ptGroup picks the day's PT moves (a move or a day with no group shows them all) ----
+ {const {ctx,pg,errs}=await openAt(FP_NOW);const nMon=addD(MON0,7),nTue=addD(MON0,8),nWed=addD(MON0,9),nSun=addD(MON0,13);
+  await pg.evaluate(([t,mon,tue,wed,sun])=>{
+   const L=[['p3','Incline T/Y','MWF'],['p5','DB row','MWF'],['p1','Shrug','MWF'],['p2','Banded wall slide','TTS'],['p6','Banded neck retraction at wall','TTS'],['p4','Hi/low carry','TTS']];
+   Object.keys(__store).filter(k=>k.startsWith('loads/')&&__store[k].day==='P').forEach(k=>{delete __store[k];__rt({eventType:'DELETE',old:{coll:'loads',id:k.slice(6)}});});
+   L.forEach(([id,name,g],i)=>{const v={day:'P',order:i+1,block:'ABCDEF'[i]+'1',name,load:'Band',scheme:'3 x 10',pt:true,ptGroup:g,ptDays:g==='MWF'?['Mon','Wed','Fri']:['Tue','Thu','Sat']};__store['loads/'+id]=v;__rt({eventType:'INSERT',new:{coll:'loads',id,data:v}});});
+   const put=(d,o)=>{const v=Object.assign({date:d},o);__store['plan/'+d]=v;__rt({eventType:'UPDATE',new:{coll:'plan',id:d,data:v}});};
+   put(mon,{lift:'A',extra:'PT: T/Y, row, shrug',ptGroup:'MWF'});put(tue,{lift:'B',extra:'PT: wall slide, neck retraction, carry',ptGroup:'TTS'});
+   put(wed,{run:{miles:3,label:'Easy 3 mi'},extra:'PT: all six'});put(sun,{soccer:true});
+   put(t,Object.assign({},__store['plan/'+t]||{},{extra:'PT: wall slide, neck retraction, carry',ptGroup:'TTS'}));
+   delete __store['liftlog/'+t+'~P'];__rt({eventType:'DELETE',old:{coll:'liftlog',id:t+'~P'}});},[TDAY,nMon,nTue,nWed,nSun]);await W(400);
+  const card=async d=>{await goDay(pg,d);return pg.evaluate(()=>{const e=[...document.querySelectorAll('#view .tli')].find(x=>/^PT\b/.test((x.querySelector('.t')||{}).textContent||''));return e?{t:e.querySelector('.t').textContent,s:(e.querySelector('.s')||{}).textContent||''}:null;});};
+  const view=async()=>{const b=await pg.$('#view .tli [data-act="liftsheet"][data-day="P"]');if(!b)return '';await b.tap();await W(250);const t=await pg.evaluate(()=>document.querySelector('#sh').innerText);await pg.tap('.sh [data-act="close"]');await W(200);return t;};
+  const mon=await card(nMon),monV=await view(),tue=await card(nTue),tueV=await view(),sun=await card(nSun),wed=await card(nWed);
+  ok('PT split: a Mon/Wed/Fri day shows T/Y, row and shrug only, on the card and in View',!!mon&&mon.t==='PT \u00b7 3 moves'&&mon.s==='Incline T/Y, DB row, Shrug'&&/Incline T\/Y/.test(monV)&&/DB row/.test(monV)&&/Shrug/.test(monV)&&!/wall slide|neck retraction|carry/i.test(monV),JSON.stringify([mon,monV.slice(0,160)]));
+  ok('PT split: a Tue/Thu/Sat day shows wall slide, neck retraction and carry only',!!tue&&tue.t==='PT \u00b7 3 moves'&&tue.s==='Banded wall slide, Banded neck retraction at wall, Hi/low carry'&&/Banded wall slide/.test(tueV)&&!/T\/Y|DB row|Shrug/.test(tueV),JSON.stringify([tue,tueV.slice(0,160)]));
+  ok('PT split: Sunday has no PT card',sun===null,JSON.stringify(sun));
+  ok('PT split: a plan row with no group shows all six moves',!!wed&&wed.t==='PT \u00b7 6 moves',JSON.stringify(wed));
+  await pg.tap('.lnk.back').catch(()=>{});await W(250);
+  await pg.tap('#view [data-act="ptsess"]');await W(300);const n=(await pg.$$('.sh [data-act="ptsesstick"]')).length;
+  for(let i=0;i<n;i++){await pg.tap(`.sh [data-act="ptsesstick"] >> nth=${i}`);await W(250);}
+  const lg=await pg.evaluate(t=>__store['liftlog/'+t+'~P']||null,TDAY);
+  ok('PT split: ticking the day\'s 3 moves marks the PT session done',n===3&&!!lg&&lg.status==='done'&&(lg.done||[]).length===3,JSON.stringify([n,lg&&{status:lg.status,done:lg.done}]));
+  ok('PT split: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 }
 // ---- sign-in ended on the server (L1 review) ----
 // fp-auth is still on the phone, but supabase-js ends the session while starting (SIGNED_OUT before the app subscribes)
