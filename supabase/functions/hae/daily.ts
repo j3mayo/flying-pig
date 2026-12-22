@@ -43,6 +43,7 @@ export const METRICS: Record<
 };
 // Fields where the watch's latest reading of the day is the right one (a morning payload can carry a partial
 // day). The import owns them while {field}Src is "hae"; a typed value (Src cleared by the app) is kept.
+// {field}At keeps the reading's time (ms), so a re-sent older payload cannot roll the value back.
 export const LATEST = ["rhr", "vo2"] as const;
 
 export type DayIn = {
@@ -151,9 +152,17 @@ export function mergeDaily(
     const x = d.latest[k];
     if (!x) continue;
     const empty = next[k] == null || next[k] === "";
-    if (empty || (next[`${k}Src`] === "hae" && next[k] !== x.v)) {
+    const at = num(next[`${k}At`]);
+    const notOlder = at == null || x.t >= at;
+    if (
+      empty ||
+      (next[`${k}Src`] === "hae" &&
+        notOlder &&
+        (next[k] !== x.v || at !== x.t))
+    ) {
       next[k] = x.v;
       next[`${k}Src`] = "hae";
+      next[`${k}At`] = x.t;
       changed = true;
     }
   }
@@ -164,6 +173,20 @@ export function mergeDaily(
     }
   }
   return changed ? next : null;
+}
+
+// Runs a write that must not fail the request (the settings/import stamp): logs the error and reports false.
+export async function bestEffort(
+  label: string,
+  fn: () => Promise<unknown>,
+): Promise<boolean> {
+  try {
+    await fn();
+    return true;
+  } catch (e) {
+    console.error(label, e instanceof Error ? e.message : String(e));
+    return false;
+  }
 }
 
 // a soccer workout: tick the planned soccer, or note an unplanned game

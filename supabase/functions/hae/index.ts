@@ -5,7 +5,7 @@
 // nightly coach used to from Drive. Add ?dry=1 to see what would be written without writing.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { applySoccer, collectDaily, compose, fillPlaceholder, fillTwin, mergeDaily, type WatchRun } from "./daily.ts";
+import { applySoccer, bestEffort, collectDaily, compose, fillPlaceholder, fillTwin, mergeDaily, type WatchRun } from "./daily.ts";
 
 type Row = { coll: string; id: string; data: Record<string, unknown>; version?: number };
 
@@ -178,12 +178,13 @@ Deno.serve(async (req: Request) => {
   } catch (e) {
     return json({ ok: false, error: e instanceof Error ? e.message : String(e) }, 500);
   }
-  // settings/import: merged, never replaced, so the last sleep trace survives a metrics-only sync
+  // settings/import: merged, never replaced, so the last sleep trace survives a metrics-only sync. The data is
+  // already written: a failed stamp is logged and the summary still returned (stamped: false).
   const now = new Date().toISOString();
-  await writeDoc(owner, "settings", "import", (prev) => ({
+  const stamped = await bestEffort("settings/import stamp failed:", () => writeDoc(owner, "settings", "import", (prev) => ({
     ...(prev || {}), lastAt: now, source: "hae", runsAdded, runsUpdated, days: summary.days,
     ...(got.sleepShape ? { sleepShape: got.sleepShape, sleepSeen: got.sleepSeen, lastSleepAt: now } : {}),
     shape: { metrics: metrics.map((m) => m.name), workouts: workouts.length },
-  }));
-  return json(summary);
+  })));
+  return json({ ...summary, stamped });
 });

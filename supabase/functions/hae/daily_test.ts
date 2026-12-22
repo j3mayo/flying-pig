@@ -1,7 +1,7 @@
 // deno test supabase/functions/hae/
 // Synthetic payloads shaped like Health Auto Export's (made-up numbers, no real data).
 import { assertEquals } from "jsr:@std/assert@1";
-import { applySoccer, collectDaily, compose, fillPlaceholder, mergeDaily } from "./daily.ts";
+import { applySoccer, bestEffort, collectDaily, compose, fillPlaceholder, mergeDaily } from "./daily.ts";
 
 const metric = (name: string, units: string, data: unknown[]) => ({ name, units, data });
 
@@ -70,4 +70,34 @@ Deno.test("a run marked 'fill from my watch' takes the watch numbers once", () =
   assertEquals(out?.awaitWatch, false);
   assertEquals(out?.source, "watch");
   assertEquals(fillPlaceholder(out, run), null);
+});
+
+Deno.test("S1: a re-sent older payload does not roll resting HR or VO2 max back", () => {
+  const late = collectDaily([
+    metric("resting_heart_rate", "count/min", [{ qty: 63, date: "2026-01-05 20:00:00 -0500" }]),
+    metric("vo2_max", "ml/(kg·min)", [{ qty: 55.4, date: "2026-01-05 20:00:00 -0500" }]),
+  ]);
+  const row = mergeDaily({ date: "2026-01-05" }, "2026-01-05", late.days["2026-01-05"])!;
+  assertEquals([row.rhr, row.vo2], [63, 55.4]);
+  const early = collectDaily([
+    metric("resting_heart_rate", "count/min", [{ qty: 58, date: "2026-01-05 06:00:00 -0500" }]),
+    metric("vo2_max", "ml/(kg·min)", [{ qty: 54.9, date: "2026-01-05 06:00:00 -0500" }]),
+  ]);
+  assertEquals(mergeDaily(row, "2026-01-05", early.days["2026-01-05"]), null);
+  // a reading at the same time or later still replaces it
+  const later = collectDaily([metric("resting_heart_rate", "count/min", [{ qty: 60, date: "2026-01-05 21:00:00 -0500" }])]);
+  assertEquals(mergeDaily(row, "2026-01-05", later.days["2026-01-05"])!.rhr, 60);
+});
+
+Deno.test("the import stamp is best effort: a failed write is logged and reported, never thrown", async () => {
+  const err = console.error;
+  const logged: unknown[] = [];
+  console.error = (...a: unknown[]) => logged.push(a);
+  try {
+    assertEquals(await bestEffort("stamp:", () => Promise.reject(new Error("db down"))), false);
+    assertEquals(await bestEffort("stamp:", () => Promise.resolve("written")), true);
+  } finally {
+    console.error = err;
+  }
+  assertEquals(logged.length, 1);
 });
