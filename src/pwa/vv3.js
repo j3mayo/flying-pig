@@ -380,7 +380,23 @@ for(const scheme of ['light','dark']){
    await pg.evaluate(([k,v])=>{const d=v?JSON.parse(v):{date:k};__store['daily/'+k]=d;__rt({eventType:'UPDATE',new:{coll:'daily',id:k,data:d}});},[tk,saved]);await W(300); }
  ok(P+'Today opens with a readiness verdict',/^(Go as planned|Take it easy today|Rest or very easy|Readiness unknown)$/.test(await pg.textContent('.ready .t')),await pg.textContent('.ready .t'));
  ok(P+'readiness reads the seeded data as recovered',(await pg.textContent('.ready .t'))==='Go as planned',await pg.textContent('.ready .s'));
- await pg.tap('.ready');await W(250);ok(P+'readiness sheet explains the inputs',(await pg.textContent('.sh-nav .ttl'))==='Readiness'&&(await pg.textContent('.sh-body')).includes('HRV, 7-day average'));await pg.tap('.sh [data-act="close"]');await W(200);
+ { // readiness: a full night plus one stray low HRV reading is not an easy day; a short night or a week of low HRV still is
+   const tk=tday, back=n=>{const d=new Date(tk+'T12:00:00');d.setDate(d.getDate()-n);return d.toISOString().slice(0,10);};
+   const keys=[0,1,2,3,4,5,6].map(back), saved=await pg.evaluate(ks=>JSON.stringify(ks.map(k=>__store['daily/'+k]||null)),keys);
+   const put=async(ch)=>{await pg.evaluate(ch=>{for(const [k,v] of Object.entries(ch)){const d=Object.assign({date:k},__store['daily/'+k]||{},v);__store['daily/'+k]=d;__rt({eventType:'UPDATE',new:{coll:'daily',id:k,data:d}});}},ch);await W(350);};
+   const base=await pg.evaluate(k=>{const d=new Date(k+'T12:00:00');d.setDate(d.getDate()-8);return __store['daily/'+d.toISOString().slice(0,10)]||{};},tk);
+   const bh=+base.hrv, bs=+base.sleep;
+   await put({[keys[0]]:{sleep:bs,hrv:bh},[keys[1]]:{hrv:Math.round(bh*0.3)}});
+   ok(P+'a full night with one stray low HRV reading still reads Go as planned',(await pg.textContent('.ready .t'))==='Go as planned',await pg.textContent('.ready .s'));
+   await put({[keys[0]]:{sleep:Math.round((bs-2.5)*10)/10}});
+   ok(P+'a night well short of his usual reads Take it easy',(await pg.textContent('.ready .t'))==='Take it easy today'&&/Slept/.test(await pg.textContent('.ready .s')),await pg.textContent('.ready .s'));
+   await put({[keys[0]]:{sleep:bs}});
+   const low={};for(const k of keys)low[k]={hrv:Math.round(bh*0.75)};await put(low);
+   ok(P+'a whole week of HRV under his range reads Take it easy',(await pg.textContent('.ready .t'))==='Take it easy today'&&/HRV/.test(await pg.textContent('.ready .s')),await pg.textContent('.ready .s'));
+   const gone={};for(const k of keys)gone[k]={hrv:null,rhr:null};await put(gone);
+   ok(P+'missing HRV and resting HR do not count against him',(await pg.textContent('.ready .t'))==='Go as planned',await pg.textContent('.ready .s'));
+   await pg.evaluate(([ks,v])=>{JSON.parse(v).forEach((d,i)=>{const k=ks[i];const r=d||{date:k};__store['daily/'+k]=r;__rt({eventType:'UPDATE',new:{coll:'daily',id:k,data:r}});});},[keys,saved]);await W(300); }
+ await pg.tap('.ready');await W(250);ok(P+'readiness sheet explains the inputs',(await pg.textContent('.sh-nav .ttl'))==='Readiness'&&(await pg.textContent('.sh-body')).includes('HRV, 7-day median'));await pg.tap('.sh [data-act="close"]');await W(200);
  ok(P+'lifting has its own color, blue stays for interaction',await pg.evaluate(()=>{const cs=getComputedStyle(document.documentElement);return cs.getPropertyValue('--lift').trim()!==cs.getPropertyValue('--tint').trim();}));
  await pg.evaluate(t=>{const p=__store['plan/'+t];p.soccer=true;__rt({eventType:'UPDATE',new:{coll:'plan',id:t,data:p}});},tday);await W(300);
  ok(P+'soccer day offers a one-tap Played check',!!(await pg.$('[data-act="soccertick"]')));
@@ -593,6 +609,13 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
   const want=await pg.evaluate(d=>__store['daily/'+d]||{},other);const got={en:await pg.inputValue('#dEn'),sl:await pg.inputValue('#dSl'),hrv:await pg.inputValue('#dHrv')};
   ok('detailed check-in keeps the quick taps, and a new date loads that day',en==='4'&&got.en===String(want.energy??'')&&got.sl===String(want.sleep??'')&&got.hrv===String(want.hrv??''),JSON.stringify([en,got,want.sleep,want.hrv]));
   ok('detailed check-in: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ {const {ctx,pg,errs}=await openAt(FP_NOW);
+  await pg.evaluate(t=>{const d=Object.assign({date:t},__store['daily/'+t]||{},{sleep:5.9,sleepSeg:[{s:t+' 00:10:00 -0500',e:t+' 06:04:00 -0500',h:5.9}],hrv:44,hrvS:{'1':44},rhr:60,rhrSrc:'hae'});__store['daily/'+t]=d;__rt({eventType:'UPDATE',new:{coll:'daily',id:t,data:d}});},TDAY);await W(300);
+  await pg.tap('#view [data-act="checkin"]');await W(250);await pg.tap('.sh [data-act="logday"]');await W(300);
+  await pg.fill('#dSl','7.4');await pg.fill('#dHrv','52');await pg.fill('#dRhr','57');await pg.tap('.sh-nav button[type="submit"]');await W(500);
+  const r=await pg.evaluate(t=>__store['daily/'+t]||{},TDAY);
+  ok('typed sleep, HRV and resting HR drop the import readings so the next sync keeps them',r.sleep===7.4&&r.sleepSeg==null&&r.sleepSrc==='manual'&&r.hrv===52&&r.hrvS==null&&r.rhr===57&&r.rhrSrc==null,JSON.stringify({sleep:r.sleep,seg:r.sleepSeg,src:r.sleepSrc,hrv:r.hrv,hrvS:r.hrvS,rhr:r.rhr,rhrSrc:r.rhrSrc}));
+  ok('typed watch numbers: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
  {const {ctx,pg,errs}=await openAt(FP_NOW);const y=addD(TDAY,-1);
   await pg.evaluate(y=>{const p=Object.assign({},__store['plan/'+y]||{date:y},{date:y,run:{miles:4,label:'Easy 4 mi'}});__store['plan/'+y]=p;__rt({eventType:'UPDATE',new:{coll:'plan',id:y,data:p}});Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===y).forEach(k=>{delete __store[k];__rt({eventType:'DELETE',old:{coll:'runs',id:k.slice(5)}});});},y);await W(300);
   const got=await goDay(pg,y);const runsY=()=>pg.evaluate(y=>Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===y).length,y);

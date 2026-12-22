@@ -1,0 +1,242 @@
+// Pure helpers for the hae watch import: one payload's metrics -> per-day input, and what a daily, run or
+// soccer row becomes. No network, no Deno APIs, so daily_test.ts can run them directly.
+import {
+  collectSleep,
+  hrvKey,
+  mergeHrv,
+  mergeSleep,
+  num,
+  parseTs,
+  r1,
+  type Rec,
+  type Seg,
+} from "./sleep.ts";
+
+const localDate = (s: string) => String(s || "").slice(0, 10);
+const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+const toLb = (qty: number, units: string) =>
+  /kg/i.test(units) ? qty * 2.20462 : qty;
+
+// metric name -> daily field and a transform
+export const METRICS: Record<
+  string,
+  [string, (item: Rec, units: string) => number | null]
+> = {
+  resting_heart_rate: [
+    "rhr",
+    (i) => (num(i.qty) == null ? null : Math.round(num(i.qty)!)),
+  ],
+  heart_rate_variability: [
+    "hrv",
+    (i) => (num(i.qty) == null ? null : Math.round(num(i.qty)! * 10) / 10),
+  ],
+  sleep_analysis: ["sleep", () => null], // read in sleep.ts
+  weight_body_mass: [
+    "weight",
+    (i, u) => (num(i.qty) == null ? null : r1(toLb(num(i.qty)!, u))),
+  ],
+  vo2_max: ["vo2", (i) => (num(i.qty) == null ? null : r1(num(i.qty)!))],
+  step_count: [
+    "steps",
+    (i) => (num(i.qty) == null ? null : Math.round(num(i.qty)!)),
+  ],
+};
+// Fields where the watch's latest reading of the day is the right one (a morning payload can carry a partial
+// day). The import owns them while {field}Src is "hae"; a typed value (Src cleared by the app) is kept.
+export const LATEST = ["rhr", "vo2"] as const;
+
+export type DayIn = {
+  steps?: number; // summed samples
+  fill: Rec; // fill-only fields (weight)
+  latest: Record<string, { v: number; t: number }>; // rhr, vo2: last reading of the day in this payload
+  hrv?: Record<string, number>; // reading time -> ms
+  segs?: Seg[];
+  day?: Seg[];
+  loose?: number; // sleep for the night ending this day
+};
+export type Collected = {
+  days: Record<string, DayIn>;
+  sleepShape: Rec | null;
+  sleepSeen: Rec[];
+};
+
+export function collectDaily(metrics: Rec[]): Collected {
+  const days: Record<string, DayIn> = {};
+  const get = (d: string) => (days[d] ||= { fill: {}, latest: {} });
+  let sleepShape: Rec | null = null;
+  let sleepSeen: Rec[] = [];
+  for (const m of metrics) {
+    const spec = METRICS[String(m.name || "")];
+    if (!spec) continue;
+    const [field, fn] = spec;
+    const units = String(m.units || "");
+    const items = (Array.isArray(m.data) ? m.data : []) as Rec[];
+    if (field === "sleep") {
+      const got = collectSleep(items, units);
+      sleepShape = {
+        n: items.length,
+        keys: Object.keys(items[0] || {}).sort(),
+        units,
+      };
+      for (const [d, s] of Object.entries(got.segs))
+        (get(d).segs ||= []).push(...s);
+      for (const [d, s] of Object.entries(got.day))
+        (get(d).day ||= []).push(...s);
+      for (const [d, h] of Object.entries(got.loose))
+        get(d).loose = Math.max(get(d).loose || 0, h);
+      sleepSeen = items.slice(-8).map((i) => ({
+        date: String(i.date || "").slice(0, 16),
+        start: String(i.sleepStart || i.inBedStart || i.startDate || "").slice(
+          0,
+          16,
+        ),
+        end: String(i.sleepEnd || i.inBedEnd || i.endDate || "").slice(0, 16),
+        stage: i.value ?? i.stage ?? null,
+        total: num(i.totalSleep),
+        core: num(i.core),
+        deep: num(i.deep),
+        rem: num(i.rem),
+        asleep: num(i.asleep),
+        awake: num(i.awake),
+        qty: num(i.qty),
+      }));
+      continue;
+    }
+    for (const item of items) {
+      const d = localDate(String(item.date || ""));
+      if (!isDay(d)) continue;
+      const v = fn(item, units);
+      if (v == null) continue;
+      const day = get(d);
+      if (field === "steps")
+        day.steps = (day.steps || 0) + v; // steps arrive as samples: add them up per day
+      else if (field === "hrv") (day.hrv ||= {})[hrvKey(item.date)] = v;
+      else if (field === "rhr" || field === "vo2") {
+        const t = parseTs(item.date) ?? 0;
+        if (!day.latest[field] || t >= day.latest[field].t)
+          day.latest[field] = { v, t };
+      } else day.fill[field] = v;
+    }
+  }
+  return { days, sleepShape, sleepSeen };
+}
+
+// daily/{date}: what the row becomes, or null when nothing changes. Every key not named here is kept as is.
+export function mergeDaily(
+  cur: Rec | null,
+  date: string,
+  d: DayIn,
+): Rec | null {
+  const next: Rec = { ...(cur || { date }) };
+  let changed = !cur;
+  const sl =
+    d.segs || d.day || d.loose != null
+      ? mergeSleep(next, d.segs, d.loose, d.day)
+      : null;
+  if (sl) {
+    Object.assign(next, sl);
+    changed = true;
+  }
+  const hv = d.hrv ? mergeHrv(next, d.hrv) : null;
+  if (hv) {
+    Object.assign(next, hv);
+    changed = true;
+  }
+  // partial exports can re-send a day: keep the largest step total seen for that day
+  if (d.steps != null && d.steps > Number(next.steps || 0)) {
+    next.steps = d.steps;
+    changed = true;
+  }
+  for (const k of LATEST) {
+    const x = d.latest[k];
+    if (!x) continue;
+    const empty = next[k] == null || next[k] === "";
+    if (empty || (next[`${k}Src`] === "hae" && next[k] !== x.v)) {
+      next[k] = x.v;
+      next[`${k}Src`] = "hae";
+      changed = true;
+    }
+  }
+  for (const [k, v] of Object.entries(d.fill)) {
+    if (next[k] == null || next[k] === "") {
+      next[k] = v;
+      changed = true;
+    }
+  }
+  return changed ? next : null;
+}
+
+// a soccer workout: tick the planned soccer, or note an unplanned game
+export function applySoccer(
+  cur: Rec | null,
+  date: string,
+  planned: boolean,
+): Rec | null {
+  const base: Rec = { ...(cur || { date }) };
+  if (planned) return base.soccer === true ? null : { ...base, soccer: true };
+  return base.note ? null : { ...base, note: "Extra soccer (from the watch)" };
+}
+
+// run several changes to one document in order; null when none of them changed anything
+export function compose(
+  date: string,
+  ops: Array<(cur: Rec | null) => Rec | null>,
+) {
+  return (cur: Rec | null): Rec | null => {
+    let base: Rec | null = cur,
+      changed = false;
+    for (const op of ops) {
+      const n = op(base);
+      if (n) {
+        base = n;
+        changed = true;
+      }
+    }
+    return changed ? base || { date } : null;
+  };
+}
+
+export type WatchRun = {
+  date: string;
+  start: string;
+  miles: number;
+  timeSec: number | null;
+  avgHR: number | null;
+  maxHR: number | null;
+  elevFt: number | null;
+};
+// a run he marked done by hand ("ran it, fill in from my watch"): take the watch numbers, while it still waits
+export function fillPlaceholder(cur: Rec | null, run: WatchRun): Rec | null {
+  if (!cur || cur.awaitWatch !== true) return null;
+  const { miles, timeSec, avgHR, maxHR, elevFt, start } = run;
+  return {
+    ...cur,
+    miles,
+    timeSec,
+    avgHR,
+    maxHR,
+    elevFt,
+    startedAt: start,
+    awaitWatch: false,
+    source: "watch",
+    filledFrom: "hae",
+  };
+}
+// the same run already logged: fill only the empty watch fields
+export function fillTwin(cur: Rec | null, run: WatchRun): Rec | null {
+  if (!cur) return null;
+  const next = { ...cur };
+  let changed = false;
+  for (const [k, v] of Object.entries({
+    avgHR: run.avgHR,
+    maxHR: run.maxHR,
+    elevFt: run.elevFt,
+    timeSec: run.timeSec,
+  })) {
+    if (v != null && (next[k] == null || next[k] === "")) {
+      next[k] = v;
+      changed = true;
+    }
+  }
+  return changed ? next : null;
+}

@@ -38,6 +38,17 @@ if [ "$MODE" = "--real" ]; then
   echo "REAL DATA RUN (not a gate)"
   exit 0
 fi
+# Watch import unit tests (supabase/functions/hae, Deno). They gate like the suites. Uses deno, else npx deno;
+# skipped with a message only when neither can run. Not repeated per date by --suites.
+if [ "$MODE" = "" ]; then
+  if command -v deno >/dev/null 2>&1; then DENO=(deno); elif npx -y deno --version >/dev/null 2>&1; then DENO=(npx -y deno); else DENO=(); fi
+  if [ ${#DENO[@]} -gt 0 ]; then
+    (cd "$ROOT" && "${DENO[@]}" test --no-lock --quiet supabase/functions/hae/) > "$OUT/deno.out" 2>&1 || { cat "$OUT/deno.out"; echo "DENO TESTS FAILED"; exit 1; }
+    echo "deno: $(grep -o '[0-9]* passed' "$OUT/deno.out" | tail -1), $(grep -o '[0-9]* failed' "$OUT/deno.out" | tail -1)"
+  else
+    echo "SKIPPED deno tests for supabase/functions/hae: neither deno nor npx deno could run"
+  fi
+fi
 # Fresh synthetic fixtures for FP_NOW's date on every run, in a temp folder. src/export is never read here.
 python3 ../tools/make_fixtures.py --out "$OUT/export" --today "$FP_NOW_DATE"
 FP_EXPORT="$OUT/export"; export FP_EXPORT
