@@ -633,6 +633,11 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
  await put('settings/program',Object.assign({},noPause,{phases:[...noPause.phases,{id:'sick',name:'Sick',start:addD(TDAY,-34),end:addD(TDAY,-20)}]}));await W(300);
  const rb2=await pg.evaluate(()=>{const c=document.querySelector('.hcard[data-h="strength"]');return {pill:c.querySelector('.hh .pill').textContent,txt:c.innerText,brk:!!FPX.strength().brk};});
  ok('strength: 20 days after a break the status is the normal one (Watch on a drop) against vs before, not Rebuilding vs pre-break',rb2.pill==='Watch'&&/vs before/.test(rb2.txt)&&!/pre-break|Rebuilding/.test(rb2.txt)&&!rb2.brk,JSON.stringify(rb2));
+ // sick then missed straight after: one break, so the baseline is the 6 weeks before the sick spell starts
+ for(const k of trk){const v=Object.assign({},await pg.evaluate(k=>__store[k],k));v.history=[{date:addD(TDAY,-50),load:100,reps:5},{date:addD(TDAY,-30),load:60,reps:5},{date:addD(TDAY,-3),load:100,reps:5}];await put(k,v);}
+ await put('settings/program',Object.assign({},noPause,{phases:[...noPause.phases,{id:'sick',name:'Sick',start:addD(TDAY,-40),end:addD(TDAY,-20)},{id:'missed',name:'Missed',start:addD(TDAY,-19),end:addD(TDAY,-8)}]}));await W(300);
+ const cb=await pg.evaluate(()=>{const s=FPX.strength();return {p1:s.p1,start:s.brk&&s.brk.start,ch:s.ch};});
+ ok('strength: back-to-back sick and missed spells are one break; the baseline ends the day before the first one starts',cb.start===addD(TDAY,-40)&&cb.p1===addD(TDAY,-41)&&cb.ch!=null&&Math.abs(cb.ch)<1e-9,JSON.stringify(cb));
  await put('settings/program',noPause);
  for(const k of trk){const v=Object.assign({},await pg.evaluate(k=>__store[k],k));v.history=trkH0[k];await put(k,v);}
  await W(300);const sc=await pg.evaluate(()=>{const c=document.querySelector('.hcard[data-h="strength"]');return {pill:c.querySelector('.hh .pill').textContent,txt:c.innerText};});
@@ -646,11 +651,16 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
   ok('strength chart: tick values are round (0%, 5%, 10%)',tv.length>=2&&tv.every(v=>Number.isInteger(v)&&v%step===0)&&[1,2,5,10,20,25,50,100].includes(step),cs.ticks.join(','));}
  // a week with no neighbour on either side is a filled dot (r 4), not a hollow speck; lifts with no baseline say No baseline
  {for(const k of trk){const v=Object.assign({},await pg.evaluate(k=>__store[k],k));v.history=[{date:addD(TDAY,-50),load:100,reps:5},{date:addD(TDAY,-30),load:104,reps:5},{date:addD(TDAY,-2),load:110,reps:5}];await put(k,v);}
-  await W(300);const iso=await pg.evaluate(()=>{const w=FPX.strength().weeks,c=document.querySelector('.hcard[data-h="strength"]');const want=w.filter((x,i)=>x.pct!=null&&i<w.length-1&&(i===0||w[i-1].pct==null)&&w[i+1].pct==null).length;const got=[...c.querySelectorAll('svg circle.iso')];return {want,got:got.length,ok:got.every(e=>e.getAttribute('r')==='4'&&e.getAttribute('fill')!=='var(--card)')};});
-  ok('strength chart: an isolated week is drawn as a filled r 4 dot',iso.want>0&&iso.got===iso.want&&iso.ok,JSON.stringify(iso));
+  await W(300);const iso=await pg.evaluate(()=>{const w=FPX.strength().weeks,c=document.querySelector('.hcard[data-h="strength"]');const want=w.filter((x,i)=>x.pct!=null&&i<w.length-1&&(i===0||w[i-1].pct==null)&&w[i+1].pct==null).length;const got=[...c.querySelectorAll('svg circle.iso')];const cs=[...c.querySelectorAll('svg circle')],last=cs[cs.length-1];return {want,got:got.length,ok:got.every(e=>e.getAttribute('r')==='4'&&e.getAttribute('fill')==='var(--card)'&&e.getAttribute('stroke-width')==='3'),last:last&&last.getAttribute('r')==='5'&&last.getAttribute('fill')!=='var(--card)',filled:cs.filter(e=>e.getAttribute('fill')!=='var(--card)').length};});
+  ok('strength chart: an isolated week is a hollow r 4 ring with a thick stroke; the latest point is the only filled dot',iso.want>0&&iso.got===iso.want&&iso.ok&&iso.last&&iso.filled===1,JSON.stringify(iso));
   const k0=trk[0],v0=Object.assign({},await pg.evaluate(k=>__store[k],k0));v0.history=[{date:addD(TDAY,-2),load:400,reps:5}];await put(k0,v0);await W(300);
   const subs=await pg.evaluate(()=>{const s=FPX.strength(),c=document.querySelector('.hcard[data-h="strength"]');return [...c.querySelectorAll('.hs[data-k^="lift:"]')].map(e=>{const id=e.dataset.k.slice(5),x=s.per.find(q=>q.id===id);return {d:e.querySelector('.d').textContent,base:!!x};});});
-  ok('strength stats: a lift with no baseline reads No baseline (never Est. max), the others their change',subs.some(x=>!x.base)&&subs.every(x=>x.base?/ change$/.test(x.d):x.d==='No baseline'),JSON.stringify(subs));}
+  ok('strength stats: a lift with no baseline reads No baseline (never Est. max), the others their change',subs.some(x=>!x.base)&&subs.every(x=>x.base?/ change$/.test(x.d):x.d==='No baseline'),JSON.stringify(subs));
+  // a lift with a baseline but nothing in the last 2 weeks says when it was last lifted, not No baseline
+  v0.history=[{date:addD(TDAY,-30),load:400,reps:5},{date:addD(TDAY,-20),load:400,reps:5}];await put(k0,v0);await W(300);
+  const lastSub=await pg.evaluate(k=>{const e=document.querySelector(`.hcard[data-h="strength"] .hs[data-k="lift:${k}"] .d`);return e?e.textContent:'';},k0.slice(6));
+  const [,mo,dd]=addD(TDAY,-20).split('-'),wantLast='Last '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+mo-1]+' '+(+dd);
+  ok('strength stats: a lift with a baseline but no recent lift reads Last <date>, not No baseline',lastSub===wantLast,lastSub+' want '+wantLast);}
  await put('settings/program',prog0);
  // fuel: hero is one number per stat; a hard day comes from the hard level, whatever today is
  await pg.tap('.tab[data-tab="fuel"]');await W(300);
@@ -735,13 +745,13 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
  {const h=await hero(),rows=await sheetRows();await pg.tap('.tab[data-tab="health"]');await W(300);
   const sl=await pg.evaluate(()=>{const r=document.querySelector('#view [data-act="metric"][data-k="sleep"]');return {s:r.querySelector('.s').textContent,pill:r.closest('.sec').querySelector('.sec-h .pill').textContent};});
   await pg.tap('.tab[data-tab="today"]');await W(300);
-  const tr=rows['Sleep, 2 weeks vs usual']||{};
-  ok('sleep 0.46 h under usual: Today stays Go as planned, Health reads Steady, and the readiness sheet agrees (no Watch row)',h.t==='Go as planned'&&h.lvl==='good'&&sl.s==='Steady'&&sl.pill!=='Watch'&&tr.v==='Steady'&&tr.s==='On track'&&!Object.values(rows).some(r=>r.s==='Watch')&&(rows['Sleep, last night']||{}).s==='On track',JSON.stringify([h,sl,rows]));}
+  const tr=rows['Sleep, 2-week trend']||{};
+  ok('sleep 0.46 h under usual: Today stays Go as planned, Health reads Steady, and the readiness sheet agrees (2-week average 6.9 h, Steady, no Watch row)',h.t==='Go as planned'&&h.lvl==='good'&&sl.s==='Steady'&&sl.pill!=='Watch'&&/^6\.9 h$/.test(tr.v)&&tr.s==='Steady'&&!Object.values(rows).some(r=>r.s==='Watch')&&(rows['Sleep, last night']||{}).s==='On track',JSON.stringify([h,sl,rows]));}
  // over the bar (0.6 h under usual): the verdict names it, and the sheet row and Health show the same drop with Watch
  await setDays(i=>i<=13?6.8:7.4);await W(300);
  {const h=await hero(),rows=await sheetRows();await pg.tap('.tab[data-tab="health"]');await W(300);
   const sl=await pg.evaluate(()=>{const r=document.querySelector('#view [data-act="metric"][data-k="sleep"]');return {s:r.querySelector('.s').textContent,pill:r.closest('.sec').querySelector('.sec-h .pill').textContent};});
-  await pg.tap('.tab[data-tab="today"]');await W(300);const tr=rows['Sleep, 2 weeks vs usual']||{};
+  await pg.tap('.tab[data-tab="today"]');await W(300);const tr=rows['Sleep, 2-week trend']||{};
   ok('sleep 0.6 h under usual: the verdict, the readiness sheet row and Health all say Down 0.6 h with Watch',h.t==='Take it easy today'&&h.s==='Sleep down 0.6 h on your usual'&&tr.v==='Down 0.6 h'&&tr.s==='Watch'&&sl.s==='Down 0.6 h'&&sl.pill==='Watch',JSON.stringify([h,tr,sl]));}
  // a paused run in the strip is one label across its columns, and labels never touch at 320
  {const pm=addD(MON0,-7),wk=[0,1,2,3,4,5,6].map(i=>addD(pm,i)),prog0=await pg.evaluate(()=>JSON.parse(JSON.stringify(__store['settings/program'])));
@@ -749,8 +759,12 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
   for(const [i,d] of wk.entries())await put('plan/'+d,i===5?{date:d}:i===6?{date:d,run:{miles:3,label:'Easy 3 mi'}}:{date:d,lift:'A'});
   await put('settings/program',Object.assign({},prog0,{phases:[...(prog0.phases||[]).filter(p=>!/^(sick|missed|paused|ill|injured|injury)$/i.test(p.id||'')),{id:'sick',name:'Sick',start:wk[1],end:wk[4]}]}));await W(300);
   await pg.tap('[aria-label="Previous week"]');await W(300);
-  const st=await pg.evaluate(()=>{const ls=[...document.querySelectorAll('.wd .dl')],box=e=>{const g=document.createRange();g.selectNodeContents(e);return g.getBoundingClientRect();};const vis=ls.filter(e=>e.textContent);const gaps=vis.slice(1).map((e,i)=>box(e).left-box(vis[i]).right);return {words:ls.map(e=>e.textContent),span:(document.querySelector('.wd .dl.span')||{}).textContent||'',labels:[...document.querySelectorAll('.wd')].map(e=>e.getAttribute('aria-label').split(', ').pop()),gaps:gaps.map(g=>Math.round(g*10)/10)};});
+  const st=await pg.evaluate(()=>{const ls=[...document.querySelectorAll('.wd .dl')],box=e=>{const g=document.createRange();g.selectNodeContents(e);return g.getBoundingClientRect();};const vis=[...ls.filter(e=>e.textContent&&getComputedStyle(e).visibility!=='hidden'),...document.querySelectorAll('.ws .wspan')].sort((a,b)=>box(a).left-box(b).left);const gaps=vis.slice(1).map((e,i)=>box(e).left-box(vis[i]).right);
+    const sp=document.querySelector('.ws .wspan'),cols=[...document.querySelectorAll('.ws .wd')].map(e=>e.getBoundingClientRect()),sr=sp?sp.getBoundingClientRect():null;
+    const inBtn=[...document.querySelectorAll('.wd .dl')].every(e=>{const r=e.getBoundingClientRect(),b=e.closest('.wd').getBoundingClientRect();return r.left>=b.left-0.5&&r.right<=b.right+0.5;});
+    return {words:ls.map(e=>e.textContent),span:sp?sp.textContent:'',spanFits:!!sr&&Math.abs(sr.left-cols[1].left)<1&&Math.abs(sr.right-cols[4].right)<1,inBtn,rows:new Set(cols.map(r=>Math.round(r.top))).size,labels:[...document.querySelectorAll('.wd')].map(e=>e.getAttribute('aria-label').split(', ').pop()),gaps:gaps.map(g=>Math.round(g*10)/10)};});
   ok('320 px: four paused days read as one Paused label across them, each day still labelled paused',st.words.join('|')==='Missed|Paused||||Rest|Missed'&&st.span==='Paused'&&st.labels.slice(1,5).every(l=>l==='paused'),JSON.stringify(st));
+  ok('320 px: the shared label is its own grid item over exactly its columns; no label overflows its button and the strip stays one row',st.spanFits&&st.inBtn&&st.rows===1,JSON.stringify(st));
   ok('320 px: strip labels keep a gutter of at least 2 px between them',st.gaps.length>0&&st.gaps.every(g=>g>=2),JSON.stringify(st.gaps));
   await put('settings/program',prog0);}
  ok('320 checks: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
@@ -829,10 +843,30 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
  {const {ctx,pg,errs}=await openAt(FP_NOW);const y=addD(TDAY,-1);
   await pg.evaluate(y=>{const p=Object.assign({},__store['plan/'+y]||{date:y},{date:y,run:{miles:4,label:'Easy 4 mi'}});__store['plan/'+y]=p;__rt({eventType:'UPDATE',new:{coll:'plan',id:y,data:p}});Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===y).forEach(k=>{delete __store[k];__rt({eventType:'DELETE',old:{coll:'runs',id:k.slice(5)}});});},y);await W(300);
   const got=await goDay(pg,y);const runsY=()=>pg.evaluate(y=>Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===y).length,y);
-  await pg.tap('#view [data-act="rundone"]');await W(300);const n1=await runsY(),b1=await pg.textContent('#view [data-act="rundone"]');
-  await pg.tap('#view [data-act="rundone"]');await W(400);const n2=await runsY();
-  ok('a past day\'s Mark done needs a second tap ("Count 4 mi?")',got&&n1===0&&b1==='Count 4 mi?'&&n2===1,JSON.stringify([got,n1,b1,n2]));
+  const pb=await pg.evaluate(()=>{const b=document.querySelector('#view .tlc .pbtn[data-act="runsheet"]');return {txt:b?b.textContent:'',done:!!document.querySelector('#view [data-act="rundone"]'),h:b?b.getBoundingClientRect().height:0};});
+  if(pb.txt) await pg.tap('#view .tlc .pbtn');await W(300);const n1=await runsY(),b1=await pg.evaluate(()=>{const b=document.querySelector('.sh [data-act="runquick"]');return b?b.textContent:'';});
+  if(b1) await pg.tap('.sh [data-act="runquick"]');await W(400);const n2=await runsY();
+  ok('a past run not done shows its day state as a pill (no Mark done); the pill opens the run, which counts it late in one tap',got&&['Missed','Paused','Skipped'].includes(pb.txt)&&!pb.done&&n1===0&&b1==='Count 4 mi as done'&&n2===1,JSON.stringify([got,pb,n1,b1,n2]));
+  // the same past run inside a sick spell: the run row says Paused, and the plan's note for that day is not shown
+  {const prog0=await pg.evaluate(()=>JSON.parse(JSON.stringify(__store['settings/program'])));const y2=addD(TDAY,-2);
+   await pg.evaluate(([y,p])=>{const v=Object.assign({},__store['plan/'+y]||{date:y},{date:y,run:{miles:3,label:'Easy 3 mi'},note:'Run only today; check in tomorrow',skipped:false});__store['plan/'+y]=v;__rt({eventType:'UPDATE',new:{coll:'plan',id:y,data:v}});Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===y).forEach(k=>{delete __store[k];__rt({eventType:'DELETE',old:{coll:'runs',id:k.slice(5)}});});
+     const np=Object.assign({},p,{phases:[...(p.phases||[]).filter(x=>!/^(sick|missed|paused|ill|injured|injury)$/i.test(x.id||'')),{id:'sick',name:'Sick',start:y,end:y}]});__store['settings/program']=np;__rt({eventType:'UPDATE',new:{coll:'settings',id:'program',data:np}});},[y2,prog0]);await W(300);
+   await pg.tap('.tab[data-tab="today"]');await W(200);await goDay(pg,y2);
+   const pr=await pg.evaluate(()=>({pill:(document.querySelector('#view .tlc .pbtn')||{}).textContent||'',note:document.querySelector('#view').innerText.includes('Run only today')}));
+   ok('a past run inside a sick spell reads Paused on its row, and the stale plan note is hidden',pr.pill==='Paused'&&!pr.note,JSON.stringify(pr));}
   ok('past run: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ // a finished warm-up says Done once (the state label, no Done subtitle) and keeps the move list; a Health value of 0 shows
+ {const {ctx,pg,errs}=await openAt(FP_NOW);
+  await pg.evaluate(t=>{const p=Object.assign({},__store['plan/'+t]||{date:t},{date:t,run:{miles:3,label:'Easy 3 mi'}});__store['plan/'+t]=p;__rt({eventType:'UPDATE',new:{coll:'plan',id:t,data:p}});
+    Object.keys(__store).filter(k=>k.startsWith('runs/')&&(__store[k].date===t||__store[k].long)).forEach(k=>{delete __store[k];__rt({eventType:'DELETE',old:{coll:'runs',id:k.slice(5)}});});
+    const d=Object.assign({date:t},__store['daily/'+t]||{},{warm:{walk:true,swingf:true,swings:true,lunge:true,knees:true,calf:true,slow:true}});__store['daily/'+t]=d;__rt({eventType:'UPDATE',new:{coll:'daily',id:t,data:d}});
+    const y=new Date(t+'T12:00:00Z');y.setUTCDate(y.getUTCDate()-3);const yd=y.toISOString().slice(0,10),r={id:'zz-long0',date:yd,miles:0,long:true,timeSec:null};__store['runs/zz-long0']=r;__rt({eventType:'UPDATE',new:{coll:'runs',id:'zz-long0',data:r}});},TDAY);await W(400);
+  const wr=await pg.evaluate(()=>{const r=[...document.querySelectorAll('#view .tli')].find(e=>/Warm-up/.test(e.querySelector('.t').textContent));return r?{txt:r.innerText,k:(r.querySelector('.t .k')||{}).textContent||'',s:(r.querySelector('.s')||{}).textContent||''}:null;});
+  ok('a finished warm-up shows Done once (state label only) with the move list as its subtitle',!!wr&&wr.k==='Done'&&(wr.txt.match(/Done/g)||[]).length===1&&/leg swings/i.test(wr.s),JSON.stringify(wr));
+  await pg.tap('.tab[data-tab="health"]');await W(300);
+  const lv=await pg.evaluate(()=>{const r=document.querySelector('#view [data-act="metric"][data-k="long"] .v');return r?r.textContent:'';});
+  ok('Health: a metric whose value is 0 shows 0, not an empty row',lv==='0 mi',lv);
+  ok('warm-up done and 0 values: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
  {const {ctx,pg,errs}=await openAt(FP_NOW);
   await pg.evaluate(t=>{const p=Object.assign({},__store['plan/'+t]||{date:t},{date:t,run:{miles:3,label:'Easy 3 mi'}});__store['plan/'+t]=p;__rt({eventType:'UPDATE',new:{coll:'plan',id:t,data:p}});Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===t).forEach(k=>{delete __store[k];__rt({eventType:'DELETE',old:{coll:'runs',id:k.slice(5)}});});},TDAY);await W(300);
   await pg.tap('#view [data-act="rundone"]');await W(400);const n=()=>pg.evaluate(t=>Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===t).length,TDAY);const n1=await n();
