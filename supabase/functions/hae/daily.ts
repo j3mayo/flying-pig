@@ -307,20 +307,23 @@ export function safeEqual(a: string, b: string): boolean {
 }
 
 // settings/import after one payload: merged into the stored stamp, never replaced. Each kind keeps its own
-// last-arrival time (lastSleepAt, lastWorkoutAt, lastRhrAt, lastHrvAt), set only when that kind arrived, so the
-// coach can tell a metrics-only sync from one that brought sleep or a workout, and the last sleep trace survives.
+// last-arrival time (lastSleepAt, lastWorkoutAt, lastRhrAt, lastHrvAt), set only when that kind arrived with at
+// least one reading, so the coach can tell a metrics-only sync from one that brought sleep or a workout, and the last
+// sleep trace survives. Health Auto Export sends every selected metric on each sync, often with data: [] when nothing
+// new came in: such a metric is listed in shape.metrics but stamps nothing (or the coach would skip a needed backfill).
 export type StampIn = {
   now: string;
   runsAdded: number;
   runsUpdated: number;
   days: number;
-  metrics: string[];
+  metrics: Rec[]; // the payload's metric records as sent ({name, data[]})
   workouts: number;
   sleepShape: Rec | null;
   sleepSeen: Rec[];
 };
 export function stampImport(prev: Rec | null, s: StampIn): Rec {
-  const has = (n: string) => s.metrics.includes(n);
+  const names = s.metrics.map((m) => String(m.name));
+  const has = (n: string) => s.metrics.some((m) => m.name === n && Array.isArray(m.data) && m.data.length > 0);
   return {
     ...(prev || {}),
     lastAt: s.now,
@@ -332,6 +335,6 @@ export function stampImport(prev: Rec | null, s: StampIn): Rec {
     ...(s.workouts > 0 ? { lastWorkoutAt: s.now } : {}),
     ...(has("resting_heart_rate") ? { lastRhrAt: s.now } : {}),
     ...(has("heart_rate_variability") ? { lastHrvAt: s.now } : {}),
-    shape: { metrics: s.metrics, workouts: s.workouts },
+    shape: { metrics: names, workouts: s.workouts },
   };
 }

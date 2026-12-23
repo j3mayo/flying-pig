@@ -108,7 +108,7 @@ button{font:inherit;color:inherit;touch-action:manipulation;-webkit-user-select:
 .sec-h{display:flex;justify-content:space-between;align-items:baseline;padding:0 4px 8px;gap:10px}
 .sec-h h2{font:700 22px/1.273 var(--font);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 /* Text actions ("Add", "Edit", "Back to today", "Attach"): a 32 px filled capsule with a 44 px hit area */
-.sec-h .lnk,.caprow .lnk,.lnk.back,.crow .lnk{position:relative;color:var(--label);font:600 15px var(--font);background:var(--fill-2);border:0;cursor:pointer;height:32px;min-height:32px;margin:0;padding:0 12px;border-radius:var(--r-pill);display:inline-flex;align-items:center;flex:none;white-space:nowrap}
+.sec-h .lnk,.caprow .lnk,.lnk.back,.crow .lnk,.row.cpy .lnk{position:relative;color:var(--label);font:600 15px var(--font);background:var(--fill-2);border:0;cursor:pointer;height:32px;min-height:32px;margin:0;padding:0 12px;border-radius:var(--r-pill);display:inline-flex;align-items:center;flex:none;white-space:nowrap}
 .sec-h .lnk::after,.caprow .lnk::after,.lnk.back::after,.crow .lnk::after{content:"";position:absolute;inset:-6px -2px}
 .cap{color:var(--label-2);font-size:13px;padding:0 16px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .caprow{display:flex;justify-content:space-between;align-items:center;padding-top:20px}
@@ -537,6 +537,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .cmsg{display:flex;align-items:center;width:calc(100% - 24px);margin:4px 12px 12px;min-height:44px;border:0;border-radius:22px;background:var(--fill-2);color:var(--label-2);font:17px var(--font);padding:0 16px;text-align:left;cursor:text}
 .lnk.earlier{display:flex;align-items:center;min-height:44px;margin:0 auto 4px}
 .crow .lnk{height:44px;min-height:44px}
+.row.cpy{align-items:center}.row.cpy .s{font-size:13px;margin:0 0 2px}.row.cpy .t{display:block;font:15px/1.4 var(--mono);word-break:break-all;-webkit-line-clamp:unset;color:var(--label)}.row.cpy .lnk{height:44px;min-height:44px}
 .seg button{min-height:44px}
 dialog.sheet.med .sh{height:62dvh}
 .wstep{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;margin:-4px 0 12px}
@@ -1281,6 +1282,10 @@ let selDay = null; /* null means today */
 const PT_SLOTS = {am:"Morning", day:"Through the day", pm:"Evening"};
 /* Row ids for new documents (requests, PT items, added moves): time-based, as the coach expects. */
 const newId = () => Date.now().toString(36);
+/* The one shape of a requests/ row (coach contract): every message and swap request is built here. */
+/* One stat tile: label, value with an optional unit, optional detail; with key it is a button that opens that metric. */
+const stat=(k,v,u,d,key)=>`<${key?`button type="button" data-act="metric" data-k="${esc(key)}"`:"div"} class="hs"><div class="k">${k}</div><div class="v">${v}${u&&v!==NA?`<small> ${u}</small>`:""}</div>${d?`<div class="d">${d}</div>`:""}</${key?"button":"div"}>`;
+const reqRow = (text, kind="change", attachments=[]) => ({created:new Date().toISOString(), text, kind, status:"pending", reply:"", attachments});
 /* Run warm-up: about 5 minutes of moving warm-ups, no long static holds before running. Time trial adds easy running and strides. */
 const WARMUP = [["walk","Brisk walk","2 min"],["swingf","Leg swings, front to back","10 per leg"],["swings","Leg swings, side to side","10 per leg"],["lunge","Walking lunges","5 per leg"],["knees","High knees or skips","20 yd"],["calf","Calf raises","10"],["slow","Run the first half mile very easy","Then settle into easy pace"]];
 const WARMUP_TT = [["jog","Easy running","10 to 15 min"],["drills","Leg swings, lunges, high knees","1 round"],["strides","Strides, quick but relaxed","4 × 20 s, walk back"]];
@@ -1824,13 +1829,12 @@ const FUEL_INFO={
 /* Fuel opens from its row on Today (layout pass): today's targets, around training, the week and the guides. */
 function fuelSheet(){ const c=fuelCtx(); openSheet(navBar(navBtn("close","Close"),`Fuel<small>${esc(c.L.label.charAt(0).toUpperCase()+c.L.label.slice(1))}</small>`,"")+`<div class="sh-body">${fuelBody()}</div>`); }
 function fuelBody(){ const c=fuelCtx(), fuel=(S.fuel&&S.fuel.notes)||"", pf=(S.plan[c.t]||{}).fuel||"";
-  const stat=(k,v,d)=>`<div class="hs"><div class="k">${k}</div><div class="v">${v}</div>${d?`<div class="d">${d}</div>`:""}</div>`;
   const wk=weekDays(monday(c.t)).map(x=>{ const l=dayLoad(x.date); return `<div class="wd" style="cursor:default;min-height:52px"><small>${DOW[parse(x.date).getDay()][0]}</small><b style="width:auto;height:auto;border-radius:0;font-size:12px;font-weight:600;color:${l.noPlan?"var(--label-3)":l.level==="light"?"var(--label-2)":"var(--label)"};font-weight:${l.level==="high"?700:600}">${l.noPlan?"Not set":l.level==="high"?"High":l.level==="moderate"?"Mod":"Light"}</b></div>`; }).join("");
   const mid=(a,b)=>`~${Math.round(c.kg*(a+b)/2/10)*10} g`;
   return `${fuel||pf?`<div class="callout" style="margin-bottom:12px"><div class="h">${ICON.note} From your coach</div><p>${esc(pf||fuel)}</p></div>`:""}
   <section class="hcard" style="margin-top:0"><div class="hh"><h2>${esc(c.L.noPlan?"No plan yet":c.lv.name)}</h2><span>Today</span></div>
-    ${c.kg?`<div class="hs2">${stat("Carbs",mid(c.lv.cho[0],c.lv.cho[1]),c.g(c.lv.cho[0],c.lv.cho[1]))}${stat("Protein",mid(1.4,1.8),`${c.meal} a meal`)}</div>`
-      :`<div class="hs2">${stat("Carbs",`${c.lv.cho[0]} to ${c.lv.cho[1]} g`,"Per kg a day")}${stat("Protein","1.4 to 1.8 g","Per kg a day")}</div><button class="btn-big sec2" type="button" data-act="logday">Add your weight</button>`}
+    ${c.kg?`<div class="hs2">${stat("Carbs",mid(c.lv.cho[0],c.lv.cho[1]),"",c.g(c.lv.cho[0],c.lv.cho[1]))}${stat("Protein",mid(1.4,1.8),"",`${c.meal} a meal`)}</div>`
+      :`<div class="hs2">${stat("Carbs",`${c.lv.cho[0]} to ${c.lv.cho[1]} g`,"","Per kg a day")}${stat("Protein","1.4 to 1.8 g","","Per kg a day")}</div><button class="btn-big sec2" type="button" data-act="logday">Add your weight</button>`}
     <div class="hcap">${c.kg?`Based on ${esc(c.w.src)}. `:""}Drink to thirst. Targets from Thomas, Erdman and Burke, J Acad Nutr Diet, 2016 and Jäger et al., JISSN, 2017.</div></section>
   <div class="sec"><div class="sec-h"><h2>Around training</h2></div><div class="group">${["Before","During","After"].map((k,i)=>`<button class="row" type="button" data-act="fueltime" data-i="${i}"><div class="main"><div class="t">${k}</div><div class="s">${esc(c.sum3[i])}</div></div>${CHEV}</button>`).join("")}</div></div>
   <div class="sec"><div class="sec-h"><h2>This week</h2><span class="ms-when">Carbs by day</span></div><div class="wkc" style="margin-top:0"><div class="ws">${wk}</div></div></div>
@@ -1876,23 +1880,22 @@ function passwordSheet(){ const u=(FP.email&&FP.email())||"";
     if(err){ say(err); return; } closeSheet(); toast("Password changed"); }); }
 const syncStale=()=>!!(S.import&&S.import.lastAt)&&(Date.now()-new Date(S.import.lastAt).getTime())>16*3600*1000;
 const syncLabel=()=>S.import&&S.import.lastAt?`Synced ${ago(S.import.lastAt)}`:"Not set up";
+/* One labelled value with its own Copy capsule (watch sync: URL, header name, key). */
+const cpyRow=(label,id,val)=>`<div class="row cpy"><div class="main"><div class="s">${label}</div><div class="t" id="${id}">${esc(val)}</div></div><button class="lnk" type="button" data-act="copy" data-src="${id}" aria-label="Copy ${label.toLowerCase()}">Copy</button></div>`;
 async function watchSheet(){
   openSheet(navBar(navBtn("close","Close"),"Watch sync","")+`<div class="sh-body"><div class="hero"><div class="big" style="font-size:22px">${S.import&&S.import.lastAt?"Synced "+esc(ago(S.import.lastAt)):"Not set up yet"}</div><div class="foot" style="padding:4px 0 0">${S.import&&S.import.lastAt?`${esc(String(S.import.runsAdded||0))} run${S.import.runsAdded===1?"":"s"} added last time`:"Runs and health numbers arrive minutes after a workout once this is on."}</div></div>
     <div class="cap">In Health Auto Export</div><div class="group"><ol class="steps">
     <li>Automations, then New, then REST API.</li>
     <li>Paste the URL below. Method POST, format JSON.</li>
-    <li>Under Headers, add the header below: name first, then the key.</li>
+    <li>Under Headers, add Name and Value below.</li>
     <li>Turn on Workouts. Pick metrics: resting heart rate, heart rate variability, sleep, weight, VO2 max, steps.</li>
     <li>Period: since last sync. Turn on automatic runs.</li></ol></div>
+    <div class="cap" style="padding-top:18px">URL and header</div><div class="group">${cpyRow("URL","haeUrl",FP.url+"/functions/v1/hae")}${cpyRow("Name","haeHdr","x-hae-key")}${cpyRow("Value","haeKey","Loading…")}</div>
+    <div class="foot">Keep the key private.${S.import&&S.import.lastAt?"":" Until this is set up, the coach reads your Drive folder each morning."}</div>
     <div class="cap" style="padding-top:18px">When data stops arriving</div><div class="group"><ol class="steps">
     <li>Open Health Auto Export. iPhone health data is locked while the phone is locked, so the app can only send after you unlock it.</li>
     <li>Automations, then this REST API automation, then Manual Export for the last 3 days. Missing sleep and HRV fill in.</li>
-    <li>In iPhone Settings, General, Background App Refresh: keep it on for Health Auto Export, and do not swipe the app closed.</li></ol></div>
-    <div class="cap" style="padding-top:18px">Your URL</div><div class="group"><p class="para" id="haeUrl" style="font:13px/1.5 var(--mono);word-break:break-all;color:var(--label-2)">${esc(FP.url+"/functions/v1/hae")}</p></div>
-    <div style="margin-top:12px"><button class="btn-big sec2" type="button" data-act="copy" data-src="haeUrl">Copy URL</button></div>
-    <div class="cap" style="padding-top:18px">Header</div><div class="group"><p class="para" style="font:13px/1.5 var(--mono);word-break:break-all;color:var(--label-2)"><span id="haeHdr" style="color:var(--label)">x-hae-key</span><br><span id="haeKey">Loading…</span></p></div>
-    <div style="margin-top:12px"><button class="btn-big sec2" type="button" data-act="copy" data-src="haeKey">Copy key</button></div>
-    <div class="foot">The key is private; as a header it stays out of server logs. An automation with the key in its URL keeps working. Until this is set up, the coach reads your Drive folder each morning.</div></div>`);
+    <li>In iPhone Settings, General, Background App Refresh: keep it on for Health Auto Export, and do not swipe the app closed.</li></ol></div></div>`);
   /* hae-key-in-logs: the key goes in the x-hae-key header, never in the URL (request URLs are logged). */
   let k=null; try{ k=FP.rpc?await FP.rpc("fp_owner_secret",{n:"hae_key"}):null; }catch(_){}
   const el=$("#haeKey"); if(el){ el.textContent=k||"Key not available yet. The database setup step has not run."; el.dataset.ok=k?"1":""; }
@@ -2120,7 +2123,7 @@ async function saveReq(){
   if(reading.length){ toast("Reading your attachment…"); await Promise.race([Promise.all(reading), new Promise(r=>setTimeout(r,45000))]); }
   const id=newId();
   /* A failed save keeps the draft (text and attachments) and the inline error: the thread is redrawn only after it worked. */
-  const ok=await save(db.collection("requests").doc(id), {created:new Date().toISOString(), text: text || (kind==="pt"?"New PT plan attached":"See attachment"), kind, status:"pending", reply:"", attachments:reqDraft.files.map(f=>({id:f.id, name:f.name, type:f.type, text:f.text||""}))}, SENT, false, true);
+  const ok=await save(db.collection("requests").doc(id), reqRow(text || (kind==="pt"?"New PT plan attached":"See attachment"), kind, reqDraft.files.map(f=>({id:f.id, name:f.name, type:f.type, text:f.text||""}))), SENT, false, true);
   if(!ok) return false;
   reqDraft={kind:"change", files:[]};
   return true;
@@ -2129,8 +2132,8 @@ const attLinks=r=>(r.attachments||[]).length?`<span class="att">${r.attachments.
 /* The one place to message the coach. pre fills the box (from a gate answer, an exercise or New request). */
 /* Four one-tap messages show at first (the ones used most); More shows the rest. */
 const CHIP4=["Tired today","Something hurts","PT update","Swap an exercise"]; let chipsAll=false;
-function msgPair(r){ const when=shortDate(localISO(r.created)), kind=r.kind==="pt"?"PT update":r.kind==="app"?"App change":"";
-  return `<div class="msg me"><div class="bub">${esc(r.text)}${attLinks(r)}</div><div class="meta">${esc([when,kind].filter(Boolean).join(" · "))}</div></div>
+function msgPair(r){ const sent=shortDate(localISO(r.created)), kind=r.kind==="pt"?"PT update":r.kind==="app"?"App change":"";
+  return `<div class="msg me"><div class="bub">${esc(r.text)}${attLinks(r)}</div><div class="meta">${esc([sent,kind].filter(Boolean).join(" · "))}</div></div>
     <div class="msg coach"><div class="bub${r.reply?"":" wait"}">${esc(r.reply||waitText())}</div><div class="meta">${r.reply?esc(["Coach", r.resolvedAt?shortDate(r.resolvedAt):""].filter(Boolean).join(" · "))+" · ":""}${reqPill(r.status)}</div></div>`; }
 /* The thread opens at the latest message; requests older than 14 days fold behind Earlier (always kept when it still needs you). */
 function coachThread(pre, focus){ const all=[...S.requests].sort((a,b)=>String(a.created).localeCompare(String(b.created)));
@@ -2583,7 +2586,7 @@ function pickSwap(k){ const a=wAlt[k], ex=W.exercises[wAltIdx]; if(!a||!ex) retu
   const baseId=String(ex.id).split("~")[0], orig=ex.swappedFrom||ex.name, base=S.loads.find(l=>l.id===baseId);
   if(a.back&&base){ const ps=parseScheme(base.scheme); W.exercises[wAltIdx]={id:base.id, name:base.name, block:ex.block||base.block||"", target:[base.load,base.scheme].filter(Boolean).join(" · "), cue:base.cue||"", unit:ps.unit, simple:false, pt:!!base.pt, rest:ex.rest||base.rest||90, sets:ps.sets.map(r=>({load:base.load, reps:r, done:false}))}; wPeek=false; persistWorkout(); renderWorkout(); toast("Back to the planned exercise"); return; }
   W.exercises[wAltIdx]=buildEx(baseId+"~"+a.name.toLowerCase().replace(/[^a-z0-9]+/g,"-"), a.name, a.load, a.scheme, {swappedFrom:orig, block:ex.block, rest:ex.rest});
-  if(perm&&db){ const id=newId(); db.collection("requests").doc(id).set({created:new Date().toISOString(), kind:"change", status:"pending", reply:"", attachments:[], text:`Swap ${orig} for ${a.name} going forward (${a.load} · ${a.scheme}). Equipment.`}).catch(failed); }
+  if(perm&&db){ const id=newId(); db.collection("requests").doc(id).set(reqRow(`Swap ${orig} for ${a.name} going forward (${a.load} · ${a.scheme}). Equipment.`)).catch(failed); }
   wPeek=false; persistWorkout(); renderWorkout(); toast(perm?"Swapped. The next review makes it permanent.":"Swapped for today"); }
 let wAdd=[];
 function addSheet(){ wPeek=true; const have=new Set(W.exercises.map(e=>patOf(S.loads.find(l=>l.id===String(e.id).split("~")[0])||e)));
@@ -2691,7 +2694,6 @@ function viewProgress(){
   const nextLong=Object.values(S.plan).filter(x=>x.date>=t&&x.run&&x.run.long&&x.run.miles).sort((a,b)=>a.date.localeCompare(b.date))[0];
   let paceTake=`At heart rate under ${st.easyCap}`; if(easy.length>=2){ const n=Math.min(3,Math.floor(easy.length/2)), dl=Math.round(mean(easy.slice(0,n).map(pace))-mean(easy.slice(-n).map(pace))); /* the "since" date is dropped under 360 px so the line fits one row */ paceTake=dl>0?`${dl} s/mi faster<span class="ww"> since ${shortDate(easy[0].date)}</span>`:dl<0?`${-dl} s/mi slower<span class="ww"> since ${shortDate(easy[0].date)}</span>`:`Steady at HR under ${st.easyCap}`; }
   const cap1=n=>n.charAt(0).toUpperCase()+n.slice(1);
-  const stat=(k,v,u,d,key)=>`<${key?`button type="button" data-act="metric" data-k="${esc(key)}"`:"div"} class="hs"><div class="k">${k}</div><div class="v">${v}${u&&v!==NA?`<small> ${u}</small>`:""}</div>${d?`<div class="d">${d}</div>`:""}</${key?"button":"div"}>`;
   const runCard=`<section class="hcard" data-h="running"><div class="hh"><h2>Running</h2><span>Last 12 weeks</span></div>
     <div class="hs3">${stat("This week",thisW.v,`of ${thisW.p} mi`)}${stat("4-week avg",avg4,"mi","Full weeks")}${stat("Longest",r1(longest),"mi","Last 30 days")}</div>
     ${barChart(bars,{label:"Miles per week, run and planned", color:"var(--run)"})}${LEGEND("var(--run)","Run")}</section>`;
@@ -2798,7 +2800,7 @@ document.addEventListener("click", e=>{
     gear:()=>gearSheet(a.dataset.id), gearsave:()=>saveGear(a.dataset.id), gearretire:()=>saveGear(a.dataset.id,true), ms:msSheet, mssave:saveMs, upd:()=>updSheet(a.dataset.id), exinfo:()=>exSheet(a.dataset.id),
     goal:()=>goalSheet(a.dataset.i), goalsave:()=>saveGoal(a.dataset.i), goaldel:()=>saveGoal(a.dataset.i,true),
     daysheet:()=>daySheet(a.dataset.d), ptedit:()=>{ if(dlg.open) draftClear(); ptEditSheet(); }, ptitem:()=>ptItemSheet(a.dataset.i), ptitemsave:()=>ptItemSave(a.dataset.i), ptitemdel:()=>ptItemSave(a.dataset.i,true), ptex:()=>ptExSheet(a.dataset.id), ptexsave:()=>ptExSave(a.dataset.id), ptexdel:()=>ptExSave(a.dataset.id,true), sugadd:()=>sugAct(a.dataset.id,true), sugno:()=>sugAct(a.dataset.id,false),
-    altreq:()=>{ const x=exAlt[+a.dataset.k]; if(!x||!exAltFor) return; save(db.collection("requests").doc(newId()), {created:new Date().toISOString(), kind:"change", status:"pending", reply:"", attachments:[], text:`Swap ${exAltFor.name} for ${x.name} going forward (${x.load} · ${x.scheme}). Equipment.`}, SENT); },
+    altreq:()=>{ const x=exAlt[+a.dataset.k]; if(!x||!exAltFor) return; save(db.collection("requests").doc(newId()), reqRow(`Swap ${exAltFor.name} for ${x.name} going forward (${x.load} · ${x.scheme}). Equipment.`), SENT); },
     signout:()=>FP.signOut(), liftsheet:()=>liftSheet(a.dataset.day, a.dataset.view==="1", a.dataset.d), password:passwordSheet, daynote:()=>noteSheet(a.dataset.d), workout:()=>startWorkout(a.dataset.day||"A", a.dataset.d)}[act]||(()=>{}))();
 });
 $("#fileIn").addEventListener("change",e=>{ const fs=[...e.target.files]; e.target.value=""; if(fs.length&&assets) addFiles(fs); });
@@ -2843,6 +2845,6 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.23.1413";</script>
+<script>window.FP_VERSION="2026.12.23.1440";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>

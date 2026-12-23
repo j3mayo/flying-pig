@@ -21,7 +21,7 @@ if(seed['loads/b1'])seed['loads/b1'].history=[...(seed['loads/b1'].history||[]),
 seed['settings/goalSuggestions']={items:[{id:'g1',title:'Average 7.5 h of sleep',detail:'7-day average',why:'Sleep has been under 7 h on 3 nights this week.'},{id:'g2',title:'Check in 5 days a week',detail:'',why:'Check-ins let the plan adjust to how you feel.'}]};
 const html=fs.readFileSync(path.join(DIR,'app.html'),'utf8');
 const mockSb=require('./mock-sb.js').replace('__SEED__',()=>JSON.stringify(seed));
-const NOISE=/Failed to load resource|net::ERR|ERR_FAILED|Blocked by route/;const R=[];process.on('unhandledRejection',e=>{console.log(R.join('\n'));console.log('FAIL crash: '+String(e&&e.message||e).split('\n').filter(l=>/^Call log|waiting for|^\s*-/.test(l)||l===String(e&&e.message||e).split('\n')[0]).slice(0,4).join(' | '));process.exit(1);});const ok=(n,c,x)=>R.push((c?'PASS ':'FAIL ')+n+(x?' :: '+x:''));
+const NOISE=/Failed to load resource|net::ERR|ERR_FAILED|Blocked by route/;const R=[];process.on('unhandledRejection',e=>{console.log(R.join('\n'));console.log('FAIL crash: '+String(e&&e.message||e).split('\n').filter(l=>/^Call log|waiting for|^\s*-/.test(l)||l===String(e&&e.message||e).split('\n')[0]).slice(0,14).join(' | '));process.exit(1);});const ok=(n,c,x)=>R.push((c?'PASS ':'FAIL ')+n+(x?' :: '+x:''));
 async function route(pg){await pg.route('**/*',r=>{const u=r.request().url();
  if(u.includes('supabase-js'))return r.fulfill({contentType:'application/javascript',body:mockSb});
  if(u.startsWith('https://app.test/')&&/\.png$/.test(u))return r.fulfill({contentType:'image/png',body:fs.readFileSync(path.join(DIR,'../..',u.split('/').pop()))});
@@ -288,6 +288,8 @@ for(const scheme of ['light','dark']){
  const before=await pg.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('requests/')).length);
  await pg.tap('[data-act="altreq"] >> nth=0');await W(300);
  ok(P+'tapping a swap sends a request',await pg.evaluate(n=>Object.keys(__store).filter(k=>k.startsWith('requests/')).length===n+1,before));
+ {const rk=await pg.evaluate(()=>{const k=Object.keys(__store).filter(k=>k.startsWith('requests/')).pop();const r=__store[k];return Object.keys(r).sort().join()+'|'+r.kind+'|'+r.status+'|'+r.reply+'|'+Array.isArray(r.attachments);});
+  ok(P+'a swap request has the request row shape the coach reads (created, text, kind change, status pending, empty reply, attachments list)',rk==='attachments,created,kind,reply,status,text|change|pending||true',rk);}
  // Workout
  await startDay(pg,'B');
  ok(P+'workout opens one exercise at a time with a step label',/^Exercise \d+ of \d+$/.test(await pg.textContent('[data-w="list"]'))&&(await pg.evaluate(()=>document.querySelectorAll('.sh .ex').length))<(await pg.evaluate(()=>FPX.wex().length)));
@@ -409,7 +411,21 @@ for(const scheme of ['light','dark']){
   ok(P+'watch sync shows the bare URL and the key as an x-hae-key header, never in the URL',w.url===w.base+'/functions/v1/hae'&&!/[?&]k=/.test(w.url)&&w.hdr==='x-hae-key'&&w.key==='k'.repeat(48),JSON.stringify(w));
   await pg.tap('.sh [data-act="copy"][data-src="haeKey"]');await W(150);const ck=await pg.evaluate(()=>window.__copied);
   await pg.tap('.sh [data-act="copy"][data-src="haeUrl"]');await W(150);const cu=await pg.evaluate(()=>window.__copied);
-  ok(P+'Copy key and Copy URL copy the key and the URL',ck==='k'.repeat(48)&&cu===w.url,[ck&&ck.length,cu].join(' | '));}
+  await pg.tap('.sh [data-act="copy"][data-src="haeHdr"]');await W(150);const cn=await pg.evaluate(()=>window.__copied);
+  ok(P+'Copy key, Copy URL and Copy name copy the key, the URL and the header name',ck==='k'.repeat(48)&&cu===w.url&&cn==='x-hae-key',[ck&&ck.length,cu,cn].join(' | '));
+  const lay=await pg.evaluate(()=>{const b=document.querySelector('.sh-body'),caps=[...b.querySelectorAll('.cap')].map(e=>e.textContent),rows=[...b.querySelectorAll('.row.cpy')];
+   return {caps,labels:rows.map(r=>r.querySelector('.s').textContent),btn:rows.map(r=>{const q=r.querySelector('[data-act="copy"]').getBoundingClientRect();return Math.round(q.height);}),
+    urlBeforeTrouble:caps.indexOf('URL and header')===1&&caps.indexOf('When data stops arriving')===2,foot:b.querySelector('.group + .foot').textContent};});
+  ok(P+'watch sync: setup steps, then URL, Name and Value rows each with a 44 pt Copy button, then troubleshooting last',lay.urlBeforeTrouble&&lay.labels.join()==='URL,Name,Value'&&lay.btn.every(h=>h>=44),JSON.stringify(lay));
+  const synced=/^Synced /.test(await pg.textContent('.sh-body .hero .big'));
+  ok(P+'watch sync footnote says keep the key private, and mentions the Drive fallback only when no sync has arrived',lay.foot.startsWith('Keep the key private.')&&/Drive/.test(lay.foot)===!synced&&!/server logs/.test(lay.foot),synced+' | '+lay.foot);
+  await pg.tap('.sh [data-act="close"]');await W(150);
+  const prevImp=await pg.evaluate(()=>__store['settings/import']||null);
+  const imp=async v=>{await pg.evaluate(v=>{__store['settings/import']=v;__rt({eventType:'UPDATE',new:{coll:'settings',id:'import',data:v}});},v);await W(150);await openSettings(pg);await pg.tap('.sh [data-act="watchsync"]');await W(300);const f=await pg.textContent('.sh-body .group + .foot');await pg.tap('.sh [data-act="close"]');await W(150);return f;};
+  const fNew=await imp({lastAt:new Date(Date.now()-60000).toISOString(),runsAdded:0}),fNone=await imp({source:'hae'});
+  ok(P+'watch sync footnote drops the Drive sentence once a sync has arrived and shows it while none has',!/Drive/.test(fNew)&&/Drive/.test(fNone),fNew+' | '+fNone);
+  await pg.evaluate(v=>{__store['settings/import']=v;__rt({eventType:'UPDATE',new:{coll:'settings',id:'import',data:v}});},prevImp||{});await W(150);
+  await openSettings(pg);await pg.tap('.sh [data-act="watchsync"]');await W(300);}
  await pg.tap('.sh [data-act="close"]');await W(200);
  // Paces and Fuel
  await pg.tap('.tab[data-tab="today"]');await W(250);

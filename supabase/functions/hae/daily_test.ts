@@ -167,13 +167,25 @@ Deno.test("key compare: equal only when the same and not empty", () => {
 
 Deno.test("the import stamp keeps each kind's last arrival and the last sleep trace across a metrics-only sync", () => {
   const base = { runsAdded: 0, runsUpdated: 0, days: 1, sleepSeen: [] };
-  const first = stampImport(null, { ...base, now: "T1", metrics: ["sleep_analysis", "resting_heart_rate"], workouts: 2, sleepShape: { n: 1 }, sleepSeen: [{ a: 1 }] });
+  const m = (...names: string[]) => names.map((n) => metric(n, "x", [{ qty: 1, date: "2026-01-05 06:00:00 -0500" }]));
+  const first = stampImport(null, { ...base, now: "T1", metrics: m("sleep_analysis", "resting_heart_rate"), workouts: 2, sleepShape: { n: 1 }, sleepSeen: [{ a: 1 }] });
   assertEquals([first.lastSleepAt, first.lastWorkoutAt, first.lastRhrAt, first.lastHrvAt], ["T1", "T1", "T1", undefined]);
-  const second = stampImport({ ...first, coachNote: "kept" }, { ...base, now: "T2", metrics: ["heart_rate_variability"], workouts: 0, sleepShape: null });
+  const second = stampImport({ ...first, coachNote: "kept" }, { ...base, now: "T2", metrics: m("heart_rate_variability"), workouts: 0, sleepShape: null });
   assertEquals(second.lastAt, "T2");
   assertEquals([second.lastSleepAt, second.lastWorkoutAt, second.lastRhrAt, second.lastHrvAt], ["T1", "T1", "T1", "T2"]);
   assertEquals(second.sleepShape, { n: 1 });
   assertEquals(second.sleepSeen, [{ a: 1 }]);
   assertEquals(second.coachNote, "kept");
   assertEquals(second.shape, { metrics: ["heart_rate_variability"], workouts: 0 });
+});
+
+Deno.test("a metric sent with no readings (data: []) is listed in the shape but does not refresh its stamp", () => {
+  const base = { runsAdded: 0, runsUpdated: 0, days: 0, sleepSeen: [], workouts: 0, sleepShape: null };
+  const prev = { lastAt: "T1", lastRhrAt: "T1", lastHrvAt: "T1" };
+  const s = stampImport(prev, {
+    ...base, now: "T2",
+    metrics: [metric("resting_heart_rate", "count/min", []), metric("heart_rate_variability", "ms", [{ qty: 40, date: "2026-01-05 06:00:00 -0500" }]), { name: "step_count" }],
+  });
+  assertEquals([s.lastAt, s.lastRhrAt, s.lastHrvAt], ["T2", "T1", "T2"]);
+  assertEquals(s.shape, { metrics: ["resting_heart_rate", "heart_rate_variability", "step_count"], workouts: 0 });
 });

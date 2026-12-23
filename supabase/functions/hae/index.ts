@@ -191,7 +191,7 @@ Deno.serve(async (req: Request) => {
   // already written: a failed stamp is logged and the summary still returned (stamped: false).
   const now = new Date().toISOString();
   const stamped = await bestEffort("settings/import stamp failed:", () => writeDoc(owner, "settings", "import", (prev) => stampImport(prev, {
-    now, runsAdded, runsUpdated, days: summary.days, metrics: metrics.map((m) => String(m.name)), workouts: workouts.length,
+    now, runsAdded, runsUpdated, days: summary.days, metrics, workouts: workouts.length,
     sleepShape: got.sleepShape, sleepSeen: got.sleepSeen,
   })));
   return json({ ...summary, stamped });

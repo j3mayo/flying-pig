@@ -9,9 +9,23 @@ on:
     - cron: "17 11 * * 1" # Mondays 11:17 UTC
   workflow_dispatch:
 
+# A newer run of the same event on the same branch cancels the older one (a quick second push does not queue a
+# second 30-minute build). Push and pull_request runs keep separate groups so neither cancels the other's jobs.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    # A pull request from a branch of this repo already got this job from its push: run it there only, so each push
+    # builds once. Pull requests from forks, the weekly run and manual runs still build here.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
+    # Playwright's own image (same version as package.json): its fonts and browser deps are fixed, so the 320 px
+    # text-fit checks measure the same widths on every run (the plain runner's fonts made "12.5 mi" overflow).
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      options: --ipc=host
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -23,7 +37,6 @@ jobs:
         with:
           deno-version: v2.x
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
       - name: Build, edge function checks, both Playwright suites on synthetic fixtures, check-count floor
         run: bash src/build.sh
       - name: Generated index.html matches the committed one (apart from the version stamps)
@@ -41,6 +54,11 @@ jobs:
     # every branch push.
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
+    # Playwright's own image (same version as package.json): its fonts and browser deps are fixed, so the 320 px
+    # text-fit checks measure the same widths on every run (the plain runner's fonts made "12.5 mi" overflow).
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      options: --ipc=host
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
@@ -49,8 +67,20 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
       - name: Build the app (the suites run in the matrix below)
         run: cd src/pwa && python3 port.py
       - name: Date matrix
         run: bash src/tools/datematrix.sh
+
+  sri:
+    # The CDN libraries' integrity hashes (LIBS in src/pwa/platform.js) against the live files: the suites swap in
+    # the mock files' own hashes, so only this catches a wrong hash after a version bump. Needs the network.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node src/tools/check_sri.js
