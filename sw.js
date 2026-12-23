@@ -1,6 +1,6 @@
 /* Offline shell. Pages ask the network first (bypassing the browser cache) so updates show on the next open,
    but fall back to the stored shell after 2.5 s so a weak gym signal never holds the launch. */
-const C = "fp-shell-2026.12.23.2130";
+const C = "fp-shell-2026.12.23.2217";
 const SB = "vendor/supabase-js-2.45.4.js";
 const SHELL = ["./", SB, "apple-touch-icon.png", "icon-192.png", "manifest.webmanifest"];
 const NAV_WAIT = 2500;

@@ -508,7 +508,7 @@ for(const scheme of ['light','dark']){
  const openPhase=async p=>{await pg.tap('#view .arc');await W(250);await pg.tap(`.sh [data-act="phase"][data-p="${p}"] >> nth=0`);await W(250);};
  ok(P+'Program: header, arc and levels only (no week rows, no Other phases)',(await pg.$$eval('#view .sec-h h2',x=>x.map(e=>e.textContent).join('|')))==='Levels'&&(await pg.textContent('#view .phero')).includes('Next: ')&&!(await pg.$('#view [data-act="pweek"]'))&&!(await pg.$('#view .phd')),await pg.$$eval('#view .sec-h h2',x=>x.map(e=>e.textContent).join('|')));
  {const r=await pg.evaluate(()=>{const e=document.querySelector('#view .lvl[data-act="phase"][data-p="fallback"]');return e?{last:e===e.parentElement.lastElementChild,inLv:!!e.closest('.group').querySelector('[data-act="level"]'),s:(e.querySelector('.s')||{}).textContent}:null;});
-  ok(P+'the move-down plan is the last row of the Levels card, in numbers like the level rows',!!r&&r.last&&r.inLv&&/^Peak [\d.]+ mi · longest run [\d.]+ mi$/.test(r.s),JSON.stringify(r));}
+  ok(P+'the move-down plan is the last row of the Levels card, in numbers like the level rows',!!r&&r.last&&r.inLv&&/^Peak [\d.]+ mi$/.test(r.s),JSON.stringify(r));}
  {const v=await pg.textContent('#view .arc-top .r').catch(()=>'');const tbl=RBW.find(w=>w.start===MON0);
   const live=await pg.evaluate(m=>{const e=new Date(m+'T12:00:00Z');e.setUTCDate(e.getUTCDate()+6);const end=e.toISOString().slice(0,10);return Object.entries(__store).filter(([k,v])=>k.startsWith('plan/')&&v&&k.slice(5)>=m&&k.slice(5)<=end&&v.run).reduce((a,[,v])=>a+(+v.run.miles||0),0);},MON0).then(wkMi);
   ok(P+'the arc top line carries this week with the live plan miles, not the stored target',!!v&&v.endsWith(` of ${live} mi`)&&tbl.miles!==live,v);}
@@ -554,6 +554,9 @@ for(const scheme of ['light','dark']){
   await openGate();
   const g=await pg.evaluate(()=>({b:[...document.querySelectorAll('.sh [data-act="prefill"]')].map(e=>[e.textContent,e.dataset.t]),top:document.querySelector('.sh-body .row .v').textContent,body:document.querySelector('.sh-body').textContent}));
   ok(P+'real level2 go / no-go with the result in (no path): the yes and no answers in the coach\'s words, yes first, no build or backup buttons',JSON.stringify(g.b)===JSON.stringify([[PG.gonogo.answers.yes.replace(/\.$/,''),PG.gonogo.answers.yes],[PG.gonogo.answers.no.replace(/\.$/,''),PG.gonogo.answers.no]])&&!/gentler|Keep rebuilding|start the build/i.test(g.body),JSON.stringify(g.b));
+  {const vp=pg.viewportSize(),pos=[];for(const [w,h] of [[390,844],[320,568]]){await shClose(pg);await pg.setViewportSize({width:w,height:h});await W(200);await openGate();pos.push(await pg.evaluate(()=>{const b=document.querySelector('.sh [data-act="prefill"]').getBoundingClientRect();return {w:innerWidth,bottom:Math.round(b.bottom),h:innerHeight};}));}
+   await shClose(pg);await pg.setViewportSize(vp);await W(200);await openGate();
+   ok(P+'the go / no-go puts the answer right under the date: the first answer button is on the first screen at 390 and 320',pos.every(x=>x.bottom<=x.h),JSON.stringify(pos));}
   ok(P+'after the check day the go / no-go top row prints its date once, then Result in',g.top==='Result in'&&g.body.split(sd(addD(TDAY,-1))).length===2,g.top);
   await pg.tap('.sh [data-act="prefill"] >> nth=0');await W(300);
   ok(P+'an answer fills the coach thread and sends nothing',(await pg.textContent('.sh-nav .ttl'))==='Coach'&&(await pg.inputValue('#reqText'))===PG.gonogo.answers.yes&&(await pg.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('requests/')).length))===nReq);
@@ -998,12 +1001,49 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   const lvSheetP=async(n,f)=>{const q=JSON.parse(JSON.stringify(seed['settings/program']));f(q.ladder,q);await put('settings/program',q);await W(200);await pg.tap(`#view [data-act="level"][data-n="${n}"]`);await W(300);const x=await pg.textContent('.sh-body');await shClose(pg);return x;};
   const d4=await lvSheetP(2,(l,q)=>{l.level2.decide=addD(TDAY,-9);l.level2.answerBy=addD(TDAY,-2);delete l.updated;q.updated=addD(TDAY,-1);});
   ok(P+'after the answer-by day with the program updated since and no yes, the level reads Decided · Not taken',d4.includes('DecidedNot taken')&&!d4.includes('Answer by'),d4.slice(0,120));
-  const d6=await lvSheetP(2,(l,q)=>{l.level2.decide=addD(TDAY,-9);l.level2.answerBy=addD(TDAY,-1);delete l.updated;q.updated=addD(TDAY,-1);});
-  ok(P+'past the answer-by day but no coach update since, the level reads Waiting for the coach, never Not taken',d6.includes('AnswerWaiting for the coach')&&!d6.includes('Not taken')&&!d6.includes('Decided'),d6.slice(0,120));
-  const d8=await lvSheetP(2,(l,q)=>{l.level2.decide=addD(TDAY,-9);l.level2.answerBy=addD(TDAY,-3);l.updated=addD(TDAY,-4);q.updated=addD(TDAY,-1);});
-  ok(P+'ladder.updated beats program.updated: a ladder last written before the answer-by day reads Waiting even after a later program write',d8.includes('AnswerWaiting for the coach')&&!d8.includes('Not taken'),d8.slice(0,120));
+  const d6=await lvSheetP(2,(l,q)=>{l.level2.decide=addD(TDAY,-9);l.level2.answerBy=addD(TDAY,-1);l.level2.from=addD(TDAY,30);delete l.updated;q.updated=addD(TDAY,-1);});
+  ok(P+'past the answer-by day but no coach update since, the level reads Waiting (status as a short value, the explanation as its subtitle), never Not taken',d6.includes('AnswerYour coach confirms it at the next reviewWaiting')&&!d6.includes('Not taken')&&!d6.includes('Decided'),d6.slice(0,120));
+  {const v=await pg.textContent('#view .row.lvl[data-n="2"]');ok(P+'the Waiting level row says Waiting, with no answer pill',v.includes('Waiting')&&!(await pg.$('#view .row.lvl[data-n="2"] .pill')),v);}
+  {const q=JSON.parse(JSON.stringify(seed['settings/program']));q.ladder.level2.decide=addD(TDAY,-9);q.ladder.level2.answerBy=addD(TDAY,-1);q.ladder.level2.from=addD(TDAY,30);delete q.ladder.updated;q.updated=addD(TDAY,-1);await put('settings/program',q);await W(200);
+   await pg.tap('#view [data-act="level"][data-n="2"]');await W(300);const w=await pg.evaluate(()=>{const r=[...document.querySelectorAll('.sh-body .row')].find(e=>(e.querySelector('.t')||{}).textContent==='Answer');const v=r&&r.querySelector('.v');return v?{fits:v.scrollWidth<=v.clientWidth+1,txt:v.textContent}:null;});await shClose(pg);
+   ok(P+'the Waiting value fits its row (never cut to an ellipsis)',!!w&&w.fits&&w.txt==='Waiting',JSON.stringify(w));}
+  const d9=await lvSheetP(2,(l,q)=>{l.level2.decide=addD(TDAY,-9);l.level2.answerBy=addD(TDAY,-2);l.level2.from=addD(TDAY,-1);delete l.updated;q.updated=addD(TDAY,-3);});
+  ok(P+'an undecided level whose start day has passed reads Not taken, and its start day is not printed',d9.includes('DecidedNot taken')&&!d9.includes('Starts'),d9.slice(0,160));
+  const d10=await lvSheetP(2,(l,q)=>{l.level2.decide=addD(TDAY,-1);l.level2.answerBy=addD(TDAY,6);l.level2.from=addD(TDAY,8);});
+  ok(P+'a level that can still start shows its start day',d10.includes('Starts'+fd(addD(TDAY,8))),d10.slice(0,160));
+  const d8=await lvSheetP(2,(l,q)=>{l.level2.decide=addD(TDAY,-9);l.level2.answerBy=addD(TDAY,-3);l.level2.from=addD(TDAY,30);l.updated=addD(TDAY,-4);q.updated=addD(TDAY,-1);});
+  ok(P+'ladder.updated beats program.updated: a ladder last written before the answer-by day reads Waiting even after a later program write',d8.includes('Waiting')&&!d8.includes('Not taken'),d8.slice(0,120));
   const d7=await lvSheet(2,l=>{l.level2.decided=true;l.level2.decide=addD(TDAY,-1);l.level2.answerBy=addD(TDAY,6);});
   ok(P+'an explicit no from the coach (decided:true, not on) reads Decided · Not taken before the answer-by day',d7.includes('DecidedNot taken')&&!d7.includes('Answer by'),d7.slice(0,120));
+  // answerByLate: the coach still takes an answer after answerBy. The day after answerBy, with the program written since, the answer stays open.
+  {const q=JSON.parse(JSON.stringify(seed['settings/program'])),LATE=addD(TDAY,3);q.checks=[];delete q.gonogo;q.ladder.level2.decide=addD(TDAY,-40);q.ladder.level2.on=true;q.ladder.level3.decide=addD(TDAY,-8);q.ladder.level3.answerBy=addD(TDAY,-1);q.ladder.level3.answerByLate=LATE;q.ladder.level3.on=false;delete q.ladder.updated;q.updated=TDAY;
+   await put('settings/program',q);await W(250);
+   const row=await pg.evaluate(()=>{const e=document.querySelector('#view .row.lvl[data-n="3"]');return {pill:(e.querySelector('.pill')||{}).textContent||'',t:e.textContent};});
+   const nx=await pg.$eval('#view .pnext',e=>e.querySelector('.t').textContent).catch(()=>'');
+   await pg.tap('#view [data-act="level"][data-n="3"]');await W(300);const sb=await pg.evaluate(()=>({b:[...document.querySelectorAll('.sh [data-act="prefill"]')].map(e=>e.dataset.t),t:document.querySelector('.sh-body').textContent}));await shClose(pg);
+   ok(P+'answerByLate: the day after answerBy with the program written since, the level still reads Answer with both buttons, never Not taken, answer by the late day',row.pill==='Answer'&&!row.t.includes('Not taken')&&sb.b.length===2&&!sb.t.includes('Not taken')&&sb.t.includes('Answer by'+fd(LATE))&&nx==='Next: Level 3 answer · '+sd(LATE),JSON.stringify([row,sb.b,nx]));
+   q.ladder.level3.answerByLate=addD(TDAY,-1);q.ladder.level3.answerBy=addD(TDAY,-3);await put('settings/program',q);await W(250);
+   const v=await pg.textContent('#view .row.lvl[data-n="3"]');ok(P+'past answerByLate with the program written since and no yes, the level reads Not taken',v.includes('Not taken'),v);
+   await put('settings/program',seed['settings/program']);await W(250);}
+  // Levels are taken on their own fields: Level 2 refused and Level 3 on.
+  for(const set of [1,3]){const q=JSON.parse(JSON.stringify(seed['settings/program']));q.ladder.level=set;q.ladder.level2.decision='no';q.ladder.level2.decide=addD(TDAY,-40);q.ladder.level2.answerBy=addD(TDAY,-30);q.ladder.level3.on=set===1;q.ladder.level3.decide=addD(TDAY,-8);q.ladder.level3.answerBy=addD(TDAY,-1);
+   if(q.gonogo)q.gonogo.decision='no';await put('settings/program',q);await W(250);
+   const rows=await pg.$$eval('#view .row.lvl',x=>x.map(e=>e.textContent));const ph=await pg.textContent('#view .phero b');
+   ok(P+`Level 2 not taken and Level 3 on (ladder.level ${set}): Level 2 reads Not taken, Level 3 is where you are, the header names Level 3`,rows[1].includes('Not taken')&&!rows[1].includes('On')&&rows[2].includes('Now')&&ph.includes(`Level 3 of ${nLev}`)&&!rows[0].includes('Now'),JSON.stringify([rows,ph]));}
+  await put('settings/program',seed['settings/program']);await W(250);
+  // A level answer due beats a sooner check (the 5K time trial two days before the Level 3 answer-by day).
+  {const q=JSON.parse(JSON.stringify(seed['settings/program']));delete q.gonogo;q.ladder.level2.decide=addD(TDAY,-40);q.ladder.level2.on=true;q.ladder.level3.decide=addD(TDAY,-1);q.ladder.level3.answerBy=addD(TDAY,6);q.checks=[{date:addD(TDAY,-1),title:'Level 3 check',pass:'x'},{date:addD(TDAY,2),title:'5K time trial',pass:'y'}];
+   await put('settings/program',q);await W(250);const nx=await pg.$eval('#view .pnext',e=>e.querySelector('.t').textContent).catch(()=>'');
+   ok(P+'an answer due is Next ahead of a sooner check',nx==='Next: Level 3 answer · '+sd(addD(TDAY,6)),nx);
+   await pg.tap('#view .pnext');await W(300);const top=await pg.evaluate(()=>{const b=document.querySelector('.sh [data-act="prefill"]'),sh=document.querySelector('.sh');return b?{b:b.getBoundingClientRect().top,h:Math.min(innerHeight,sh.getBoundingClientRect().bottom)}:null;});await shClose(pg);
+   ok(P+'the Level 3 answer opens with its buttons on the first screen',!!top&&top.b<top.h-44,JSON.stringify(top));
+   await put('settings/program',seed['settings/program']);await W(250);}
+  // A plain gate (no level) with its result in and no answer words says where it stands.
+  {const q=JSON.parse(JSON.stringify(seed['settings/program']));delete q.ladder;q.gonogo.kind='';q.gonogo.date=addD(TDAY,-1);q.gonogo.answerBy=addD(TDAY,5);q.gonogo.answers={};q.gonogo.decision='';q.gonogo.result={pass:false,items:[{text:'No illness',met:false}]};await put('settings/program',q);await W(250);
+   await pg.tap('#view .pnext');await W(300);const t=await pg.textContent('.sh-body');const nb=(await pg.$$('.sh [data-act="prefill"]')).length;await shClose(pg);
+   ok(P+'a plain gate with a result and no answers shows one line of where it stands, no buttons',t.includes('Keep rebuilding for now')&&!nb,t.slice(0,160));
+   await put('settings/program',seed['settings/program']);await W(250);}
+  {const s0=await pg.textContent('#view [data-act="phase"][data-p="fallback"] .s').catch(()=>'');ok(P+'the move-down row reads like the level rows (Peak, no lowercase second part)',/^(Peak|Longest run) /.test(s0)&&!s0.includes('longest'),s0);}
   {const q=JSON.parse(JSON.stringify(seed['settings/program']));q.checks=[];q.ladder.level2.decide=addD(TDAY,-1);q.ladder.level2.answerBy=addD(TDAY,6);q.ladder.level3.decide=addD(TDAY,40);delete q.gonogo;await put('settings/program',q);await W(250);
    const nx=await pg.$eval('#view .pnext',e=>({t:e.querySelector('.t').textContent,n:e.dataset.n})).catch(()=>null);
    ok(P+'a level past its check day but before its answer-by day stays the next decision, as an answer due',!!nx&&nx.n==='2'&&nx.t==='Next: Level 2 answer · '+sd(addD(TDAY,6)),JSON.stringify(nx));}
