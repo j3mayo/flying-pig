@@ -291,7 +291,7 @@ dialog.sheet .sh-nav{padding-top:0;min-height:50px;background:transparent;-webki
 .ready .main{flex:1;min-width:0}
 .ready .k{font-size:11px;font-weight:700;color:var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ready .t{font:600 17px var(--font-d);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ready .s{font-size:13px;color:var(--label-2);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ready .s{font-size:13px;line-height:18px;color:var(--label-2);margin-top:1px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .dt1{font-size:28px}
 @media (max-width:380px){.dt1{font-size:26px}} @media (max-width:340px){.dt1{font-size:22px}}
 .cd{margin-top:2px}
@@ -346,6 +346,8 @@ button.hs{background:none;border:0;padding:0;text-align:left;color:inherit;curso
 .hcard svg[role="img"]{display:block;width:100%;height:auto}.hcard text{fill:var(--label-2)}.hcap{font-size:13px;color:var(--label-2);margin-top:6px}
 .ftab{width:100%;border-collapse:collapse;font-size:15px}.ftab td{padding:10px 16px;border-top:.5px solid var(--sep);white-space:nowrap}.ftab tr:first-child td{border-top:0}.ftab td:last-child{text-align:right;font-variant-numeric:tabular-nums;color:var(--label-2)}
 .wd .dl{display:block;max-width:100%;font-size:11px;font-weight:600;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+/* Under 360 px the strip loses its gaps and side padding and the words go to 10 px so Missed, Paused, Not set and 12.5 mi fit a column whole. */
+@media (max-width:359px){.ws{gap:0}.wkc{padding:6px 4px 8px}.wd .dl{font-size:10px;letter-spacing:-.2px}}
 .tlc .k{display:inline-flex;align-items:center;height:20px;padding:0 8px;margin-right:8px;border-radius:var(--r-pill);font:600 12px var(--font);vertical-align:2px;background:color-mix(in srgb,var(--c) 24%,transparent);color:var(--label)}
 .tli.done .tlc .k{background:var(--fill);color:var(--label-2)}
 .tlc .t{font:600 17px var(--font-d);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -619,7 +621,7 @@ function arcCard(t){ const P=prog(); if(P.shape!=="new"||!P.race) return "";
 function nextRow(t){ const x=nextCheck(t); if(!x) return "";
   return `<div class="group"><button class="row" type="button" data-act="check" data-k="${x.kind}" data-i="${x.i}"><div class="main"><div class="t">${esc(x.title)}</div><div class="s">${esc(fmtDate(x.date))}</div></div><div class="v">${esc(inDays(x.date))}</div>${CHEV}</button></div>`; }
 
-window.FPX={prog, stage, phaseFill, weekView, nextCheck, coachLate:()=>coachLate()};
+window.FPX={prog, stage, phaseFill, weekView, nextCheck, coachLate:()=>coachLate(), strength:t=>strengthStatus(t||todayISO())};
 
 /* ---------- coach status: settings/coach, written at the start and end of each review ---------- */
 const SENT="Sent. The coach reads it at the next review.";
@@ -662,15 +664,19 @@ function weeklyBars(){
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Weekly miles, planned and run">${g}</svg>`;
 }
 function lineChart(points, o){
-  if(points.length<1) return `<div class="empty" style="padding:8px 0">${o.empty}</div>`;
+  /* A point with y null is a gap: the line breaks there instead of drawing across it. o.nice: round tick values (0%, -10%). */
+  const real=points.filter(p=>p.y!=null);
+  if(real.length<1) return `<div class="empty" style="padding:8px 0">${o.empty}</div>`;
   const W=640,H=210,L=6,R=84,T=14,B=38;
   const xs=points.map(p=>parse(p.x).getTime()); let x0=Math.min(...xs), x1=Math.max(...xs); if(x0===x1){x0-=3*864e5;x1+=3*864e5;}
-  const ys=points.map(p=>p.y); let y0=Math.min(...ys), y1=Math.max(...ys); const py=(y1-y0)*.3||o.pad||5; y0-=py; y1+=py; if(ys.every(v=>v>=0)&&y0<0) y0=0;
+  const ys=real.map(p=>p.y); let y0=Math.min(...ys), y1=Math.max(...ys); const py=(y1-y0)*.3||o.pad||5; y0-=py; y1+=py; if(ys.every(v=>v>=0)&&y0<0) y0=0;
+  let ticks=[y0+(y1-y0)*.15, (y0+y1)/2, y1-(y1-y0)*.15];
+  if(o.nice){ const st=[1,2,5,10,20,25,50,100].find(s=>(y1-y0)/s<=4)||100; ticks=[]; for(let v=Math.ceil(y0/st)*st; v<=y1+1e-9; v+=st) ticks.push(Math.round(v*1e6)/1e6); if(!ticks.includes(0)&&y0<0&&y1>0) ticks.push(0); }
   const X=v=>L+(W-L-R)*((v-x0)/(x1-x0)), Y=v=> o.invert ? T+(H-T-B)*((v-y0)/(y1-y0)) : T+(H-T-B)*(1-(v-y0)/(y1-y0));
-  let g=""; [y0+(y1-y0)*.15, (y0+y1)/2, y1-(y1-y0)*.15].forEach(v=>{ g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--sep)" stroke-dasharray="2 3"/><text x="${W-R+8}" y="${Y(v)+7}">${o.fmt(v)}</text>`; });
-  const pts=points.map(p=>[X(parse(p.x).getTime()),Y(p.y)]), col=o.color||"var(--tint)";
-  if(pts.length>1){ const d=pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" ");
-    g+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`; }
+  let g=""; ticks.forEach(v=>{ g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--sep)" stroke-dasharray="2 3"/><text x="${W-R+8}" y="${Y(v)+7}">${o.fmt(v)}</text>`; });
+  const pts=real.map(p=>[X(parse(p.x).getTime()),Y(p.y)]), col=o.color||"var(--tint)";
+  if(pts.length>1){ let d="", pen=false; points.forEach(p=>{ if(p.y==null){ pen=false; return; } const q=[X(parse(p.x).getTime()),Y(p.y)]; d+=(pen?"L":"M")+q[0].toFixed(1)+" "+q[1].toFixed(1)+" "; pen=true; });
+    g+=`<path d="${d.trim()}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`; }
   pts.forEach((p,i)=>{ if(pts.length>20&&i<pts.length-1) return; g+=`<circle cx="${p[0]}" cy="${p[1]}" r="${i===pts.length-1?5:3}" fill="${i===pts.length-1?col:'var(--card)'}" stroke="${col}" stroke-width="2"/>`; });
   g+=`<text x="${L}" y="${H-8}">${shortDate(points[0].x)}</text><text x="${W-R}" y="${H-8}" text-anchor="end">${shortDate(points[points.length-1].x)}</text>`;
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label)}">${g}</svg>`;
@@ -755,12 +761,12 @@ function itemBtn(x, d){ const t=todayISO();
   if(d<t&&x.open) return `<button class="go grey" type="button" data-act="workout" data-day="${esc(x.day)}" data-d="${d}">Resume</button>`;
   if(d<t) return spill("neutral", (S.plan[d]||{}).skipped?"Skipped":pausedOn(d)?"Paused":"Missed");
   return `<button class="go ${x.k}" type="button" data-act="workout" data-day="${esc(x.day)}">${x.open?"Resume":"Start"}</button>`; }
-/* The strip's third line: what the day holds, or its state in plain words (never colour alone). [text, colour, aria word] */
+/* The strip's third line: what the day holds, or its state in plain words (never colour alone), short enough for a 320 px column (a skipped day reads Off). [text, colour, aria word] */
 /* A day inside a sick or missed spell in settings/program is paused, not missed: nothing there counts against him. */
 const pausedOn=d=>{ const ph=phaseAt(d); return !!ph&&PAUSE_IDS.test(ph.id||""); };
 function dayWord(d){ const t=todayISO(), p=S.plan[d], st=dayStatus(d), rr=runsOn(d);
   if(!p){ if(rr.length) return [`${r1(sum(rr.map(r=>+r.miles||0)))} mi`,"var(--run)","run"]; if(liftDone(d)) return ["Lift","var(--lift)","lift"]; if(d===prog().race) return ["Race","var(--run)","race day"]; return ["Not set","var(--label-3)","not planned yet"]; }
-  if(d<t&&st!=="done"&&st!=="part"&&p.skipped) return ["Skipped","var(--label-3)","skipped"];
+  if(d<t&&st!=="done"&&st!=="part"&&p.skipped) return ["Off","var(--label-3)","skipped"];
   if(d<t&&st==="miss"&&pausedOn(d)) return ["Paused","var(--label-3)","paused"];
   if(!(p.run&&p.run.miles>0)&&!p.lift&&!p.soccer&&!p.extra){ if(rr.length) return [`${r1(sum(rr.map(r=>+r.miles||0)))} mi`,"var(--run)","run"]; if(liftDone(d)) return ["Lift","var(--lift)","lift"]; }
   if(d<t&&st==="miss") return ["Missed","var(--label-3)","missed"];
@@ -792,7 +798,7 @@ function readiness(t){
   const sB=dvals("sleep",addDays(t,-14),addDays(t,-1)).filter(v=>v>0), sleepUsual=sB.length>=5?median(sB):null;
   const sleepShort=sleep!=null&&(sleep<5||(sleep<6&&(sleepUsual==null||sleepUsual-sleep>=1)));
   /* Same windows as Health's Recovery card, so the two tabs cannot disagree; a short sleep week and a long gap also count. */
-  const s7=dvals("sleep",addDays(t,-7),addDays(t,-1)).filter(v=>v>0), sleep7=s7.length>=4?mean(s7):null, trS=trendOf("sleep",true,t), trH=trendOf("hrv",true,t), gap=trainGap(t);
+  const s7=(has(last.sleep)?dvals("sleep",addDays(t,-6),t):dvals("sleep",addDays(t,-7),addDays(t,-1))).filter(v=>v>0), sleep7=s7.length>=4?mean(s7):null, trS=trendOf("sleep",true,t), trH=trendOf("hrv",true,t), gap=trainGap(t);
   const sore=Math.max(last.soreness!=null?+last.soreness:-1, y.soreness!=null?+y.soreness:-1);
   const lowE=[last,y].filter(x=>x.energy!=null&&x.energy!==""&&+x.energy<=2).length;
   const hrvLn=hrv7!=null&&hrvB?Math.log(hrv7/hrvB):null, hrvCh=hrv7!=null&&hrvB?(hrv7-hrvB)/hrvB:null, rhrUp=rhr7!=null&&rhrB!=null?rhr7-rhrB:null;
@@ -812,8 +818,8 @@ function readiness(t){
   if(!hrvLow&&trH.st==="watch") why.push("HRV under your usual");
   if(gap>=5) why.push(`Easing back after ${gap} days off`);
   if(why.length) return Object.assign({lvl:"watch", t:"Take it easy today", s:why[0], c:"var(--warn)"}, facts);
-  const ok=[]; if(sleepOld) ok.push("Sleep not synced"); else if(sleep!=null) ok.push(`Slept ${sleep} h`); if(hrv7!=null||rhr7!=null) ok.push("heart rate and HRV normal");
-  return Object.assign({lvl:"good", t:"Go as planned", s:ok.join(", ")||"Near your usual", c:"var(--rec)"}, facts);
+  const ok=[]; if(sleepOld) ok.push("Sleep not synced"); else if(sleep!=null) ok.push(`Slept ${sleep} h`); if(hrv7!=null||rhr7!=null) ok.push("HR and HRV normal");
+  return Object.assign({lvl:"good", t:"Go as planned", s:ok.join(" · ")||"Near your usual", c:"var(--rec)"}, facts);
 }
 function readySheet(){ const t=todayISO(), r=readiness(t), last=S.daily[t]||{}, y=S.daily[addDays(t,-1)]||{};
   const row=(k,v,s)=>`<div class="row"><div class="main"><div class="t">${k}</div>${s?`<div class="s">${s}</div>`:""}</div><div class="v">${v}</div></div>`;
@@ -822,10 +828,10 @@ function readySheet(){ const t=todayISO(), r=readiness(t), last=S.daily[t]||{}, 
     <div class="cap">What it looks at</div><div class="group">
     ${row("HRV, 7-day median", r.hrv7!=null?Math.round(r.hrv7)+" ms":NA, pct(r.hrv7,r.hrvB))}
     ${row("Resting HR, 7-day average", r.rhr7!=null?Math.round(r.rhr7)+" bpm":NA, r.rhrUp!=null?`${r.rhrUp>0?"+":""}${Math.round(r.rhrUp)} bpm vs baseline`:"No baseline yet")}
-    ${row("Sleep, last night", r.sleepOld?"Not synced yet":r.sleep!=null?r.sleep+" h":NA, r.sleepOld?`Night before: ${r.sleep} h`:"7 or more hours is the target")}
+    ${row("Sleep, last night", r.sleepOld?"Not synced yet":r.sleep!=null?r.sleep+" h":NA, r.sleepOld?`Night before: ${r.sleep} h`:r.sleep==null?"":r.sleep>=7?"On track":"Under 7 h")}
     ${row("Check-in", last.energy!=null?`Energy ${last.energy} · Soreness ${last.soreness!=null?last.soreness:NA}`:(y.energy!=null?`Yesterday: energy ${y.energy} · soreness ${y.soreness!=null?y.soreness:NA}`:"None yet"), "")}
-    ${row("Sleep, last 7 nights", r.sleep7!=null?r1(r.sleep7)+" h":NA, "Under 6.5 h a night means take it easy")}
-    ${row("Days since you trained", String(r.gap), "5 or more means ease back in")}
+    ${row("Sleep, last 7 nights", r.sleep7!=null?r1(r.sleep7)+" h":NA, r.sleep7==null?"":r.sleep7<6.5?"Below your 6.5 h floor":"On track")}
+    ${row("Days since you trained", String(r.gap), r.gap>=5?"Easing back in":"")}
     </div>
     <div class="cap" style="padding-top:18px">How it decides</div><div class="group">
     ${row("Rest or very easy","","Very sore, or HRV and heart rate both off")}
@@ -835,7 +841,9 @@ function viewToday(){
   const t=todayISO(), d=selDay||t, m=monday(d), wk=weekDays(m);
   const planMi=sum(wk.map(x=>x.p&&x.p.run?x.p.run.miles:0)), actMi=sum(weekRuns(m).map(r=>r.miles));
   const liftPlan=wk.filter(x=>x.p&&x.p.lift).length, liftsDone=wk.filter(x=>liftDone(x.date)).length, pt=ptWeek(m, t), ptN=Math.max(0,Math.min(7,daysBetween(m,t)+1));
-  const tile=(v,den,lab,col)=>{ const f=den?Math.min(1,v/den):(v>0?1:0); return `<div class="bx"><div class="bxh"><span>${lab}</span><b>${den?`${v} of ${den}`:v>0?`${v}, none planned`:"None planned"}</b></div><div class="bxb"><i style="width:${v>0?Math.max(2,Math.round(f*100)):0}%;background:${col}"></i></div></div>`; };
+  /* A week inside a sick or missed spell does not count: its tiles say Paused, never 0 of 5. */
+  const plannedWk=wk.filter(x=>x.p&&((x.p.run&&x.p.run.miles>0)||x.p.lift||x.p.extra)), pausedWk=(plannedWk.length?plannedWk:wk).every(x=>pausedOn(x.date));
+  const tile=(v,den,lab,col)=>{ if(pausedWk) return `<div class="bx"><div class="bxh"><span>${lab}</span><b>${v>0?`${v}, paused`:"Paused"}</b></div></div>`; const f=den?Math.min(1,v/den):(v>0?1:0); return `<div class="bx"><div class="bxh"><span>${lab}</span><b>${den?`${v} of ${den}`:v>0?`${v}, none planned`:"None planned"}</b></div><div class="bxb"><i style="width:${v>0?Math.max(2,Math.round(f*100)):0}%;background:${col}"></i></div></div>`; };
   const items=dayItems(d); let nextSet=false;
   /* Gym PT is the day's focus when there is no run, lift or soccer (a PT-only day is not a rest day). */
   const ptFocus=!items.some(x=>x.k==="run"||x.k==="lift"||x.k==="soc"), isRec=x=>x.k==="home"||(x.k==="pt"&&!ptFocus);
@@ -855,10 +863,10 @@ function viewToday(){
   ${d===t&&syncStale()?`<button class="row syncwarn" type="button" data-act="watchsync"><span class="dot" aria-hidden="true"></span><div class="main"><div class="t">Watch data is behind</div><div class="s">Last arrived ${esc(ago(S.import.lastAt))}${S.daily[t]&&S.daily[t].sleep!=null?"":" · no sleep yet for today"}</div></div>${CHEV}</button>`:""}
   ${d===t?(()=>{ const r=readiness(t); return `<button class="ready" type="button" data-act="ready" style="--c:${r.c}" aria-label="Readiness: ${esc(r.t)}"><i class="dot"></i><div class="main"><div class="t">${esc(r.t)}</div><div class="s">${esc(r.s)}</div></div>${CHEV}</button>`; })():""}
   ${d===t?needsYouRow():""}
-  ${focus?`<div class="tl focusbox">${focus}</div>`:""}${noteRow}
+  ${focus?`<div class="tl focusbox">${focus}</div>${noteRow}`:""}
   <div class="bars" role="group" aria-label="${m===monday(t)?"This week":"Week of "+esc(shortDate(m))}">${tile(r1(actMi),r1(planMi),"Miles","var(--run)")}${tile(liftsDone,liftPlan,"Lifts","var(--lift)")}${ptN?tile(pt.done,ptN,"Home PT days","var(--pt)"):""}</div>
   <div class="wkc"><div class="wkh"><span class="cap2">Week of ${esc(shortDate(monday(d)))}</span><span class="wkn">${d!==t?`<button class="lnk back" type="button" data-sday="${t}" aria-label="Back to today"><span class="ww">Back to today</span><span class="nw">Today</span></button>`:""}<button class="wkb" type="button" data-sday="${addDays(d,-7)}" aria-label="Previous week">‹</button><button class="wkb" type="button" data-sday="${addDays(d,7)}" aria-label="Next week">›</button></span></div>${weekStrip(monday(d), d)}</div>
-  ${tl?`<div class="tl">${tl}</div>`:focus?"":empty}
+  ${tl?`<div class="tl">${tl}</div>${focus?"":noteRow}`:focus?"":empty}
   ${rec.length?`<div class="sec-h" style="margin-top:22px"><h2>Recovery</h2><span class="ms-when">${recDone} of ${rec.length} done</span></div><div class="tl rec">${tlr}</div>`:""}
   ${d===t?`<button class="ckin${checked?" did":""}" type="button" data-act="checkin">${checked?`${CHECK}Checked in`:`<i></i>Check in · 30 sec`}</button>`:""}`; }
 /* PT gym moves (Day P loads) are one checklist on every PT day, Mon, Wed and Fri alike: one tap per move, saved as a
@@ -1138,15 +1146,16 @@ async function pushToggle(){ const st=FP.pushState?await FP.pushState():"unsuppo
   if(st==="denied"){ toast("Turn notifications on in iOS Settings for Healthspan"); return; }
   try{ if(st==="on"){ await FP.pushUnsubscribe(); toast("Notifications off"); } else { const r=await FP.pushSubscribe(); toast(r==="on"?"Notifications on":"Notifications not allowed"); } }catch(err){ toast("Couldn't turn on notifications"); }
   refreshPush(); }
-/* Change password: typed here, never in chat. The hidden username box lets iCloud Keychain save the new one. */
 function noteSheet(d){ const n=String((S.plan[d]||{}).note||"").trim(); if(!n) return;
   openSheet(navBar(navBtn("close","Close"),`Note<small>${esc(longDate(d))}</small>`,"")+`<div class="sh-body"><div class="group"><p class="para">${esc(n)}</p></div><div class="foot">From your coach</div></div>`); }
+/* Change password: typed here, never in chat. The hidden username box lets iCloud Keychain save the new one. */
 function passwordSheet(){ const u=(FP.email&&FP.email())||"";
-  openSheet(navBar(navBtn("close","Cancel"),"Change password",`<button class="nav-btn" type="submit" form="fPw" style="font-weight:600">Save</button>`)+`<div class="sh-body"><form id="fPw" autocomplete="on" novalidate><input type="text" name="username" autocomplete="username" value="${esc(u)}" hidden aria-hidden="true" tabindex="-1"><div class="group">
-    ${frow('<span id="pw1L">New password</span>','<input id="pw1" type="password" autocomplete="new-password" aria-labelledby="pw1L">')}
-    ${frow('<span id="pw2L">Confirm</span>','<input id="pw2" type="password" autocomplete="new-password" aria-labelledby="pw2L">')}
+  openSheet(navBar(navBtn("close","Cancel"),"Change password",`<button class="nav-btn" type="submit" form="fPw" style="font-weight:600" disabled>Save</button>`)+`<div class="sh-body"><form id="fPw" autocomplete="on" novalidate><input type="text" name="username" autocomplete="username" value="${esc(u)}" hidden aria-hidden="true" tabindex="-1"><div class="group">
+    ${frow('<span id="pw1L">New password</span>','<input id="pw1" type="password" autocomplete="new-password" aria-labelledby="pw1L" placeholder="Required">')}
+    ${frow('<span id="pw2L">Confirm</span>','<input id="pw2" type="password" autocomplete="new-password" aria-labelledby="pw2L" placeholder="Type it again">')}
   </div><div class="pwmsg foot" id="pwM" role="alert"></div><div class="foot">At least 8 characters. You stay signed in on this phone.</div></form></div>`);
-  let busy=false;
+  let busy=false; const sv=sh.querySelector('.sh-nav [type="submit"]');
+  $("#fPw").addEventListener("input", ()=>{ if(sv&&!busy) sv.disabled=!($("#pw1").value&&$("#pw2").value); });
   $("#fPw").addEventListener("submit", async e=>{ e.preventDefault(); if(busy) return; const a=$("#pw1").value, b=$("#pw2").value, m=$("#pwM"), btn=sh.querySelector('.sh-nav [type="submit"]');
     const say=t=>{ m.textContent=t; };
     if(a.length<8){ say("Use at least 8 characters"); return; } if(a!==b){ say("The two passwords don't match"); return; }
@@ -1845,32 +1854,36 @@ const mean=a=>a.length?sum(a)/a.length:null;
 const PARTIAL={steps:1}, MINCH={sleep:.5};
 function trendOf(key, goodUp, t){ if(PARTIAL[key]) t=addDays(t,-1); const rec=dvals(key,addDays(t,-13),t), base=dvals(key,addDays(t,-60),addDays(t,-14)), cur=mean(dvals(key,addDays(t,-6),t));
   if(rec.length<4||base.length<4) return {cur, st:null}; const r=mean(rec), b=mean(base), ch=(r-b)/(b||1);
-  return {cur, diff:r-b, st: Math.abs(ch)<.02||Math.abs(r-b)<(MINCH[key]||0)?"steady":((ch>0)===goodUp?"improving":"watch")}; }
+  return {cur, diff:r-b, st: Math.abs(ch)<.02||Math.abs(r1(r-b))<(MINCH[key]||0)?"steady":((ch>0)===goodUp?"improving":"watch")}; }
 function series(key,t,days){ return Object.values(S.daily).filter(d=>d.date>=addDays(t,-(days||90))&&d[key]!=null&&d[key]!==""&&!isNaN(+d[key])).sort((a,b)=>a.date.localeCompare(b.date)).map(d=>({x:d.date,y:+d[key]})); }
 function pillarStatus(list){ const s=list.map(x=>x&&x.st).filter(Boolean); if(!s.length) return null; if(s.includes("watch")) return "watch"; if(s.includes("improving")) return "improving"; return "steady"; }
-const stPill = s => s==="paused"?'<span class="pill">Paused</span>':s? `<span class="pill ${s==="improving"?"good":s==="watch"?"warn":"tint"}">${s==="improving"?"Improving":s==="watch"?"Watch":"Steady"}</span>` : '<span class="pill">Building baseline</span>';
+const stPill = s => s==="paused"?'<span class="pill">Paused</span>':s==="rebuilding"?'<span class="pill">Rebuilding</span>':s? `<span class="pill ${s==="improving"?"good":s==="watch"?"warn":"tint"}">${s==="improving"?"Improving":s==="watch"?"Watch":"Steady"}</span>` : '<span class="pill">Building baseline</span>';
 /* The last reading of a metric (any age), for a row whose recent window is empty. */
-const latestOf=k=>{ const s=Object.values(S.daily).filter(d=>d[k]!=null&&d[k]!==""&&+d[k]>0).sort((a,b)=>b.date.localeCompare(a.date))[0]; return s?(+s[k]).toFixed(1):NA; };
+const latestOf=k=>{ const s=Object.values(S.daily).filter(d=>d[k]!=null&&d[k]!==""&&+d[k]>0).sort((a,b)=>b.date.localeCompare(a.date))[0]; return s?{v:(+s[k]).toFixed(1), d:s.date}:null; };
 const fmtN=(v,dp)=>v==null||isNaN(v)?NA:(+v).toFixed(dp||0);
-const dTxt=(x,unit,dp,none)=>{ if(!x||x.cur==null) return none||"From your watch"; if(x.diff==null) return "7-day average"; const v=+Math.abs(x.diff).toFixed(dp||0); return v===0?"Steady":`${x.diff>0?"Up":"Down"} ${v.toLocaleString("en-US")}${unit}`; };
+const dTxt=(x,unit,dp,none)=>{ if(!x||x.cur==null) return none||"From your watch"; if(x.diff==null) return "7-day average"; if(x.st==="steady") return "Steady"; const v=+Math.abs(x.diff).toFixed(dp||0); return v===0?"Steady":`${x.diff>0?"Up":"Down"} ${v.toLocaleString("en-US")}${unit}`; };
 function liftE1(id){ const l=S.loads.find(x=>x.id===id); if(!l||!l.history) return null; const pts=l.history.map(h=>({x:h.date,y:e1rm(+h.load,+h.reps)})).filter(q=>q.y).sort((a,b)=>a.x.localeCompare(b.x)); return pts.length?{id, name:l.name, pts, last:pts[pts.length-1].y, first:pts[0].y}:null; }
 function weekStarts(t, n){ const m=monday(t), out=[]; for(let i=n-1;i>=0;i--) out.push(addDays(m,-7*i)); return out; }
 function barChart(bars, o){ const W=320, H=120, padL=6, padB=18, n=bars.length||1, gap=6, bw=(W-padL*2-gap*(n-1))/n;
   const mx=Math.max(1,...bars.map(b=>Math.max(b.v||0,b.p||0))); const y=v=>H-padB-(v/mx)*(H-padB-14);
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label||"")}">${bars.map((b,i)=>{ const x=padL+i*(bw+gap); return `${b.p?`<rect x="${x.toFixed(1)}" y="${y(b.p).toFixed(1)}" width="${bw.toFixed(1)}" height="${(H-padB-y(b.p)).toFixed(1)}" rx="4" fill="var(--fill)"/>`:""}<rect x="${x.toFixed(1)}" y="${y(b.v).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,H-padB-y(b.v)).toFixed(1)}" rx="4" fill="${b.now?o.color:"color-mix(in srgb,"+o.color+" 70%,transparent)"}"/>${b.v?`<text x="${(x+bw/2).toFixed(1)}" y="${(y(b.v)-4).toFixed(1)}" text-anchor="middle" style="font-size:11px;fill:var(--label-2)">${b.v}</text>`:""}${((bars.length-1-i)%3===0)?`<text x="${(x+bw/2).toFixed(1)}" y="${H-4}" text-anchor="middle" style="font-size:10px;fill:var(--label-3)">${esc(b.l)}</text>`:""}`; }).join("")}</svg>`; }
 function strengthIndex(t){ const lifts=S.loads.filter(l=>l.track&&Array.isArray(l.history)&&l.history.length);
-  const pts=lifts.map(l=>({id:l.id, name:l.name, h:l.history.map(x=>({d:x.date, v:e1rm(+x.load,+x.reps)})).filter(x=>x.v).sort((a,b)=>a.d.localeCompare(b.d))})).filter(l=>l.h.length);
-  /* Each week: the mean % change of the tracked lifts logged that week against each lift's first value in the 12 weeks (no summed index, no carried-forward values). */
-  const wk=weekStarts(t,12), from=wk[0];
-  const weeks=wk.map(m=>{ const end=addDays(m,6); const ch=pts.map(l=>{ const b=l.h.find(x=>x.d>=from), inW=l.h.filter(x=>x.d>=m&&x.d<=end&&x.d<=t); return b&&inW.length?(Math.max(...inW.map(x=>x.v))/b.v-1)*100:null; }).filter(v=>v!=null); return {m, n:ch.length, pct:ch.length?mean(ch):null}; }).filter(w=>w.n>0);
-  return {lifts:pts, weeks}; }
-/* Strength status (one window for pill, number and chart): mean e1RM in the last 14 days against days 15 to 56, per tracked lift with data in both. */
+  const pts=lifts.map(l=>({id:l.id, name:l.name, h:l.history.map(x=>({d:x.date, v:e1rm(+x.load,+x.reps)})).filter(x=>x.v&&x.d<=t).sort((a,b)=>a.d.localeCompare(b.d))})).filter(l=>l.h.length);
+  return {lifts:pts}; }
+/* A sick or missed spell in settings/program that touches the last 8 weeks: strength is coming back, not slipping. */
+const pauseNear=t=>(prog().phases||[]).filter(p=>PAUSE_IDS.test(p.id||"")&&p.start<=t&&p.end>=addDays(t,-55)).sort((a,b)=>b.end.localeCompare(a.end))[0]||null;
+/* Strength (one rule for pill, number and chart): per tracked lift with data in both windows, mean e1RM in a 14-day
+   window against its mean in days 15 to 56 before today; the lifts' changes are averaged. Each chart week ends its own
+   14-day window against that same baseline, so the last point is the Change number; a week with no lifts is a gap. */
 function strengthStatus(t){ const si=strengthIndex(t), r0=addDays(t,-13), p0=addDays(t,-55), p1=addDays(t,-14);
   const sess=Object.values(S.liftlog).filter(l=>l.date>=r0&&l.date<=t&&l.day&&l.day!=="P"&&l.status!=="in_progress").length;
-  const per=si.lifts.map(l=>{ const a=l.h.filter(x=>x.d>=r0&&x.d<=t).map(x=>x.v), b=l.h.filter(x=>x.d>=p0&&x.d<=p1).map(x=>x.v); return a.length&&b.length?{id:l.id, ch:mean(a)/mean(b)-1}:null; }).filter(Boolean);
-  if(sess<2) return {st:"paused", ch:null, per, si, sess};
-  if(!per.length) return {st:null, ch:null, per, si, sess};
-  const ch=mean(per.map(x=>x.ch)); return {st:Math.abs(ch)<.02?"steady":ch>0?"improving":"watch", ch, per, si, sess}; }
+  const base=si.lifts.map(l=>{ const b=l.h.filter(x=>x.d>=p0&&x.d<=p1).map(x=>x.v); return b.length&&l.h.some(x=>x.d>=r0)?{l, b:mean(b)}:null; }).filter(Boolean);
+  const chAt=end=>{ const c=base.map(({l,b})=>{ const a=l.h.filter(x=>x.d>=addDays(end,-13)&&x.d<=end).map(x=>x.v); return a.length?mean(a)/b-1:null; }).filter(v=>v!=null); return c.length?mean(c):null; };
+  const per=base.map(({l,b})=>({id:l.id, ch:mean(l.h.filter(x=>x.d>=r0).map(x=>x.v))/b-1}));
+  const mt=monday(t), weeks=base.length?weekStarts(t,12).map(m=>{ const end=m===mt?t:addDays(m,6), any=base.some(({l})=>l.h.some(x=>x.d>=m&&x.d<=end)); return {m, pct:any||m===mt?(v=>v==null?null:v*100)(chAt(end)):null}; }):[];
+  const ch=base.length?chAt(t):null, brk=pauseNear(t);
+  const st=sess<2?"paused":ch==null?null:brk?"rebuilding":Math.abs(ch)<.02?"steady":ch>0?"improving":"watch";
+  return {st, ch, per, si, sess, weeks, brk}; }
 const pctTxt=v=>{ const n=Math.round(v*100); return (n>0?"+":"")+n+"%"; };
 function viewHealth(){
   const t=todayISO(), st=settings();
@@ -1880,9 +1893,9 @@ function viewHealth(){
   const wk=weekStarts(t,12), mt=monday(t);
   const bars=wk.map(m=>({l:shortDate(m).replace(/^(\w{3}) /,"$1 "), v:weekRan(m), p:r1(sum(weekDays(m).map(x=>x.p&&x.p.run?+x.p.run.miles||0:0))), now:m===mt}));
   const recent=bars.slice(-5,-1), avg4=r1(sum(recent.map(b=>b.v))/Math.max(1,recent.length)), longest=Math.max(0,...S.runs.filter(r=>r.date>=addDays(t,-29)).map(r=>+r.miles||0)), thisW=bars[bars.length-1];
-  const ss=strengthStatus(t), si=ss.si, w=si.weeks, strSt=ss.st;
+  const ss=strengthStatus(t), si=ss.si, w=ss.weeks, strSt=ss.st, vsTxt=ss.brk?"vs pre-break":"vs before";
   const top=si.lifts.map(l=>({id:l.id, name:l.name, last:l.h[l.h.length-1].v, first:l.h[0].v})).sort((a,b)=>b.last-a.last).slice(0,2);
-  const gain=id=>{ const x=ss.per.find(q=>q.id===id); return x?pctTxt(x.ch)+" vs before":"Est. max"; };
+  const gain=id=>{ const x=ss.per.find(q=>q.id===id); return x?pctTxt(x.ch)+" change":"Est. max"; };
   const longs=[...S.runs].filter(r=>r.long).sort((a,b)=>a.date.localeCompare(b.date)), lastLong=longs.length?r1(longs[longs.length-1].miles):null;
   const nextLong=Object.values(S.plan).filter(x=>x.date>=t&&x.run&&x.run.long&&x.run.miles).sort((a,b)=>a.date.localeCompare(b.date))[0];
   let paceTake=`At heart rate under ${st.easyCap}`; if(easy.length>=2){ const n=Math.min(3,Math.floor(easy.length/2)), dl=Math.round(mean(easy.slice(0,n).map(pace))-mean(easy.slice(-n).map(pace))); paceTake=dl>0?`${dl} sec/mi faster since ${shortDate(easy[0].date)}`:dl<0?`${-dl} sec/mi slower since ${shortDate(easy[0].date)}`:`Steady at HR under ${st.easyCap}`; }
@@ -1892,13 +1905,13 @@ function viewHealth(){
     <div class="hs3">${stat("This week",thisW.v,`of ${thisW.p} mi`)}${stat("4-week avg",avg4,"mi","Full weeks")}${stat("Longest",r1(longest),"mi","Last 30 days")}</div>
     ${barChart(bars,{label:"Miles per week, planned in grey", color:"var(--run)"})}<div class="hcap">Miles run each week. Grey is the plan.</div></section>`;
   const strCard=`<section class="hcard" data-h="strength"><div class="hh"><h2>Strength</h2>${stPill(strSt)}</div>
-    <div class="hs3">${stat("Change",ss.ch!=null?pctTxt(ss.ch):NA,"",ss.ch!=null?"vs before":ss.st==="paused"?`${ss.sess} lift${ss.sess===1?"":"s"} in 2 weeks`:"Not enough recent lifts")}${top.map(l=>stat(esc(cap1(l.name.replace(/^Smith /,""))),Math.round(l.last),"lb",gain(l.id),"lift:"+l.id)).join("")}</div>
-    ${w.length>=2?lineChart(w.map(x=>({x:x.m,y:x.pct})),{label:"Change in estimated max by week, percent", color:"var(--lift)", empty:"", fmt:v=>Math.round(v)+"%"}):'<div class="empty" style="padding:10px 0 0">Log two weeks of lifts to see the trend.</div>'}<div class="hcap">Change in your estimated maxes since the first week shown.</div><button class="row hrow" type="button" data-act="alllifts"><div class="main"><div class="t">All lifts</div></div><div class="v">${si.lifts.length}</div>${CHEV}</button></section>`;
-  const mrow=(key,label,v,u,sub)=>`<button class="row" type="button" data-act="metric" data-k="${key}"><div class="main"><div class="t">${label}</div><div class="s">${sub}</div></div><div class="v">${v}${u&&v!==NA?" "+u:""}</div>${CHEV}</button>`;
+    <div class="hs3">${stat("Change",ss.ch!=null?pctTxt(ss.ch):NA,"",ss.ch!=null?vsTxt:ss.st==="paused"?`${ss.sess} lift${ss.sess===1?"":"s"} in 2 weeks`:"Not enough recent lifts")}${top.map(l=>stat(esc(cap1(l.name.replace(/^Smith /,""))),Math.round(l.last),"lb",gain(l.id),"lift:"+l.id)).join("")}</div>
+    ${w.filter(x=>x.pct!=null).length>=2?lineChart(w.map(x=>({x:x.m,y:x.pct})),{label:"Change in estimated max by week, percent", color:"var(--lift)", empty:"", nice:true, fmt:v=>pctTxt(v/100)}):'<div class="empty" style="padding:10px 0 0">Log two weeks of lifts to see the trend.</div>'}<div class="hcap">Estimated max, 2-week average, against the same baseline as Change.</div><button class="row hrow" type="button" data-act="alllifts"><div class="main"><div class="t">All lifts</div></div><div class="v">${si.lifts.length}</div>${CHEV}</button></section>`;
+  const mrow=(key,label,v,u,sub)=>`<button class="row" type="button" data-act="metric" data-k="${key}"><div class="main"><div class="t">${label}</div><div class="s">${sub}</div></div>${v?`<div class="v">${v}${u&&v!==NA?" "+u:""}</div>`:""}${CHEV}</button>`;
   const grp=(title,status,rows)=>`<div class="sec"><div class="sec-h"><h2>${title}</h2>${stPill(status)}</div><div class="group">${rows}</div></div>`;
   const fit=grp("Fitness",pillarStatus([vo2,rhr,epSt]), mrow("vo2","VO2 max",fmtN(vo2.cur,1),"",dTxt(vo2,"",1))+mrow("rhr","Resting heart rate",fmtN(rhr.cur),"bpm",dTxt(rhr," bpm"))+mrow("pace","Easy pace",easy.length?fmtPace(pace(easy[easy.length-1])):NA,"/mi",paceTake)+mrow("long","Long run",lastLong!=null?lastLong:NA,"mi",nextLong?`Next ${r1(nextLong.run.miles)} mi ${shortDate(nextLong.date)}`:"Saturday long runs build week by week"));
   const rec=grp("Recovery",pillarStatus([hrv,slp]), mrow("hrv","HRV",fmtN(hrv.cur),"ms",dTxt(hrv," ms"))+mrow("sleep","Sleep",fmtN(slp.cur,1),"h",dTxt(slp," h",1)));
-  const body=grp("Body",pillarStatus([wt,stp]), mrow("weight","Weight",wt.cur==null?latestOf("weight"):fmtN(wt.cur,1),"lb",dTxt(wt," lb",1,"Not logged yet"))+mrow("steps","Steps",stp.cur==null?NA:Math.round(stp.cur).toLocaleString("en-US"),"a day",dTxt(stp," a day",0)));
+  const body=grp("Body",pillarStatus([wt,stp]), (wt.cur!=null?mrow("weight","Weight",fmtN(wt.cur,1),"lb",dTxt(wt," lb",1)):(l=>mrow("weight","Weight",l?l.v:"","lb",l?`Last logged ${shortDate(l.d)}`:"Not logged yet"))(latestOf("weight")))+mrow("steps","Steps",stp.cur==null?NA:Math.round(stp.cur).toLocaleString("en-US"),"a day",dTxt(stp," a day",0)));
   const noWatch=!Object.values(S.daily).some(d=>d.rhr!=null||d.hrv!=null||d.sleep!=null||d.vo2!=null);
   const banner=noWatch?`<div class="callout" style="margin-top:4px"><div class="h">${ICON.heart} Waiting on your watch</div><p>Resting HR, HRV, sleep, VO2 max and steps arrive through Watch sync in Settings. Trends appear after about two weeks.</p></div>`:"";
   return `<h1 class="large">Health</h1><div class="sub">${S.import&&S.import.lastAt?`Synced ${esc(ago(S.import.lastAt))}`:"Trends from your watch and training"}</div>${banner}${runCard}${strCard}${fit}${rec}${body}
@@ -1933,6 +1946,8 @@ function metricSheet(k){ const lift=k.startsWith("lift:"), L=lift?liftE1(k.slice
   const hi=ys.length?Math.max(...ys):null, lo=ys.length?Math.min(...ys):null, best=m.up===false?lo:hi, ch=ys.length>1?ys[ys.length-1]-ys[0]:null;
   const good=ch==null||m.up==null||Math.abs(ch)<1e-9?"":((ch>0)===m.up?"up":"down");
   const row=(a,b,c)=>`<div class="row"><div class="main"><div class="t">${a}</div></div><div class="v ${c||""}">${b}</div></div>`;
+  /* Never any reading: one empty state (and for weight, the way to log one) instead of a stack of No data rows. */
+  if(!ys.length&&today==null&&!metricPts(k,3650).length){ openSheet(navBar(navBtn("close","Close"),esc(m.name),"")+`<div class="sh-body"><div class="hero"><div class="big">${k==="weight"?"Not logged yet":"No readings yet"}</div></div>${k==="weight"?'<button class="btn-big sec2" type="button" data-act="logday">Add your weight</button>':""}</div>`); return; }
   openSheet(navBar(navBtn("close","Close"),esc(m.name),"")+`<div class="sh-body">
     <div class="hero"><div class="k" style="font-size:12px;font-weight:700;color:var(--label-2);">${last7.length?(PARTIAL[k]?"7-day average, full days":"7-day average"):lastOld?"Latest, "+esc(shortDate(lastOld.x)):"Latest"}</div><div class="big">${cur!=null?f(cur):lastOld?f(lastOld.y):k==="weight"?"Not logged yet":NA}${cur!=null||lastOld?`<small style="font-size:15px;color:var(--label-2)"> ${esc(m.unit)}</small>`:""}</div></div>
     <div class="seg" role="group" aria-label="Range" style="margin-bottom:12px">${[30,90,180].map(n=>`<button type="button" data-act="mrange" data-n="${n}" data-k="${esc(k)}" aria-pressed="${n===mRange}">${n} days</button>`).join("")}</div>
