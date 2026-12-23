@@ -450,9 +450,13 @@ for(const scheme of ['light','dark']){
  ok(P+'no sync warning while watch data is fresh',!(await pg.$('.syncwarn'))||await pg.evaluate(()=>{const l=(__store['settings/import']||{}).lastAt;return !l||Date.now()-new Date(l).getTime()>16*3600e3;}));
  await pg.evaluate(()=>{const d={lastAt:new Date(Date.now()-21*3600e3).toISOString(),source:'hae',runsAdded:0,runsUpdated:0,days:0};__store['settings/import']=d;__rt({eventType:'UPDATE',new:{coll:'settings',id:'import',data:d}});});await W(400);
  ok(P+'a stalled watch sync shows a warning on Today',!!(await pg.$('#view .syncwarn'))&&/Last arrived/.test(await pg.textContent('#view .syncwarn')));
- await pg.tap('#view .syncwarn');await W(300);ok(P+'the warning opens Watch sync with the recovery steps',(await pg.textContent('.sh-nav .ttl'))==='Watch sync'&&(await pg.textContent('.sh-body')).includes('When data stops arriving'));await pg.tap('.sh [data-act="close"]');await W(200);
+ await pg.tap('#view .syncwarn');await W(300);ok(P+'the warning opens Watch sync with the recovery steps',(await pg.textContent('.sh-nav .ttl'))==='Watch sync'&&(await pg.textContent('.sh-body')).includes('When data stops arriving'));
+ {const h=await pg.evaluate(()=>{const w=document.querySelector('.sh-body > .syncwarn'),c=document.querySelector('#view .syncwarn');return {w:!!w&&w.querySelector('.t').textContent,dot:!!(w&&w.querySelector('.dot')),bg:w&&c?getComputedStyle(w.querySelector('.dot')).backgroundColor===getComputedStyle(c.querySelector('.dot')).backgroundColor&&getComputedStyle(w).backgroundColor!==getComputedStyle(w.closest('.sh-body')).backgroundColor:false,s:w?w.querySelector('.s').textContent:'',hero:!!document.querySelector('.sh-body > .hero')};});
+  ok(P+'a stale sync: the Watch sync hero is the same warning as on Today (icon, Watch data is behind, last arrived)',h.w==='Watch data is behind'&&h.dot&&h.bg&&/^Last arrived /.test(h.s)&&!h.hero,JSON.stringify(h));}
+ await pg.tap('.sh [data-act="close"]');await W(200);
  await pg.evaluate(()=>{const d={lastAt:new Date().toISOString(),source:'hae',runsAdded:0,runsUpdated:0,days:0};__store['settings/import']=d;__rt({eventType:'UPDATE',new:{coll:'settings',id:'import',data:d}});});await W(400);
  ok(P+'the warning clears once data arrives',!(await pg.$('#view .syncwarn')));
+ await openSettings(pg);await pg.tap('.sh [data-act="watchsync"]');await W(300);ok(P+'a fresh sync: the Watch sync hero says Synced, with no warning',/^Synced /.test(await pg.textContent('.sh-body > .hero .big'))&&!(await pg.$('.sh-body .syncwarn')));await shClose(pg);await pg.tap('.tab[data-tab="today"]');await W(250);
  { const tk=tday;
    const saved=await pg.evaluate(k=>JSON.stringify(__store['daily/'+k]||null),tk);
    await pg.evaluate(k=>{const d=Object.assign({},__store['daily/'+k]||{date:k});delete d.sleep;__store['daily/'+k]=d;__rt({eventType:'UPDATE',new:{coll:'daily',id:k,data:d}});const y=new Date(k+'T12:00:00');y.setDate(y.getDate()-1);const yk=y.toISOString().slice(0,10);const yd=Object.assign({date:yk},__store['daily/'+yk]||{},{sleep:5.1});__store['daily/'+yk]=yd;__rt({eventType:'UPDATE',new:{coll:'daily',id:yk,data:yd}});},tk);await W(400);
@@ -889,18 +893,27 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
  ok(P+'the day reads in order: its items, the check-in, PT, then the week and Fuel',await pg.evaluate(()=>{const v=[...document.getElementById('view').children],i=s=>v.findIndex(e=>e.matches(s));const r=i('.tl.rec'),c=i('.ckcard, .ckin'),w=i('.wkc'),f=i('.fuelrow');return c>0&&r>c&&w>r&&f>w;}));
  {const r=await pg.evaluate(()=>{const c=document.querySelector('#view .ckcard');return c?{scales:c.querySelectorAll('.scale').length,more:(c.querySelector('.ckh .lnk')||{}).textContent,h:c.getBoundingClientRect().height}:null;});
   ok(P+'the inline check-in shows one scale at a time and its link says Notes',!!r&&r.scales===1&&r.more==='Notes'&&r.h<=180,JSON.stringify(r));}
+ /* Tap height of a control: what elementFromPoint hits down its middle, so a padded ::after hit area counts and a covered one does not. */
+ const hitH=sel=>pg.evaluate(sel=>{const e=document.querySelector(sel);if(!e)return -1;e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect(),x=r.left+Math.min(r.width/2,40);let n=0;for(let y=Math.floor(r.top-24);y<=r.bottom+24;y++){const h=document.elementFromPoint(x,y);if(h&&(h===e||e.contains(h)))n++;}window.scrollTo(0,0);return n;},sel);
+ {const NOTE='Easy legs today',t0=await pg.evaluate(t=>JSON.parse(JSON.stringify(__store['plan/'+t]||{date:t})),TDAY);
+  await put('plan/'+TDAY,Object.assign({},t0,{note:NOTE}));await W(300);
+  const h={notes:await hitH('#view .ckh .lnk'),note:await hitH('#view .tnote2, #view .tnote[data-act="daynote"], #view .dnote .row')};
+  ok(P+'the check-in Notes capsule and the coach day note are 44 pt tap targets',h.notes>=44&&h.note>=44,JSON.stringify(h));
+  await put('plan/'+TDAY,t0);await W(300);}
  {const c=await b.newContext({...devices['iPhone 13'],viewport:{width:390,height:844},colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const p2=await c.newPage();await p2.clock.install({time:FP_NOW});await route(p2);
   await p2.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});await p2.goto('https://app.test/');await W(1000);
-  const y=await p2.evaluate(()=>{const h=document.querySelector('#view .wkc .wkh');return h?h.getBoundingClientRect().bottom:9999;});
-  ok(P+'at 390 x 844 the week strip header sits above the fold with the check-in open',y<=844-83,String(y));await c.close();}
+  const y=await p2.evaluate(()=>{const s=document.querySelector('#view .ckcard .scale');return s?s.getBoundingClientRect().bottom:9999;});
+  ok(P+'at 390 x 844 the open check-in scale sits above the fold (above the tab bar)',y<=844-83,String(y));await c.close();}
  {const dow=new Date(TDAY+'T12:00:00Z').getUTCDay(),sat=addD(TDAY,(6-dow+7)%7);
   const c=await b.newContext({...devices['iPhone 13'],viewport:{width:390,height:844},colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const p2=await c.newPage();await p2.clock.install({time:etAt(sat,'10:00')});await route(p2);
   await p2.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});await p2.goto('https://app.test/');await W(1000);
   /* the watch synced this morning, as on a normal day (the seed is written for FP_NOW, days earlier) */
   await p2.evaluate(([y,src,at])=>{const pu=(k,v)=>{const [c,...r]=k.split('/');__store[k]=v;__rt({eventType:'UPDATE',new:{coll:c,id:r.join('/'),data:v}});};
    const d0=__store['daily/'+src];if(d0)pu('daily/'+y,Object.assign({},d0,{date:y}));pu('settings/import',Object.assign({},__store['settings/import']||{},{lastAt:at}));},[addD(sat,-1),addD(TDAY,-1),etAt(sat,'08:00').toISOString()]);await W(400);
-  const r=await p2.evaluate(()=>{const h=document.querySelector('#view .wkc .wkh'),v=document.getElementById('view').innerText;return {y:h?h.getBoundingClientRect().bottom:9999,warm:/Warm-up/.test(v),long:/Long run/.test(v),pt:!!document.querySelector('#view .tl.rec'),ck:!!document.querySelector('#view .ckcard')};});
-  ok(P+'on a long-run Saturday (warm-up up next, long run, check-in open, PT) the week strip header still sits above the fold at 390 x 844',r.warm&&r.long&&r.pt&&r.ck&&r.y<=844-83,sat+' '+JSON.stringify(r));await c.close();}
+  /* design-critic order: race strip, readiness, session, check-in, PT, then the week strip. The fold promise is the Up next action and the check-in, not the strip (it follows PT, whose copy varies by day). */
+  const geo=()=>p2.evaluate(()=>{const g=document.querySelector('#view .tli.next .go'),s=document.querySelector('#view .ckcard .scale'),v=document.getElementById('view').innerText;return {go:g?g.getBoundingClientRect().bottom:9999,sc:s?s.getBoundingClientRect().bottom:9999,warm:/Warm-up/.test(v),long:/Long run/.test(v),pt:!!document.querySelector('#view .tl.rec'),ck:!!s};});
+  const r=await geo();await p2.setViewportSize({width:320,height:568});await W(300);const r3=await geo();
+  ok(P+'on a long-run Saturday (warm-up up next, long run, check-in open, PT) the check-in scale is above the fold at 390 x 844 and the Up next button above y 512 at 320 x 568',r.warm&&r.long&&r.pt&&r.ck&&r.sc<=844-83&&r3.go<=512,sat+' '+JSON.stringify([r,r3]));await c.close();}
  {const NOTE='Keep every set easy today',t0=await pg.evaluate(t=>JSON.parse(JSON.stringify(__store['plan/'+t]||{date:t})),TDAY);
   const lk='liftlog/'+TDAY+'~A',l0=await pg.evaluate(k=>__store[k]||null,lk);
   await put('plan/'+TDAY,{date:TDAY,lift:'A',note:NOTE});await put(lk,{date:TDAY,day:'A',status:'done',done:[],exercises:[]});await W(300);

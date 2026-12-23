@@ -376,7 +376,7 @@ dialog.sheet .sh-nav{padding-top:0;min-height:50px;background:transparent;-webki
 .tdot{position:absolute;left:-22px;top:22px;width:12px;height:12px;border-radius:6px;background:var(--c);box-shadow:0 0 0 3px var(--bg)}
 .tlc{background:var(--card);border-radius:var(--r-card);padding:13px 12px 13px 14px;display:flex;align-items:center;gap:10px;min-height:66px}
 .tlc .main{flex:1;min-width:0}
-.syncwarn{margin-top:16px;background:color-mix(in srgb,var(--warn) 12%,var(--card));border-radius:var(--r-card)}.syncwarn .dot{width:14px;height:13px;background:var(--warn);flex:none;clip-path:polygon(50% 0,100% 100%,0 100%)}
+.syncwarn{margin-top:16px;background:color-mix(in srgb,var(--warn) 12%,var(--card));border-radius:var(--r-card)}.swhero{margin:4px 0 14px}.syncwarn .dot{width:14px;height:13px;background:var(--warn);flex:none;clip-path:polygon(50% 0,100% 100%,0 100%)}
 .tnote{display:block;width:100%;border:0;background:none;padding:0;text-align:left;color:inherit;font:inherit;cursor:pointer}.dnote{margin-top:10px}.dnote .t{font-size:15px}
 .focusbox{margin-top:14px;padding-left:0}.focusbox::before{display:none}.focusbox .tdot{display:none}
 .tli.next .tlc{flex-direction:column;align-items:stretch;gap:16px;padding:18px 16px 16px}
@@ -1454,7 +1454,11 @@ async function watchSheet(){
     <li>Open Health Auto Export. iPhone health data is locked while the phone is locked, so the app can only send after you unlock it.</li>
     <li>Automations, then this REST API automation, then Manual Export for the last 3 days. Missing sleep and HRV fill in.</li>
     <li>In iPhone Settings, General, Background App Refresh: keep it on for Health Auto Export, and do not swipe the app closed.</li></ol></div>`;
-  openSheet(navBar(navBtn("close","Close"),"Watch sync","")+`<div class="sh-body"><div class="hero"><div class="big" style="font-size:22px">${S.import&&S.import.lastAt?"Synced "+esc(ago(S.import.lastAt)):"Not set up yet"}</div><div class="foot" style="padding:4px 0 0">${S.import&&S.import.lastAt?`${esc(String(S.import.runsAdded||0))} run${S.import.runsAdded===1?"":"s"} added last time`:"Runs and health numbers arrive minutes after a workout once this is on."}</div></div>
+  /* Stale: the hero says what the Today warning said, in the same warning style, so the sheet matches the row tapped. */
+  const runsTxt=synced?`${esc(String(S.import.runsAdded||0))} run${S.import.runsAdded===1?"":"s"} added last time`:"";
+  const hero=syncStale()?`<div class="row syncwarn swhero" role="status"><span class="dot" aria-hidden="true"></span><div class="main"><div class="t">Watch data is behind</div><div class="s">Last arrived ${esc(ago(S.import.lastAt))}</div></div></div>`
+    :`<div class="hero"><div class="big" style="font-size:22px">${synced?"Synced "+esc(ago(S.import.lastAt)):"Not set up yet"}</div><div class="foot" style="padding:4px 0 0">${synced?runsTxt:"Runs and health numbers arrive minutes after a workout once this is on."}</div></div>`;
+  openSheet(navBar(navBtn("close","Close"),"Watch sync","")+`<div class="sh-body">${hero}
 ${synced?stops(""):""}<div class="cap"${synced?' style="padding-top:18px"':""}>${synced?"Set up again":"In Health Auto Export"}</div><div class="group"><ol class="steps">
     <li>Automations, then New, then REST API.</li>
     <li>Paste the URL below. Method POST, format JSON.</li>
