@@ -41,19 +41,23 @@ async function clickAll(scopeSel, label, depth){
     else if(nowOpen&&depth>0&&!wasOpen){ /* a sheet opened from a sheet: leave it, the parent closes it */ }
   }
 }
-const TABS=['today','plan','health','fuel','you'];
+const TABS=['today','plan','progress','coach'];
 for(const t of TABS){
   await pg.tap(`.tab[data-tab="${t}"]`);await W(400);
   if(t==='today'){
     for(let d=0;d<7;d++){ await pg.tap(`.tab[data-tab="today"]`);await W(200); const wd=await pg.$$('.wd'); if(!wd[d]) break; await wd[d].click();await W(300); await clickAll('#view',`today day${d+1}`,0); await forceClose(); }
     await pg.tap(`.tab[data-tab="today"]`);await W(200);await pg.tap('.wkb[aria-label="Previous week"]');await W(300);await clickAll('#view .tl, #view .tl.rec','today prev-week',0);await forceClose();
   } else if(t==='plan'){
-    for(const seg of ['schedule','runs','lifts','program']){ await pg.tap(`.tab[data-tab="plan"]`);await W(200); await pg.tap(`[data-pseg="${seg}"]`);await W(300); await clickAll('#view',`plan ${seg}`,0); await forceClose();
-      if(seg==='lifts'){ const days=await pg.$$('[data-lday]'); for(let i=0;i<days.length;i++){ const dd=await pg.$$('[data-lday]'); if(!dd[i]) break; await dd[i].click();await W(250); await clickAll('#view .group, #view .ex, #view .sets',`plan lifts day${i+1}`,0); await forceClose(); } } }
+    for(const seg of ['week','program']){ await pg.tap(`.tab[data-tab="plan"]`);await W(200); await pg.tap(`[data-pseg="${seg}"]`);await W(300); await clickAll('#view',`plan ${seg}`,0); await forceClose(); }
+  } else if(t==='progress'){
+    await clickAll('#view',t,0); await forceClose();
+    // each lift day lives two sheets deep (Lift days > Day): walk every one
+    for(const d of ['A','B','C','D','P']){ await pg.tap(`.tab[data-tab="progress"]`);await W(200); const ld=await pg.$('#view [data-act="liftdays"]'); if(!ld) break; await ld.click();await W(250);
+      const day=await pg.$(`#sh [data-act="liftsheet"][data-day="${d}"]`); if(day){ await day.click();await W(250); await clickAll('#sh',`progress lift day ${d}`,1); } await forceClose(); }
   } else { await clickAll('#view',t,0); await forceClose(); }
 }
-// nav + button on each tab
-for(const t of TABS){ await pg.tap(`.tab[data-tab="${t}"]`);await W(250); const before=errors.length; await pg.tap('#logBtn');await W(250); const title=await pg.evaluate(()=>((document.querySelector('.sh-nav .ttl')||{}).textContent||'').trim().slice(0,40)); log.push(`${t} | #logBtn | ${errors.length>before?'ERROR':'opened "'+title+'"'}`); await clickAll('#sh',`${t} > + "${title}"`,1); await forceClose(); }
+// nav buttons: + on Today, the settings gear on Coach
+for(const [t,btn] of [['today','#logBtn'],['coach','#setBtn']]){ await pg.tap(`.tab[data-tab="${t}"]`);await W(250); const before=errors.length; await pg.tap(btn);await W(250); const title=await pg.evaluate(()=>((document.querySelector('.sh-nav .ttl')||{}).textContent||'').trim().slice(0,40)); log.push(`${t} | ${btn} | ${errors.length>before?'ERROR':'opened "'+title+'"'}`); await clickAll('#sh',`${t} > + "${title}"`,1); await forceClose(); }
 fs.writeFileSync(path.join(OUT,'crawl.log'),log.join('\n'));
 const bad=log.filter(l=>/ERROR|unclickable/.test(l));
 console.log(`clicks=${clicks} logged=${log.length} opened=${log.filter(l=>/opened/.test(l)).length} skipped=${log.filter(l=>/skipped/.test(l)).length} errors=${errors.length} bad=${bad.length}`);

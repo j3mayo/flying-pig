@@ -544,6 +544,10 @@ row("settings", "program", {
     "replan": {"date": iso(day(-1)), "title": "Plan changed", "sub": "A rebuild leads into the book plan", "changes": [{"what": "Main plan", "was": "Old plan", "now": "Book plan"},
                                                                                                           {"what": "This week", "was": "6 mi", "now": "9 mi"}],
                "why": ["Legs feel fine", "Lifting stays gentle"]},
+    "ladder": {"level": 1, "rule": "Earned, never automatic: each level needs its check met and your yes.",
+               "goal": {"time": "", "from": "", "setOn": "", "results": []},
+               "level2": {"adds": "Thursday medium-long run of 8 to 10 mi; peak about 47 mi", "from": iso(B_START + datetime.timedelta(days=14)), "decide": iso(RB_END), "answerBy": iso(RB_END + datetime.timedelta(days=14))},
+               "level3": {"on": False, "adds": "Long runs up to 20 mi before the taper", "decide": iso(race - datetime.timedelta(days=49)), "tradeoff": "For: a longer longest run. Against: bigger weekly steps."}},
     "tailoring": ["Long runs on Saturday", "Sunday soccer counts as a hard day", "Lifting on Days A, B (trimmed) and D", "Key runs before lifting"],
 })
 row("requests", "r1", {"created": f"{iso(day(-2))}T18:10:00.000Z", "text": "Swap Smith bench for barbell bench going forward. Equipment: full gym.", "kind": "change",

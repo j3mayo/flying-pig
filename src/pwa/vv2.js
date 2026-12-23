@@ -67,13 +67,14 @@ for(const scheme of ['light','dark']){
  ok(scheme+': PT request saved with text read from PDF and photo',req&&req.attachments.length===2&&req.attachments.some(a=>a.text.includes('Wall slides'))&&req.attachments.some(a=>a.text.includes('Side plank')),JSON.stringify(req&&req.attachments.map(a=>a.text.slice(0,20))));
  ok(scheme+': after Send the thread stays open with the message in it',(await pg.textContent('.sh-nav .ttl'))==='Coach'&&(await pg.textContent('.sh .msgs')).includes('New PT plan from today'));
  await pg.tap('.sh [data-act="close"]');await pg.waitForTimeout(200);
- await pg.tap('.tab[data-tab="you"]');await pg.waitForTimeout(200);await pg.tap('[data-act="thread"]');await pg.waitForTimeout(300);
+ await pg.tap('.tab[data-tab="coach"]');await pg.waitForTimeout(200);await pg.tap('.row[data-act="thread"]');await pg.waitForTimeout(300);
  ok(scheme+': the thread shows the attachments on the message',await pg.$$eval('.sh .msg.me',x=>x.length>0&&x[x.length-1].querySelectorAll('.att .a').length===2));await pg.tap('.sh [data-act="close"]');await pg.waitForTimeout(200);
- await pg.tap('[data-act="gear"][data-id="new"]');await pg.waitForTimeout(200);await pg.fill('#gnName','Nike Pegasus 41');await pg.fill('#gnSince','2026-10-20');await pg.fill('#gnBase','10');await pg.tap('[data-act="gearsave"]');await pg.waitForTimeout(300);
+ await pg.tap('#setBtn');await pg.waitForTimeout(250);await pg.tap('.sh [data-act="gear"][data-id="new"]');await pg.waitForTimeout(200);await pg.fill('#gnName','Nike Pegasus 41');await pg.fill('#gnSince','2026-10-20');await pg.fill('#gnBase','10');await pg.tap('[data-act="gearsave"]');await pg.waitForTimeout(300);
  const shoeMi=String(Math.round((10+Object.entries(seed).filter(([k,v])=>k.startsWith('runs/')&&v.date>='2026-10-20'&&!v.shoe).reduce((a,[,v])=>a+(+v.miles||0),0))*10)/10)+' mi';
  ok(scheme+': shoes added with miles counted ('+shoeMi+')',(await pg.$$eval('[data-act="gear"]',x=>x.map(e=>e.textContent))).some(t=>t.includes('Pegasus')&&t.includes(shoeMi)));
  const gid=await pg.evaluate(()=>{const it=((__store['settings/gear']||{}).items||[]).find(x=>x.name==='Nike Pegasus 41');return it&&it.id;});
  if(gid){await pg.tap(`[data-act="gear"][data-id="${gid}"]`);await pg.waitForTimeout(250);await pg.tap('[data-act="gearretire"]');await pg.waitForTimeout(300);}
+ await pg.evaluate(()=>{const c=document.querySelector('.sh [data-act="close"]');if(c)c.click();});await pg.waitForTimeout(200);
  ok(scheme+': retiring shoes marks them retired',!!gid&&await pg.evaluate(()=>(__store['settings/gear'].items||[]).some(x=>x.name==='Nike Pegasus 41'&&x.retired)));
  await pg.tap('[data-act="goal"][data-i="new"]');await pg.waitForTimeout(200);await pg.fill('#gT','Sub 4:00 marathon');await pg.tap('[data-act="goalsave"]');await pg.waitForTimeout(300);
  ok(scheme+': goal added',await pg.evaluate(()=>__store['settings/goals'].items.some(i=>i.title==='Sub 4:00 marathon')));
@@ -83,10 +84,10 @@ for(const scheme of ['light','dark']){
  await pg.evaluate(t=>__rt({eventType:'INSERT',new:{coll:'updates',id:t+'-9',data:{date:t,title:'Nightly test update',detail:'Pushed live'}}}),TDAY);await pg.waitForTimeout(300);
  ok(scheme+': nightly change appears live without reopening',(await pg.textContent('#view')).includes('Nightly test update'));
  await pg.screenshot({path:out+'-'+scheme+'-you.png',fullPage:true});
- await pg.tap('.tab[data-tab="plan"]');await pg.waitForTimeout(200);await pg.tap('[data-pseg="lifts"]');await pg.waitForTimeout(150);await pg.tap('[data-lday="A"]');await pg.waitForTimeout(150);await pg.tap('[data-act="workout"][data-day="A"]');await pg.waitForTimeout(300);
+ await pg.tap('.tab[data-tab="progress"]');await pg.waitForTimeout(200);await pg.tap('[data-act="liftdays"]');await pg.waitForTimeout(250);await pg.tap('.sh [data-act="liftsheet"][data-day="A"]');await pg.waitForTimeout(250);await pg.tap('.sh [data-act="workout"][data-day="A"]');await pg.waitForTimeout(300);
  await pg.tap('[data-w="tick"] >> nth=1');await pg.waitForTimeout(150);await pg.tap('[data-w="finish"] >> nth=0');await pg.waitForTimeout(500);
  ok(scheme+': workout logged set by set and saved',await pg.evaluate(()=>Object.values(__store).some(v=>v&&v.status==='done'&&v.exercises)));
- await pg.tap('#logBtn');await pg.waitForTimeout(200);await pg.tap('.sh [data-act="logrun"]');await pg.waitForTimeout(250);
+ await pg.tap('.tab[data-tab="today"]');await pg.waitForTimeout(200);await pg.tap('#logBtn');await pg.waitForTimeout(200);await pg.tap('.sh [data-act="logrun"]');await pg.waitForTimeout(250);
  ok(scheme+': run time box has a keyboard with a colon',await pg.$eval('#rTime',e=>e.type==='text'&&e.inputMode==='text'));
  await pg.fill('#rMi','3.1');await pg.fill('#rTime','28.44');await pg.tap('.sh [type="submit"]');await pg.waitForTimeout(400);
  ok(scheme+': 28.44 is read as 28:44',await pg.evaluate(()=>Object.values(__store).some(v=>v&&v.miles===3.1&&v.timeSec===1724)));
@@ -95,7 +96,7 @@ for(const scheme of ['light','dark']){
  // offline relaunch uses cache
  await pg.evaluate(()=>{window.supabase=undefined;});
  ok(scheme+': local cache written for fast relaunch',await pg.evaluate(()=>{const c=JSON.parse(localStorage.getItem('fp-cache')||'null');return !!c&&c.rows.length>100;}));
- await pg.tap('.tab[data-tab="you"]');await pg.waitForTimeout(200);await pg.tap('[data-act="signout"]');await pg.waitForTimeout(600);
+ await pg.tap('.tab[data-tab="coach"]');await pg.waitForTimeout(200);await pg.tap('#setBtn');await pg.waitForTimeout(250);await pg.tap('.sh [data-act="signout"]');await pg.waitForTimeout(600);
  ok(scheme+': sign out returns to sign-in screen',await pg.isVisible('.auth #auIn'));
  ok(scheme+': no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // ---- platform: expired sign-in and an empty read ----
@@ -148,7 +149,7 @@ for(const scheme of ['light','dark']){
  await pg.evaluate(()=>{const c=document.querySelector('.sh [data-act="close"]');if(c)c.click();});await pg.waitForTimeout(200);
  // realtime rejoin after a gap reads everything again
  await pg.evaluate(t=>{__store['updates/'+t+'-gap']={date:t,title:'Gap test update',detail:'Made while the channel was down'};__rtStatus('CLOSED');__rtStatus('SUBSCRIBED');},TDAY);await pg.waitForTimeout(500);
- await pg.tap('.tab[data-tab="you"]');await pg.waitForTimeout(250);
+ await pg.tap('.tab[data-tab="coach"]');await pg.waitForTimeout(250);
  ok('a realtime rejoin reloads rows changed during the gap',(await pg.textContent('#view')).includes('Gap test update'));
  await pg.evaluate(t=>{__store['updates/'+t+'-on']={date:t,title:'Online test update',detail:'x'};window.dispatchEvent(new Event('online'));},TDAY);await pg.waitForTimeout(500);
  ok('the online event reloads too',(await pg.textContent('#view')).includes('Online test update'));
