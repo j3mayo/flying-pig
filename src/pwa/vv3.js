@@ -43,6 +43,11 @@ const RBW=(PG.rebuild||{}).weeks||[], RB0=(PG.rebuild||{}).start, RACE=(PG.phase
 const stageWant=`Rebuild · week ${Math.floor(dBetween(monOf(RB0),MON0)/7)+1} of ${RBW.length}`;
 const checkWant=(PG.checks||[]).filter(c=>!/doctor/i.test(c.title)&&c.date!==(PG.gonogo||{}).date&&c.date>=TDAY).sort((a,b)=>a.date.localeCompare(b.date))[0];
 const msN=Math.min(5,((seed['settings/milestones']||{}).items||[]).filter(x=>x.date>=TDAY).length);
+// Clearance of a line chart's latest point: its box grown by r + stroke width (getBoundingClientRect leaves the stroke out)
+// must keep 4 px to every right-axis label and must not touch the end date label. Returns the labels that fail.
+const CLEAR=`window.__clear=s=>{if(!s)return null;const k=s.getBoundingClientRect().width/s.viewBox.baseVal.width,c=[...s.querySelectorAll('circle')].pop(),R=c.getBoundingClientRect(),sw=(+c.getAttribute('stroke-width')||0)*k,W=s.viewBox.baseVal.width;
+ const p={l:R.left-sw/2,r:R.right+sw/2,t:R.top-sw/2,b:R.bottom+sw/2};return [...s.querySelectorAll('text')].filter(e=>{const r=e.getBoundingClientRect();
+ if(+e.getAttribute('x')>=W-40) return r.left-p.r<4&&r.bottom>p.t&&r.top<p.b; return r.left<p.r&&r.right>p.l&&r.top<p.b&&r.bottom>p.t;}).map(e=>e.textContent);};`;
 (async()=>{const b=await chromium.launch();
 for(const scheme of ['light','dark']){
  const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:scheme,serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
@@ -1202,7 +1207,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
 }
 // ---- L4a fix 1: set check inside its card, nav title fits, schedule wraps, neutral controls, body metrics unhued ----
 {const tap=(pg,a,ds)=>pg.evaluate(([a,ds])=>{const b=document.createElement('button');b.dataset.act=a;Object.assign(b.dataset,ds||{});document.getElementById('view').appendChild(b);b.click();b.remove();},[a,ds]);
- const C=`window.__c=k=>{const t=document.createElement('i');t.style.color='var('+k+')';document.body.appendChild(t);const c=getComputedStyle(t).color;t.remove();return c;};`;
+ const C=`window.__c=k=>{const t=document.createElement('i');t.style.color='var('+k+')';document.body.appendChild(t);const c=getComputedStyle(t).color;t.remove();return c;};`+CLEAR;
  for(const [scheme,width] of [['dark',320],['light',375]]){
   const ctx=await b.newContext({...devices['iPhone 13'],viewport:{width,height:width===320?568:812},colorScheme:scheme,serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
   await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});
@@ -1226,9 +1231,8 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
    ok(P+'Health weekly miles chart has the Runs chart axis: 3+ whole-number ticks in steps of 5 or 10 at the right, dashed gridlines, no per-bar values',ax.ticks.length>=3&&ax.ticks.every(t=>/^\d+$/.test(t)&&+t%5===0)&&ax.right&&ax.grid>=2,JSON.stringify(ax));
    const sp=await pg.evaluate(()=>{const e=document.querySelector('#view [data-act="metric"][data-k="steps"] .s');if(!e)return null;const s=getComputedStyle(e),lh=s.lineHeight==='normal'?parseFloat(s.fontSize)*1.2:parseFloat(s.lineHeight);return {t:e.textContent,one:e.getBoundingClientRect().height<=lh*1.5};});
    ok(P+'Steps trend carries no repeated unit and stays on one line',!!sp&&!/a day/.test(sp.t)&&sp.one,JSON.stringify(sp));
-   const sc=await pg.evaluate(()=>{const s=document.querySelector('#view [data-h="strength"] svg');if(!s)return null;const c=[...s.querySelectorAll('circle')].pop().getBoundingClientRect();
-     return [...s.querySelectorAll('text')].filter(e=>{const r=e.getBoundingClientRect();return r.left<c.right&&r.right>c.left&&r.top<c.bottom&&r.bottom>c.top;}).map(e=>e.textContent);});
-   ok(P+'Strength chart: no axis label overlaps the latest point',Array.isArray(sc)&&!sc.length,JSON.stringify(sc));}
+   const sc=await pg.evaluate(()=>__clear(document.querySelector('#view [data-h="strength"] svg')));
+   ok(P+'Strength chart: the latest point, stroke included, keeps 4 px or more to every axis label',Array.isArray(sc)&&!sc.length,JSON.stringify(sc));}
   for(const k of ['vo2','rhr']){await tap(pg,'metric',{k});await W(400);
    const c=await pg.evaluate(()=>{const run=__c('--run');const m=[...document.querySelectorAll('dialog[open] svg *')].map(e=>getComputedStyle(e));return {n:m.length,run:m.some(s=>s.stroke===run||s.fill===run)};});
    ok(P+k+' chart carries no run hue (body metrics are neutral)',c.n>0&&!c.run,JSON.stringify(c));await pg.evaluate(()=>document.getElementById('dlg').close());await W(200);}
@@ -1247,6 +1251,36 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
    const g=await pg.evaluate(()=>{const k=document.querySelector('.sg.done .ck');return k?getComputedStyle(k).backgroundColor===__c('--good'):null;});
    ok(P+'a done set check is filled in --good',g===true,String(g));}
   ok(P+'no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ // ---- L4a fix 3: every metric sheet draws round ticks (a multiple of one round step, none past the data by a step) ----
+ {const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:'light',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+  await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});
+  await pg.addInitScript(CLEAR);await pg.goto('https://app.test/');await W(1000);
+  const round=v=>{const m=Math.pow(10,Math.floor(Math.log10(v)+1e-9)),f=Math.round(v/m*100)/100;return [1,2,2.5,5].includes(f);};
+  const bad=[],near=[];let n=0;
+  for(const k of ['hrv','rhr','vo2','sleep','weight','steps','pace','long'])for(const d of [30,90,180]){
+   await pg.evaluate(([k,d])=>{const b=document.createElement('button');b.dataset.act='mrange';b.dataset.n=d;b.dataset.k=k;document.getElementById('view').appendChild(b);b.click();b.remove();},[k,d]);await W(250);
+   const r=await pg.evaluate(([k,d])=>{const s=document.querySelector('dialog[open] svg.cht');if(!s)return null;const W=s.viewBox.baseVal.width;
+    const t=[...s.querySelectorAll('text')].filter(e=>+e.getAttribute('x')>=W-40).map(e=>e.textContent),ys=FPX.metric(k,d).map(q=>+q.y);
+    return {t,v:t.map(x=>/:/.test(x)?x.split(':').reduce((a,b)=>a*60+ +b,0):+x.replace(/,/g,'')),lo:Math.min(...ys),hi:Math.max(...ys),clear:__clear(s)};},[k,d]);
+   if(!r) continue; n++; const v=[...r.v].sort((a,b)=>a-b), st=v.length>1?Math.round((v[1]-v[0])*1e6)/1e6:0;
+   const okStep=k==='pace'?[5,10,15,30,60,120,300].includes(st):st>0&&round(st);
+   if(v.length<2||!okStep||v.some(x=>Math.abs(x/st-Math.round(x/st))>1e-6)||v[v.length-1]>r.hi+st+1e-9||v[0]<r.lo-st-1e-9) bad.push(k+d+':'+r.t.join('/')+' ['+r.lo+'..'+r.hi+']');
+   if(r.clear.length) near.push(k+d+':'+r.clear.join('/'));}
+  await pg.evaluate(()=>document.getElementById('dlg').close());
+  ok('metric sheets: every chart has 2+ ticks on one round step (1, 2, 2.5 or 5 x 10^n; pace 15 s, 30 s, 1 min), none past the data range by more than a step',n>=16&&!bad.length,n+' '+bad.slice(0,4).join(' | '));
+  ok('metric sheets: the latest point keeps 4 px or more to every axis label',n>=16&&!near.length,near.slice(0,4).join(' | '));
+  // HRV over 90 days: never the old raw 148 / 87 / 26 style; the top tick is a multiple of 5 or more
+  ok('metric sheets: HRV ticks are whole multiples of 5 or 10, not raw values',await pg.evaluate(async()=>{const b=document.createElement('button');b.dataset.act='mrange';b.dataset.n=90;b.dataset.k='hrv';document.getElementById('view').appendChild(b);b.click();b.remove();await new Promise(r=>setTimeout(r,250));const s=document.querySelector('dialog[open] svg.cht'),W=s.viewBox.baseVal.width;const t=[...s.querySelectorAll('text')].filter(e=>+e.getAttribute('x')>=W-40).map(e=>+e.textContent);return t.length>=2&&t.every(x=>x%5===0);}));
+  await pg.evaluate(()=>document.getElementById('dlg').close());
+  ok('metric sheets: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ // Thread at 320: the reply chips bleed to the sheet edges
+ {const ctx=await b.newContext({...devices['iPhone SE'],viewport:{width:320,height:568},colorScheme:'light',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});await route(pg);
+  await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});
+  await pg.goto('https://app.test/');await W(1000);
+  await pg.evaluate(()=>{const b=document.createElement('button');b.dataset.act='thread';document.getElementById('view').appendChild(b);b.click();b.remove();});await W(400);
+  const ch=await pg.evaluate(()=>{const c=document.querySelector('dialog[open] .compose .chips');if(!c)return null;const r=c.getBoundingClientRect(),d=document.querySelector('dialog[open] .sh-body').getBoundingClientRect();return {l:Math.round(r.left-d.left),r:Math.round(d.right-r.right),scroll:c.scrollWidth>c.clientWidth};});
+  ok('thread chips at 320 run to within 4 px of the sheet edges, so a cut chip reads as a scroller',!!ch&&ch.l<=4&&ch.r<=4,JSON.stringify(ch));
+  await ctx.close();}
  // 4-week average comes from raw miles: four 10.4 mi weeks average 10.4, not the rounded 10
  {const sd=JSON.parse(JSON.stringify(seed));for(const k of Object.keys(sd))if(k.startsWith('runs/')&&sd[k].date>=addD(MON0,-28)&&sd[k].date<MON0)delete sd[k];
   for(let i=1;i<=4;i++){const d=addD(MON0,-7*i+2);sd['runs/avg'+i]={date:d,miles:10.4,timeSec:6240,avgHR:140};}

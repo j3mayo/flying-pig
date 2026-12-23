@@ -212,6 +212,8 @@ button.row:active{background:var(--fill)}
 @media (max-width:359px){.seg button{font-size:13px}}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .chips::-webkit-scrollbar{display:none}
+/* The thread's reply chips run to the sheet edges so a cut chip reads as a scroller, not clipped. */
+.compose .chips{margin-inline:-12px;padding-inline:12px;scroll-padding-inline:12px}
 .chip{flex:none;border:0;border-radius:var(--r-pill);min-height:var(--hit);min-width:50px;padding:0 14px;background:var(--fill-2);color:var(--label);font:600 15px var(--font);cursor:pointer;white-space:nowrap}
 .chip[aria-pressed="true"]{background:var(--tint);color:var(--on-tint)}
 .sh:focus{outline:none}
@@ -1130,7 +1132,7 @@ function arcCard(t){ const P=prog(); if(P.shape!=="new"||!P.race) return "";
 function nextRow(t){ const x=nextCheck(t); if(!x) return "";
   return `<div class="group"><button class="row" type="button" data-act="check" data-k="${x.kind}" data-i="${x.i}"><div class="main"><div class="t">${esc(x.title)}</div><div class="s"><span class="ww">Next check · </span>${esc(fmtDate(x.date)).replace(/ /g,"&nbsp;")}</div></div><div class="v">${esc(inDays(x.date))}</div>${CHEV}</button></div>`; }
 
-window.FPX={prog, stage, phaseFill, weekView, nextCheck, coachLate:()=>coachLate(), strength:t=>strengthStatus(t||todayISO()), ready:t=>readiness(t||todayISO())};
+window.FPX={prog, stage, phaseFill, weekView, nextCheck, coachLate:()=>coachLate(), strength:t=>strengthStatus(t||todayISO()), ready:t=>readiness(t||todayISO()), metric:(k,n)=>metricPts(k,n)};
 
 /* ---------- coach status: settings/coach, written at the start and end of each review ---------- */
 const SENT="Sent. The coach reads it at the next review.";
@@ -1185,14 +1187,17 @@ function weeklyBars(){
   return `<svg class="cht" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weekly miles, planned and run">${g}</svg>`;
 }
 function lineChart(points, o){
-  /* A point with y null is a gap: the line breaks there instead of drawing across it. o.nice: round tick values (0%, -10%). */
+  /* A point with y null is a gap: the line breaks there instead of drawing across it. Ticks always land on round values. */
   const real=points.filter(p=>p.y!=null);
   if(real.length<1) return `<div class="empty" style="padding:8px 0">${o.empty}</div>`;
   const W=chartW(o.sheet),H=150,L=2,R=44,T=10,B=22;
   const xs=points.map(p=>parse(p.x).getTime()); let x0=Math.min(...xs), x1=Math.max(...xs); if(x0===x1){x0-=3*864e5;x1+=3*864e5;}
   const ys=real.map(p=>p.y); let y0=Math.min(...ys), y1=Math.max(...ys); const py=(y1-y0)*.3||o.pad||5; y0-=py; y1+=py; if(ys.every(v=>v>=0)&&y0<0) y0=0;
-  let ticks=[y0+(y1-y0)*.15, (y0+y1)/2, y1-(y1-y0)*.15];
-  if(o.nice){ const st=[1,2,5,10,20,25,50,100].find(s=>(y1-y0)/s<=4)||100; ticks=[]; for(let v=Math.ceil(y0/st)*st; v<=y1+1e-9; v+=st) ticks.push(Math.round(v*1e6)/1e6); if(!ticks.includes(0)&&y0<0&&y1>0) ticks.push(0); }
+  /* One rule for every line chart: the smallest step from 1, 2, (25,) 5 x a power of ten that gives at most 5 ticks.
+     o.steps overrides the list (pace in seconds: 15 s, 30 s, 1 min); o.min is the finest step the format can show. */
+  const mag=Math.pow(10,Math.floor(Math.log10((y1-y0)/4))), cand=o.steps||(mag>=10?[1,2,2.5,5,10]:[1,2,5,10]).map(m=>m*mag);
+  const nT=s=>Math.floor(y1/s+1e-9)-Math.ceil(y0/s-1e-9)+1, st=Math.max(o.min||0, cand.find(s=>nT(s)<=5)||cand[cand.length-1]), ticks=[];
+  for(let v=Math.ceil(y0/st-1e-9)*st; v<=y1+1e-9; v+=st) ticks.push(Math.round(v*1e6)/1e6);
   /* The plot ends 10 px before the gridlines do, so the latest point never sits under a right-axis label. */
   const X=v=>L+(W-L-R-10)*((v-x0)/(x1-x0)), Y=v=> o.invert ? T+(H-T-B)*((v-y0)/(y1-y0)) : T+(H-T-B)*(1-(v-y0)/(y1-y0));
   let g=""; ticks.forEach(v=>{ g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--sep)" stroke-dasharray="2 3"/><text x="${W-R+6}" y="${Y(v)+4}">${o.fmt(v)}</text>`; });
@@ -1863,7 +1868,7 @@ function exSheet(id){
   const rest = e.rest? (e.rest>=60? (e.rest/60)+" min" : e.rest+" s") : "";
   openSheet(navBar(navBtn("close","Close"),esc(e.name),"")+`<div class="sh-body">
     <div class="hero"><div class="big">${esc([e.load,e.scheme].filter(Boolean).join(" · "))||"Bodyweight"}</div><div class="pills">${e.pt?'<span class="pill tint">PT plan</span>':""}${e.track?'<span class="pill">Tracked lift</span>':""}<span class="pill">Day ${esc(e.day)}</span></div></div>
-    ${(()=>{ const L=liftE1(id); return L&&L.pts.length>=2?`<div class="chart" style="margin-bottom:12px"><div class="k">Estimated max</div><div class="n">${Math.round(L.last)}<small> lb · ${L.last-L.first>=1?"+":""}${Math.round(L.last-L.first)} since ${esc(shortDate(L.pts[0].x))}</small></div>${lineChart(L.pts,{label:"Estimated max over time", color:"var(--lift)", empty:"", sheet:true, fmt:v=>Math.round(v)})}</div>`:""; })()}
+    ${(()=>{ const L=liftE1(id); return L&&L.pts.length>=2?`<div class="chart" style="margin-bottom:12px"><div class="k">Estimated max</div><div class="n">${Math.round(L.last)}<small> lb · ${L.last-L.first>=1?"+":""}${Math.round(L.last-L.first)} since ${esc(shortDate(L.pts[0].x))}</small></div>${lineChart(L.pts,{label:"Estimated max over time", color:"var(--lift)", empty:"", sheet:true, min:1, fmt:v=>Math.round(v)})}</div>`:""; })()}
     <div class="group">
       ${e.tempo?`<div class="row"><div class="main"><div class="t">Tempo</div></div><div class="v">${esc(e.tempo)}</div></div>`:""}
       ${e.hold?`<div class="row"><div class="main"><div class="t">Hold</div></div><div class="v">${esc(e.hold)}</div></div>`:""}
@@ -2461,7 +2466,7 @@ function viewHealth(){
     ${barChart(bars,{label:"Miles per week, run and planned", color:"var(--run)"})}${LEGEND("var(--run)","Run")}</section>`;
   const strCard=`<section class="hcard" data-h="strength"><div class="hh"><h2>Strength</h2>${stPill(strSt)}</div>
     <div class="hs3">${stat("Change",ss.ch!=null?pctTxt(ss.ch):NA,"",ss.ch!=null?vsTxt:ss.st==="paused"?`${ss.sess} lift${ss.sess===1?"":"s"} in 2 weeks`:"Not enough recent lifts")}${top.map(l=>stat(esc(cap1(l.name.replace(/^Smith /,""))),Math.round(l.last),"lb",gain(l),"lift:"+l.id)).join("")}</div>
-    ${w.filter(x=>x.pct!=null).length>=2?lineChart(w.map(x=>({x:x.m,y:x.pct})),{label:"Change in estimated max by week, percent", color:"var(--lift)", empty:"", nice:true, fmt:v=>pctTxt(v/100)}):'<div class="empty" style="padding:10px 0 0">Log two weeks of lifts to see the trend.</div>'}<div class="hcap">Estimated max, 2-week average, against the same baseline as Change.</div><button class="row hrow" type="button" data-act="alllifts"><div class="main"><div class="t">All lifts</div></div><div class="v">${si.lifts.length}</div>${CHEV}</button></section>`;
+    ${w.filter(x=>x.pct!=null).length>=2?lineChart(w.map(x=>({x:x.m,y:x.pct})),{label:"Change in estimated max by week, percent", color:"var(--lift)", empty:"", min:1, fmt:v=>pctTxt(v/100)}):'<div class="empty" style="padding:10px 0 0">Log two weeks of lifts to see the trend.</div>'}<div class="hcap">Estimated max, 2-week average, against the same baseline as Change.</div><button class="row hrow" type="button" data-act="alllifts"><div class="main"><div class="t">All lifts</div></div><div class="v">${si.lifts.length}</div>${CHEV}</button></section>`;
   const avgTxt=(x,...a)=>{ const d=dTxt(x,...a); return x&&x.cur!=null?"7-day avg · "+(d==="7-day average"?"No trend yet":d):d; };
   const mrow=(key,label,v,u,sub)=>`<button class="row" type="button" data-act="metric" data-k="${key}"><div class="main"><div class="t">${label}</div><div class="s">${sub}</div></div>${v===""||v==null?"":`<div class="v">${v}${u&&v!==NA?" "+u:""}</div>`}${CHEV}</button>`;
   const grp=(title,status,rows)=>`<div class="sec"><div class="sec-h"><h2>${title}</h2>${stPill(status)}</div><div class="group">${rows}</div></div>`;
@@ -2507,7 +2512,7 @@ function metricSheet(k){ const lift=k.startsWith("lift:"), L=lift?liftE1(k.slice
   openSheet(navBar(navBtn("close","Close"),esc(m.name),"")+`<div class="sh-body">
     <div class="hero"><div class="k" style="font-size:12px;font-weight:700;color:var(--label-2);">${last7.length?(PARTIAL[k]?"7-day average, full days":"7-day average"):lastOld?"Latest, "+esc(shortDate(lastOld.x)):"Latest"}</div><div class="big">${cur!=null?f(cur):lastOld?f(lastOld.y):k==="weight"?"Not logged yet":NA}${cur!=null||lastOld?`<small style="font-size:15px;color:var(--label-2)"> ${esc(m.unit)}</small>`:""}</div></div>
     <div class="seg" role="group" aria-label="Range" style="margin-bottom:12px">${[30,90,180].map(n=>`<button type="button" data-act="mrange" data-n="${n}" data-k="${esc(k)}" aria-pressed="${n===mRange}">${n} days</button>`).join("")}</div>
-    <div class="chart">${pts.length>=2?lineChart(pts.map(q=>({x:q.x,y:k==="pace"?q.y:q.y})),{label:m.name,color:m.col,invert:k==="pace",empty:"",sheet:true,fmt:f,pad:k==="pace"?15:1}):'<div class="empty" style="padding:8px 0">Not enough data in this range yet.</div>'}</div>
+    <div class="chart">${pts.length>=2?lineChart(pts.map(q=>({x:q.x,y:k==="pace"?q.y:q.y})),{label:m.name,color:m.col,invert:k==="pace",empty:"",sheet:true,fmt:f,pad:k==="pace"?15:1,min:Math.pow(10,-m.dp),steps:k==="pace"?[5,10,15,30,60,120,300]:null}):'<div class="empty" style="padding:8px 0">Not enough data in this range yet.</div>'}</div>
     <div class="sec group">${row("Change in range",ch==null?NA:(ch>0?"+":"")+(k==="pace"?Math.round(ch)+" s":k==="steps"?f(ch):(+ch).toFixed(m.dp)+(m.unit&&m.unit!=="/day"?" "+m.unit:"")),good)}${row(m.up===false?"Lowest":"Highest",best==null?NA:f(best))}${row("Readings",ys.length)}${today!=null?row("So far today",f(today)):""}</div>
     <div class="sec"><div class="cap">Recent</div><div class="group">${pts.slice(-8).reverse().map(q=>`<div class="row"><div class="main"><div class="t">${esc(fmtDate(q.x))}</div></div><div class="v">${f(q.y)}</div></div>`).join("")||'<div class="empty">No readings yet.</div>'}</div></div></div>`); }
 
@@ -2603,6 +2608,6 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.23.0443";</script>
+<script>window.FP_VERSION="2026.12.23.0522";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>
