@@ -458,7 +458,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 /* Wrap before truncate: row and card titles and subtitles take two lines before an ellipsis. Pills, tabs, buttons and segments stay on one line. */
 .row .t,.row .s,.tlc .t,.tlc .s,.ready .t,.ready .s,.pti .t,.pti .s{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* A done card is history: its detail and the day note take one line (the note still opens in full). The Up next card keeps two. */
-.tli.done .tlc .s,.tli:not(.next) .tnote2{-webkit-line-clamp:1}
+.tli.done .tlc .s,.tli:not(.next) .tnote2 .nt{-webkit-line-clamp:1}
 /* Today timeline: no rail; each item leads with its activity dot, planned a hollow ring, done a solid dot */
 .tl{padding-left:0}.tl::before,.tdot{display:none}
 .tli .tlc .t::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:8px;vertical-align:1px}
@@ -488,9 +488,12 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .ckh .lnk{position:relative;color:var(--label);font:600 15px var(--font);background:var(--fill-2);border:0;cursor:pointer;height:32px;padding:0 12px;border-radius:var(--r-pill);flex:none;white-space:nowrap}
 .ckh .lnk::after{content:"";position:absolute;inset:-6px -2px}
 .ckin span{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.tnote2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;width:100%;min-height:44px;text-align:left;border:0;background:none;padding:6px 0 0;margin:0;font:15px/20px var(--font);color:var(--label-2);cursor:pointer}
+/* Day note in a session card: the text box is exactly its lines (no half line under a clamp); the 44 px hit area comes from ::after. */
+.tnote2{position:relative;display:flex;align-items:flex-start;gap:8px;width:100%;text-align:left;border:0;background:none;padding:8px 0 0;margin:0;font:15px/20px var(--font);color:var(--label-2);cursor:pointer}.tnote2::after{content:"";position:absolute;left:0;right:0;top:-8px;bottom:-8px}.tnote2 .nt{flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.tnote2 .chev{margin-top:3px}
 .dt.now{background:var(--tint)}.dt.now .w,.dt.now .n{color:var(--on-tint)}
-.phero{font:700 22px/28px var(--font);font-variant-numeric:tabular-nums;padding:4px 4px 0}.phero b{font-weight:700}.phero span{white-space:nowrap}
+.phero{font:700 22px/28px var(--font);font-variant-numeric:tabular-nums;padding:4px 4px 0}.phero b{font-weight:700}.phero b>span{white-space:nowrap}
+/* The next decision is one plain line under the race line (no card): 44 px tall, opens its sheet. */
+.pnext{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin-top:4px;padding:0;border:0;background:none;text-align:left;font:15px/20px var(--font);color:var(--label-2);cursor:pointer}.pnext .t{flex:1;min-width:0;color:var(--label);font-weight:600}.pnext .v{flex:none;font-variant-numeric:tabular-nums}
 .row.lvl .s{-webkit-line-clamp:2}
 .cthread .cprev{padding:12px 12px 0}
 .cprev .msg.coach .bub{background:var(--card-2)}
@@ -1030,7 +1033,7 @@ function viewToday(){
   const row=S.plan[d], p=row||{}, noteTxt=String(p.note||"").trim(), showNote=!!noteTxt&&!soccerNote(p), noteSub=dayOff(d)?`${pastWord(d)} · note from your coach`:"Note from your coach";
   /* The coach's note for the day sits inside the day's session card (the Up next card, else the first card) and opens in full.
      Only a day whose cards are all buttons (a past missed run) keeps it as its own row. */
-  let noteHost=null; const noteIn=x=>showNote&&(x.isNext||x===noteHost)?`<button class="tnote2" type="button" data-act="daynote" data-d="${d}" aria-label="${esc(noteSub)}: ${esc(noteTxt)}">${esc(noteTxt)}</button>`:"";
+  let noteHost=null; const noteIn=x=>showNote&&(x.isNext||x===noteHost)?`<button class="tnote2" type="button" data-act="daynote" data-d="${d}" aria-label="${esc(noteSub)}: ${esc(noteTxt)}"><span class="nt">${esc(noteTxt)}</span>${CHEV}</button>`:"";
   const card=x=>{ const next=d===t&&!x.done&&!nextSet&&x.k!=="soc"&&!isRec(x); if(next){ nextSet=true; x.isNext=true; }
     const state=x.done?"Done":next?"Up next":"";
     const title=x.k==="home"?esc(x.when)+" PT":esc(x.title);
@@ -1211,12 +1214,12 @@ function viewProgram(){ const P=prog(), t=todayISO(), mt=monday(t), upd=P.update
       +(P.tailoring.length?`<div class="sec"><div class="group"><button class="row" type="button" data-act="myplan"><div class="main"><div class="t">How the plan is tailored to you</div><div class="s">${P.tailoring.length} adjustments to the book plan</div></div>${CHEV}</button></div></div>`:"")+foot; }
   const rb=P.rebuild, b=P.build, g=P.gate, fb=P.fallback, L=ladderInfo();
   const wrow=w=>progRow(w, `Week ${w.n!=null?w.n:""} · ${shortDate(w.start)}`.replace("Week  · ","Week of "), keySession(w));
-  const gateRow=g?`<button class="row" type="button" data-act="check" data-k="gate" data-i="0"><div class="main"><div class="t">${esc(g.title)}</div><div class="s">${esc(fmtDate(g.date))}${g.decision?" · Decided":g.result?" · Result in":""}</div></div>${g.date>=t?`<div class="v">${esc(inDays(g.date))}</div>`:""}${CHEV}</button>`:"";
+  const gateRow=g&&!L?`<button class="row" type="button" data-act="check" data-k="gate" data-i="0"><div class="main"><div class="t">${esc(g.title)}</div><div class="s">${esc(fmtDate(g.date))}${g.decision?" · Decided":g.result?" · Result in":""}</div></div>${g.date>=t?`<div class="v">${esc(inDays(g.date))}</div>`:""}${CHEV}</button>`:"";
   /* Only the phase you are in is open; the others are one row each that opens its weeks in a sheet (layout pass). */
   const inBuild=!!(rb.end&&t>rb.end), bTitle=b.confirmed?"Build":"Build, if ready", bDates=`${shortDate(b.start)} to ${shortDate(P.race||b.race||b.start)}`, rDates=`${shortDate(rb.start)} to ${shortDate(rb.end)}`;
   /* Inside the open phase only this week shows (next week is on the Week tab); the rest open from one row (layout pass: about 1.2 screens). */
-  const near=(ws,id)=>{ const all=ws.slice().sort(byStart), i=Math.max(0,all.findIndex(w=>w.start>=mt)), two=all.findIndex(w=>w.start>=mt)<0?[]:all.slice(i,i+1);
-    return two.map(wrow).join("")+(all.length>two.length?`<button class="row" type="button" data-act="phase" data-p="${id}"><div class="main"><div class="t">All ${all.length} weeks</div></div>${CHEV}</button>`:"")||'<div class="empty">The coach adds these weeks.</div>'; };
+  const near=(ws,id)=>{ const all=ws.slice().sort(byStart), i=Math.max(0,all.findIndex(w=>w.start>=mt)), cur=all.findIndex(w=>w.start>=mt)<0?[]:all.slice(i,i+1);
+    return cur.map(wrow).join("")+(all.length>cur.length?`<button class="row" type="button" data-act="phase" data-p="${id}"><div class="main"><div class="t">All ${all.length} weeks</div></div>${CHEV}</button>`:"")||'<div class="empty">The coach adds these weeks.</div>'; };
   const openSec=inBuild?`<div class="sec"><div class="sec-h"><h2>${bTitle}</h2><span class="ms-when">${esc(bDates)}</span></div>${b.name?`<div class="sec-s">${esc(b.name)}</div>`:""}<div class="group">${near(b.weeks,"build")}</div></div>`
     :`<div class="sec"><div class="sec-h"><h2>Rebuild</h2><span class="ms-when">${esc(rDates)}</span></div><div class="group">${near(rb.weeks,"rebuild")}${gateRow}</div></div>`;
   const phRow=(id,title,sub)=>`<button class="row" type="button" data-act="phase" data-p="${id}"><div class="main"><div class="t">${esc(title)}</div><div class="s">${esc(sub)}</div></div>${CHEV}</button>`;
@@ -1236,36 +1239,43 @@ function progHero(t){ const P=prog(), race=P.race, L=ladderInfo(); if(!race) ret
   const line=parts.map((x,i)=>`<span>${esc(x)}${i<parts.length-1?" ·":""}</span>`).join(" ");
   const nx=nextDecision(t), st=settings(), gm=toSec(st.goalMarathon), goal=L&&L.goal||{}, res=(Array.isArray(goal.results)?goal.results:[]).filter(r=>r&&r.date);
   const lastR=res[res.length-1], prevR=res[res.length-2], raised=typeof goal.raisedOn==="string"&&goal.raisedOn?goal.raisedOn:prevR&&toSec(lastR.time)&&toSec(prevR.time)&&toSec(lastR.time)<toSec(prevR.time)?lastR.date:"";
-  const inner=`${nx?`<button class="row" type="button" data-act="${nx.act}" ${nx.attrs}><div class="main"><div class="t">Next: ${esc(nx.title)}</div><div class="s">${esc(fmtDate(nx.date))}</div></div><div class="v">${esc(inDays(nx.date))}</div>${CHEV}</button>`:""}
-    ${gm?`<button class="row" type="button" data-act="paces"><div class="main"><div class="t">Goal ${esc(hmm(gm))}</div><div class="s">${st.ref5k?`From 5K ${esc(st.ref5k)}`:"Marathon goal"}</div></div>${raised?spill("neutral",`Raised ${shortDate(raised)}`):""}${CHEV}</button>`:""}`.trim();
-  return `<div class="phero"><b>${line}</b></div>${inner?`<div class="group" style="margin-top:12px">${inner}</div>`:""}`; }
+  const next=nx?`<button class="pnext" type="button" data-act="${nx.act}" ${nx.attrs}><span class="t">Next: ${esc(nx.title)} · ${esc(shortDate(nx.date))}</span><span class="v">${esc(inDays(nx.date))}</span>${CHEV}</button>`:"";
+  const inner=`${gm?`<button class="row" type="button" data-act="paces"><div class="main"><div class="t">Goal ${esc(hmm(gm))}</div><div class="s">${st.ref5k?`From 5K ${esc(st.ref5k)}`:"Marathon goal"}</div></div>${raised?spill("neutral",`Raised ${shortDate(raised)}`):""}${CHEV}</button>`:""}`.trim();
+  return `<div class="phero"><b>${line}</b>${next}</div>${inner?`<div class="group" style="margin-top:12px">${inner}</div>`:""}`; }
 /* The earliest open decision: a check, the go / no-go while undecided, or the next level's decision day. */
 function nextDecision(t){ const P=prog(), L=ladderInfo(), out=[];
   (P.checks||[]).forEach((c,i)=>{ if(c.date>=t) out.push({date:c.date, title:c.title, act:"check", attrs:`data-k="check" data-i="${i}"`}); });
-  if(P.gate&&!P.gate.decision&&P.gate.date>=t) out.push({date:P.gate.date, title:P.gate.title, act:"check", attrs:'data-k="gate" data-i="0"'});
-  if(L) L.ups.forEach(u=>{ if(u.n>L.level&&u.on!==true&&u.decide&&u.decide>=t) out.push({date:u.decide, title:`Level ${u.n} decision`, act:"level", attrs:`data-n="${u.n}"`}); });
+  if(P.gate&&!P.gate.decision&&(P.gate.date>=t||P.gate.result)) out.push({date:P.gate.date, title:P.gate.title, act:"check", attrs:'data-k="gate" data-i="0"'});
+  /* A level stays the next decision until it is decided or its answer-by day (else its check day) passes; after its check day it reads as an answer due. */
+  if(L) L.ups.forEach(u=>{ const st=levelState(u, L, t), by=st.by; if(u.n>L.level&&!st.decided&&by&&by>=t) out.push(u.decide&&u.decide>=t?{date:u.decide, title:`Level ${u.n} decision`, act:"level", attrs:`data-n="${u.n}"`}:{date:by, title:`Level ${u.n} answer`, act:"level", attrs:`data-n="${u.n}"`}); });
   return out.sort(byDate)[0]||null; }
 const peakOf=ws=>Math.max(0,...(ws||[]).filter(w=>!(w.sessions||[]).some(x=>+x.miles>=26)).map(w=>+weekMiles(w)||0));
 /* A level's weeks: every array of weeks it carries (weeks, or weeksL1 and weeksL2 when it stacks on either level). */
 const lvWeeks=u=>Object.values(u||{}).filter(v=>Array.isArray(v)&&v.some(w=>w&&typeof w==="object"&&w.miles!=null)).flat();
 const longOf=ws=>Math.max(0,...(ws||[]).flatMap(w=>[+w.long||0,...(w.sessions||[]).map(x=>+x.miles||0)]).filter(x=>x<26));
-/* Level rows: one line worked out from the weeks (the longest run when it grows, else the peak); the coach's full text is in the sheet. */
-function ladderCard(t, L){ const P=prog(), lv=[{n:1, ws:P.build.weeks||[]}].concat(L.ups.map(u=>({n:u.n, u, ws:lvWeeks(u)})));
-  let lg0=0; const sub=x=>{ const pk=peakOf(x.ws), lg=longOf(x.ws), s=lg>lg0&&lg0?`Longest run ${r1(lg)} mi`:pk?`Peak about ${r1(pk)} mi`:""; if(lg>lg0) lg0=lg; return s; };
+/* A level's numbers, whole miles: the peak week (a range when it stacks on either level) and the longest run. Rows and sheet share them. */
+const lvNums=u=>{ const P=prog(), ws=u?lvWeeks(u):P.build.weeks||[], lists=u?Object.values(u).filter(v=>Array.isArray(v)&&v.some(w=>w&&w.miles!=null)):[ws];
+  const pks=lists.map(peakOf).filter(Boolean).map(Math.round), lo=Math.min(...pks), hi=Math.max(...pks);
+  return {peak:pks.length?(lo===hi?`${hi} mi`:`${lo} to ${hi} mi`):"", long:longOf(ws)?`${Math.round(longOf(ws))} mi`:""}; };
+/* Level rows: the same short line on every row (the peak) so the rows compare; peak plus longest run wraps at 320 beside Now, so the longest run and the coach's text are in the sheet. */
+function ladderCard(t, L){ const P=prog(), lv=[{n:1}].concat(L.ups.map(u=>({n:u.n, u})));
+  const sub=x=>{ const v=lvNums(x.u); return v.peak?`Peak ${v.peak}`:""; };
   const row=(n,title,sub,when)=>`<button class="row lvl" type="button" data-act="level" data-n="${n}"><div class="main"><div class="t">${esc(title)}</div>${sub?`<div class="s">${esc(sub)}</div>`:""}</div>${n===L.level?spill("neutral","Now"):when?`<div class="v">${esc(when)}</div>`:""}${CHEV}</button>`;
   return `<div class="sec"><div class="sec-h"><h2>Levels</h2><span class="ms-when">Earned, not automatic</span></div><div class="group">${lv.map(x=>row(x.n, x.n===1?`Level 1 · ${P.build.name||"The plan"}`:`Level ${x.n}`, sub(x), x.u&&x.u.decide?shortDate(x.u.decide):"")).join("")}</div></div>`; }
-/* A level is decided only when it is taken (on:true, or the ladder is at it) or its answer-by day (else its check day) has passed.
-   on:false alone is the coach's default before the answer, never an outcome. */
-function levelState(u, L, t){ const on=u.on===true||L.level>=u.n, by=typeof u.answerBy==="string"&&u.answerBy?u.answerBy:u.decide||"";
-  return {decided:on||(!!by&&by<t), on}; }
+/* A level is decided when it is taken (on:true, or the ladder is at it) or the coach wrote an explicit no: decided:true with on not true,
+   or the ladder (else the program) updated after the answer-by day with the level still off. on:false alone is the coach's default, never an outcome.
+   Past the answer-by day with neither, it is waiting for the coach. */
+function levelState(u, L, t){ const on=u.on===true||L.level>=u.n, by=typeof u.answerBy==="string"&&u.answerBy?u.answerBy:typeof u.decide==="string"?u.decide:"";
+  const P=prog(), lad=(S.program&&S.program.ladder)||{}, upd=String((typeof lad.updated==="string"&&lad.updated)||P.updated||"").slice(0,10);
+  const no=!on&&(u.decided===true||(!!by&&!!upd&&upd>by));
+  return {decided:on||no, on, waiting:!on&&!no&&!!by&&by<t, by}; }
 function levelSheet(n){ const L=ladderInfo(), P=prog(); if(!L) return; const u=n>1?L.ups.find(x=>x.n===n):null; if(n>1&&!u) return;
   const para=(h,txt)=>txt?`<div class="sec"><div class="cap">${h}</div><div class="group"><p class="para">${esc(txt)}</p></div></div>`:"";
   const t=todayISO(), vrow=(k,v)=>v?`<div class="row"><div class="main"><div class="t">${k}</div></div><div class="v">${esc(v)}</div></div>`:"";
-  const ws=u?lvWeeks(u):P.build.weeks||[], lists=u?Object.values(u).filter(v=>Array.isArray(v)&&v.some(w=>w&&w.miles!=null)):[ws];
-  const pks=lists.map(peakOf).filter(Boolean), lo=Math.min(...pks), hi=Math.max(...pks), lg=longOf(ws);
-  const nums=(pks.length?vrow("Peak week", lo===hi?`${r1(hi)} mi`:`${r1(lo)} to ${r1(hi)} mi`):"")+(lg?vrow("Longest run", `${r1(lg)} mi`):"");
+  const lvn=lvNums(u), nums=vrow("Peak week", lvn.peak)+vrow("Longest run", lvn.long);
   const st=u?levelState(u, L, t):null;
-  const when=u?vrow("Check", u.decide?fmtDate(u.decide):"")+(st.decided?vrow("Decided", st.on?"On":"Not taken"):typeof u.answerBy==="string"&&u.answerBy>=t?vrow("Answer by", fmtDate(u.answerBy)):"")+vrow("Starts", u.from?fmtDate(u.from):""):"";
+  const gate=P.gate&&u&&u.decide&&P.gate.date===u.decide, chk=gate?`<button class="row" type="button" data-act="check" data-k="gate" data-i="0"><div class="main"><div class="t">Check</div></div><div class="v">${esc(fmtDate(u.decide))}</div>${CHEV}</button>`:vrow("Check", u&&u.decide?fmtDate(u.decide):"");
+  const when=u?chk+(st.decided?vrow("Decided", st.on?"On":"Not taken"):st.waiting?vrow("Answer", "Waiting for the coach"):typeof u.answerBy==="string"&&u.answerBy>=t?vrow("Answer by", fmtDate(u.answerBy)):"")+vrow("Starts", u.from?fmtDate(u.from):""):"";
   const body=u?`<div class="group">${when}${nums}</div>`+para("What it adds",typeof u.adds==="string"?u.adds:"")+para("For and against",typeof u.tradeoff==="string"?u.tradeoff:"")
     :`<div class="group"><div class="row"><div class="main"><div class="t">${esc(P.build.name||"The plan")}</div></div></div>${nums}</div>`;
   openSheet(navBar(navBtn("close","Close"),`Level ${n}${n===L.level?"<small>Where you are</small>":""}`,"")+`<div class="sh-body">${body}${L.rule?`<div class="foot">${esc(L.rule)}</div>`:""}</div>`); }
@@ -2133,6 +2143,8 @@ function actsFor(d){ const p=S.plan[d]||{}, out=[];
 function dateBlock(d, cls){ const x=parse(d); return `<div class="dt ${cls||""}"><div class="w">${DOW[x.getDay()]}</div><div class="n">${x.getDate()}</div></div>`; }
 /* Week list PT line: "PT · 4 moves" (the moves are listed in the day sheet); a single item keeps its name. */
 const ptShort=x=>{ const m=String(x||"").replace(/^PT:?\s*/,"").split(",").map(v=>v.trim()).filter(Boolean); return m.length>1?`PT · ${m.length} moves`:"PT"+(m[0]?": "+m[0]:""); };
+/* Week list lift line: the session type in sentence case ("Lower strength"); the Day letter is in the day sheet, so the type never gets cut at 320. */
+const liftShort=k=>{ const n=LIFT_NAMES[k]; return n?n.charAt(0)+n.slice(1).toLowerCase().replace(/\bpt\b/,"PT"):`Day ${k}`; };
 function upcoming(t, n, withToday){
   /* Two activity lines, then "+N more"; a done item shows the check in place of its dot. */
   const cap=a=>a.length>2?a.slice(0,2).concat([{c:"transparent", t:`+${a.length-2} more`, more:true}]):a;
@@ -2140,7 +2152,7 @@ function upcoming(t, n, withToday){
     if(!p){ const w=progWeek(monday(d)), dw=DOW[parse(d).getDay()], ss=((w&&w.sessions)||[]).filter(x=>x.day===dw);
       if(ss.length) rows.push(`<div class="day" style="cursor:default">${dateBlock(d)}<div class="acts">${ss.map(x=>`<div class="act off"><span class="dot" style="background:var(--fill-2)"></span><span class="tx">Not written yet · ${esc(x.type||"Run")}${x.miles?` ${esc(r1(+x.miles))} mi`:""}</span></div>`).join("")}</div></div>`);
       continue; }
-    const did=d<=t?new Set(dayItems(d).filter(x=>x.done).map(x=>x.k)):new Set(), a=cap(actsFor(d).map(x=>Object.assign(x,{done:did.has(x.k)}, x.k==="pt"?{t:ptShort(S.plan[d].extra)}:{})));
+    const did=d<=t?new Set(dayItems(d).filter(x=>x.done).map(x=>x.k)):new Set(), a=cap(actsFor(d).map(x=>Object.assign(x,{done:did.has(x.k)}, x.k==="pt"?{t:ptShort(S.plan[d].extra)}:x.k==="lift"?{t:liftShort(S.plan[d].lift)}:{})));
     rows.push(`<button class="day${d===t?" today":""}" type="button" data-act="daysheet" data-d="${d}"${d===t?' aria-current="date"':""}>${dateBlock(d, d===t?"now":"")}<div class="acts">${a.length?a.map(x=>x.more?`<div class="act more"><span class="sm">${esc(x.t)}</span></div>`:`<div class="act${x.done?" did":""}">${x.done?CHECK.replace("<svg",'<svg class="ok" aria-label="Done"'):`<span class="dot" style="background:${x.c}"></span>`}<span class="tx">${esc(x.t)}</span></div>`).join(""):`<div class="act off"><span class="dot" style="background:var(--fill-2)"></span><span class="tx">Rest</span></div>`}${p.note&&a.length<2?`<div class="act"><span class="sm">${esc(p.note)}</span></div>`:""}</div>${CHEV}</button>`); }
   return rows.join("") || '<div class="empty">Next weeks are added two weeks ahead.</div>'; }
 function daySheet(d){ const p=S.plan[d]||{};
