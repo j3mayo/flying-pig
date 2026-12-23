@@ -726,6 +726,15 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
  const put=(k,v)=>pg.evaluate(([k,v])=>{const [c,...r]=k.split('/'),id=r.join('/');if(v===null){delete __store[k];__rt({eventType:'DELETE',old:{coll:c,id}});}else{__store[k]=v;__rt({eventType:'UPDATE',new:{coll:c,id,data:v}});}},[k,v]);
  const fit=await pg.evaluate(()=>{const dl=document.querySelector('.wd .dl:not(.span):not(.cont)'),o={};for(const w of ['Missed','Skip','Paused','Not set','Soccer','12.5 mi','Race','Lift']){dl.textContent=w;o[w]=dl.scrollWidth<=dl.clientWidth;}return o;});
  ok('320 px: every strip word (Missed, Skip, Paused, Not set, Soccer, 12.5 mi) fits its column whole',Object.values(fit).every(Boolean),JSON.stringify(fit));
+ // Health's Easy pace line fits one row at 320 (the longest case: a two-digit change with its "since" date)
+ {const rk=await pg.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('runs/')));const old=await pg.evaluate(ks=>ks.map(k=>[k,__store[k]]),rk);
+  for(const k of rk)await put(k,null);
+  await put('runs/zz-e1',{id:'zz-e1',date:addD(TDAY,-40),miles:3,timeSec:3*640,avgHR:130});await put('runs/zz-e2',{id:'zz-e2',date:addD(TDAY,-38),miles:3,timeSec:3*640,avgHR:130});
+  await put('runs/zz-e3',{id:'zz-e3',date:addD(TDAY,-3),miles:3,timeSec:3*610,avgHR:130});await put('runs/zz-e4',{id:'zz-e4',date:addD(TDAY,-1),miles:3,timeSec:3*610,avgHR:130});
+  await pg.tap('.tab[data-tab="health"]');await W(300);
+  const ep=await pg.evaluate(()=>{const e=document.querySelector('#view [data-act="metric"][data-k="pace"] .s');return {txt:e.innerText,fit:e.scrollWidth<=e.clientWidth};});
+  ok('320 px: Health\'s Easy pace line reads "30 s/mi faster" whole on one row',ep.txt==='30 s/mi faster'&&ep.fit,JSON.stringify(ep));
+  for(const k of ['zz-e1','zz-e2','zz-e3','zz-e4'])await put('runs/'+k,null);for(const [k,v] of old)await put(k,v);await pg.tap('.tab[data-tab="today"]');await W(300);}
  // daily rows for the last 61 days: sleep from f(i) (i days ago), flat HRV and resting HR, a fine check-in today and yesterday
  const setDays=f=>pg.evaluate(([t,src])=>{const f=eval(src),ad=n=>{const d=new Date(t+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};for(let i=0;i<=60;i++){const k='daily/'+ad(-i),v=Object.assign({},__store[k]||{},{date:ad(-i),sleep:f(i),hrv:60,rhr:55},i<=1?{energy:4,soreness:2}:{});__store[k]=v;__rt({eventType:'UPDATE',new:{coll:'daily',id:ad(-i),data:v}});}},[TDAY,f.toString()]);
  const y1=addD(TDAY,-1);await put('runs/zz-ready-'+y1,{id:'zz-ready-'+y1,date:y1,miles:3,timeSec:1800,avgHR:135});
@@ -745,14 +754,14 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
  {const h=await hero(),rows=await sheetRows();await pg.tap('.tab[data-tab="health"]');await W(300);
   const sl=await pg.evaluate(()=>{const r=document.querySelector('#view [data-act="metric"][data-k="sleep"]');return {s:r.querySelector('.s').textContent,pill:r.closest('.sec').querySelector('.sec-h .pill').textContent};});
   await pg.tap('.tab[data-tab="today"]');await W(300);
-  const tr=rows['Sleep, 2-week trend']||{};
+  const tr=rows['Sleep, 2-week average']||{};
   ok('sleep 0.46 h under usual: Today stays Go as planned, Health reads Steady, and the readiness sheet agrees (2-week average 6.9 h, Steady, no Watch row)',h.t==='Go as planned'&&h.lvl==='good'&&sl.s==='Steady'&&sl.pill!=='Watch'&&/^6\.9 h$/.test(tr.v)&&tr.s==='Steady'&&!Object.values(rows).some(r=>r.s==='Watch')&&(rows['Sleep, last night']||{}).s==='On track',JSON.stringify([h,sl,rows]));}
  // over the bar (0.6 h under usual): the verdict names it, and the sheet row and Health show the same drop with Watch
  await setDays(i=>i<=13?6.8:7.4);await W(300);
  {const h=await hero(),rows=await sheetRows();await pg.tap('.tab[data-tab="health"]');await W(300);
   const sl=await pg.evaluate(()=>{const r=document.querySelector('#view [data-act="metric"][data-k="sleep"]');return {s:r.querySelector('.s').textContent,pill:r.closest('.sec').querySelector('.sec-h .pill').textContent};});
-  await pg.tap('.tab[data-tab="today"]');await W(300);const tr=rows['Sleep, 2-week trend']||{};
-  ok('sleep 0.6 h under usual: the verdict, the readiness sheet row and Health all say Down 0.6 h with Watch',h.t==='Take it easy today'&&h.s==='Sleep down 0.6 h on your usual'&&tr.v==='Down 0.6 h'&&tr.s==='Watch'&&sl.s==='Down 0.6 h'&&sl.pill==='Watch',JSON.stringify([h,tr,sl]));}
+  await pg.tap('.tab[data-tab="today"]');await W(300);const tr=rows['Sleep, 2-week average']||{};
+  ok('sleep 0.6 h under usual: the verdict, the readiness sheet row and Health all say Down 0.6 h with Watch; the sheet row keeps the 2-week average as its value',h.t==='Take it easy today'&&h.s==='Sleep down 0.6 h on your usual'&&tr.v==='6.8 h'&&tr.s==='Down 0.6 h · Watch'&&sl.s==='Down 0.6 h'&&sl.pill==='Watch',JSON.stringify([h,tr,sl]));}
  // a paused run in the strip is one label across its columns, and labels never touch at 320
  {const pm=addD(MON0,-7),wk=[0,1,2,3,4,5,6].map(i=>addD(pm,i)),prog0=await pg.evaluate(()=>JSON.parse(JSON.stringify(__store['settings/program'])));
   for(const k of await pg.evaluate(w=>Object.keys(__store).filter(k=>(k.startsWith('runs/')||k.startsWith('liftlog/'))&&w.includes(__store[k].date)),wk))await put(k,null);
@@ -764,6 +773,7 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
     const inBtn=[...document.querySelectorAll('.wd .dl')].every(e=>{const r=e.getBoundingClientRect(),b=e.closest('.wd').getBoundingClientRect();return r.left>=b.left-0.5&&r.right<=b.right+0.5;});
     return {words:ls.map(e=>e.textContent),span:sp?sp.textContent:'',spanFits:!!sr&&Math.abs(sr.left-cols[1].left)<1&&Math.abs(sr.right-cols[4].right)<1,inBtn,rows:new Set(cols.map(r=>Math.round(r.top))).size,labels:[...document.querySelectorAll('.wd')].map(e=>e.getAttribute('aria-label').split(', ').pop()),gaps:gaps.map(g=>Math.round(g*10)/10)};});
   ok('320 px: four paused days read as one Paused label across them, each day still labelled paused',st.words.join('|')==='Missed|Paused||||Rest|Missed'&&st.span==='Paused'&&st.labels.slice(1,5).every(l=>l==='paused'),JSON.stringify(st));
+  {const c=await pg.evaluate(()=>{const s=document.querySelector('#view .wspan');return s?getComputedStyle(s).color:'';});ok('the strip\'s Paused label uses the secondary label colour (readable), not the faint tertiary one',/0\.66\)$/.test(c),c);}
   ok('320 px: the shared label is its own grid item over exactly its columns; no label overflows its button and the strip stays one row',st.spanFits&&st.inBtn&&st.rows===1,JSON.stringify(st));
   ok('320 px: strip labels keep a gutter of at least 2 px between them',st.gaps.length>0&&st.gaps.every(g=>g>=2),JSON.stringify(st.gaps));
   await put('settings/program',prog0);}
@@ -843,17 +853,21 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
  {const {ctx,pg,errs}=await openAt(FP_NOW);const y=addD(TDAY,-1);
   await pg.evaluate(y=>{const p=Object.assign({},__store['plan/'+y]||{date:y},{date:y,run:{miles:4,label:'Easy 4 mi'}});__store['plan/'+y]=p;__rt({eventType:'UPDATE',new:{coll:'plan',id:y,data:p}});Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===y).forEach(k=>{delete __store[k];__rt({eventType:'DELETE',old:{coll:'runs',id:k.slice(5)}});});},y);await W(300);
   const got=await goDay(pg,y);const runsY=()=>pg.evaluate(y=>Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===y).length,y);
-  const pb=await pg.evaluate(()=>{const b=document.querySelector('#view .tlc .pbtn[data-act="runsheet"]');return {txt:b?b.textContent:'',done:!!document.querySelector('#view [data-act="rundone"]'),h:b?b.getBoundingClientRect().height:0};});
-  if(pb.txt) await pg.tap('#view .tlc .pbtn');await W(300);const n1=await runsY(),b1=await pg.evaluate(()=>{const b=document.querySelector('.sh [data-act="runquick"]');return b?b.textContent:'';});
-  if(b1) await pg.tap('.sh [data-act="runquick"]');await W(400);const n2=await runsY();
-  ok('a past run not done shows its day state as a pill (no Mark done); the pill opens the run, which counts it late in one tap',got&&['Missed','Paused','Skipped'].includes(pb.txt)&&!pb.done&&n1===0&&b1==='Count 4 mi as done'&&n2===1,JSON.stringify([got,pb,n1,b1,n2]));
+  const pb=await pg.evaluate(()=>{const b=document.querySelector('#view button.tli[data-act="runsheet"]'),p=b&&b.querySelector('.pill');return {txt:p?p.textContent:'',pillTag:p?p.tagName:'',chev:!!(b&&b.querySelector('.chev')),done:!!document.querySelector('#view [data-act="rundone"]'),h:b?b.getBoundingClientRect().height:0};});
+  if(pb.txt) await pg.tap('#view button.tli[data-act="runsheet"]');await W(300);
+  const sh1=await pg.evaluate(()=>{const b=document.querySelector('.sh [data-act="runquick"]'),body=document.querySelector('.sh .sh-body');return {b:b?b.textContent:'',first:!!b&&body.firstElementChild===b,sub:(document.querySelector('.sh-nav .ttl small')||{}).textContent||'',steps:!!document.querySelector('.sh .steps')};});
+  const n1=await runsY();if(sh1.b) await pg.tap('.sh [data-act="runquick"]');await W(400);const n2=await runsY();
+  ok('a past run not done: the whole card opens the run (chevron, static state pill, no Mark done); the sheet leads with the state and Count, no warm-up steps, and counts it late in one tap',got&&['Missed','Paused','Skipped'].includes(pb.txt)&&pb.pillTag==='SPAN'&&pb.chev&&pb.h>=44&&!pb.done&&n1===0&&sh1.b==='Count 4 mi as done'&&sh1.first&&sh1.sub.startsWith(pb.txt+' · ')&&!sh1.steps&&n2===1,JSON.stringify([got,pb,sh1,n1,n2]));
   // the same past run inside a sick spell: the run row says Paused, and the plan's note for that day is not shown
   {const prog0=await pg.evaluate(()=>JSON.parse(JSON.stringify(__store['settings/program'])));const y2=addD(TDAY,-2);
-   await pg.evaluate(([y,p])=>{const v=Object.assign({},__store['plan/'+y]||{date:y},{date:y,run:{miles:3,label:'Easy 3 mi'},note:'Run only today; check in tomorrow',skipped:false});__store['plan/'+y]=v;__rt({eventType:'UPDATE',new:{coll:'plan',id:y,data:v}});Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===y).forEach(k=>{delete __store[k];__rt({eventType:'DELETE',old:{coll:'runs',id:k.slice(5)}});});
+   await pg.evaluate(([y,p])=>{const v=Object.assign({},__store['plan/'+y]||{date:y},{date:y,run:{miles:3,label:'Easy 3 mi'},extra:'PT',note:'Run only today; check in tomorrow',skipped:false});
+     const dd=Object.assign({},__store['daily/'+y]||{date:y});delete dd.pt;delete dd.warm;__store['daily/'+y]=dd;__rt({eventType:'UPDATE',new:{coll:'daily',id:y,data:dd}});
+     Object.keys(__store).filter(k=>k.startsWith('liftlog/')&&__store[k].date===y).forEach(k=>{delete __store[k];__rt({eventType:'DELETE',old:{coll:'liftlog',id:k.slice(8)}});});__store['plan/'+y]=v;__rt({eventType:'UPDATE',new:{coll:'plan',id:y,data:v}});Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===y).forEach(k=>{delete __store[k];__rt({eventType:'DELETE',old:{coll:'runs',id:k.slice(5)}});});
      const np=Object.assign({},p,{phases:[...(p.phases||[]).filter(x=>!/^(sick|missed|paused|ill|injured|injury)$/i.test(x.id||'')),{id:'sick',name:'Sick',start:y,end:y}]});__store['settings/program']=np;__rt({eventType:'UPDATE',new:{coll:'settings',id:'program',data:np}});},[y2,prog0]);await W(300);
    await pg.tap('.tab[data-tab="today"]');await W(200);await goDay(pg,y2);
-   const pr=await pg.evaluate(()=>({pill:(document.querySelector('#view .tlc .pbtn')||{}).textContent||'',note:document.querySelector('#view').innerText.includes('Run only today')}));
-   ok('a past run inside a sick spell reads Paused on its row, and the stale plan note is hidden',pr.pill==='Paused'&&!pr.note,JSON.stringify(pr));}
+   const pr=await pg.evaluate(()=>{const v=document.querySelector('#view'),items=[...v.querySelectorAll('.tl .tli:not(.done)')].map(e=>({t:e.querySelector('.t').textContent,pill:(e.querySelector('.pill')||{}).textContent||'',go:!!e.querySelector('.go')})),n=[...v.querySelectorAll('[data-act="daynote"]')].find(e=>e.innerText.includes('Run only today'));
+     return {items,rec:[...v.querySelectorAll('.sec-h .ms-when')].map(e=>e.textContent).join('|'),ofDone:/ of \d+ done/.test(v.innerText),note:n?n.innerText:''};});
+   ok('a past day inside a sick spell: every undone item (warm-up, run, PT) reads Paused with no button, nothing says N of M done, and the plan note stays, marked Paused',pr.items.length>=3&&pr.items.every(i=>i.pill==='Paused'&&!i.go)&&!pr.ofDone&&/Paused · note from your coach/.test(pr.note),JSON.stringify(pr));}
   ok('past run: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
  // a finished warm-up says Done once (the state label, no Done subtitle) and keeps the move list; a Health value of 0 shows
  {const {ctx,pg,errs}=await openAt(FP_NOW);
