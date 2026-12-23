@@ -147,7 +147,7 @@ for(const scheme of ['light','dark']){
  const tmr=await pg.evaluate(t=>{const d=new Date(t+'T12:00:00');d.setDate(d.getDate()+1);const k=d.toISOString().slice(0,10);const p=__store['plan/'+k]||{date:k};p.run={miles:6,label:'6 mi at marathon race pace',detail:''};__store['plan/'+k]=p;__rt({eventType:'UPDATE',new:{coll:'plan',id:k,data:p}});return k;},tday);await W(300);
  await pg.tap('.tab[data-tab="plan"]');await W(200);await pg.tap('[data-pseg="week"]');await W(250);await pg.tap(`[data-act="daysheet"][data-d="${tmr}"]`);await W(300);
  const mpTxt=await pg.textContent('.sh');
- ok(P+'marathon race pace is a marathon-pace run, not a race',/\d{1,2}:\d\d to \d{1,2}:\d\d \/mi/.test(mpTxt)&&!/All out/.test(mpTxt),mpTxt.replace(/\s+/g,' ').slice(0,160));
+ ok(P+'marathon race pace is a marathon-pace run, not a race',/\d{1,2}:\d\d to \d{1,2}:\d\d\/mi/.test(mpTxt)&&!/All out/.test(mpTxt),mpTxt.replace(/\s+/g,' ').slice(0,160));
  await pg.tap('.sh [data-act="close"]');await W(200);
  await pg.tap('[data-pseg="week"]');await W(200);await pg.tap('.tab[data-tab="today"]');await W(250);
  // Home PT: one row on Today, one sheet; a time-of-day header opens that slot
@@ -417,7 +417,7 @@ for(const scheme of ['light','dark']){
   const lay=await pg.evaluate(()=>{const b=document.querySelector('.sh-body'),caps=[...b.querySelectorAll('.cap')].map(e=>e.textContent),rows=[...b.querySelectorAll('.row.cpy')];
    return {caps,labels:rows.map(r=>r.querySelector('.s').textContent),btn:rows.map(r=>{const q=r.querySelector('[data-act="copy"]').getBoundingClientRect();return Math.round(q.height);}),
     foot:b.querySelector('.group + .foot').textContent};});
-  const synced=/^Synced /.test(await pg.textContent('.sh-body .hero .big'));
+  const synced=/^Synced /.test(await pg.textContent('#watchHero .t'));
   const ORD={yes:'When data stops arriving,Set up again,URL and header',no:'In Health Auto Export,URL and header,When data stops arriving'};
   ok(P+'watch sync: sections in the order for its state, URL, Name and Value rows each with a 44 pt Copy button',lay.caps.join()===ORD[synced?'yes':'no']&&lay.labels.join()==='URL,Name,Value'&&lay.btn.every(h=>h>=44),JSON.stringify(lay));
   ok(P+'watch sync footnote says keep the key private, and mentions the Drive fallback only when no sync has arrived',lay.foot.startsWith('Keep the key private.')&&/Drive/.test(lay.foot)===!synced&&!/server logs/.test(lay.foot),synced+' | '+lay.foot);
@@ -432,7 +432,7 @@ for(const scheme of ['light','dark']){
  await pg.tap('.sh [data-act="close"]');await W(200);
  // Paces and Fuel
  await pg.tap('.tab[data-tab="today"]');await W(250);
- ok(P+'planned run shows its pace and heart-rate target in one line, fully visible, the HR part never split',await pg.$$eval('.tlc .s',x=>{const p=x.find(e=>/^\d{1,2}:\d\d to \d{1,2}:\d\d \/mi · HR\u00a0(under\u00a0\d+|\d+\u00a0to\u00a0\d+)$/.test(e.textContent));return !!p&&p.scrollHeight<=p.clientHeight+1&&!x.some(e=>/^HR /.test(e.textContent));}),await pg.$$eval('.tlc .s',x=>x.map(e=>e.textContent).join(' | ')));
+ ok(P+'planned run shows its pace and heart-rate target, fully visible, pace and HR parts never split, a wrap never leaves the dot dangling',await pg.$$eval('.tlc .s',x=>{const p=x.find(e=>/^\d{1,2}:\d\d\u00a0to\u00a0\d{1,2}:\d\d\/mi ·\u00a0HR\u00a0(under\u00a0\d+|\d+\u00a0to\u00a0\d+)$/.test(e.textContent));return !!p&&p.scrollHeight<=p.clientHeight+1&&!x.some(e=>/^HR /.test(e.textContent));}),await pg.$$eval('.tlc .s',x=>x.map(e=>e.textContent).join(' | ')));
  await pg.tap('.tab[data-tab="progress"]');await W(250);
  await pg.tap('#view [data-act="paces"]');await W(300);
  ok(P+'the paces sheet lists every zone above the 5K box',(await pg.textContent('.sh .pzones')).includes('Marathon pace')&&(await pg.textContent('.sh .pzones')).includes('Threshold')&&!!(await pg.$('.sh #ref5k')));await pg.fill('#ref5k','23:00');await pg.tap('.sh-nav [data-act="pacesave"]');await W(400);
@@ -451,12 +451,19 @@ for(const scheme of ['light','dark']){
  await pg.evaluate(()=>{const d={lastAt:new Date(Date.now()-21*3600e3).toISOString(),source:'hae',runsAdded:0,runsUpdated:0,days:0};__store['settings/import']=d;__rt({eventType:'UPDATE',new:{coll:'settings',id:'import',data:d}});});await W(400);
  ok(P+'a stalled watch sync shows a warning on Today',!!(await pg.$('#view .syncwarn'))&&/Last arrived/.test(await pg.textContent('#view .syncwarn')));
  await pg.tap('#view .syncwarn');await W(300);ok(P+'the warning opens Watch sync with the recovery steps',(await pg.textContent('.sh-nav .ttl'))==='Watch sync'&&(await pg.textContent('.sh-body')).includes('When data stops arriving'));
- {const h=await pg.evaluate(()=>{const w=document.querySelector('.sh-body > .syncwarn'),c=document.querySelector('#view .syncwarn');return {w:!!w&&w.querySelector('.t').textContent,dot:!!(w&&w.querySelector('.dot')),bg:w&&c?getComputedStyle(w.querySelector('.dot')).backgroundColor===getComputedStyle(c.querySelector('.dot')).backgroundColor&&getComputedStyle(w).backgroundColor!==getComputedStyle(w.closest('.sh-body')).backgroundColor:false,s:w?w.querySelector('.s').textContent:'',hero:!!document.querySelector('.sh-body > .hero')};});
-  ok(P+'a stale sync: the Watch sync hero is the same warning as on Today (icon, Watch data is behind, last arrived)',h.w==='Watch data is behind'&&h.dot&&h.bg&&/^Last arrived /.test(h.s)&&!h.hero,JSON.stringify(h));}
+ {const h=await pg.evaluate(()=>{const w=document.querySelector('.sh-body > .syncwarn'),c=document.querySelector('#view .syncwarn');return {w:!!w&&w.querySelector('.t').textContent,dot:!!(w&&w.querySelector('.dot')),bg:w&&c?getComputedStyle(w.querySelector('.dot')).backgroundColor===getComputedStyle(c.querySelector('.dot')).backgroundColor&&getComputedStyle(w).backgroundColor!==getComputedStyle(w.closest('.sh-body')).backgroundColor:false,s:w?w.querySelector('.s').textContent:'',hero:!!w&&w.id==='watchHero'&&document.querySelectorAll('.sh-body .swhero').length===1};});
+  ok(P+'a stale sync: the Watch sync hero is the same warning as on Today (icon, Watch data is behind, last arrived)',h.w==='Watch data is behind'&&h.dot&&h.bg&&/^Last arrived /.test(h.s)&&h.hero,JSON.stringify(h));}
+ /* Manual Export, then back to the app: the import arrives while the sheet is still open, and the hero must follow it without closing. */
+ {await pg.evaluate(()=>{const b=document.querySelector('.sh-body');b.scrollTop=b.scrollHeight;});const y0=await pg.evaluate(()=>document.querySelector('.sh-body').scrollTop);
+  await pg.evaluate(()=>{const d={lastAt:new Date().toISOString(),source:'hae',runsAdded:1,runsUpdated:0,days:3};__store['settings/import']=d;__rt({eventType:'UPDATE',new:{coll:'settings',id:'import',data:d}});});await W(400);
+  const g=await pg.evaluate(()=>({t:(document.querySelector('#watchHero .t')||{}).textContent,s:(document.querySelector('#watchHero .s')||{}).textContent,warn:!!document.querySelector('.sh .syncwarn'),ttl:document.querySelector('.sh-nav .ttl').textContent,y:document.querySelector('.sh-body').scrollTop}));
+  ok(P+'an import that arrives while Watch sync is open turns the stale warning into Synced, in place, keeping the scroll',g.ttl==='Watch sync'&&/^Synced /.test(g.t)&&g.s==='1 run added last time'&&!g.warn&&Math.abs(g.y-y0)<2,JSON.stringify([g,y0]));
+  const geo=await pg.evaluate(()=>{const h=document.getElementById('watchHero').getBoundingClientRect(),c=document.querySelector('.sh-body .group').getBoundingClientRect(),t=document.querySelector('#watchHero .t').getBoundingClientRect(),cap=document.querySelector('.sh-body .cap'),cl=cap.getBoundingClientRect().left+parseFloat(getComputedStyle(cap).paddingLeft);return {h:h.left,c:c.left,hr:h.right,cr:c.right,t:t.left,cap:cl};});
+  ok(P+'the fresh Watch sync hero is a card on the same edges as the cards below, its text on the caption inset',Math.abs(geo.h-geo.c)<1&&Math.abs(geo.hr-geo.cr)<1&&Math.abs(geo.t-geo.cap)<1.5,JSON.stringify(geo));}
  await pg.tap('.sh [data-act="close"]');await W(200);
  await pg.evaluate(()=>{const d={lastAt:new Date().toISOString(),source:'hae',runsAdded:0,runsUpdated:0,days:0};__store['settings/import']=d;__rt({eventType:'UPDATE',new:{coll:'settings',id:'import',data:d}});});await W(400);
  ok(P+'the warning clears once data arrives',!(await pg.$('#view .syncwarn')));
- await openSettings(pg);await pg.tap('.sh [data-act="watchsync"]');await W(300);ok(P+'a fresh sync: the Watch sync hero says Synced, with no warning',/^Synced /.test(await pg.textContent('.sh-body > .hero .big'))&&!(await pg.$('.sh-body .syncwarn')));await shClose(pg);await pg.tap('.tab[data-tab="today"]');await W(250);
+ await openSettings(pg);await pg.tap('.sh [data-act="watchsync"]');await W(300);ok(P+'a fresh sync: the Watch sync hero says Synced, with no warning',/^Synced /.test(await pg.textContent('.sh-body > #watchHero .t'))&&!(await pg.$('.sh-body .syncwarn')));await shClose(pg);await pg.tap('.tab[data-tab="today"]');await W(250);
  { const tk=tday;
    const saved=await pg.evaluate(k=>JSON.stringify(__store['daily/'+k]||null),tk);
    await pg.evaluate(k=>{const d=Object.assign({},__store['daily/'+k]||{date:k});delete d.sleep;__store['daily/'+k]=d;__rt({eventType:'UPDATE',new:{coll:'daily',id:k,data:d}});const y=new Date(k+'T12:00:00');y.setDate(y.getDate()-1);const yk=y.toISOString().slice(0,10);const yd=Object.assign({date:yk},__store['daily/'+yk]||{},{sleep:5.1});__store['daily/'+yk]=yd;__rt({eventType:'UPDATE',new:{coll:'daily',id:yk,data:yd}});},tk);await W(400);
@@ -840,6 +847,11 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
  {const h=await hero(),rs=await pg.evaluate(()=>{const e=document.querySelector('.ready .s');return e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth;});
   ok('readiness: the good path reads exactly Slept 7.4 h · HR and HRV normal, level good',h.s==='Slept 7.4 h · HR and HRV normal'&&h.t==='Go as planned'&&h.lvl==='good',JSON.stringify(h));
   ok('320 px: the readiness line is shown whole',rs);}
+ /* watch data 4 days behind: the 7-day HR and HRV end at the last sync, so the line says as of when */
+ {const imp0=await pg.evaluate(()=>__store['settings/import']||null);
+  const exp=await pg.evaluate(()=>{const at=new Date(Date.now()-4*86400e3);const d={lastAt:at.toISOString(),source:'hae',runsAdded:0};__store['settings/import']=d;__rt({eventType:'UPDATE',new:{coll:'settings',id:'import',data:d}});return 'Slept 7.4 h · HR and HRV normal as of '+at.toLocaleDateString('en-US',{month:'short',day:'numeric'});});await W(300);
+  const h=await hero();ok('readiness: while watch data is stale, HR and HRV normal says as of the last sync day',h.s===exp&&h.lvl==='good',JSON.stringify([h.s,exp]));
+  await put('settings/import',imp0);await W(300);}
  // sleep, last 7 nights includes last night once it has synced
  await setDays(i=>i===0?5.5:7);await W(300);
  {const rows=await sheetRows();ok('readiness sheet: last 7 nights include last night once it has synced',(rows['Sleep, last 7 nights']||{}).v==='6.8 h',JSON.stringify(rows));
@@ -912,7 +924,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
    const d0=__store['daily/'+src];if(d0)pu('daily/'+y,Object.assign({},d0,{date:y}));pu('settings/import',Object.assign({},__store['settings/import']||{},{lastAt:at}));},[addD(sat,-1),addD(TDAY,-1),etAt(sat,'08:00').toISOString()]);await W(400);
   /* design-critic order: race strip, readiness, session, check-in, PT, then the week strip. The fold promise is the Up next action and the check-in, not the strip (it follows PT, whose copy varies by day). */
   const geo=()=>p2.evaluate(()=>{const g=document.querySelector('#view .tli.next .go'),s=document.querySelector('#view .ckcard .scale'),v=document.getElementById('view').innerText;return {go:g?g.getBoundingClientRect().bottom:9999,sc:s?s.getBoundingClientRect().bottom:9999,warm:/Warm-up/.test(v),long:/Long run/.test(v),pt:!!document.querySelector('#view .tl.rec'),ck:!!s};});
-  const r=await geo();await p2.setViewportSize({width:320,height:568});await W(300);const r3=await geo();
+  const r=await geo();await p2.setViewportSize({width:375,height:667});await W(300);const rse=await geo();console.log('  info: 375 x 667 long-run Saturday: check-in scale bottom '+Math.round(rse.sc)+', Up next bottom '+Math.round(rse.go)+', tab bar line '+(667-83)+' (logged, not gated)');await p2.setViewportSize({width:320,height:568});await W(300);const r3=await geo();
   ok(P+'on a long-run Saturday (warm-up up next, long run, check-in open, PT) the check-in scale is above the fold at 390 x 844 and the Up next button above y 512 at 320 x 568',r.warm&&r.long&&r.pt&&r.ck&&r.sc<=844-83&&r3.go<=512,sat+' '+JSON.stringify([r,r3]));await c.close();}
  {const NOTE='Keep every set easy today',t0=await pg.evaluate(t=>JSON.parse(JSON.stringify(__store['plan/'+t]||{date:t})),TDAY);
   const lk='liftlog/'+TDAY+'~A',l0=await pg.evaluate(k=>__store[k]||null,lk);

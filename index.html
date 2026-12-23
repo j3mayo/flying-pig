@@ -412,7 +412,7 @@ dialog.sheet .sh-nav{padding-top:0;min-height:50px;background:transparent;-webki
 .tdot{position:absolute;left:-22px;top:22px;width:12px;height:12px;border-radius:6px;background:var(--c);box-shadow:0 0 0 3px var(--bg)}
 .tlc{background:var(--card);border-radius:var(--r-card);padding:13px 12px 13px 14px;display:flex;align-items:center;gap:10px;min-height:66px}
 .tlc .main{flex:1;min-width:0}
-.syncwarn{margin-top:16px;background:color-mix(in srgb,var(--warn) 12%,var(--card));border-radius:var(--r-card)}.swhero{margin:4px 0 14px}.syncwarn .dot{width:14px;height:13px;background:var(--warn);flex:none;clip-path:polygon(50% 0,100% 100%,0 100%)}
+.syncwarn{margin-top:16px;background:color-mix(in srgb,var(--warn) 12%,var(--card));border-radius:var(--r-card)}.swhero{margin:0 0 28px;background:var(--card);border-radius:var(--r-card)}.swhero.syncwarn{background:color-mix(in srgb,var(--warn) 12%,var(--card))}.syncwarn .dot{width:14px;height:13px;background:var(--warn);flex:none;clip-path:polygon(50% 0,100% 100%,0 100%)}
 .tnote{display:block;width:100%;border:0;background:none;padding:0;text-align:left;color:inherit;font:inherit;cursor:pointer}.dnote{margin-top:10px}.dnote .t{font-size:15px}
 .focusbox{margin-top:14px;padding-left:0}.focusbox::before{display:none}.focusbox .tdot{display:none}
 .tli.next .tlc{flex-direction:column;align-items:stretch;gap:16px;padding:18px 16px 16px}
@@ -1030,7 +1030,7 @@ const pace = r => (r.miles && r.timeSec) ? r.timeSec/r.miles : null;
 const NA="No data";
 /* Dumbbell loads are per hand; "30s" and "30" mean the same, so show and compute plain numbers. */
 const noS = v => typeof v==="string" ? v.replace(/(\d(?:\.\d+)?)s\b/g,"$1") : v;
-const paceMi = p => p ? fmtPace(p)+" /mi" : "No pace yet";
+const paceMi = p => p ? fmtPace(p)+"/mi" : "No pace yet";
 const fmtPace = p => { if(!p) return NA; p=Math.round(p); return Math.floor(p/60)+":"+pad(p%60); };
 const sum = a => a.reduce((x,y)=>x+(+y||0),0);
 const r1 = n => Math.round(n*10)/10;
@@ -1312,7 +1312,7 @@ const PACE_NAMES={rec:"Recovery", easy:"Easy", long:"Long run", mp:"Marathon pac
 function runKind(run){ const t=`${(run&&run.label)||""} ${(run&&run.detail)||""}`.toLowerCase(); if(/marathon.pace|\bmp\b|dress rehearsal/.test(t)) return "mp"; if(/time trial|5k race|tune-up|goal marathon|flying pig|\brace\b(?!\s*pace)/.test(t)||+(run&&run.miles)>=26) return "race"; if(/threshold|\blt\b|tempo/.test(t)) return "lt"; if(/vo2|interval|\d+\s*[x×]\s*\d+\s*m\b/.test(t)) return "vo2"; if(/recovery/.test(t)) return "rec"; if((run&&run.long)||/long/.test(t)) return "long"; return "easy"; }
 const fmtRange=r=>`${fmtPace(Math.round(r[0]))} to ${fmtPace(Math.round(r[1]))}`;
 function hrText(z){ const h=paces().hr[z]; if(!h) return ""; return h[0]?`HR ${h[0]} to ${h[1]}`:`HR under ${h[1]}`; }
-function runTarget(run){ const k=runKind(run); if(k==="race") return "All out, even pacing, no HR cap"; const P=paces(); if(!P.ok&&P.hr[k]&&!P[k]) return `${PACE_NAMES[k]} effort · ${hrText(k)}`; const r=P[k]||P.easy; return `${fmtRange(r)} /mi · ${hrText(P[k]?k:"easy")}`; }
+function runTarget(run){ const k=runKind(run); if(k==="race") return "All out, even pacing, no HR cap"; const P=paces(); if(!P.ok&&P.hr[k]&&!P[k]) return `${PACE_NAMES[k]} effort · ${hrText(k)}`; const r=P[k]||P.easy; return `${fmtRange(r)}/mi · ${hrText(P[k]?k:"easy")}`; }
 /* Progress carries one paces row with today's easy pace; every zone and the 5K that sets them live in its sheet. */
 function pacesCard(){ const P=paces();
   return `<div class="group" style="margin-top:12px"><button class="row" type="button" data-act="paces"><div class="main"><div class="t">Your paces</div><div class="s">${P.ok?`Easy · ${esc(P.ref.label)}`:"Easy · add a 5K for the rest"}</div></div><div class="v">${esc(fmtRange(P.easy))}</div>${CHEV}</button></div>`; }
@@ -1333,7 +1333,7 @@ function dayItems(d){
   const tot=rr=>({miles:sum(rr.map(r=>r.miles)), timeSec:sum(rr.map(r=>r.timeSec))});
   if(p.run&&p.run.miles>0){ const rr=runsOn(d), tt=/time trial/i.test(p.run.label||""), w=warmState(d);
     out.push({k:"warm", when:"Before the run", title:tt?"Warm-up · 15 to 20 min":"Warm-up · 5 min", sub:w.n&&!w.all?`${w.n} of ${w.list.length} done`:tt?"Easy running, drills, 4 strides":"Walk, leg swings, lunges, high knees", done:w.all||rr.length>0});
-    out.push({k:"run", when:p.run.long?"Long run":"Run", title:shortRun(p.run), sub:rr.length?(rr[0].awaitWatch?"Done · waiting for the watch":`${r1(sum(rr.map(r=>r.miles)))} mi · ${paceMi(pace(tot(rr)))}${rr[0].avgHR?" · HR "+rr[0].avgHR:""}`):tt?"All out · even pacing":runTarget(p.run).replace(/ · (HR .*)$/,(_,h)=>" · "+h.replace(/ /g,"\u00a0")), done:rr.length>0, runId:rr.length?rr[0].id:null}); }
+    out.push({k:"run", when:p.run.long?"Long run":"Run", title:shortRun(p.run), sub:rr.length?(rr[0].awaitWatch?"Done · waiting for the watch":`${r1(sum(rr.map(r=>r.miles)))} mi · ${paceMi(pace(tot(rr)))}${rr[0].avgHR?" · HR "+rr[0].avgHR:""}`):tt?"All out · even pacing":runTarget(p.run).replace(/^(.*) · (HR .*)$/,(_,a,h)=>a.replace(/ /g,"\u00a0")+" ·\u00a0"+h.replace(/ /g,"\u00a0")), done:rr.length>0, runId:rr.length?rr[0].id:null}); }
   else if(d===prog().race&&!runsOn(d).length) out.push({k:"run", when:"Race", title:"Race day", sub:"All out, even pacing", done:false, race:true});
   else if(runsOn(d).length){ const rr=runsOn(d); out.push({k:"run", when:"Run", title:`Run · ${r1(sum(rr.map(r=>r.miles)))} mi`, sub:`${paceMi(pace(tot(rr)))}${rr[0].avgHR?" · HR "+rr[0].avgHR:""}`, done:true, runId:rr[0].id}); }
   if(p.extra){ const ex=ptFor(d), n=ex.length, got=ptSessDone(d), k=ex.filter(e=>got.has(e.id)).length;
@@ -1433,7 +1433,7 @@ function readiness(t){
   if(!hrvLow&&trH.st==="watch") why.push("HRV under your usual");
   if(gap>=5) why.push(`Easing back after ${gap} days off`);
   if(why.length) return Object.assign({lvl:"watch", t:"Take it easy today", s:why[0], c:"var(--warn)"}, facts);
-  const ok=[]; if(sleepOld) ok.push("Sleep not synced"); else if(sleep!=null) ok.push(`Slept ${sleep} h`); if(hrv7!=null||rhr7!=null) ok.push("HR and HRV normal");
+  const ok=[]; if(sleepOld) ok.push("Sleep not synced"); else if(sleep!=null) ok.push(`Slept ${sleep} h`); if(hrv7!=null||rhr7!=null) ok.push("HR and HRV normal"+(t===todayISO()&&syncStale()?" as of "+shortDate(iso(new Date(S.import.lastAt))):""));
   return Object.assign({lvl:"good", t:"Go as planned", s:ok.join(" · ")||"Near your usual", c:"var(--good)"}, facts);
 }
 function readySheet(){ const t=todayISO(), r=readiness(t), last=S.daily[t]||{}, y=S.daily[addDays(t,-1)]||{};
@@ -1878,10 +1878,20 @@ function passwordSheet(){ const u=(FP.email&&FP.email())||"";
     const err=FP.changePassword?await FP.changePassword(a):"Couldn't change it here. Try again.";
     busy=false; if(btn){ btn.disabled=false; btn.textContent="Save"; }
     if(err){ say(err); return; } closeSheet(); toast("Password changed"); }); }
-const syncStale=()=>!!(S.import&&S.import.lastAt)&&(Date.now()-new Date(S.import.lastAt).getTime())>16*3600*1000;
+function syncStale(){ return !!(S.import&&S.import.lastAt)&&(Date.now()-new Date(S.import.lastAt).getTime())>16*3600*1000; }
 const syncLabel=()=>S.import&&S.import.lastAt?`Synced ${ago(S.import.lastAt)}`:"Not set up";
 /* One labelled value with its own Copy capsule (watch sync: URL, header name, key). */
 const cpyRow=(label,id,val)=>`<div class="row cpy"><div class="main"><div class="s">${label}</div><div class="t" id="${id}">${esc(val)}</div></div><button class="lnk" type="button" data-act="copy" data-src="${id}" aria-label="Copy ${label.toLowerCase()}">Copy</button></div>`;
+/* Watch sync hero: one card in every state (same edge and padding); stale uses the Today warning's tint and triangle, so the sheet matches the row tapped. */
+function watchHero(){ const synced=!!(S.import&&S.import.lastAt), stale=syncStale();
+  const t=stale?"Watch data is behind":synced?"Synced "+ago(S.import.lastAt):"Not set up yet";
+  const s=stale?"Last arrived "+ago(S.import.lastAt):synced?`${S.import.runsAdded||0} run${S.import.runsAdded===1?"":"s"} added last time`:"Runs and health numbers arrive minutes after a workout once this is on.";
+  return `<div class="row swhero${stale?" syncwarn":""}" id="watchHero" role="status">${stale?'<span class="dot" aria-hidden="true"></span>':""}<div class="main"><div class="t">${esc(t)}</div><div class="s">${esc(s)}</div></div></div>`; }
+/* settings/import changed while Watch sync is open (the usual case: Manual Export, then back): redraw the hero in place; if the first sync just arrived, redraw the sheet in its synced order, keeping the scroll. */
+function watchRefresh(){ if(!dlg.open||!sh.dataset.watch) return; const synced=!!(S.import&&S.import.lastAt);
+  if((sh.dataset.watch==="synced")===synced){ const h=$("#watchHero"); if(h) h.outerHTML=watchHero(); return; }
+  const b=sh.querySelector(".sh-body"), y=b?b.scrollTop:0; watchSheet().then(()=>{ const b2=sh.querySelector(".sh-body"); if(b2) b2.scrollTop=y; }); }
+let haeKeyC=null;
 /* Once a sync has arrived, what to do when data stops comes first; the one-time setup moves under "Set up again". */
 async function watchSheet(){
   const synced=!!(S.import&&S.import.lastAt);
@@ -1889,22 +1899,19 @@ async function watchSheet(){
     <li>Open Health Auto Export. iPhone health data is locked while the phone is locked, so the app can only send after you unlock it.</li>
     <li>Automations, then this REST API automation, then Manual Export for the last 3 days. Missing sleep and HRV fill in.</li>
     <li>In iPhone Settings, General, Background App Refresh: keep it on for Health Auto Export, and do not swipe the app closed.</li></ol></div>`;
-  /* Stale: the hero says what the Today warning said, in the same warning style, so the sheet matches the row tapped. */
-  const runsTxt=synced?`${esc(String(S.import.runsAdded||0))} run${S.import.runsAdded===1?"":"s"} added last time`:"";
-  const hero=syncStale()?`<div class="row syncwarn swhero" role="status"><span class="dot" aria-hidden="true"></span><div class="main"><div class="t">Watch data is behind</div><div class="s">Last arrived ${esc(ago(S.import.lastAt))}</div></div></div>`
-    :`<div class="hero"><div class="big" style="font-size:22px">${synced?"Synced "+esc(ago(S.import.lastAt)):"Not set up yet"}</div><div class="foot" style="padding:4px 0 0">${synced?runsTxt:"Runs and health numbers arrive minutes after a workout once this is on."}</div></div>`;
-  openSheet(navBar(navBtn("close","Close"),"Watch sync","")+`<div class="sh-body">${hero}
+  openSheet(navBar(navBtn("close","Close"),"Watch sync","")+`<div class="sh-body">${watchHero()}
 ${synced?stops(""):""}<div class="cap"${synced?' style="padding-top:18px"':""}>${synced?"Set up again":"In Health Auto Export"}</div><div class="group"><ol class="steps">
     <li>Automations, then New, then REST API.</li>
     <li>Paste the URL below. Method POST, format JSON.</li>
     <li>Under Headers, add Name and Value below.</li>
     <li>Turn on Workouts. Pick metrics: resting heart rate, heart rate variability, sleep, weight, VO2 max, steps.</li>
     <li>Period: since last sync. Turn on automatic runs.</li></ol></div>
-    <div class="cap" style="padding-top:18px">URL and header</div><div class="group">${cpyRow("URL","haeUrl",FP.url+"/functions/v1/hae")}${cpyRow("Name","haeHdr","x-hae-key")}${cpyRow("Value","haeKey","Loading…")}</div>
+    <div class="cap" style="padding-top:18px">URL and header</div><div class="group">${cpyRow("URL","haeUrl",FP.url+"/functions/v1/hae")}${cpyRow("Name","haeHdr","x-hae-key")}${cpyRow("Value","haeKey",haeKeyC||"Loading…")}</div>
     <div class="foot">Keep the key private.${synced?"":" Until this is set up, the coach reads your Drive folder each morning."}</div>
     ${synced?"":stops(' style="padding-top:18px"')}</div>`);
+  sh.dataset.watch=synced?"synced":"new";
   /* hae-key-in-logs: the key goes in the x-hae-key header, never in the URL (request URLs are logged). */
-  let k=null; try{ k=FP.rpc?await FP.rpc("fp_owner_secret",{n:"hae_key"}):null; }catch(_){}
+  let k=null; try{ k=FP.rpc?await FP.rpc("fp_owner_secret",{n:"hae_key"}):null; }catch(_){} if(k) haeKeyC=k;
   const el=$("#haeKey"); if(el){ el.textContent=k||"Key not available yet. The database setup step has not run."; el.dataset.ok=k?"1":""; }
 }
 /* Coach tab: the conversation first, then updates, goals and milestones. Settings sit behind the gear (layout pass). */
@@ -2031,7 +2038,7 @@ sh.addEventListener("change", e=>{ const n=e.target.closest("textarea[data-ptnot
    finishes late acts only on the sheet it came from. */
 let sheetTok=0; dlg.addEventListener("close", ()=>{ sheetTok++; });
 /* full: true for the workout cover, "med" for a medium detent (about 60% tall, scrolls inside) like iOS sheets. */
-function openSheet(html, full){ const was=dlg.open?sh.dataset.key:null; dlg.className = full===true?"full":full==="med"?"sheet med":"sheet"; delete sh.dataset.slot; delete sh.dataset.pdate; delete sh.dataset.warm; delete sh.dataset.ptsess; delete sh.dataset.sync; sh.innerHTML=html; const tt=sh.querySelector(".ttl"); sh.dataset.key=(tt?tt.textContent:"")+"|"+((sh.querySelector("[data-i]")||{}).dataset||{}).i; if(was!==sh.dataset.key) sheetTok++; draftRestore(); if(!dlg.open) dlg.showModal(); try{ sh.focus({preventScroll:true}); }catch(_){} }
+function openSheet(html, full){ const was=dlg.open?sh.dataset.key:null; dlg.className = full===true?"full":full==="med"?"sheet med":"sheet"; delete sh.dataset.slot; delete sh.dataset.pdate; delete sh.dataset.warm; delete sh.dataset.ptsess; delete sh.dataset.sync; delete sh.dataset.watch; sh.innerHTML=html; const tt=sh.querySelector(".ttl"); sh.dataset.key=(tt?tt.textContent:"")+"|"+((sh.querySelector("[data-i]")||{}).dataset||{}).i; if(was!==sh.dataset.key) sheetTok++; draftRestore(); if(!dlg.open) dlg.showModal(); try{ sh.focus({preventScroll:true}); }catch(_){} }
 function closeSheet(){ feelFlush(); if(dlg.open){ dlg.querySelectorAll(".toast").forEach(t=>document.body.appendChild(t)); dlg.close(); } }
 const navBar=(l,title,r)=>`<div class="sh-nav"><div class="l">${l||""}</div><div class="ttl">${title}</div><div class="r">${r||""}</div></div>`;
 const navBtn=(act,label,extra)=>`<button class="nav-btn${/save$/.test(act)?" pri":""}" type="button" data-act="${act}" ${extra||""}>${label}</button>`;
@@ -2843,7 +2850,7 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
   db.collection("daily").onSnapshot(s=>{ byDate(s,"daily"); mark(s); },err);
   db.doc("settings/main").onSnapshot(d=>{ S.settings=d.exists?d.data():{}; queue(); },()=>{});
   /* settings/<id> -> S.<key>; settings/main is S.settings and is {} when missing */
-  for(const [id,k] of Object.entries({gear:"gear", milestones:"milestones", goals:"goals", program:"program", import:"import", fuel:"fuel", coach:"coach", goalSuggestions:"goalSug", ptDaily:"ptDaily"})) db.doc("settings/"+id).onSnapshot(d=>{ S[k]=d.exists?d.data():null; queue(); },()=>{});
+  for(const [id,k] of Object.entries({gear:"gear", milestones:"milestones", goals:"goals", program:"program", import:"import", fuel:"fuel", coach:"coach", goalSuggestions:"goalSug", ptDaily:"ptDaily"})) db.doc("settings/"+id).onSnapshot(d=>{ S[k]=d.exists?d.data():null; queue(); if(k==="import") watchRefresh(); },()=>{});
   db.collection("requests").onSnapshot(s=>{ S.requests=s.docs.map(d=>Object.assign({id:d.id},d.data())); queue(); },()=>{});
   db.collection("updates").onSnapshot(s=>{ S.updates=s.docs.map(d=>Object.assign({id:d.id},d.data())); queue(); },()=>{});
   refreshPush();
@@ -2852,6 +2859,6 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.23.1720";</script>
+<script>window.FP_VERSION="2026.12.23.1815";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>
