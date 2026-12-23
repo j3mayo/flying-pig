@@ -573,7 +573,7 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
  ok('day states: a past planned day not done reads Missed in the strip, as text and in its label',/^Missed\|.*missed$/.test(w1),w1);
  ok('day states: a session left open on a past day offers Resume on its own date',!!r1b&&(await r1b.textContent())==='Resume');
  await goDay(y2);const w2=await word(y2),pl=await pg.$$eval('#view .tli .pill',x=>x.map(e=>e.className+':'+e.textContent));
- ok('day states: a day the coach skipped reads Off in the strip (Skipped in its label and a neutral pill), never a red Missed',/^Off\|.*skipped$/.test(w2)&&pl.some(p=>/neutral/.test(p)&&p.endsWith('Skipped'))&&!pl.some(p=>/\bbad\b/.test(p)),w2+' '+pl.join(','));
+ ok('day states: a day the coach skipped reads Skip in the strip (never the rest word; Skipped in its label and a neutral pill), never a red Missed',/^Skip\|.*skipped$/.test(w2)&&w2.split('|')[0]!=='Rest'&&pl.some(p=>/neutral/.test(p)&&p.endsWith('Skipped'))&&!pl.some(p=>/\bbad\b/.test(p)),w2+' '+pl.join(','));
  await goDay(y3);const t3=await pg.textContent('#view');
  ok('day states: a lift done on a day with no planned lift shows on that day',t3.includes('Day C')&&t3.includes('Not planned')&&!t3.includes('Rest day'));
  await goDay(f1);const w4=await word(f1),t4=await pg.textContent('#view');
@@ -626,9 +626,13 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
  const PAUSE=/^(sick|missed|paused|ill|injured|injury)$/i, noPause=Object.assign({},prog0,{phases:(prog0.phases||[]).filter(p=>!PAUSE.test(p.id||''))});
  // down 20% after a sick spell: Rebuilding, never a Watch warning
  const trkH0={};for(const k of trk){const v=Object.assign({},await pg.evaluate(k=>__store[k],k));trkH0[k]=v.history;v.history=[{date:addD(TDAY,-40),load:100,reps:5},{date:addD(TDAY,-3),load:80,reps:5}];await put(k,v);}
- await put('settings/program',Object.assign({},noPause,{phases:[...noPause.phases,{id:'sick',name:'Sick',start:addD(TDAY,-30),end:addD(TDAY,-16)}]}));await W(300);
+ await put('settings/program',Object.assign({},noPause,{phases:[...noPause.phases,{id:'sick',name:'Sick',start:addD(TDAY,-24),end:addD(TDAY,-10)}]}));await W(300);
  const rb=await pg.evaluate(()=>{const c=document.querySelector('.hcard[data-h="strength"]');return {pill:c.querySelector('.hh .pill').textContent,txt:c.innerText};});
- ok('strength: lower loads after a sick spell read Rebuilding, against before the break, never Watch',rb.pill==='Rebuilding'&&/-20%/.test(rb.txt)&&/vs pre-break/.test(rb.txt)&&!/Watch/.test(rb.txt),JSON.stringify(rb));
+ ok('strength: lower loads in the 2 weeks after a sick spell read Rebuilding, against the 6 weeks before the break, never Watch',rb.pill==='Rebuilding'&&/-20%/.test(rb.txt)&&/vs pre-break/.test(rb.txt)&&!/Watch/.test(rb.txt),JSON.stringify(rb));
+ // 20 days after the break: the normal windows and words come back (no vs pre-break, a real drop reads Watch)
+ await put('settings/program',Object.assign({},noPause,{phases:[...noPause.phases,{id:'sick',name:'Sick',start:addD(TDAY,-34),end:addD(TDAY,-20)}]}));await W(300);
+ const rb2=await pg.evaluate(()=>{const c=document.querySelector('.hcard[data-h="strength"]');return {pill:c.querySelector('.hh .pill').textContent,txt:c.innerText,brk:!!FPX.strength().brk};});
+ ok('strength: 20 days after a break the status is the normal one (Watch on a drop) against vs before, not Rebuilding vs pre-break',rb2.pill==='Watch'&&/vs before/.test(rb2.txt)&&!/pre-break|Rebuilding/.test(rb2.txt)&&!rb2.brk,JSON.stringify(rb2));
  await put('settings/program',noPause);
  for(const k of trk){const v=Object.assign({},await pg.evaluate(k=>__store[k],k));v.history=trkH0[k];await put(k,v);}
  await W(300);const sc=await pg.evaluate(()=>{const c=document.querySelector('.hcard[data-h="strength"]');return {pill:c.querySelector('.hh .pill').textContent,txt:c.innerText};});
@@ -640,6 +644,13 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
   ok('strength chart: the last point equals the Change number',!!cs.last&&Math.abs(cs.last.pct-cs.ch*100)<1e-9&&cs.stat===want,JSON.stringify(cs));
   ok('strength chart: weeks with no lifts leave a gap instead of a line across them',cs.gaps>0&&cs.moves>1,JSON.stringify(cs));
   ok('strength chart: tick values are round (0%, 5%, 10%)',tv.length>=2&&tv.every(v=>Number.isInteger(v)&&v%step===0)&&[1,2,5,10,20,25,50,100].includes(step),cs.ticks.join(','));}
+ // a week with no neighbour on either side is a filled dot (r 4), not a hollow speck; lifts with no baseline say No baseline
+ {for(const k of trk){const v=Object.assign({},await pg.evaluate(k=>__store[k],k));v.history=[{date:addD(TDAY,-50),load:100,reps:5},{date:addD(TDAY,-30),load:104,reps:5},{date:addD(TDAY,-2),load:110,reps:5}];await put(k,v);}
+  await W(300);const iso=await pg.evaluate(()=>{const w=FPX.strength().weeks,c=document.querySelector('.hcard[data-h="strength"]');const want=w.filter((x,i)=>x.pct!=null&&i<w.length-1&&(i===0||w[i-1].pct==null)&&w[i+1].pct==null).length;const got=[...c.querySelectorAll('svg circle.iso')];return {want,got:got.length,ok:got.every(e=>e.getAttribute('r')==='4'&&e.getAttribute('fill')!=='var(--card)')};});
+  ok('strength chart: an isolated week is drawn as a filled r 4 dot',iso.want>0&&iso.got===iso.want&&iso.ok,JSON.stringify(iso));
+  const k0=trk[0],v0=Object.assign({},await pg.evaluate(k=>__store[k],k0));v0.history=[{date:addD(TDAY,-2),load:400,reps:5}];await put(k0,v0);await W(300);
+  const subs=await pg.evaluate(()=>{const s=FPX.strength(),c=document.querySelector('.hcard[data-h="strength"]');return [...c.querySelectorAll('.hs[data-k^="lift:"]')].map(e=>{const id=e.dataset.k.slice(5),x=s.per.find(q=>q.id===id);return {d:e.querySelector('.d').textContent,base:!!x};});});
+  ok('strength stats: a lift with no baseline reads No baseline (never Est. max), the others their change',subs.some(x=>!x.base)&&subs.every(x=>x.base?/ change$/.test(x.d):x.d==='No baseline'),JSON.stringify(subs));}
  await put('settings/program',prog0);
  // fuel: hero is one number per stat; a hard day comes from the hard level, whatever today is
  await pg.tap('.tab[data-tab="fuel"]');await W(300);
@@ -702,22 +713,46 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
 // 320 px: strip words and the readiness line fit without being cut; sleep and readiness sheet wording
 {const ctx=await b.newContext({viewport:{width:320,height:568},deviceScaleFactor:2,isMobile:true,hasTouch:true,colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
  await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});await pg.goto('https://app.test/');await W(1000);
- const fit=await pg.evaluate(()=>{const dl=document.querySelector('.wd .dl'),o={};for(const w of ['Missed','Off','Paused','Not set','Soccer','12.5 mi','Race','Lift']){dl.textContent=w;o[w]=dl.scrollWidth<=dl.clientWidth;}return o;});
- ok('320 px: every strip word (Missed, Off, Paused, Not set, Soccer, 12.5 mi) fits its column whole',Object.values(fit).every(Boolean),JSON.stringify(fit));
- const rs=await pg.evaluate(()=>{const e=document.querySelector('.ready .s');return e?{t:e.textContent,ok:e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth}:null;});
- ok('320 px: the readiness line is shown whole',!!rs&&rs.ok,JSON.stringify(rs));
- ok('readiness: the good path reads Slept N h · HR and HRV normal',!!rs&&(/^Slept [\d.]+ h · HR and HRV normal$/.test(rs.t)||!/heart rate and HRV/.test(rs.t)),rs&&rs.t);
+ const put=(k,v)=>pg.evaluate(([k,v])=>{const [c,...r]=k.split('/'),id=r.join('/');if(v===null){delete __store[k];__rt({eventType:'DELETE',old:{coll:c,id}});}else{__store[k]=v;__rt({eventType:'UPDATE',new:{coll:c,id,data:v}});}},[k,v]);
+ const fit=await pg.evaluate(()=>{const dl=document.querySelector('.wd .dl:not(.span):not(.cont)'),o={};for(const w of ['Missed','Skip','Paused','Not set','Soccer','12.5 mi','Race','Lift']){dl.textContent=w;o[w]=dl.scrollWidth<=dl.clientWidth;}return o;});
+ ok('320 px: every strip word (Missed, Skip, Paused, Not set, Soccer, 12.5 mi) fits its column whole',Object.values(fit).every(Boolean),JSON.stringify(fit));
+ // daily rows for the last 61 days: sleep from f(i) (i days ago), flat HRV and resting HR, a fine check-in today and yesterday
+ const setDays=f=>pg.evaluate(([t,src])=>{const f=eval(src),ad=n=>{const d=new Date(t+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};for(let i=0;i<=60;i++){const k='daily/'+ad(-i),v=Object.assign({},__store[k]||{},{date:ad(-i),sleep:f(i),hrv:60,rhr:55},i<=1?{energy:4,soreness:2}:{});__store[k]=v;__rt({eventType:'UPDATE',new:{coll:'daily',id:ad(-i),data:v}});}},[TDAY,f.toString()]);
+ const y1=addD(TDAY,-1);await put('runs/zz-ready-'+y1,{id:'zz-ready-'+y1,date:y1,miles:3,timeSec:1800,avgHR:135});
+ const hero=()=>pg.evaluate(()=>({t:document.querySelector('.ready .t').textContent,s:document.querySelector('.ready .s').textContent,lvl:FPX.ready().lvl}));
+ const sheetRows=async()=>{await pg.tap('.ready');await W(400);const r=await pg.evaluate(()=>Object.fromEntries([...document.querySelectorAll('.sh-body .group')][0].querySelectorAll('.row').length?[...[...document.querySelectorAll('.sh-body .group')][0].querySelectorAll('.row')].map(e=>[e.querySelector('.t').textContent,{v:e.querySelector('.v').textContent,s:(e.querySelector('.s')||{}).textContent||''}]):[]));await pg.tap('.sh [data-act="close"]');await W(200);return r;};
+ // the good path: one exact line
+ await setDays(()=>7.4);await W(300);
+ {const h=await hero(),rs=await pg.evaluate(()=>{const e=document.querySelector('.ready .s');return e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth;});
+  ok('readiness: the good path reads exactly Slept 7.4 h · HR and HRV normal, level good',h.s==='Slept 7.4 h · HR and HRV normal'&&h.t==='Go as planned'&&h.lvl==='good',JSON.stringify(h));
+  ok('320 px: the readiness line is shown whole',rs);}
  // sleep, last 7 nights includes last night once it has synced
- await pg.evaluate(t=>{const ad=(n)=>{const d=new Date(t+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};for(let i=0;i<=7;i++){const k='daily/'+ad(-i),v=Object.assign({},__store[k]||{},{date:ad(-i),sleep:i===0?5.5:7});__store[k]=v;__rt({eventType:'UPDATE',new:{coll:'daily',id:ad(-i),data:v}});}},TDAY);await W(300);
- await pg.tap('.ready');await W(400);const rsh=await pg.evaluate(()=>document.querySelector('.sh-body').innerText);
- ok('readiness sheet: last 7 nights include last night once it has synced',/Sleep, last 7 nights[\s\S]*?6\.8 h/.test(rsh),rsh.slice(0,400));
- ok('readiness sheet: rows show a status, never a rule (no "means")',!/means|is the target/.test(rsh),rsh);
- await pg.tap('.sh [data-act="close"]');await W(200);
- // sleep down 0.46 h shows as Down 0.5 h, so it must not read Steady
- await pg.evaluate(t=>{const ad=(n)=>{const d=new Date(t+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};for(let i=0;i<=60;i++){const k='daily/'+ad(-i),v=Object.assign({},__store[k]||{},{date:ad(-i),sleep:i<=13?7.04:7.5});__store[k]=v;__rt({eventType:'UPDATE',new:{coll:'daily',id:ad(-i),data:v}});}},TDAY);await W(300);
- await pg.tap('.tab[data-tab="health"]');await W(400);
- const sl=await pg.evaluate(()=>{const r=document.querySelector('#view [data-act="metric"][data-k="sleep"]'),sec=r.closest('.sec');return {s:r.querySelector('.s').textContent,pill:sec.querySelector('.sec-h .pill').textContent};});
- ok('sleep: a drop shown as Down 0.5 h counts as a drop, so Recovery does not read Improving or Steady over it',sl.s==='Down 0.5 h'&&sl.pill==='Watch',JSON.stringify(sl));
+ await setDays(i=>i===0?5.5:7);await W(300);
+ {const rows=await sheetRows();ok('readiness sheet: last 7 nights include last night once it has synced',(rows['Sleep, last 7 nights']||{}).v==='6.8 h',JSON.stringify(rows));
+  ok('readiness sheet: rows show a status, never a rule (no "means")',!/means|is the target/.test(JSON.stringify(rows)),JSON.stringify(rows));}
+ // the real-like case: last night 7 h, 7 nights 6.9 h, 2 weeks 0.46 h under the 6 weeks before. Under the 0.5 h bar: Go, and every row agrees
+ await setDays(i=>i===0?7:i<=6?6.8833333:i<=13?6.98:7.4);await W(300);
+ {const h=await hero(),rows=await sheetRows();await pg.tap('.tab[data-tab="health"]');await W(300);
+  const sl=await pg.evaluate(()=>{const r=document.querySelector('#view [data-act="metric"][data-k="sleep"]');return {s:r.querySelector('.s').textContent,pill:r.closest('.sec').querySelector('.sec-h .pill').textContent};});
+  await pg.tap('.tab[data-tab="today"]');await W(300);
+  const tr=rows['Sleep, 2 weeks vs usual']||{};
+  ok('sleep 0.46 h under usual: Today stays Go as planned, Health reads Steady, and the readiness sheet agrees (no Watch row)',h.t==='Go as planned'&&h.lvl==='good'&&sl.s==='Steady'&&sl.pill!=='Watch'&&tr.v==='Steady'&&tr.s==='On track'&&!Object.values(rows).some(r=>r.s==='Watch')&&(rows['Sleep, last night']||{}).s==='On track',JSON.stringify([h,sl,rows]));}
+ // over the bar (0.6 h under usual): the verdict names it, and the sheet row and Health show the same drop with Watch
+ await setDays(i=>i<=13?6.8:7.4);await W(300);
+ {const h=await hero(),rows=await sheetRows();await pg.tap('.tab[data-tab="health"]');await W(300);
+  const sl=await pg.evaluate(()=>{const r=document.querySelector('#view [data-act="metric"][data-k="sleep"]');return {s:r.querySelector('.s').textContent,pill:r.closest('.sec').querySelector('.sec-h .pill').textContent};});
+  await pg.tap('.tab[data-tab="today"]');await W(300);const tr=rows['Sleep, 2 weeks vs usual']||{};
+  ok('sleep 0.6 h under usual: the verdict, the readiness sheet row and Health all say Down 0.6 h with Watch',h.t==='Take it easy today'&&h.s==='Sleep down 0.6 h on your usual'&&tr.v==='Down 0.6 h'&&tr.s==='Watch'&&sl.s==='Down 0.6 h'&&sl.pill==='Watch',JSON.stringify([h,tr,sl]));}
+ // a paused run in the strip is one label across its columns, and labels never touch at 320
+ {const pm=addD(MON0,-7),wk=[0,1,2,3,4,5,6].map(i=>addD(pm,i)),prog0=await pg.evaluate(()=>JSON.parse(JSON.stringify(__store['settings/program'])));
+  for(const k of await pg.evaluate(w=>Object.keys(__store).filter(k=>(k.startsWith('runs/')||k.startsWith('liftlog/'))&&w.includes(__store[k].date)),wk))await put(k,null);
+  for(const [i,d] of wk.entries())await put('plan/'+d,i===5?{date:d}:i===6?{date:d,run:{miles:3,label:'Easy 3 mi'}}:{date:d,lift:'A'});
+  await put('settings/program',Object.assign({},prog0,{phases:[...(prog0.phases||[]).filter(p=>!/^(sick|missed|paused|ill|injured|injury)$/i.test(p.id||'')),{id:'sick',name:'Sick',start:wk[1],end:wk[4]}]}));await W(300);
+  await pg.tap('[aria-label="Previous week"]');await W(300);
+  const st=await pg.evaluate(()=>{const ls=[...document.querySelectorAll('.wd .dl')],box=e=>{const g=document.createRange();g.selectNodeContents(e);return g.getBoundingClientRect();};const vis=ls.filter(e=>e.textContent);const gaps=vis.slice(1).map((e,i)=>box(e).left-box(vis[i]).right);return {words:ls.map(e=>e.textContent),span:(document.querySelector('.wd .dl.span')||{}).textContent||'',labels:[...document.querySelectorAll('.wd')].map(e=>e.getAttribute('aria-label').split(', ').pop()),gaps:gaps.map(g=>Math.round(g*10)/10)};});
+  ok('320 px: four paused days read as one Paused label across them, each day still labelled paused',st.words.join('|')==='Missed|Paused||||Rest|Missed'&&st.span==='Paused'&&st.labels.slice(1,5).every(l=>l==='paused'),JSON.stringify(st));
+  ok('320 px: strip labels keep a gutter of at least 2 px between them',st.gaps.length>0&&st.gaps.every(g=>g>=2),JSON.stringify(st.gaps));
+  await put('settings/program',prog0);}
  ok('320 checks: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // readiness: a gap in training says ease back in
 {const {ctx,pg,errs}=await openAt(FP_NOW);
