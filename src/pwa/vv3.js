@@ -346,7 +346,8 @@ for(const scheme of ['light','dark']){
  ok(P+'Remove from today drops the exercise',(await pg.evaluate(()=>FPX.wex().length))===nEx-1&&(await pg.textContent('.toast')).includes('Removed'));
  ok(P+'"keep going forward" files a request',await pg.evaluate(n=>Object.keys(__store).filter(k=>k.startsWith('requests/')).length===n+1,rq0));
  {const r=await pg.evaluate(b=>{const k=Object.keys(__store).find(k=>k.startsWith('requests/')&&!b.includes(k));return k?__store[k]:null;},rqKeys);
-  ok(P+'the swap request has the shape the coach reads',!!r&&r.kind==='change'&&r.status==='pending'&&!isNaN(Date.parse(r.created))&&/T\d\d:/.test(r.created)&&Array.isArray(r.attachments)&&r.attachments.length===0&&/^Swap .+ for .+/.test(r.text||'')&&(r.text.match(/Swap (.+?) for (.+?) going forward/)||[]).length===3,JSON.stringify(r));}
+  ok(P+'the swap request has the shape the coach reads',!!r&&r.kind==='change'&&r.status==='pending'&&!isNaN(Date.parse(r.created))&&/T\d\d:/.test(r.created)&&Array.isArray(r.attachments)&&r.attachments.length===0&&/^Swap .+ for .+/.test(r.text||'')&&(r.text.match(/Swap (.+?) for (.+?) going forward/)||[]).length===3,JSON.stringify(r));
+  ok(P+'the permanent swap request has exactly the request row keys (built by reqRow)',!!r&&Object.keys(r).sort().join()==='attachments,created,kind,reply,status,text'&&r.reply==='',JSON.stringify(r));}
  // add exercise
  await stepTo(pg,0);ok(P+'Add exercise, notes and Discard wait for the last step or the list',!(await pg.$('[data-w="addex"]'))&&!(await pg.$('[data-w="discard"]'))&&!(await pg.$('#wNotes')));
  await wTail(pg);await pg.tap('[data-w="addex"]');await W(250);const adds=await pg.$$('[data-w="addpick"]');ok(P+'add-exercise suggestions offered',adds.length>=2,String(adds.length));
@@ -415,21 +416,23 @@ for(const scheme of ['light','dark']){
   ok(P+'Copy key, Copy URL and Copy name copy the key, the URL and the header name',ck==='k'.repeat(48)&&cu===w.url&&cn==='x-hae-key',[ck&&ck.length,cu,cn].join(' | '));
   const lay=await pg.evaluate(()=>{const b=document.querySelector('.sh-body'),caps=[...b.querySelectorAll('.cap')].map(e=>e.textContent),rows=[...b.querySelectorAll('.row.cpy')];
    return {caps,labels:rows.map(r=>r.querySelector('.s').textContent),btn:rows.map(r=>{const q=r.querySelector('[data-act="copy"]').getBoundingClientRect();return Math.round(q.height);}),
-    urlBeforeTrouble:caps.indexOf('URL and header')===1&&caps.indexOf('When data stops arriving')===2,foot:b.querySelector('.group + .foot').textContent};});
-  ok(P+'watch sync: setup steps, then URL, Name and Value rows each with a 44 pt Copy button, then troubleshooting last',lay.urlBeforeTrouble&&lay.labels.join()==='URL,Name,Value'&&lay.btn.every(h=>h>=44),JSON.stringify(lay));
+    foot:b.querySelector('.group + .foot').textContent};});
   const synced=/^Synced /.test(await pg.textContent('.sh-body .hero .big'));
+  const ORD={yes:'When data stops arriving,Set up again,URL and header',no:'In Health Auto Export,URL and header,When data stops arriving'};
+  ok(P+'watch sync: sections in the order for its state, URL, Name and Value rows each with a 44 pt Copy button',lay.caps.join()===ORD[synced?'yes':'no']&&lay.labels.join()==='URL,Name,Value'&&lay.btn.every(h=>h>=44),JSON.stringify(lay));
   ok(P+'watch sync footnote says keep the key private, and mentions the Drive fallback only when no sync has arrived',lay.foot.startsWith('Keep the key private.')&&/Drive/.test(lay.foot)===!synced&&!/server logs/.test(lay.foot),synced+' | '+lay.foot);
   await pg.tap('.sh [data-act="close"]');await W(150);
   const prevImp=await pg.evaluate(()=>__store['settings/import']||null);
-  const imp=async v=>{await pg.evaluate(v=>{__store['settings/import']=v;__rt({eventType:'UPDATE',new:{coll:'settings',id:'import',data:v}});},v);await W(150);await openSettings(pg);await pg.tap('.sh [data-act="watchsync"]');await W(300);const f=await pg.textContent('.sh-body .group + .foot');await pg.tap('.sh [data-act="close"]');await W(150);return f;};
-  const fNew=await imp({lastAt:new Date(Date.now()-60000).toISOString(),runsAdded:0}),fNone=await imp({source:'hae'});
+  const imp=async v=>{await pg.evaluate(v=>{__store['settings/import']=v;__rt({eventType:'UPDATE',new:{coll:'settings',id:'import',data:v}});},v);await W(150);await openSettings(pg);await pg.tap('.sh [data-act="watchsync"]');await W(300);const f=await pg.textContent('.sh-body .group + .foot'),caps=await pg.$$eval('.sh-body .cap',x=>x.map(e=>e.textContent).join());await pg.tap('.sh [data-act="close"]');await W(150);return {f,caps};};
+  const iNew=await imp({lastAt:new Date(Date.now()-60000).toISOString(),runsAdded:0}),iNone=await imp({source:'hae'}),fNew=iNew.f,fNone=iNone.f;
   ok(P+'watch sync footnote drops the Drive sentence once a sync has arrived and shows it while none has',!/Drive/.test(fNew)&&/Drive/.test(fNone),fNew+' | '+fNone);
+  ok(P+'watch sync: once synced, When data stops arriving comes first and the setup sits under Set up again; before any sync, setup comes first',iNew.caps===ORD.yes&&iNone.caps===ORD.no,iNew.caps+' | '+iNone.caps);
   await pg.evaluate(v=>{__store['settings/import']=v;__rt({eventType:'UPDATE',new:{coll:'settings',id:'import',data:v}});},prevImp||{});await W(150);
   await openSettings(pg);await pg.tap('.sh [data-act="watchsync"]');await W(300);}
  await pg.tap('.sh [data-act="close"]');await W(200);
  // Paces and Fuel
  await pg.tap('.tab[data-tab="today"]');await W(250);
- ok(P+'planned run shows a pace and heart-rate target, each fully visible',await pg.$$eval('.tlc .s',x=>{const p=x.find(e=>/^\d{1,2}:\d\d to \d{1,2}:\d\d \/mi$/.test(e.textContent));const h=x.find(e=>/^HR /.test(e.textContent));return !!p&&!!h&&p.scrollWidth<=p.clientWidth&&h.scrollWidth<=h.clientWidth;}),await pg.$$eval('.tlc .s',x=>x.map(e=>e.textContent).join(' | ')));
+ ok(P+'planned run shows its pace and heart-rate target in one line, fully visible, the HR part never split',await pg.$$eval('.tlc .s',x=>{const p=x.find(e=>/^\d{1,2}:\d\d to \d{1,2}:\d\d \/mi · HR\u00a0(under\u00a0\d+|\d+\u00a0to\u00a0\d+)$/.test(e.textContent));return !!p&&p.scrollHeight<=p.clientHeight+1&&!x.some(e=>/^HR /.test(e.textContent));}),await pg.$$eval('.tlc .s',x=>x.map(e=>e.textContent).join(' | ')));
  await pg.tap('.tab[data-tab="progress"]');await W(250);
  await pg.tap('#view [data-act="paces"]');await W(300);
  ok(P+'the paces sheet lists every zone above the 5K box',(await pg.textContent('.sh .pzones')).includes('Marathon pace')&&(await pg.textContent('.sh .pzones')).includes('Threshold')&&!!(await pg.$('.sh #ref5k')));await pg.fill('#ref5k','23:00');await pg.tap('.sh-nav [data-act="pacesave"]');await W(400);
@@ -890,6 +893,14 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   await p2.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});await p2.goto('https://app.test/');await W(1000);
   const y=await p2.evaluate(()=>{const h=document.querySelector('#view .wkc .wkh');return h?h.getBoundingClientRect().bottom:9999;});
   ok(P+'at 390 x 844 the week strip header sits above the fold with the check-in open',y<=844-83,String(y));await c.close();}
+ {const dow=new Date(TDAY+'T12:00:00Z').getUTCDay(),sat=addD(TDAY,(6-dow+7)%7);
+  const c=await b.newContext({...devices['iPhone 13'],viewport:{width:390,height:844},colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const p2=await c.newPage();await p2.clock.install({time:etAt(sat,'10:00')});await route(p2);
+  await p2.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});await p2.goto('https://app.test/');await W(1000);
+  /* the watch synced this morning, as on a normal day (the seed is written for FP_NOW, days earlier) */
+  await p2.evaluate(([y,src,at])=>{const pu=(k,v)=>{const [c,...r]=k.split('/');__store[k]=v;__rt({eventType:'UPDATE',new:{coll:c,id:r.join('/'),data:v}});};
+   const d0=__store['daily/'+src];if(d0)pu('daily/'+y,Object.assign({},d0,{date:y}));pu('settings/import',Object.assign({},__store['settings/import']||{},{lastAt:at}));},[addD(sat,-1),addD(TDAY,-1),etAt(sat,'08:00').toISOString()]);await W(400);
+  const r=await p2.evaluate(()=>{const h=document.querySelector('#view .wkc .wkh'),v=document.getElementById('view').innerText;return {y:h?h.getBoundingClientRect().bottom:9999,warm:/Warm-up/.test(v),long:/Long run/.test(v),pt:!!document.querySelector('#view .tl.rec'),ck:!!document.querySelector('#view .ckcard')};});
+  ok(P+'on a long-run Saturday (warm-up up next, long run, check-in open, PT) the week strip header still sits above the fold at 390 x 844',r.warm&&r.long&&r.pt&&r.ck&&r.y<=844-83,sat+' '+JSON.stringify(r));await c.close();}
  {const NOTE='Keep every set easy today',t0=await pg.evaluate(t=>JSON.parse(JSON.stringify(__store['plan/'+t]||{date:t})),TDAY);
   const lk='liftlog/'+TDAY+'~A',l0=await pg.evaluate(k=>__store[k]||null,lk);
   await put('plan/'+TDAY,{date:TDAY,lift:'A',note:NOTE});await put(lk,{date:TDAY,day:'A',status:'done',done:[],exercises:[]});await W(300);
@@ -1351,6 +1362,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   await pg.evaluate(()=>{window.__delay=400;window.__failNext='rls';});await pg.tap('.sh [data-act="threadsend"]');await W(100);const b1=await st();await W(900);const b2=await st();
   await pg.evaluate(()=>{window.__delay=0;});await pg.tap('.sh [data-act="threadsend"]');await W(1000);const last=(await reqs()).pop();
   ok('a message that fails to save unlocks with its text, file, chip and the error kept',b1.ta&&b1.sendDis&&!b2.ta&&!b2.sendDis&&b2.send==='Send'&&/^My PT changed my plan/.test(b2.box)&&b2.files===1&&b2.alert==="Couldn't save. Try again."&&!!last&&last.kind==='pt'&&(last.attachments||[]).length===1,JSON.stringify([b1,b2,last&&{kind:last.kind,n:(last.attachments||[]).length}]));
+  ok('a coach message with an attachment is stored with exactly the request row keys, status pending, empty reply',!!last&&Object.keys(last).sort().join()==='attachments,created,kind,reply,status,text'&&last.status==='pending'&&last.reply===''&&Object.keys(last.attachments[0]||{}).sort().join()==='id,name,text,type',JSON.stringify(last&&Object.assign({},last,{attachments:(last.attachments||[]).map(a=>Object.keys(a).sort().join())})));
   await pg.fill('#reqText','Keep me');await pg.evaluate(()=>{window.__delay=600;window.__failNext='rls';});await pg.tap('.sh [data-act="threadsend"]');await W(50);
   await pg.tap('.sh [data-act="close"]');await W(1000);await pg.evaluate(()=>{window.__delay=0;});await pg.tap('[data-act="thread"]');await W(300);const c1=await st();
   ok('closing the thread while a message fails to save keeps the message for the next open',c1.box==='Keep me'&&!c1.ta&&!c1.sendDis,JSON.stringify(c1));

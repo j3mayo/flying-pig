@@ -847,9 +847,9 @@ let selDay = null; /* null means today */
 const PT_SLOTS = {am:"Morning", day:"Through the day", pm:"Evening"};
 /* Row ids for new documents (requests, PT items, added moves): time-based, as the coach expects. */
 const newId = () => Date.now().toString(36);
-/* The one shape of a requests/ row (coach contract): every message and swap request is built here. */
 /* One stat tile: label, value with an optional unit, optional detail; with key it is a button that opens that metric. */
 const stat=(k,v,u,d,key)=>`<${key?`button type="button" data-act="metric" data-k="${esc(key)}"`:"div"} class="hs"><div class="k">${k}</div><div class="v">${v}${u&&v!==NA?`<small> ${u}</small>`:""}</div>${d?`<div class="d">${d}</div>`:""}</${key?"button":"div"}>`;
+/* The one shape of a requests/ row (coach contract): every message and swap request is built here. */
 const reqRow = (text, kind="change", attachments=[]) => ({created:new Date().toISOString(), text, kind, status:"pending", reply:"", attachments});
 /* Run warm-up: about 5 minutes of moving warm-ups, no long static holds before running. Time trial adds easy running and strides. */
 const WARMUP = [["walk","Brisk walk","2 min"],["swingf","Leg swings, front to back","10 per leg"],["swings","Leg swings, side to side","10 per leg"],["lunge","Walking lunges","5 per leg"],["knees","High knees or skips","20 yd"],["calf","Calf raises","10"],["slow","Run the first half mile very easy","Then settle into easy pace"]];
@@ -898,7 +898,7 @@ function dayItems(d){
   const tot=rr=>({miles:sum(rr.map(r=>r.miles)), timeSec:sum(rr.map(r=>r.timeSec))});
   if(p.run&&p.run.miles>0){ const rr=runsOn(d), tt=/time trial/i.test(p.run.label||""), w=warmState(d);
     out.push({k:"warm", when:"Before the run", title:tt?"Warm-up · 15 to 20 min":"Warm-up · 5 min", sub:w.n&&!w.all?`${w.n} of ${w.list.length} done`:tt?"Easy running, drills, 4 strides":"Walk, leg swings, lunges, high knees", done:w.all||rr.length>0});
-    out.push({k:"run", when:p.run.long?"Long run":"Run", title:shortRun(p.run), sub:rr.length?(rr[0].awaitWatch?"Done · waiting for the watch":`${r1(sum(rr.map(r=>r.miles)))} mi · ${paceMi(pace(tot(rr)))}${rr[0].avgHR?" · HR "+rr[0].avgHR:""}`):tt?"All out · even pacing":runTarget(p.run).split(" · ")[0], sub2:!rr.length&&!tt?runTarget(p.run).split(" · ")[1]||"":"", done:rr.length>0, runId:rr.length?rr[0].id:null}); }
+    out.push({k:"run", when:p.run.long?"Long run":"Run", title:shortRun(p.run), sub:rr.length?(rr[0].awaitWatch?"Done · waiting for the watch":`${r1(sum(rr.map(r=>r.miles)))} mi · ${paceMi(pace(tot(rr)))}${rr[0].avgHR?" · HR "+rr[0].avgHR:""}`):tt?"All out · even pacing":runTarget(p.run).replace(/ · (HR .*)$/,(_,h)=>" · "+h.replace(/ /g,"\u00a0")), done:rr.length>0, runId:rr.length?rr[0].id:null}); }
   else if(d===prog().race&&!runsOn(d).length) out.push({k:"run", when:"Race", title:"Race day", sub:"All out, even pacing", done:false, race:true});
   else if(runsOn(d).length){ const rr=runsOn(d); out.push({k:"run", when:"Run", title:`Run · ${r1(sum(rr.map(r=>r.miles)))} mi`, sub:`${paceMi(pace(tot(rr)))}${rr[0].avgHR?" · HR "+rr[0].avgHR:""}`, done:true, runId:rr[0].id}); }
   if(p.extra){ const ex=ptFor(d), n=ex.length, got=ptSessDone(d), k=ex.filter(e=>got.has(e.id)).length;
@@ -1055,7 +1055,7 @@ function viewToday(){
     const state=x.done?"Done":next?"Up next":"";
     const title=x.k==="home"?esc(x.when)+" PT":esc(x.title);
     if(x.k==="run"&&d<t&&!x.done&&!x.race) return `<button class="tli tnote" type="button" data-act="runsheet" data-d="${d}" style="--c:${KCOL[x.k]}" aria-label="${esc(x.title)}, ${pastWord(d)}. Open the run to count it late"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">${title}</div>${x.sub?`<div class="s">${esc(x.sub)}</div>`:""}</div>${itemBtn(x,d)}${CHEV}</div></button>`;
-    return `<div class="tli${x.done?" done":""}${next?" next":""}" style="--c:${KCOL[x.k]}"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">${state?`<span class="k">${state}</span>`:""}${title}</div>${x.sub?`<div class="s">${esc(x.sub)}</div>`:""}${x.sub2?`<div class="s">${esc(x.sub2)}</div>`:""}${noteIn(x)}</div>${itemBtn(x,d)}</div></div>`; };
+    return `<div class="tli${x.done?" done":""}${next?" next":""}" style="--c:${KCOL[x.k]}"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">${state?`<span class="k">${state}</span>`:""}${title}</div>${x.sub?`<div class="s">${esc(x.sub)}</div>`:""}${noteIn(x)}</div>${itemBtn(x,d)}</div></div>`; };
   /* Home PT is one row (all slots in one sheet), not a card per time of day. */
   const homes=items.filter(x=>x.k==="home"), hx=homes.map(x=>ptSlot(d,x.slot)), hN=sum(hx.map(x=>x.items.length)), hD=sum(hx.map(x=>x.done));
   const homeAll=homes.length?{k:"homeall", title:"PT at home", sub:hD?`${hD} of ${hN} done`:`${hN} ${hN===1?"move":"moves"} across the day`, done:hN>0&&hD>=hN}:null;
@@ -1447,20 +1447,23 @@ const syncStale=()=>!!(S.import&&S.import.lastAt)&&(Date.now()-new Date(S.import
 const syncLabel=()=>S.import&&S.import.lastAt?`Synced ${ago(S.import.lastAt)}`:"Not set up";
 /* One labelled value with its own Copy capsule (watch sync: URL, header name, key). */
 const cpyRow=(label,id,val)=>`<div class="row cpy"><div class="main"><div class="s">${label}</div><div class="t" id="${id}">${esc(val)}</div></div><button class="lnk" type="button" data-act="copy" data-src="${id}" aria-label="Copy ${label.toLowerCase()}">Copy</button></div>`;
+/* Once a sync has arrived, what to do when data stops comes first; the one-time setup moves under "Set up again". */
 async function watchSheet(){
+  const synced=!!(S.import&&S.import.lastAt);
+  const stops=pad=>`<div class="cap" id="haeStops"${pad}>When data stops arriving</div><div class="group"><ol class="steps">
+    <li>Open Health Auto Export. iPhone health data is locked while the phone is locked, so the app can only send after you unlock it.</li>
+    <li>Automations, then this REST API automation, then Manual Export for the last 3 days. Missing sleep and HRV fill in.</li>
+    <li>In iPhone Settings, General, Background App Refresh: keep it on for Health Auto Export, and do not swipe the app closed.</li></ol></div>`;
   openSheet(navBar(navBtn("close","Close"),"Watch sync","")+`<div class="sh-body"><div class="hero"><div class="big" style="font-size:22px">${S.import&&S.import.lastAt?"Synced "+esc(ago(S.import.lastAt)):"Not set up yet"}</div><div class="foot" style="padding:4px 0 0">${S.import&&S.import.lastAt?`${esc(String(S.import.runsAdded||0))} run${S.import.runsAdded===1?"":"s"} added last time`:"Runs and health numbers arrive minutes after a workout once this is on."}</div></div>
-    <div class="cap">In Health Auto Export</div><div class="group"><ol class="steps">
+${synced?stops(""):""}<div class="cap"${synced?' style="padding-top:18px"':""}>${synced?"Set up again":"In Health Auto Export"}</div><div class="group"><ol class="steps">
     <li>Automations, then New, then REST API.</li>
     <li>Paste the URL below. Method POST, format JSON.</li>
     <li>Under Headers, add Name and Value below.</li>
     <li>Turn on Workouts. Pick metrics: resting heart rate, heart rate variability, sleep, weight, VO2 max, steps.</li>
     <li>Period: since last sync. Turn on automatic runs.</li></ol></div>
     <div class="cap" style="padding-top:18px">URL and header</div><div class="group">${cpyRow("URL","haeUrl",FP.url+"/functions/v1/hae")}${cpyRow("Name","haeHdr","x-hae-key")}${cpyRow("Value","haeKey","Loading…")}</div>
-    <div class="foot">Keep the key private.${S.import&&S.import.lastAt?"":" Until this is set up, the coach reads your Drive folder each morning."}</div>
-    <div class="cap" style="padding-top:18px">When data stops arriving</div><div class="group"><ol class="steps">
-    <li>Open Health Auto Export. iPhone health data is locked while the phone is locked, so the app can only send after you unlock it.</li>
-    <li>Automations, then this REST API automation, then Manual Export for the last 3 days. Missing sleep and HRV fill in.</li>
-    <li>In iPhone Settings, General, Background App Refresh: keep it on for Health Auto Export, and do not swipe the app closed.</li></ol></div></div>`);
+    <div class="foot">Keep the key private.${synced?"":" Until this is set up, the coach reads your Drive folder each morning."}</div>
+    ${synced?"":stops(' style="padding-top:18px"')}</div>`);
   /* hae-key-in-logs: the key goes in the x-hae-key header, never in the URL (request URLs are logged). */
   let k=null; try{ k=FP.rpc?await FP.rpc("fp_owner_secret",{n:"hae_key"}):null; }catch(_){}
   const el=$("#haeKey"); if(el){ el.textContent=k||"Key not available yet. The database setup step has not run."; el.dataset.ok=k?"1":""; }
