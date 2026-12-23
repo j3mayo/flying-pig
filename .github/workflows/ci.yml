@@ -28,13 +28,13 @@ jobs:
       options: --ipc=host
     timeout-minutes: 30
     steps:
+      - name: unzip for setup-deno (not in the Playwright image)
+        run: apt-get update -qq && apt-get install -y -qq unzip
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - name: unzip for setup-deno (not in the Playwright image)
-        run: apt-get update -qq && apt-get install -y -qq unzip
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
@@ -42,7 +42,11 @@ jobs:
       - name: Build, edge function checks, both Playwright suites on synthetic fixtures, check-count floor
         run: bash src/build.sh
       - name: Generated index.html matches the committed one (apart from the version stamps)
+        # The container runs as root over a workspace owned by the runner user: without safe.directory git does not
+        # treat it as a repo, and "git diff -- a b" silently compares the two files instead.
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git rev-parse --is-inside-work-tree
           git diff --stat -- index.html sw.js
           test "$(git diff -- index.html sw.js | grep '^[-+]' | grep -v '^[-+][-+]' | grep -vc 'FP_VERSION\|fp-shell-')" = "0"
       - name: Crawl every control on synthetic fixtures (errors=0 bad=0)
