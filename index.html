@@ -529,12 +529,14 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 /* Hero parts wrap whole; each separator hangs before its part, so a part that starts a line has its dot clipped off the left edge (never a dot left hanging). */
 .hl{display:flex;flex-wrap:wrap;margin-left:-1em}.hl>span{white-space:nowrap}.hl>span:first-child{padding-left:1em}.hl i{display:inline-block;width:1em;text-align:center;font-style:normal}.pnext .hl>span:first-child{white-space:normal}.pnext .t{overflow:hidden}
 /* The next decision is one plain line under the race line (no card): 44 px tall, opens its sheet. Its 12 px padding keeps the same gap to the arc card when it wraps. */
-.pnext{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin-top:4px;padding:12px 0;border:0;background:none;text-align:left;font:15px/20px var(--font);color:var(--label-2);cursor:pointer}.pnext .t{flex:1;min-width:0;color:var(--label);font-weight:600}.pnext .v{flex:none;font-variant-numeric:tabular-nums}
+.pnext{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin-top:4px;padding:8px 0;border:0;background:none;text-align:left;font:15px/20px var(--font);color:var(--label-2);cursor:pointer}.pnext .t{flex:1;min-width:0;color:var(--label);font-weight:600}.pnext .v{flex:none;font-variant-numeric:tabular-nums}
 .row.lvl .s{-webkit-line-clamp:2}
 .cthread .cprev{padding:12px 12px 0}
 .cprev .msg.coach .bub{background:var(--card-2)}
 .cprev{cursor:pointer}.cprev .bub{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;padding-bottom:0;border-bottom:10px solid transparent}
-.group+.arc{margin-top:12px}
+.group+.arc{margin-top:12px}.phero+.arc{margin-top:4px}
+/* At 320 the Next line gives its width to the title (the sheet it opens says how far off it is), so a long title takes 2 lines, not 3. */
+@media (max-width:359px){.pnext .v{display:none}}
 .cmsg{display:flex;align-items:center;width:calc(100% - 24px);margin:4px 12px 12px;min-height:44px;border:0;border-radius:22px;background:var(--fill-2);color:var(--label-2);font:17px var(--font);padding:0 16px;text-align:left;cursor:text}
 .lnk.earlier{display:flex;align-items:center;min-height:44px;margin:0 auto 4px}
 .crow .lnk{height:44px;min-height:44px}
@@ -1700,7 +1702,8 @@ function progHero(t){ const P=prog(), race=P.race, L=ladderInfo(); if(!race) ret
 function nextDecision(t){ const P=prog(), L=ladderInfo(), g=P.gate, out=[], gs={act:"check", attrs:'data-k="gate" data-i="0"'};
   const lv=L?L.ups.map(u=>levelState(u, L, t)).filter(s=>!s.decided):[], own=d=>lv.some(s=>s.check===d);
   (P.checks||[]).forEach((c,i)=>{ if(c.date>=t&&!own(c.date)) out.push({date:c.date, title:c.title, act:"check", attrs:`data-k="check" data-i="${i}"`}); });
-  if(g&&!g.level&&!g.decision){ const by=g.answerBy||g.date; if(g.date>=t&&!g.result) out.push(Object.assign({date:g.date, title:g.title}, gs)); else if(by>=t) out.push(Object.assign({date:by, title:`${g.title} answer`, ans:true}, gs)); }
+  /* A plain gate past its result is Next only while it offers answer words and none is sent yet (else there is nothing to do). */
+  if(g&&!g.level&&!g.decision){ const by=g.answerBy||g.date, pa=answersOf(g.answers); if(g.date>=t&&!g.result) out.push(Object.assign({date:g.date, title:g.title}, gs)); else if(by>=t&&pa.length&&!sentAnswer(pa, g.date)) out.push(Object.assign({date:by, title:`${g.title} answer`, ans:true}, gs)); }
   lv.forEach(s=>{ const lo={act:"level", attrs:`data-n="${s.n}"`};
     if(s.phase==="check"&&s.check>=t) out.push(Object.assign({date:s.check, title:`Level ${s.n} check`}, lo));
     if(s.phase==="answer") out.push(Object.assign({date:s.by, title:`Level ${s.n} answer`, ans:true}, s.gate?gs:lo)); });
@@ -1722,7 +1725,7 @@ function ladderCard(t, L, fb){ const P=prog(), lv=[{n:1}].concat(L.ups.map(u=>({
     return p&&v.lg&&p.lg&&v.pk&&p.pk&&(v.lg-p.lg)/p.lg>(v.pk-p.pk)/p.pk?`Longest run ${v.long}`:pk; };
   /* The right side says where each level stands, from levelState: its check date while ahead, Answer while due, then its outcome. */
   const side=(n,u)=>{ if(n===L.level) return spill("neutral","Now"); if(!u) return ""; const s=levelState(u, L, t), v=x=>`<div class="v">${esc(x)}</div>`;
-    return s.phase==="answer"?spill("attn","Answer"):s.phase==="check"?(s.check>=t?v(shortDate(s.check)):""):v(s.on?"On":s.no?"Not taken":s.hold?"On hold":"Waiting"); };
+    return s.phase==="answer"?spill("attn","Answer"):s.phase==="check"?(s.check>=t?v(shortDate(s.check)):""):v(s.on?"On":s.no?"Not taken":s.hold?"On hold":s.sent?"Answer sent":"Waiting"); };
   const row=(n,title,sub,u)=>`<button class="row lvl" type="button" data-act="level" data-n="${n}"><div class="main"><div class="t">${esc(title)}</div>${sub?`<div class="s">${esc(sub)}</div>`:""}</div>${side(n,u)}${CHEV}</button>`;
   return `<div class="sec"><div class="sec-h"><h2>Levels</h2><span class="ms-when">Earned, not automatic</span></div><div class="group">${lv.map((x,i)=>row(x.n, x.n===1?`Level 1 · ${P.build.name||"The plan"}`:`Level ${x.n}`, sub(i), x.u)).join("")}${fb?fbRow(fb):""}</div></div>`; }
 /* Level decisions: the one model behind Next, the Levels card, the level sheet and the go / no-go sheet (stage() reads gate.level).
@@ -1743,13 +1746,25 @@ function levelState(u, L, t){ const P=prog(), s=x=>typeof x==="string"&&x?x:"", 
   /* The answer window runs to answerBy, or to answerByLate when the coach still takes an answer after it; "Answer by" moves to the late day once answerBy is past. */
   const dec=decOf(u, g), check=s(u.decide), by0=s(u.answerBy)||(g&&s(g.answerBy))||check, late=s(u.answerByLate), end=late>by0?late:by0, by=t>by0?end:by0;
   const lad=(S.program&&S.program.ladder)||{}, upd=(s(lad.updated)||s(P.updated)).slice(0,10), from=s(u.from);
-  const on=lvOn(u, L.set, g), hold=!on&&DEC_WAIT.test(dec);
+  const on=lvOn(u, L.set, g), hold=!on&&DEC_WAIT.test(dec), answers=answersOf(g&&answersOf(g.answers).length?g.answers:u.answers);
+  const refused=!on&&!hold&&(DEC_NO.test(dec)||u.decided===true||!!(g&&g.result&&g.result.pass===false));
+  /* His answer is already with the coach: it holds the level until the coach writes on or a decision, whatever the date. */
+  const sent=!on&&!hold&&!refused?sentAnswer(answers, check):null;
   /* Past the window with no yes: not taken once the coach has written the ladder (else the program) since, or once the level's start day has come. */
-  const lapsed=!!end&&t>end&&((!!upd&&upd>end)||(!!from&&t>=from));
-  const no=!on&&!hold&&(DEC_NO.test(dec)||u.decided===true||!!(g&&g.result&&g.result.pass===false)||lapsed);
-  const phase=on?"on":no?"no":hold?"hold":!check||t<check||(t===check&&!(g&&g.result))?"check":end>=t?"answer":"waiting";
-  const answers=answersOf(g&&answersOf(g.answers).length?g.answers:u.answers);
-  return {n:u.n, check, by, gate:g, on, no, hold, decided:on||no, waiting:phase==="waiting", phase, answers}; }
+  const lapsed=!sent&&!!end&&t>end&&((!!upd&&upd>end)||(!!from&&t>=from));
+  const no=refused||(!on&&!hold&&lapsed);
+  const phase=on?"on":no?"no":hold?"hold":sent?"sent":!check||t<check||(t===check&&!(g&&g.result))?"check":end>=t?"answer":"waiting";
+  return {n:u.n, check, by, gate:g, on, no, hold, decided:on||no, waiting:phase==="waiting", phase, answers, sent}; }
+/* The answer he already sent: a request still waiting for the coach, written on or after the check day, whose words are one of the answers offered
+   (the latest when there are several). Once the coach takes it (any status but pending) the coach's own fields decide again. */
+const ansKey=x=>String(x||"").trim().replace(/[.!\s]+$/,"").toLowerCase();
+const sentAnswer=(answers, since)=>{ const w=(answers||[]).map(ansKey); if(!w.length) return null;
+  return S.requests.filter(r=>(!r.status||r.status==="pending")&&(!since||localISO(r.created)>=since)&&w.includes(ansKey(r.text))).sort((a,b)=>String(b.created).localeCompare(String(a.created)))[0]||null; };
+/* Once sent, the answer buttons give way to one line saying so. */
+const sentRow=r=>`<div class="row"><div class="main"><div class="t">Answer sent</div><div class="s">Your coach confirms it at the next review</div></div><div class="v">${esc(shortDate(localISO(r.created)))}</div></div>`;
+const sentCard=r=>`<div class="group" style="margin-top:12px">${sentRow(r)}</div>`;
+/* A go / no-go result in a few words: All met, or how many were met. */
+const verdict=r=>{ const it=(r&&r.items)||[], m=it.filter(x=>x&&x.met).length; return it.length?(m===it.length?"All met":`${m} of ${it.length} met`):r&&r.pass?"All met":"Not all met"; };
 function levelSheet(n){ const L=ladderInfo(), P=prog(); if(!L) return; const u=n>1?L.ups.find(x=>x.n===n):null; if(n>1&&!u) return;
   const para=(h,txt)=>txt?`<div class="sec"><div class="cap">${h}</div><div class="group"><p class="para">${esc(txt)}</p></div></div>`:"";
   const t=todayISO(), vrow=(k,v)=>v?`<div class="row"><div class="main"><div class="t">${k}</div></div><div class="v">${esc(v)}</div></div>`:"";
@@ -1757,8 +1772,8 @@ function levelSheet(n){ const L=ladderInfo(), P=prog(); if(!L) return; const u=n
   const st=u?levelState(u, L, t):null, due=!!st&&st.phase==="answer";
   /* The Check row opens what is checked that day: the go / no-go, else the check on that day. Its date shows once; while the answer is due it carries the Answer pill. */
   const ci=u&&u.decide?(P.checks||[]).findIndex(c=>c.date===u.decide):-1, link=st&&st.gate?'data-k="gate" data-i="0"':ci>=0?`data-k="check" data-i="${ci}"`:"";
-  const chk=!u||!u.decide?"":link?`<button class="row" type="button" data-act="check" ${link}><div class="main"><div class="t">Check</div>${due?`<div class="s">${hl([fmtDate(u.decide), st.gate&&st.gate.result?"Result in":""])}</div>`:""}</div>${due?spill("attn","Answer"):`<div class="v">${esc(fmtDate(u.decide))}</div>`}${CHEV}</button>`:vrow("Check", fmtDate(u.decide));
-  const status=!st?"":st.decided?vrow("Decided", st.on?"On":"Not taken"):st.hold?vrow("Answer", "On hold"):st.waiting?`<div class="row"><div class="main"><div class="t">Answer</div><div class="s">Your coach confirms it at the next review</div></div><div class="v">Waiting</div></div>`:st.by>=t&&(due||st.by!==u.decide)?vrow("Answer by", fmtDate(st.by)):"";
+  const chk=!u||!u.decide?"":link?`<button class="row" type="button" data-act="check" ${link}><div class="main"><div class="t">Check</div>${due?`<div class="s">${hl([fmtDate(u.decide), st.gate&&st.gate.result?verdict(st.gate.result):""])}</div>`:""}</div>${due?spill("attn","Answer"):`<div class="v">${esc(fmtDate(u.decide))}</div>`}${CHEV}</button>`:vrow("Check", fmtDate(u.decide));
+  const status=!st?"":st.decided?vrow("Decided", st.on?"On":"Not taken"):st.hold?vrow("Answer", "On hold"):st.sent?sentRow(st.sent):st.waiting?`<div class="row"><div class="main"><div class="t">Answer</div><div class="s">Your coach confirms it at the next review</div></div><div class="v">Waiting</div></div>`:st.by>=t&&(due||st.by!==u.decide)?vrow("Answer by", fmtDate(st.by)):"";
   /* Starts shows while the level could still start, or once it is on; a start day that passed with the level off is not printed. */
   const when=u?chk+status+vrow("Starts", u.from&&(st.on||t<u.from)?fmtDate(u.from):""):"";
   const body=u?`<div class="group">${when}${nums}</div>`+(due?answerBtns(st.answers):"")+para("What it adds",typeof u.adds==="string"?u.adds:"")+para("For and against",typeof u.tradeoff==="string"?u.tradeoff:"")
@@ -1781,10 +1796,21 @@ function myPlanSheet(){ const P=prog(), t=todayISO(), st=stage(t), mt=monday(t),
   const tail=(P.tailoring||[]).length?`<div class="group"><ul class="steps">${P.tailoring.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:"";
   const by=(rp&&rp.date)||P.updated;
   openSheet(navBar(navBtn("close","Close"),"Your plan","")+`<div class="sh-body">${sec("Where you are",where)}${sec("What changed",changed)}${sec("Why",why)}${sec("The road back",road)}${sec("Checks",checks)}${sec("Tailored to you",tail)}${by?`<div class="foot">Updated ${esc(shortDate(by))} by your coach.</div>`:""}</div>`.replace('<div class="sec"><div class="cap">','<div class="sec" style="margin-top:0"><div class="cap">')); }
-/* A sheet's date row: the date, and on the right how far off it is, only while it is today or later (a past date is printed once). */
-const dateRow=(d, past)=>`<div class="group"><div class="row"><div class="main"><div class="t">${esc(fmtDate(d))}</div></div>${d>=todayISO()?`<div class="v">${esc(inDays(d))}</div>`:past?`<div class="v">${esc(past)}</div>`:""}</div></div>`;
+/* A sheet's date row: the date, and on the right its outcome when there is one, else how far off it is while it is today or later (a past date is printed once). */
+const dateRow=(d, note)=>`<div class="group"><div class="row"><div class="main"><div class="t">${esc(fmtDate(d))}</div></div>${note?`<div class="v">${esc(note)}</div>`:d>=todayISO()?`<div class="v">${esc(inDays(d))}</div>`:""}</div></div>`;
+/* Where a check stands once its day is past (or its result is written): the coach's result, its level's outcome, the run logged that day,
+   else when the result comes. The answer phase says nothing here (its buttons follow). */
+function checkNote(c, st){ const t=todayISO(), res=checkResult(c); if(res) return "Done"; if(c.date>=t) return "";
+  if(st){ if(st.on) return `Level ${st.n} on`; if(st.no) return "Not taken"; if(st.hold) return "On hold"; if(st.gate&&st.gate.result) return verdict(st.gate.result); if(st.phase==="answer"||st.sent) return ""; }
+  const run=S.runs.filter(r=>r.date===c.date&&+r.miles>0).sort((a,b)=>(+b.miles||0)-(+a.miles||0))[0];
+  if(run) return `Ran ${r1(run.miles)} mi${run.timeSec?` in ${fmtTime(run.timeSec)}`:""}`;
+  const last=(S.coach||{}).lastRunAt?localISO(S.coach.lastRunAt):"";
+  return last>c.date?"No result yet":"Result at the next review"; }
+/* The coach's result for a check, in words for him: checks[].result as text, or {you} (its own notes only when they hold no internal terms). */
+const checkResult=c=>{ const r=c&&c.result; return typeof r==="string"?forYou(null, r):r&&typeof r==="object"?forYou(typeof r.you==="string"?r.you:null, typeof r.text==="string"?r.text:""):""; };
 function checkSheet(kind, i){ const P=prog(); if(kind==="gate") return gateSheet(); const c0=(P.checks||[])[+i||0]; if(!c0) return; const c=checkYou(c0), st=levelOn(c0.date);
-  openSheet(navBar(navBtn("close","Close"),esc(c0.title),"")+`<div class="sh-body">${dateRow(c0.date)}${st&&st.phase==="answer"?answerBtns(st.answers):""}
+  const res=checkResult(c0);
+  openSheet(navBar(navBtn("close","Close"),esc(c0.title),"")+`<div class="sh-body">${dateRow(c0.date, checkNote(c0, st))}${st&&st.phase==="answer"?answerBtns(st.answers):st&&st.sent?sentCard(st.sent):""}${res?`<div class="sec"><div class="cap">Result</div><div class="group"><p class="para">${esc(res)}</p></div></div>`:""}
     ${c.pass?`<div class="sec"><div class="cap">To pass</div><div class="group"><p class="para">${esc(c.pass)}</p></div></div>`:""}${c.ifNot?`<div class="sec"><div class="cap">If not</div><div class="group"><p class="para">${esc(c.ifNot)}</p></div></div>`:""}</div>`); }
 /* The state of the ladder level whose check falls on day d, if any (the check sheet and the go / no-go sheet answer for it). */
 const levelOn=d=>{ const L=ladderInfo(), u=L&&d&&L.ups.find(x=>x.decide===d); return u?levelState(u, L, todayISO()):null; };
@@ -1795,9 +1821,10 @@ function gateSheet(){ const P=prog(), g=P.gate; if(!g) return; const t=todayISO(
   const res=r?`<div class="sec"><div class="cap">Result</div><div class="group">${(r.items||[]).map(x=>`<div class="row"><div class="main"><div class="t">${esc(x.text||"")}</div>${forYou(x.you, x.evidence)?`<div class="s">${esc(forYou(x.you, x.evidence))}</div>`:""}</div>${x.met?'<div class="v">Met</div>':spill("neutral","Not met")}</div>`).join("")||`<div class="empty">${r.pass?"All met":"Not all met"}</div>`}</div></div>`:"";
   const st=u?levelState(u, L, t):null, open=r&&!g.decision&&(g.answerBy||g.date)>=t, pa=answersOf(g.answers);
   /* A plain gate with its result in and no answer words to offer says where it stands in one line. */
-  const acts=st?(st.phase==="answer"?answerBtns(st.answers):""):open&&pa.length?answerBtns(pa):open?`<div class="group" style="margin-top:12px"><div class="row"><div class="main"><div class="t">${r.pass?"Ready":"Keep rebuilding for now"}</div><div class="s">Your coach confirms it at the next review</div></div></div></div>`:"";
+  const ps=!st&&open&&pa.length?sentAnswer(pa, g.date):null;
+  const acts=st?(st.phase==="answer"?answerBtns(st.answers):st.sent?sentCard(st.sent):""):ps?sentCard(ps):open&&pa.length?answerBtns(pa):open?`<div class="group" style="margin-top:12px"><div class="row"><div class="main"><div class="t">${r.pass?"Ready":"Keep rebuilding for now"}</div><div class="s">Your coach confirms it at the next review</div></div></div></div>`:"";
   /* While an answer is due it comes straight after the date, above the criteria. */
-  openSheet(navBar(navBtn("close","Close"),esc(g.title),"")+`<div class="sh-body">${dateRow(g.date, r?"Result in":"")}${acts}
+  openSheet(navBar(navBtn("close","Close"),esc(g.title),"")+`<div class="sh-body">${dateRow(g.date, r?verdict(r):"")}${acts}
     ${y.criteria.length?`<div class="sec"><div class="cap">What it checks</div><div class="group"><ul class="steps">${y.criteria.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div></div>`:""}
     ${y.pass?`<div class="sec"><div class="cap">If ready</div><div class="group"><p class="para">${esc(y.pass)}</p></div></div>`:""}${fail?`<div class="sec"><div class="cap">If not</div><div class="group">${fail}</div></div>`:""}${res}</div>`); }
 function phaseSheet(id){ const P=prog(); if(P.shape!=="new") return;
@@ -2887,6 +2914,6 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.23.2217";</script>
+<script>window.FP_VERSION="2026.12.23.2327";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>

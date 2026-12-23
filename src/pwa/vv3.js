@@ -557,7 +557,7 @@ for(const scheme of ['light','dark']){
   {const vp=pg.viewportSize(),pos=[];for(const [w,h] of [[390,844],[320,568]]){await shClose(pg);await pg.setViewportSize({width:w,height:h});await W(200);await openGate();pos.push(await pg.evaluate(()=>{const b=document.querySelector('.sh [data-act="prefill"]').getBoundingClientRect();return {w:innerWidth,bottom:Math.round(b.bottom),h:innerHeight};}));}
    await shClose(pg);await pg.setViewportSize(vp);await W(200);await openGate();
    ok(P+'the go / no-go puts the answer right under the date: the first answer button is on the first screen at 390 and 320',pos.every(x=>x.bottom<=x.h),JSON.stringify(pos));}
-  ok(P+'after the check day the go / no-go top row prints its date once, then Result in',g.top==='Result in'&&g.body.split(sd(addD(TDAY,-1))).length===2,g.top);
+  ok(P+'after the check day the go / no-go top row prints its date once, then the verdict',g.top==='All met'&&g.body.split(sd(addD(TDAY,-1))).length===2,g.top);
   await pg.tap('.sh [data-act="prefill"] >> nth=0');await W(300);
   ok(P+'an answer fills the coach thread and sends nothing',(await pg.textContent('.sh-nav .ttl'))==='Coach'&&(await pg.inputValue('#reqText'))===PG.gonogo.answers.yes&&(await pg.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('requests/')).length))===nReq);
   await shClose(pg);
@@ -1040,8 +1040,10 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
    await put('settings/program',seed['settings/program']);await W(250);}
   // A plain gate (no level) with its result in and no answer words says where it stands.
   {const q=JSON.parse(JSON.stringify(seed['settings/program']));delete q.ladder;q.gonogo.kind='';q.gonogo.date=addD(TDAY,-1);q.gonogo.answerBy=addD(TDAY,5);q.gonogo.answers={};q.gonogo.decision='';q.gonogo.result={pass:false,items:[{text:'No illness',met:false}]};await put('settings/program',q);await W(250);
-   await pg.tap('#view .pnext');await W(300);const t=await pg.textContent('.sh-body');const nb=(await pg.$$('.sh [data-act="prefill"]')).length;await shClose(pg);
+   const nxp=await pg.$$eval('#view .pnext .t',x=>x.map(e=>e.textContent)),gt=await pg.evaluate(()=>FPX.prog().gate.title);
+   await pg.evaluate(()=>{const b=document.createElement('button');b.dataset.act='check';b.dataset.k='gate';b.dataset.i='0';document.getElementById('view').appendChild(b);b.click();b.remove();});await W(300);const t=await pg.textContent('.sh-body');const nb=(await pg.$$('.sh [data-act="prefill"]')).length;await shClose(pg);
    ok(P+'a plain gate with a result and no answers shows one line of where it stands, no buttons',t.includes('Keep rebuilding for now')&&!nb,t.slice(0,160));
+   ok(P+'a plain gate with nothing to answer is never Next as an answer',!!gt&&!nxp.some(x=>x.includes(gt)),JSON.stringify([gt,nxp]));
    await put('settings/program',seed['settings/program']);await W(250);}
   {const s0=await pg.textContent('#view [data-act="phase"][data-p="fallback"] .s').catch(()=>'');ok(P+'the move-down row reads like the level rows (Peak, no lowercase second part)',/^(Peak|Longest run) /.test(s0)&&!s0.includes('longest'),s0);}
   {const q=JSON.parse(JSON.stringify(seed['settings/program']));q.checks=[];q.ladder.level2.decide=addD(TDAY,-1);q.ladder.level2.answerBy=addD(TDAY,6);q.ladder.level3.decide=addD(TDAY,40);delete q.gonogo;await put('settings/program',q);await W(250);
@@ -1054,11 +1056,54 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
    ok(P+'day after the check with the result in: one Next line, the Level 2 answer by its answer-by day, no date printed twice, opening the go / no-go',nx.length===1&&nx[0].t==='Next: Level 2 answer · '+sd(BY)&&nx[0].v==='In 13 days'&&nx[0].k==='gate',JSON.stringify(nx));
    await pg.tap('#view [data-act="level"][data-n="2"]');await W(300);
    const ck=await pg.$eval('.sh [data-act="check"][data-k="gate"]',e=>({s:(e.querySelector('.s')||{}).textContent,pill:(e.querySelector('.pill')||{}).textContent})).catch(()=>null);await shClose(pg);
-   ok(P+'the Level 2 sheet Check row gives its date once and says the result is in, with the Answer pill',!!ck&&ck.s===fd(D)+' · Result in'&&ck.pill==='Answer',JSON.stringify(ck));
+   ok(P+'the Level 2 sheet Check row gives its date once and the verdict, with the Answer pill',!!ck&&ck.s===fd(D)+' · All met'&&ck.pill==='Answer',JSON.stringify(ck));
    q.gonogo.answerBy=addD(TDAY,-1);q.ladder.level2.answerBy=addD(TDAY,-1);q.gonogo.date=addD(TDAY,-3);q.ladder.level2.decide=addD(TDAY,-3);q.checks[0].date=addD(TDAY,-3);delete q.ladder.updated;q.updated=addD(TDAY,-2);await put('settings/program',q);await W(250);
    const nx2=await pg.$$eval('#view .pnext',x=>x.map(e=>e.querySelector('.t').textContent));
    ok(P+'after the answer-by day with no decision, Next moves on to the Level 3 check',nx2.length===1&&nx2[0]==='Next: Level 3 check · '+sd(addD(TDAY,40)),JSON.stringify(nx2));
    await put('settings/program',seed['settings/program']);await W(250);}
+  // His answer already sent: a pending request in the coach's own words holds the level (Answer sent) until the coach writes on or a decision.
+  {const delReq=id=>pg.evaluate(id=>{delete __store['requests/'+id];__rt({eventType:'DELETE',old:{coll:'requests',id}});},id);
+   const lvRow=()=>pg.evaluate(()=>{const e=document.querySelector('#view .row.lvl[data-n="2"]');return {pill:(e.querySelector('.pill')||{}).textContent||'',t:e.textContent};});
+   const lvOpen=async()=>{await pg.tap('#view [data-act="level"][data-n="2"]');await W(300);const r=await pg.evaluate(()=>({b:document.querySelectorAll('.sh [data-act="prefill"]').length,t:document.querySelector('.sh-body').textContent}));await shClose(pg);return r;};
+   const YES=seed['settings/program'].gonogo.answers.yes,at=d=>d+'T17:00:00Z';
+   const openGate=async()=>{await pg.evaluate(()=>{const b=document.createElement('button');b.dataset.act='check';b.dataset.k='gate';b.dataset.i='0';document.getElementById('view').appendChild(b);b.click();b.remove();});await W(300);};
+   // The live Feb 22 shape: answer-by day yesterday, start day today, the program not written since; his yes went in yesterday evening.
+   const q=JSON.parse(JSON.stringify(seed['settings/program'])),D=addD(TDAY,-15),BY=addD(TDAY,-1);q.checks=[];q.gonogo.date=D;q.gonogo.answerBy=BY;q.gonogo.decision='';q.gonogo.result={pass:true,items:[{text:'No illness',met:true},{text:'Long runs done',met:true}]};
+   q.ladder.level2.decide=D;q.ladder.level2.answerBy=BY;q.ladder.level2.from=TDAY;delete q.ladder.level2.answerByLate;delete q.ladder.updated;q.updated=addD(TDAY,-2);q.ladder.level3.decide=addD(TDAY,40);
+   await put('settings/program',q);await W(250);const before=await lvRow();
+   await put('requests/ans-yes',{created:at(BY),text:YES,kind:'change',status:'pending',reply:'',attachments:[]});await W(300);
+   const row=await lvRow(),sh=await lvOpen();
+   ok(P+'answer sent the evening before the start day: Not taken without it, Answer sent with it (row and sheet), no buttons, never Not taken',before.t.includes('Not taken')&&row.t.includes('Answer sent')&&!row.pill&&sh.t.includes('Answer sentYour coach confirms it at the next review'+sd(BY))&&!sh.t.includes('Not taken')&&!sh.b,JSON.stringify([before,row,sh.t.slice(0,160)]));
+   await put('requests/ans-yes',{created:at(BY),text:YES,kind:'change',status:'applied',reply:'Done',attachments:[]});await W(300);
+   ok(P+'once the coach has taken the request, the coach\'s own fields decide again',(await lvRow()).t.includes('Not taken'),(await lvRow()).t);
+   await delReq('ans-yes');
+   // Mid-window: the result is in, he answers today; the buttons and the Answer pill go, Next moves on.
+   const q2=JSON.parse(JSON.stringify(seed['settings/program'])),D2=addD(TDAY,-3),BY2=addD(TDAY,11);q2.checks=[];q2.gonogo.date=D2;q2.gonogo.answerBy=BY2;q2.gonogo.decision='';q2.gonogo.result={pass:true,items:[{text:'No illness',met:true}]};
+   q2.ladder.level2.decide=D2;q2.ladder.level2.answerBy=BY2;q2.ladder.level3.decide=addD(TDAY,40);delete q2.ladder.level3.answerBy;q2.ladder.level3.on=false;await put('settings/program',q2);await W(250);
+   const nx0=await pg.textContent('#view .pnext .t');
+   await put('requests/ans-now',{created:new Date(FP_NOW).toISOString(),text:YES.replace(/\.$/,''),kind:'change',status:'pending',reply:'',attachments:[]});await W(300);
+   const row2=await lvRow(),sh2=await lvOpen(),nx=await pg.textContent('#view .pnext .t');
+   await openGate();const g2=await pg.evaluate(()=>({b:document.querySelectorAll('.sh [data-act="prefill"]').length,t:document.querySelector('.sh-body').textContent}));await shClose(pg);
+   ok(P+'after he sends his answer: no Answer pill, no buttons on the level or go / no-go sheet (Answer sent instead), Next moves on',nx0==='Next: Level 2 answer · '+sd(BY2)&&row2.t.includes('Answer sent')&&!row2.pill&&!sh2.b&&!g2.b&&g2.t.includes('Answer sent')&&nx==='Next: Level 3 check · '+sd(addD(TDAY,40)),JSON.stringify([nx0,row2,sh2.b,g2.b,nx]));
+   ok(P+'the go / no-go date row gives the verdict, not just that the result is in',g2.t.includes(fd(D2)+'All met'),g2.t.slice(0,80));
+   await put('requests/ans-old',{created:at(addD(D2,-2)),text:YES,kind:'change',status:'pending',reply:'',attachments:[]});await delReq('ans-now');await W(300);
+   ok(P+'a matching request written before the check day is not an answer: the Answer pill stays',(await lvRow()).pill==='Answer',(await lvRow()).t);
+   await delReq('ans-old');
+   q2.gonogo.result={pass:true,items:[{text:'No illness',met:true},{text:'Weeks at 90%',met:false},{text:'5K done',met:true}]};await put('settings/program',q2);await W(250);
+   await openGate();const g3=await pg.evaluate(()=>document.querySelector('.sh-body .row .v').textContent);await shClose(pg);
+   ok(P+'a part-met result reads N of M met in the date row',g3==='2 of 3 met',g3);
+   await put('settings/program',seed['settings/program']);await W(250);}
+  // A past check says where it stands: the coach's result, the run logged that day, else when the result comes.
+  {const D=await pg.evaluate(([t,days])=>days.find(d=>!Object.entries(__store).some(([k,v])=>k.startsWith('runs/')&&v&&v.date===d))||days[0],[TDAY,[2,3,4,5,6,7,8,9,10].map(n=>addD(TDAY,-n))]);
+   const q=JSON.parse(JSON.stringify(seed['settings/program'])),at=d=>d+'T17:00:00Z';q.checks.push({date:D,title:'Test check',you:{pass:'Run it',ifNot:'Easy instead'}});await put('settings/program',q);await W(250);
+   const open=async()=>{await pg.evaluate(()=>{const b=document.createElement('button');b.dataset.act='check';b.dataset.k='check';b.dataset.i=String(FPX.prog().checks.findIndex(c=>c.title==='Test check'));document.getElementById('view').appendChild(b);b.click();b.remove();});await W(300);const v=await pg.evaluate(()=>({ttl:(document.querySelector('.sh-nav .ttl')||{}).textContent,v:(document.querySelector('.sh-body .row .v')||{}).textContent||'',t:document.querySelector('.sh-body').textContent}));await shClose(pg);return v;};
+   const c0=await pg.evaluate(()=>JSON.parse(JSON.stringify(__store['settings/coach']||{})));await put('settings/coach',Object.assign({},c0,{lastRunAt:at(addD(D,-1))}));await W(200);
+   const a=await open();
+   await put('settings/coach',Object.assign({},c0,{lastRunAt:at(TDAY)}));await W(200);const a2=await open();
+   const rk='runs/'+D+'-tchk';await put(rk,{date:D,miles:3.14,timeSec:1500,source:'watch'});await W(250);const b2=await open();
+   q.checks[q.checks.length-1].result='You ran 25:00, your goal moves up.';await put('settings/program',q);await W(250);const c=await open();
+   ok(P+'a past check: Result at the next review before the coach has run, No result yet after, the run of that day when logged, Done with the coach\'s result',a.ttl==='Test check'&&a.v==='Result at the next review'&&a2.v==='No result yet'&&b2.v==='Ran 3.1 mi in 25:00'&&c.v==='Done'&&c.t.includes('Result'+q.checks[q.checks.length-1].result),JSON.stringify([a.ttl,a.v,a2.v,b2.v,c.v]));
+   await pg.evaluate(k=>{delete __store[k];__rt({eventType:'DELETE',old:{coll:'runs',id:k.slice(5)}});},rk);await put('settings/coach',c0);await put('settings/program',seed['settings/program']);await W(250);}
   const d5=await lvSheet(2,l=>{l.level2.on=true;l.level2.decide=addD(TDAY,-1);l.level2.answerBy=addD(TDAY,6);});
   ok(P+'a level the coach switched on reads Decided · On',d5.includes('DecidedOn')&&!d5.includes('Answer by'),d5.slice(0,120));
   {const o=JSON.parse(JSON.stringify(seed['settings/program']));o.ladder.you={pass:'x'};await put('settings/program',o);await W(200);await pg.tap('#view [data-act="level"][data-n="2"]');await W(300);const x=await pg.textContent('.sh-body');await shClose(pg);
@@ -1544,6 +1589,15 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
  ok('320: no Program row text is cut off and the arc stage fits',pr.n>0&&!pr.clip.length&&pr.t&&!pr.side,JSON.stringify(pr));
  ok('320: the Program header wraps between whole parts and never leaves a separator dot hanging or starting a line',!!pr.hero&&pr.hero[1]===3&&pr.lines>=2&&!pr.hang.length,JSON.stringify(pr));
  ok('320: the Program header wraps instead of cutting off the level',!!pr.hero&&pr.heroFit&&/Level \d+ of \d+$/.test(pr.hero[0].trim()),JSON.stringify(pr.hero));
+ // Program fits 1.4 screens at 320 on every date (the date matrix runs this), also when a long Next title wraps under the two-line header.
+ {const fold=()=>pg.evaluate(()=>{const n=document.querySelector('#view .pnext .t'),lh=n?parseFloat(getComputedStyle(n).lineHeight):20;return {sc:+(document.documentElement.scrollHeight/innerHeight).toFixed(3),next:n?n.textContent:'',lines:n?Math.round(n.getBoundingClientRect().height/lh):0};});
+  const f0=await fold();
+  const q=await pg.evaluate(()=>JSON.parse(JSON.stringify(__store['settings/program'])));const q0=JSON.parse(JSON.stringify(q));
+  q.checks=(q.checks||[]).concat([{date:addD(TDAY,1),title:'Optional half marathon',you:{pass:'Run it by feel'}}]);delete q.gonogo;Object.keys(q.ladder||{}).filter(k=>/^level\d+$/.test(k)).forEach(k=>{q.ladder[k].decide=addD(TDAY,30);delete q.ladder[k].answerBy;});
+  await pg.evaluate(p=>{__store['settings/program']=p;__rt({eventType:'UPDATE',new:{coll:'settings',id:'program',data:p}});},q);await W(300);
+  const f1=await fold();
+  await pg.evaluate(p=>{__store['settings/program']=p;__rt({eventType:'UPDATE',new:{coll:'settings',id:'program',data:p}});},q0);await W(300);
+  ok('320: Program is at most 1.4 screens on this date and with a long Next title, which takes at most 2 lines',f0.sc<=1.4&&f1.sc<=1.4&&f1.next.startsWith('Next: Optional half marathon')&&f1.lines<=2,JSON.stringify([f0,f1]));}
  ok('320 layout: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // ---- L4a design system: tokens in both appearances, one meaning per hue, contrast, 12 px floor, charts, glyphs, states ----
 {const C=`window.__c=k=>{const t=document.createElement('i');t.style.color=k.startsWith('--')?'var('+k+')':k;document.body.appendChild(t);const c=getComputedStyle(t).color;t.remove();return c;};
