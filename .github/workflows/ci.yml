@@ -1,14 +1,47 @@
 name: Build and test
 
+# Every push on every branch, pull requests, and once a week so a date-dependent break (a Sunday, the daylight time
+# switch, the race) shows up even when nobody pushes.
 on:
   push:
-    branches: [main]
   pull_request:
+  schedule:
+    - cron: "17 11 * * 1" # Mondays 11:17 UTC
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Build, edge function checks, both Playwright suites on synthetic fixtures, check-count floor
+        run: bash src/build.sh
+      - name: Generated index.html matches the committed one (apart from the version stamps)
+        run: |
+          git diff --stat -- index.html sw.js
+          test "$(git diff -- index.html sw.js | grep '^[-+]' | grep -v '^[-+][-+]' | grep -vc 'FP_VERSION\|fp-shell-')" = "0"
+      - name: Crawl every control on synthetic fixtures (errors=0 bad=0)
+        run: |
+          node src/tools/crawl.js "$PWD" "$RUNNER_TEMP/crawl" | tee "$RUNNER_TEMP/crawl.out"
+          grep -q 'errors=0 bad=0' "$RUNNER_TEMP/crawl.out"
+
+  dates:
+    # The same suites at several pinned clocks (src/tools/datematrix.sh): fails on any failure or when a check count
+    # differs between dates. About 10 minutes per date, so it runs weekly, on pull requests and on demand, not on
+    # every branch push.
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,9 +50,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Build and run both Playwright suites on synthetic fixtures
-        run: bash src/build.sh
-      - name: Generated index.html matches the committed one (apart from the version stamps)
-        run: |
-          git diff --stat -- index.html sw.js
-          test "$(git diff -- index.html sw.js | grep '^[-+]' | grep -v '^[-+][-+]' | grep -vc 'FP_VERSION\|fp-shell-')" = "0"
+      - name: Build the app (the suites run in the matrix below)
+        run: cd src/pwa && python3 port.py
+      - name: Date matrix
+        run: bash src/tools/datematrix.sh

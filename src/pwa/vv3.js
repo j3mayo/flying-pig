@@ -16,12 +16,12 @@ for(let i=0;i<60;i++){const k=addD(TDAY,-i);seed['daily/'+k]=Object.assign({},se
 seed['settings/ptDaily']={items:[{id:'doorway-am',slot:'am',name:'Doorway stretch',dose:'5 x 30 s',target:1,freq:'Round 1 of 2'}]};
 if(seed['loads/a10'])seed['loads/a10'].name='Dead hang 2x30s, doorway stretch 5x30s, thoracic extension 2x8, upper trap and levator stretch 3x30s/side';
 [['p1','Shrug','35s','3 x 10','A1'],['p2','Banded wall slide','Band','3 x 12','A2']].forEach(([id,n,l,sc,bl],i)=>seed['loads/'+id]={day:'P',order:i+1,block:bl,name:n,load:l,scheme:sc,pt:true,rest:60});
-if(seed['loads/b3'])seed['loads/b3'].history=[...(seed['loads/b3'].history||[]),{date:'2026-10-01',load:150,reps:10,scheme:'150x10'}];
-if(seed['loads/b1'])seed['loads/b1'].history=[...(seed['loads/b1'].history||[]),{date:'2026-10-01',load:150,reps:6,scheme:'150x6'}];
+if(seed['loads/b3'])seed['loads/b3'].history=[...(seed['loads/b3'].history||[]),{date:addD(TDAY,-75),load:150,reps:10,scheme:'150x10'}];
+if(seed['loads/b1'])seed['loads/b1'].history=[...(seed['loads/b1'].history||[]),{date:addD(TDAY,-75),load:150,reps:6,scheme:'150x6'}];
 seed['settings/goalSuggestions']={items:[{id:'g1',title:'Average 7.5 h of sleep',detail:'7-day average',why:'Sleep has been under 7 h on 3 nights this week.'},{id:'g2',title:'Check in 5 days a week',detail:'',why:'Check-ins let the plan adjust to how you feel.'}]};
 const html=fs.readFileSync(path.join(DIR,'app.html'),'utf8');
 const mockSb=require('./mock-sb.js').replace('__SEED__',()=>JSON.stringify(seed));
-const R=[];process.on('unhandledRejection',e=>{console.log(R.join('\n'));console.log('FAIL crash: '+String(e&&e.message||e).split('\n').filter(l=>/^Call log|waiting for|^\s*-/.test(l)||l===String(e&&e.message||e).split('\n')[0]).slice(0,4).join(' | '));process.exit(1);});const ok=(n,c,x)=>R.push((c?'PASS ':'FAIL ')+n+(x?' :: '+x:''));
+const NOISE=/Failed to load resource|net::ERR|ERR_FAILED|Blocked by route/;const R=[];process.on('unhandledRejection',e=>{console.log(R.join('\n'));console.log('FAIL crash: '+String(e&&e.message||e).split('\n').filter(l=>/^Call log|waiting for|^\s*-/.test(l)||l===String(e&&e.message||e).split('\n')[0]).slice(0,4).join(' | '));process.exit(1);});const ok=(n,c,x)=>R.push((c?'PASS ':'FAIL ')+n+(x?' :: '+x:''));
 async function route(pg){await pg.route('**/*',r=>{const u=r.request().url();
  if(u.includes('supabase-js'))return r.fulfill({contentType:'application/javascript',body:mockSb});
  if(u.startsWith('https://app.test/')&&/\.png$/.test(u))return r.fulfill({contentType:'image/png',body:fs.readFileSync(path.join(DIR,'../..',u.split('/').pop()))});
@@ -63,7 +63,7 @@ const CLEAR=`window.__clear=s=>{if(!s)return null;const k=s.getBoundingClientRec
  if(e.classList.contains('ax')) return r.left-p.r<4&&r.bottom>p.t&&r.top<p.b; return r.left<p.r&&r.right>p.l&&r.top<p.b&&r.bottom>p.t;}).map(e=>e.textContent);};`;
 (async()=>{const b=await chromium.launch();
 for(const scheme of ['light','dark']){
- const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:scheme,serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+ const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:scheme,serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!NOISE.test(m.text()))errs.push('console: '+m.text().slice(0,200));});await route(pg);
  await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});
  await pg.goto('https://app.test/');await W(700);const P=scheme+': ';
  // The fake clock must still run timers: the data layer saves its cache 400 ms after a change.
@@ -130,7 +130,7 @@ for(const scheme of ['light','dark']){
   else ok(P+'viewing a future lift has no Start button',false,'no View on '+futLift);}
  const rv=(await goDay(futRun))&&await pg.$('.tlc [data-act="runsheet"]');
  ok(P+'a future run day offers a preview',!!rv,String(futRun));
- if(!rv) ok(P+'previewing a future run opens its sheet with no Done button',false);
+ if(!rv) ok(P+'previewing a future run opens its sheet with no Done button',false,'no preview');
  else{await rv.tap();await W(250);ok(P+'previewing a future run opens its sheet with no Done button',(await pg.evaluate(()=>document.getElementById('dlg').open))&&!(await pg.$('.sh [data-act="rundone"], .sh [data-act="runquick"]'))&&(await pg.textContent('.sh-nav .ttl')).trim().length>0);await pg.tap('.sh [data-act="close"]');await W(200);}
  await pg.tap('.lnk.back');await W(250);
  await pg.tap('#logBtn');await W(250);await pg.tap('.sh [data-act="logrun"]');await W(250);ok(P+'Add Run opens the run form for today',(await pg.inputValue('#rDate'))===tday&&(await pg.inputValue('#rMi'))==='3');
@@ -335,14 +335,16 @@ for(const scheme of ['light','dark']){
  // swap for today + keep going forward
  await pg.tap(`[data-w="swap"][data-e="${ex0}"]`);await W(250);
  const sw=await pg.$$eval('[data-w="swappick"]',x=>x.map(e=>e.textContent));ok(P+'Swap lists same-job exercises with loads',sw.some(t=>/Barbell back squat.*\d+ · \d+ x \d+/.test(t)),sw.join(' | '));
- await pg.check('#swPerm');const rq0=await pg.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('requests/')).length);
+ await pg.check('#swPerm');const rqKeys=await pg.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('requests/')));const rq0=rqKeys.length;
  await pg.tap('[data-w="swappick"] >> nth=0');await W(300);
- {await pg.tap(`[data-w="swap"][data-e="${ex0}"]`);await W(250);const back=await pg.$$eval('[data-w="swappick"]',x=>x.map(e=>e.textContent));ok(P+'after a swap, the planned exercise is offered first so you can switch back',/^Smith squat/.test(back[0]||'')&&back[0].includes('Back to your plan')&&!back.some((b,i)=>i>0&&/Barbell back squat/.test(b)===false&&false),back.join(' | '));await pg.tap('[data-w="swappick"] >> nth=0');await W(300);const restored=await pg.evaluate(()=>{const e=JSON.parse(localStorage.getItem('fp-w')).exercises;return e.some(x=>x.id==='b1'&&!x.swappedFrom&&x.name==='Smith squat');});ok(P+'switching back restores the planned exercise with no swap mark',restored);await pg.tap(`[data-w="swap"][data-e="${ex0}"]`);await W(250);await pg.tap('[data-w="swappick"] >> nth=0');await W(300);}
+ {await pg.tap(`[data-w="swap"][data-e="${ex0}"]`);await W(250);const back=await pg.$$eval('[data-w="swappick"]',x=>x.map(e=>e.textContent));ok(P+'after a swap, the planned exercise is offered first so you can switch back',/^Smith squat/.test(back[0]||'')&&back[0].includes('Back to your plan')&&new Set(back.map(b=>b.split(' · ')[0])).size===back.length,back.join(' | '));await pg.tap('[data-w="swappick"] >> nth=0');await W(300);const restored=await pg.evaluate(()=>{const e=JSON.parse(localStorage.getItem('fp-w')).exercises;return e.some(x=>x.id==='b1'&&!x.swappedFrom&&x.name==='Smith squat');});ok(P+'switching back restores the planned exercise with no swap mark',restored);await pg.tap(`[data-w="swap"][data-e="${ex0}"]`);await W(250);await pg.tap('[data-w="swappick"] >> nth=0');await W(300);}
  ok(P+'swap applied in the workout',(await pg.textContent('.sh-body')).includes('instead of Smith squat'));
  const nEx=await pg.evaluate(()=>FPX.wex().length);const rmE=await pg.evaluate(()=>+[...document.querySelectorAll('[data-w="swap"]')].pop().dataset.e);
  await pg.tap(`[data-w="swap"][data-e="${rmE}"]`);await W(250);await pg.tap('[data-w="rmex"]');await W(300);
  ok(P+'Remove from today drops the exercise',(await pg.evaluate(()=>FPX.wex().length))===nEx-1&&(await pg.textContent('.toast')).includes('Removed'));
  ok(P+'"keep going forward" files a request',await pg.evaluate(n=>Object.keys(__store).filter(k=>k.startsWith('requests/')).length===n+1,rq0));
+ {const r=await pg.evaluate(b=>{const k=Object.keys(__store).find(k=>k.startsWith('requests/')&&!b.includes(k));return k?__store[k]:null;},rqKeys);
+  ok(P+'the swap request has the shape the coach reads',!!r&&r.kind==='change'&&r.status==='pending'&&!isNaN(Date.parse(r.created))&&/T\d\d:/.test(r.created)&&Array.isArray(r.attachments)&&r.attachments.length===0&&/^Swap .+ for .+/.test(r.text||'')&&(r.text.match(/Swap (.+?) for (.+?) going forward/)||[]).length===3,JSON.stringify(r));}
  // add exercise
  await stepTo(pg,0);ok(P+'Add exercise, notes and Discard wait for the last step or the list',!(await pg.$('[data-w="addex"]'))&&!(await pg.$('[data-w="discard"]'))&&!(await pg.$('#wNotes')));
  await wTail(pg);await pg.tap('[data-w="addex"]');await W(250);const adds=await pg.$$('[data-w="addpick"]');ok(P+'add-exercise suggestions offered',adds.length>=2,String(adds.length));
@@ -375,14 +377,18 @@ for(const scheme of ['light','dark']){
  ok(P+'typed weight kept after restart',(await pg.$$eval('.sg input[data-f="load"]',x=>x.map(e=>e.value))).includes('177'));
  await pg.screenshot({path:out+'-'+scheme+'-workout.png'});
  // close pauses
- await pg.tap('[data-w="close"]');await W(300);ok(P+'closing pauses the workout',await pg.evaluate(t=>!!__store['liftlog/'+t]||Object.values(__store).some(v=>v&&v.status==='in_progress'&&v.pausedAt),tday));
+ {const paused=t=>{const w=JSON.parse(localStorage.getItem('fp-w')||'null');const st=Object.entries(__store).find(([k,v])=>k.startsWith('liftlog/'+t)&&v&&v.status==='in_progress');return !!((w&&w.pausedAt)||(st&&st[1].pausedAt));};
+ const pre=await pg.evaluate(`(${paused})('${tday}')`);
+ await pg.tap('[data-w="close"]');await W(300);const post=await pg.evaluate(`(${paused})('${tday}')`);
+ ok(P+'closing pauses the workout',!pre&&post,'before '+pre+', after '+post);}
  // a workout move that is also home PT checks the home item off
+ await pg.evaluate(t=>{const k='daily/'+t,v=Object.assign({date:t},__store[k]||{});v.pt=Object.assign({},v.pt||{},{'doorway-am':0});__store[k]=v;__rt({eventType:'UPDATE',new:{coll:'daily',id:t,data:v}});},tday);await W(200);
  await startDay(pg,'A');await wToName(pg,'^Doorway stretch');
  const dIdx=await pg.evaluate(()=>{const r=[...document.querySelectorAll('.sets.simple')].find(x=>/^Doorway stretch/.test(x.textContent));return r?+r.querySelector('[data-w="tick"]').dataset.e:-1;});
  const homePT=()=>pg.evaluate(t=>((__store['daily/'+t]||{}).pt||{})['doorway-am']||0,tday);
  const ptBefore=await homePT();
  ok(P+'workout shows which moves count for home PT',dIdx>=0&&(await pg.$$eval('.sets.simple',x=>x.filter(e=>e.textContent.includes('Counts for home PT')).length))===1);
- await pg.tap(`[data-w="tick"][data-e="${dIdx}"]`);await W(400);ok(P+'checking the doorway stretch in a workout checks it off at home',(await homePT())===Math.min(1,ptBefore+1),ptBefore+' -> '+(await homePT()));
+ await pg.tap(`[data-w="tick"][data-e="${dIdx}"]`);await W(400);ok(P+'checking the doorway stretch in a workout checks it off at home',ptBefore===0&&(await homePT())===1,ptBefore+' -> '+(await homePT()));
  await pg.tap(`[data-w="tick"][data-e="${dIdx}"]`);await W(400);ok(P+'unchecking it gives the home item back',(await homePT())===ptBefore);
  await pg.tap(`[data-w="tick"][data-e="${dIdx}"]`);await W(300);await wTail(pg);await pg.tap('[data-w="discard"]');await W(150);await pg.tap('[data-w="discard"]');await W(500);
  ok(P+'discarding the workout gives the home item back',(await homePT())===ptBefore);
@@ -396,8 +402,14 @@ for(const scheme of ['light','dark']){
  ok(P+'settings open as a sheet from the Coach gear',(await pg.textContent('.sh-nav .ttl'))==='Settings');
  ok(P+'notifications row shows its state',((await pg.textContent('#pushS'))||'').length>3&&(await pg.textContent('#pushS'))!=='Checking…',await pg.textContent('#pushS'));
  ok(P+'watch sync row shows the last sync',/ago|Not set up/.test(await pg.textContent('.sh [data-act="watchsync"] .s')),await pg.textContent('.sh [data-act="watchsync"] .s'));
+ await pg.evaluate(()=>{window.__copied=null;FP.rpc=async(n,a)=>a&&a.n==='hae_key'?'k'.repeat(48):null;Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async t=>{window.__copied=t;}}});});
  await pg.tap('.sh [data-act="watchsync"]');await W(400);
  ok(P+'watch sync sheet gives the setup steps',(await pg.textContent('.sh-nav .ttl'))==='Watch sync'&&(await pg.textContent('.sh-body')).includes('REST API')&&!!(await pg.$('#haeUrl')));
+ {const w=await pg.evaluate(()=>({url:document.getElementById('haeUrl').textContent,hdr:document.getElementById('haeHdr').textContent,key:document.getElementById('haeKey').textContent,base:FP.url}));
+  ok(P+'watch sync shows the bare URL and the key as an x-hae-key header, never in the URL',w.url===w.base+'/functions/v1/hae'&&!/[?&]k=/.test(w.url)&&w.hdr==='x-hae-key'&&w.key==='k'.repeat(48),JSON.stringify(w));
+  await pg.tap('.sh [data-act="copy"][data-src="haeKey"]');await W(150);const ck=await pg.evaluate(()=>window.__copied);
+  await pg.tap('.sh [data-act="copy"][data-src="haeUrl"]');await W(150);const cu=await pg.evaluate(()=>window.__copied);
+  ok(P+'Copy key and Copy URL copy the key and the URL',ck==='k'.repeat(48)&&cu===w.url,[ck&&ck.length,cu].join(' | '));}
  await pg.tap('.sh [data-act="close"]');await W(200);
  // Paces and Fuel
  await pg.tap('.tab[data-tab="today"]');await W(250);
@@ -590,17 +602,17 @@ for(const scheme of ['light','dark']){
  await pg.tap('.tab[data-tab="plan"]');await W(200);await pg.tap('[data-pseg="week"]');await W(250);
  ok(P+'rest days read as plain text, not a rest-timer box',!(await pg.$('#view .act.rest'))&&await pg.$$eval('#view .act.off',x=>x.every(e=>getComputedStyle(e).backgroundColor==='rgba(0, 0, 0, 0)')));
  await pg.tap('.tab[data-tab="progress"]');await W(250);
- ok(P+'lift history skips sessions with nothing logged',await pg.$$eval('#view .row .v',x=>x.every(e=>!/^0 sets$/.test(e.textContent.trim()))));
+ ok(P+'lift history skips sessions with nothing logged',await pg.$$eval('#view .row .v',x=>x.length>0&&x.every(e=>!/^0 sets$/.test(e.textContent.trim()))));
  await pg.tap('.tab[data-tab="coach"]');await W(250);
  ok(P+'goal rows carry no repeated icon',!(await pg.$('#view [data-act="goal"] .ico')));
  ok(P+'milestone titles are not cut short',await pg.$$eval('#view .ms-row .t',(x,n)=>n>=3&&x.length===2&&x.every(e=>e.scrollWidth<=e.clientWidth+1),msN));
- for(const t of ['today','plan','progress','coach']){await pg.tap(`.tab[data-tab="${t}"]`);await W(150);if(await pg.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth))ok(P+t+' no sideways scroll',false);}
- ok(P+'no sideways scroll on any tab',true);
+ {const wide=[];for(const t of ['today','plan','progress','coach']){await pg.tap(`.tab[data-tab="${t}"]`);await W(150);if(await pg.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth))wide.push(t);}
+ ok(P+'no sideways scroll on any tab',wide.length===0,wide.join(','));}
  ok(P+'no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 for(const [vh,label] of [[797,'starts below the status bar'],[844,'fills the screen']]){const c=await b.newContext({viewport:{width:390,height:vh},screen:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true,serviceWorkers:'block',timezoneId:TZ});const p=await c.newPage();await p.clock.install({time:FP_NOW});await route(p);await p.goto('https://app.test/');const r=await p.evaluate(()=>{const e=document.getElementById('spl');if(!e)return null;const g=e.querySelector('svg').getBoundingClientRect(),b=e.getBoundingClientRect();return {mid:g.top+g.height/2,top:b.top,h:b.height};});ok('launch mark sits just above the screen center when the page '+label,!!r&&Math.abs(r.mid-(r.top+844/2-24))<1.5&&Math.abs(r.h-844)<1.5,JSON.stringify(r));await c.close();}
 {const c=await b.newContext({viewport:{width:390,height:797},screen:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true,serviceWorkers:'block',timezoneId:TZ});const p=await c.newPage();await p.clock.install({time:FP_NOW});await route(p);await p.goto('https://app.test/');await p.setViewportSize({width:390,height:844});await W(50);const r=await p.evaluate(()=>{const e=document.getElementById('spl');if(!e)return null;const g=e.querySelector('svg').getBoundingClientRect(),b=e.getBoundingClientRect();return {mid:g.top+g.height/2,top:b.top,h:b.height};});ok('launch mark stays put when iOS resizes the page mid-animation',!!r&&Math.abs(r.mid-(r.top+844/2-24))<1.5&&Math.abs(r.h-844)<1.5,JSON.stringify(r));await c.close();}
 // A signed-in page with the clock at a given New York time on the test day
-async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time});const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!NOISE.test(m.text()))errs.push('console: '+m.text().slice(0,200));});await route(pg);
  await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});await pg.goto('https://app.test/');await W(1000);return {ctx,pg,errs};}
 // Late evening: 21:30 in New York is already tomorrow in UTC; the check-in still belongs to the local day
 {const {ctx,pg,errs}=await openAt(etAt(TDAY,'21:30'));const nxt=addD(TDAY,1);
@@ -781,7 +793,7 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
  ok('a reload reopens yesterday\'s open session on yesterday\'s date',bo.open&&bo.date===y1,JSON.stringify(bo));
  ok('open past midnight: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // 320 px: strip words and the readiness line fit without being cut; sleep and readiness sheet wording
-{const ctx=await b.newContext({viewport:{width:320,height:568},deviceScaleFactor:2,isMobile:true,hasTouch:true,colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+{const ctx=await b.newContext({viewport:{width:320,height:568},deviceScaleFactor:2,isMobile:true,hasTouch:true,colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!NOISE.test(m.text()))errs.push('console: '+m.text().slice(0,200));});await route(pg);
  await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});await pg.goto('https://app.test/');await W(1000);
  const put=(k,v)=>pg.evaluate(([k,v])=>{const [c,...r]=k.split('/'),id=r.join('/');if(v===null){delete __store[k];__rt({eventType:'DELETE',old:{coll:c,id}});}else{__store[k]=v;__rt({eventType:'UPDATE',new:{coll:c,id,data:v}});}},[k,v]);
  const fit=await pg.evaluate(()=>{const dl=document.querySelector('.wd .dl:not(.span):not(.cont)'),o={};for(const w of ['Missed','Skip','Paused','Not set','Soccer','12.5 mi','Race','Lift']){dl.textContent=w;o[w]=dl.scrollWidth<=dl.clientWidth;}return o;});
@@ -1009,7 +1021,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   ok(P+'PT sheet slot names are 17/600 headings with a chevron, not filled pills like All done',!!r&&/rgba\(0, 0, 0, 0\)|transparent/.test(r.hbg)&&r.fs==='17px'&&r.fw==='600'&&!/rgba\(0, 0, 0, 0\)/.test(r.abg)&&r.chev,JSON.stringify(r));}
  await shClose(pg);
  ok(P+'no script errors',errs.length===0,errs.join('|'));await ctx.close();}
-{const ctx=await b.newContext({...devices['iPhone 13'],viewport:{width:320,height:568},screen:{width:320,height:568},colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+{const ctx=await b.newContext({...devices['iPhone 13'],viewport:{width:320,height:568},screen:{width:320,height:568},colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!NOISE.test(m.text()))errs.push('console: '+m.text().slice(0,200));});await route(pg);
  await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});await pg.goto('https://app.test/');await W(1000);const P='L4b fix 320: ';
  {const put=(k,v)=>pg.evaluate(([k,v])=>{const [c,...r]=k.split('/'),id=r.join('/');__store[k]=v;__rt({eventType:'UPDATE',new:{coll:c,id,data:v}});},[k,v]);
   const t0=await pg.evaluate(t=>JSON.parse(JSON.stringify(__store['plan/'+t]||{date:t})),TDAY),lk='liftlog/'+TDAY+'~B',l0=await pg.evaluate(k=>__store[k]||null,lk),d0=await pg.evaluate(t=>JSON.parse(JSON.stringify(__store['daily/'+t]||{date:t})),TDAY);
@@ -1366,7 +1378,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
 }
 // ---- sign-in ended on the server (L1 review) ----
 // fp-auth is still on the phone, but supabase-js ends the session while starting (SIGNED_OUT before the app subscribes)
-{const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+{const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!NOISE.test(m.text()))errs.push('console: '+m.text().slice(0,200));});await route(pg);
  await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}
   if(sessionStorage.getItem('mode')==='ended')window.__authEnded=true;});
  await pg.goto('https://app.test/');await W(900);
@@ -1378,7 +1390,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
  ok('signed out by the server: queued changes stay on the phone and the cached plan is kept',!!r.ob['daily/keep']&&r.rows===rows,JSON.stringify([Object.keys(r.ob),r.rows,rows]));
  ok('signed out by the server: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // ---- sync pill (D9) on every tab at iPhone SE width, and a toast above the workout screen ----
-{const ctx=await b.newContext({...devices['iPhone SE'],viewport:{width:320,height:568},colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+{const ctx=await b.newContext({...devices['iPhone SE'],viewport:{width:320,height:568},colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!NOISE.test(m.text()))errs.push('console: '+m.text().slice(0,200));});await route(pg);
  await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}
   Object.defineProperty(Navigator.prototype,'onLine',{configurable:true,get:()=>false});});
  await pg.goto('https://app.test/');await W(900);
@@ -1390,7 +1402,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
  await pg.evaluate(()=>localStorage.removeItem('fp-outbox'));
  ok('sync pill: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // ---- 320: Program rows, the arc header and the week header fit on one line ----
-{const ctx=await b.newContext({...devices['iPhone SE'],viewport:{width:320,height:568},colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+{const ctx=await b.newContext({...devices['iPhone SE'],viewport:{width:320,height:568},colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!NOISE.test(m.text()))errs.push('console: '+m.text().slice(0,200));});await route(pg);
  await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});
  await pg.goto('https://app.test/');await W(900);
  const d=planDays.find(x=>x>TDAY&&monOf(x)===MON0)||planDays.find(x=>x<TDAY&&monOf(x)===MON0);
@@ -1410,7 +1422,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
  window.__cr=(a,b)=>{const fa=a.match(/[\\d.]+/g).map(Number),fb=__rgb(b),al=fa.length>3?fa[3]:1,x=__lum('rgb('+fa.slice(0,3).map((v,i)=>v*al+fb[i]*(1-al)).join(',')+')'),y=__lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};`;
  const tap=(pg,a,ds)=>pg.evaluate(([a,ds])=>{const b=document.createElement('button');b.dataset.act=a;Object.assign(b.dataset,ds||{});document.getElementById('view').appendChild(b);b.click();b.remove();},[a,ds]);
  for(const [scheme,width] of [['dark',390],['light',390],['dark',320]]){
-  const ctx=await b.newContext({...devices['iPhone 13'],viewport:{width,height:width===320?568:844},colorScheme:scheme,serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+  const ctx=await b.newContext({...devices['iPhone 13'],viewport:{width,height:width===320?568:844},colorScheme:scheme,serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!NOISE.test(m.text()))errs.push('console: '+m.text().slice(0,200));});await route(pg);
   await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});
   await pg.addInitScript(C);await pg.goto('https://app.test/');await W(1000);const P=`L4a ${scheme} ${width}: `;
   const tk=await pg.evaluate(()=>{const v=k=>__c(k);return {bg:getComputedStyle(document.body).backgroundColor,body:__cr(v('--label'),v('--bg')),sec:__cr(v('--label-2'),v('--card')),meta:__cr(v('--label-3'),v('--card')),line:__cr(v('--line'),v('--card')),
@@ -1453,7 +1465,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   const bg=(fs.readFileSync(path.join(DIR,'../coach/flying-pig.html'),'utf8').match(/--bg:#([0-9A-Fa-f]{6})/)||[])[1]||'';
   ok('the app icon sits on the app\'s dark page colour',px===[0,2,4].map(i=>parseInt(bg.slice(i,i+2),16)).join(','),px+' vs #'+bg);await ctx.close();}
  // Empty plan: say so, with when the coach writes it, and no "None planned" bars
- {const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+ {const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!NOISE.test(m.text()))errs.push('console: '+m.text().slice(0,200));});await route(pg);
   await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));localStorage.setItem('fp-auth',JSON.stringify({user:{id:'u1'}}));localStorage.setItem('mock-empty','1');}});
   await pg.goto('https://app.test/');await W(1200);
   const e=await pg.evaluate(()=>({t:document.getElementById('view').innerText,bars:!!document.querySelector('#view .bars')}));
@@ -1464,7 +1476,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
 {const tap=(pg,a,ds)=>pg.evaluate(([a,ds])=>{const b=document.createElement('button');b.dataset.act=a;Object.assign(b.dataset,ds||{});document.getElementById('view').appendChild(b);b.click();b.remove();},[a,ds]);
  const C=`window.__c=k=>{const t=document.createElement('i');t.style.color='var('+k+')';document.body.appendChild(t);const c=getComputedStyle(t).color;t.remove();return c;};`+CLEAR;
  for(const [scheme,width] of [['dark',320],['light',375]]){
-  const ctx=await b.newContext({...devices['iPhone 13'],viewport:{width,height:width===320?568:812},colorScheme:scheme,serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+  const ctx=await b.newContext({...devices['iPhone 13'],viewport:{width,height:width===320?568:812},colorScheme:scheme,serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!NOISE.test(m.text()))errs.push('console: '+m.text().slice(0,200));});await route(pg);
   await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});
   await pg.addInitScript(C);await pg.goto('https://app.test/');await W(1000);const P=`L4a fix ${scheme} ${width}: `;
   // Buttons, chips and nav buttons never wear an activity hue (fill or text), on every tab and Plan view
@@ -1509,7 +1521,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
  // ---- L4a: every metric sheet chart, all 8 metrics x 3 ranges, at 320 (dark) and 390 (light) ----
  // Ticks: 2 to 5 on one round step that cover the data; labels fit inside the svg; no "-0"; the first and latest points are not cut.
  for(const [scheme,width] of [['dark',320],['light',390]]){const P=`metric sheets ${width} ${scheme}: `;
-  const ctx=await b.newContext({...devices['iPhone 13'],viewport:{width,height:width===320?568:844},colorScheme:scheme,serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+  const ctx=await b.newContext({...devices['iPhone 13'],viewport:{width,height:width===320?568:844},colorScheme:scheme,serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!NOISE.test(m.text()))errs.push('console: '+m.text().slice(0,200));});await route(pg);
   await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});
   await pg.addInitScript(CLEAR);await pg.goto('https://app.test/');await W(1000);
   const round=v=>{const m=Math.pow(10,Math.floor(Math.log10(v)+1e-9)),f=Math.round(v/m*100)/100;return [1,2,2.5,5].includes(f);};

@@ -1,11 +1,13 @@
 // Healthspan: direct watch import.
 // Health Auto Export posts its JSON (same shape as the weekly export files) to
-//   POST /functions/v1/hae?k=<import key>
+//   POST /functions/v1/hae   with the header  x-hae-key: <import key>
+// (?k=<import key> still works for automations set up before the header; request URLs land in the logs, so the
+// header is the way to send it.)
 // and this function writes daily metrics and runs into public.docs the same way the
 // nightly coach used to from Drive. Add ?dry=1 to see what would be written without writing.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { applySoccer, bestEffort, collectDaily, type Eqable, importFailed, onlyIfVersion, compose, fillPlaceholder, fillTwin, mergeDaily, type WatchRun } from "./daily.ts";
+import { applySoccer, bestEffort, collectDaily, type Eqable, importFailed, importKey, onlyIfVersion, compose, fillPlaceholder, fillTwin, mergeDaily, safeEqual, stampImport, type WatchRun } from "./daily.ts";
 
 type Row = { coll: string; id: string; data: Record<string, unknown>; version?: number };
 
@@ -32,12 +34,16 @@ const unitsOf = (v: unknown, fallback: string) =>
 
 // Daily metrics, sleep and HRV: see daily.ts and sleep.ts (pure, tested in *_test.ts).
 
+// The one account (sign-ups are locked to it). Read once per function instance, not on every POST.
+let owner0: string | null = null;
 async function ownerId(): Promise<string> {
+  if (owner0) return owner0;
   const { data, error } = await sb.auth.admin.listUsers({ perPage: 10 });
   if (error) throw error;
   const users = (data.users || []).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
   if (!users.length) throw new Error("no owner");
-  return users[0].id;
+  owner0 = users[0].id;
+  return owner0;
 }
 
 async function fetchRows(coll: string, ids?: string[]): Promise<Row[]> {
@@ -77,9 +83,9 @@ async function writeDoc(owner: string, coll: string, id: string, op: Op, first?:
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ ok: false, error: "POST only" }, 405);
   const url = new URL(req.url);
-  const key = url.searchParams.get("k") || req.headers.get("x-hae-key") || "";
+  const key = importKey(url, req.headers);
   const { data: expected, error: kerr } = await sb.rpc("fp_secret", { n: "hae_key" });
-  if (kerr || !expected || key !== expected) return json({ ok: false, error: "bad key" }, 401);
+  if (kerr || !expected || !safeEqual(key, String(expected))) return json({ ok: false, error: "bad key" }, 401);
   const dry = url.searchParams.get("dry") === "1";
 
   let payload: Record<string, unknown>;
@@ -184,10 +190,9 @@ Deno.serve(async (req: Request) => {
   // settings/import: merged, never replaced, so the last sleep trace survives a metrics-only sync. The data is
   // already written: a failed stamp is logged and the summary still returned (stamped: false).
   const now = new Date().toISOString();
-  const stamped = await bestEffort("settings/import stamp failed:", () => writeDoc(owner, "settings", "import", (prev) => ({
-    ...(prev || {}), lastAt: now, source: "hae", runsAdded, runsUpdated, days: summary.days,
-    ...(got.sleepShape ? { sleepShape: got.sleepShape, sleepSeen: got.sleepSeen, lastSleepAt: now } : {}),
-    shape: { metrics: metrics.map((m) => m.name), workouts: workouts.length },
+  const stamped = await bestEffort("settings/import stamp failed:", () => writeDoc(owner, "settings", "import", (prev) => stampImport(prev, {
+    now, runsAdded, runsUpdated, days: summary.days, metrics: metrics.map((m) => String(m.name)), workouts: workouts.length,
+    sleepShape: got.sleepShape, sleepSeen: got.sleepSeen,
   })));
   return json({ ...summary, stamped });
 });

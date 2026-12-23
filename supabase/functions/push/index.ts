@@ -2,11 +2,12 @@
 //   POST /functions/v1/push/subscribe   body {subscription, ua}, Authorization: Bearer <the owner's session token>
 //   POST /functions/v1/push/send        body {title, body, url?, tag?}, header x-push-key: <push key from Vault>
 //   POST /functions/v1/push/setup       generates the VAPID key pair once and stores it in Vault (no-op after that)
-//   GET  /functions/v1/push/vapid       returns the VAPID public key the app subscribes with
+//   GET  /functions/v1/push/vapid       returns the VAPID public key the app subscribes with (read only: 404 until setup ran)
 // Subscriptions live in public.docs as coll "push". Keys live in Supabase Vault, read through fp_secret().
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import webpush from "npm:web-push@3.6.7";
+import { routeOf, safeEqual, vapidPair } from "./lib.ts";
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const sb = createClient(SB_URL, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -23,10 +24,11 @@ const hash = async (s: string) => {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(d)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
 };
+const storedPair = async () => vapidPair(await secret("vapid_public"), await secret("vapid_private"));
+// Only POST /setup creates keys, so an anonymous GET can never write to Vault or race a second pair into it.
 async function ensureVapid(): Promise<string> {
-  const pub = await secret("vapid_public");
-  const prv = await secret("vapid_private");
-  if (pub && prv) return pub;
+  const have = await storedPair();
+  if (have) return have.publicKey;
   const keys = webpush.generateVAPIDKeys();
   const a = await sb.rpc("fp_set_secret", { n: "vapid_public", v: keys.publicKey });
   const b = await sb.rpc("fp_set_secret", { n: "vapid_private", v: keys.privateKey });
@@ -36,14 +38,16 @@ async function ensureVapid(): Promise<string> {
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
-  const route = new URL(req.url).pathname.replace(/\/+$/, "").split("/").pop();
+  const route = routeOf(new URL(req.url).pathname);
   try {
     if (route === "setup" && req.method === "POST") {
       await ensureVapid();
       return json({ ok: true });
     }
     if (route === "vapid" && req.method === "GET") {
-      return json({ ok: true, publicKey: await ensureVapid() });
+      const pair = await storedPair();
+      if (!pair) return json({ ok: false, error: "not set up" }, 404);
+      return json({ ok: true, publicKey: pair.publicKey });
     }
     if (route === "subscribe" && req.method === "POST") {
       const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
@@ -62,12 +66,12 @@ Deno.serve(async (req: Request) => {
     if (route === "send" && req.method === "POST") {
       const key = req.headers.get("x-push-key") || "";
       const expected = await secret("push_key");
-      if (!key || !expected || key !== expected) return json({ ok: false, error: "bad key" }, 401);
+      if (!expected || !safeEqual(key, expected)) return json({ ok: false, error: "bad key" }, 401);
       const { title, body, url, tag } = await req.json();
       if (!title) return json({ ok: false, error: "title required" }, 400);
-      const pub = await ensureVapid();
-      const prv = await secret("vapid_private");
-      webpush.setVapidDetails("mailto:owner@healthspan.app", pub, prv!);
+      const pair = await storedPair();
+      if (!pair) return json({ ok: false, error: "not set up" }, 503);
+      webpush.setVapidDetails("mailto:owner@healthspan.app", pair.publicKey, pair.privateKey);
       const { data: subs, error } = await sb.from("docs").select("id,data").eq("coll", "push");
       if (error) return json({ ok: false, error: error.message }, 500);
       const payload = JSON.stringify({ title: String(title).slice(0, 80), body: String(body || "").slice(0, 240), url: url || "./", tag: tag || "healthspan" });

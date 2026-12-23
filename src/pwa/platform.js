@@ -285,9 +285,16 @@ function blobSrc(id){
 }
 
 /* Text extraction so the nightly review can read PT plans. Runs on the phone. */
-function loadScript(src){ return new Promise((res,rej)=>{ const s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=rej; document.head.appendChild(s); }); }
+/* Both libraries come from public CDNs, pinned to one version and checked against these hashes (Subresource
+   Integrity), so a changed file is refused instead of running on a page that holds the sign-in token. The hashes are
+   of the npm package files (tesseract.js 5.1.1 dist/tesseract.min.js, pdfjs-dist 3.11.174 build/pdf.min.js). */
+const LIBS = {
+  tesseract: {src:"https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js", integrity:"sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F"},
+  pdf: {src:"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", integrity:"sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e", worker:"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"},
+};
+function loadScript(lib){ return new Promise((res,rej)=>{ const s=document.createElement("script"); s.src=lib.src; s.integrity=lib.integrity; s.crossOrigin="anonymous"; s.onload=res; s.onerror=rej; document.head.appendChild(s); }); }
 async function ocr(img){
-  if(!window.Tesseract) await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js");
+  if(!window.Tesseract) await loadScript(LIBS.tesseract);
   /* Clean up phone photos first: grayscale, stronger contrast, about 2000 px wide. Much better results on handouts. */
   try{ const bmp = img instanceof HTMLCanvasElement ? img : await createImageBitmap(img); const sc=Math.min(2.5, 2000/Math.max(bmp.width,1));
     const c=document.createElement("canvas"); c.width=Math.round(bmp.width*sc); c.height=Math.round(bmp.height*sc); const x=c.getContext("2d");
@@ -296,7 +303,7 @@ async function ocr(img){
   return (r && r.data && r.data.text || "").trim();
 }
 async function pdfText(file){
-  if(!window.pdfjsLib){ await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"); window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; }
+  if(!window.pdfjsLib){ await loadScript(LIBS.pdf); window.pdfjsLib.GlobalWorkerOptions.workerSrc=LIBS.pdf.worker; }
   const doc = await window.pdfjsLib.getDocument({data: await file.arrayBuffer()}).promise;
   let out = [];
   for(let p=1; p<=Math.min(doc.numPages, 20); p++){ const pg=await doc.getPage(p); const tc=await pg.getTextContent(); out.push(tc.items.map(i=>i.str).join(" ")); }
@@ -384,5 +391,5 @@ async function pushSubscribe(){
 }
 async function pushUnsubscribe(){ try{ const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); if(sub) await sub.unsubscribe(); }catch(_){} return "off"; }
 
-return { ready: !!sb, get onSignedOut(){ return onOut; }, set onSignedOut(f){ onOut = f; if(ended && f) signedOut(); }, get signedOut(){ return ended; }, sync: null, makeDb, makeAssets, blobSrc, extractText, session, storedUser, showAuth, signOut, changePassword, email, rpc, standalone, pushState, pushSubscribe, pushUnsubscribe, set onUrl(f){ onUrl=f; } };
+return { ready: !!sb, url: SB_URL, libs: LIBS, get onSignedOut(){ return onOut; }, set onSignedOut(f){ onOut = f; if(ended && f) signedOut(); }, get signedOut(){ return ended; }, sync: null, makeDb, makeAssets, blobSrc, extractText, session, storedUser, showAuth, signOut, changePassword, email, rpc, standalone, pushState, pushSubscribe, pushUnsubscribe, set onUrl(f){ onUrl=f; } };
 })();

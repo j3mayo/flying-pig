@@ -38,12 +38,14 @@ if [ "$MODE" = "--real" ]; then
   echo "REAL DATA RUN (not a gate)"
   exit 0
 fi
-# Watch import unit tests (supabase/functions/hae, Deno). They gate like the suites. Uses deno, else npx deno;
-# skipped with a message only when neither can run. Not repeated per date by --suites.
+# Edge function checks (supabase/functions: hae and push, Deno): type check, then unit tests. They gate like the
+# suites. Uses deno, else npx deno; skipped with a message only when neither can run (CI installs deno, so CI never
+# skips). Not repeated per date by --suites.
 if [ "$MODE" = "" ]; then
   if command -v deno >/dev/null 2>&1; then DENO=(deno); elif npx -y deno --version >/dev/null 2>&1; then DENO=(npx -y deno); else DENO=(); fi
   if [ ${#DENO[@]} -gt 0 ]; then
-    (cd "$ROOT" && "${DENO[@]}" test --no-lock --quiet supabase/functions/hae/) > "$OUT/deno.out" 2>&1 || { cat "$OUT/deno.out"; echo "DENO TESTS FAILED"; exit 1; }
+    (cd "$ROOT" && "${DENO[@]}" check --no-lock --node-modules-dir=none supabase/functions/hae/index.ts supabase/functions/push/index.ts) > "$OUT/denocheck.out" 2>&1 || { cat "$OUT/denocheck.out"; echo "DENO TYPE CHECK FAILED"; exit 1; }
+    (cd "$ROOT" && "${DENO[@]}" test --no-lock --quiet supabase/functions/) > "$OUT/deno.out" 2>&1 || { cat "$OUT/deno.out"; echo "DENO TESTS FAILED"; exit 1; }
     echo "deno: $(grep -o '[0-9]* passed' "$OUT/deno.out" | tail -1), $(grep -o '[0-9]* failed' "$OUT/deno.out" | tail -1)"
   else
     echo "SKIPPED deno tests for supabase/functions/hae: neither deno nor npx deno could run"
@@ -57,4 +59,11 @@ node vv2.js | tee "$OUT/vv2.out"
 node vv3.js | tee "$OUT/vv3.out"
 count vv2; count vv3
 if grep -q '^FAIL' "$OUT/vv2.out" "$OUT/vv3.out"; then echo "TESTS FAILED"; exit 1; fi
+# Check-count floor: a check that silently stops running (a guard that skips it, a crash part way) fails the gate.
+# Raise the numbers in src/pwa/check-floor when checks are added; lower them only when a check is removed on purpose.
+while read -r suite floor; do
+  [ -n "$suite" ] || continue
+  n=$(grep -c '^PASS' "$OUT/$suite.out" || true)
+  if [ "$n" -lt "$floor" ]; then echo "$suite ran $n checks, fewer than the floor of $floor in src/pwa/check-floor"; echo "TESTS FAILED"; exit 1; fi
+done < check-floor
 echo "ALL TESTS PASS"

@@ -291,3 +291,47 @@ export function fillTwin(cur: Rec | null, run: WatchRun): Rec | null {
   }
   return changed ? next : null;
 }
+
+// The import key: the x-hae-key header first (request URLs are logged, headers are not), then the old ?k= query
+// parameter, kept working until every Health Auto Export automation sends the header.
+export function importKey(url: URL, headers: Headers): string {
+  return headers.get("x-hae-key") || url.searchParams.get("k") || "";
+}
+
+// Compares two strings in time that does not depend on where they first differ. An empty key never matches.
+export function safeEqual(a: string, b: string): boolean {
+  const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0 && a.length > 0;
+}
+
+// settings/import after one payload: merged into the stored stamp, never replaced. Each kind keeps its own
+// last-arrival time (lastSleepAt, lastWorkoutAt, lastRhrAt, lastHrvAt), set only when that kind arrived, so the
+// coach can tell a metrics-only sync from one that brought sleep or a workout, and the last sleep trace survives.
+export type StampIn = {
+  now: string;
+  runsAdded: number;
+  runsUpdated: number;
+  days: number;
+  metrics: string[];
+  workouts: number;
+  sleepShape: Rec | null;
+  sleepSeen: Rec[];
+};
+export function stampImport(prev: Rec | null, s: StampIn): Rec {
+  const has = (n: string) => s.metrics.includes(n);
+  return {
+    ...(prev || {}),
+    lastAt: s.now,
+    source: "hae",
+    runsAdded: s.runsAdded,
+    runsUpdated: s.runsUpdated,
+    days: s.days,
+    ...(s.sleepShape ? { sleepShape: s.sleepShape, sleepSeen: s.sleepSeen, lastSleepAt: s.now } : {}),
+    ...(s.workouts > 0 ? { lastWorkoutAt: s.now } : {}),
+    ...(has("resting_heart_rate") ? { lastRhrAt: s.now } : {}),
+    ...(has("heart_rate_variability") ? { lastHrvAt: s.now } : {}),
+    shape: { metrics: s.metrics, workouts: s.workouts },
+  };
+}

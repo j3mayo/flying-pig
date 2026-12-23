@@ -1,7 +1,7 @@
 // deno test supabase/functions/hae/
 // Synthetic payloads shaped like Health Auto Export's (made-up numbers, no real data).
 import { assertEquals } from "jsr:@std/assert@1";
-import { applySoccer, bestEffort, collectDaily, compose, errText, type Eqable, fillPlaceholder, importFailed, mergeDaily, onlyIfVersion } from "./daily.ts";
+import { applySoccer, bestEffort, collectDaily, compose, errText, type Eqable, fillPlaceholder, importFailed, importKey, mergeDaily, onlyIfVersion, safeEqual, stampImport } from "./daily.ts";
 
 const metric = (name: string, units: string, data: unknown[]) => ({ name, units, data });
 
@@ -148,4 +148,32 @@ Deno.test("a failed import answers with a generic error and logs the details ser
   }
   assertEquals(logged.length, 1);
   assertEquals(String(logged[0][1]).includes("violates policy"), true);
+});
+
+Deno.test("the import key comes from the x-hae-key header first, then the old ?k= parameter", () => {
+  const h = (o: Record<string, string>) => new Headers(o);
+  assertEquals(importKey(new URL("https://x/hae"), h({ "x-hae-key": "hk" })), "hk");
+  assertEquals(importKey(new URL("https://x/hae?k=qk"), h({ "x-hae-key": "hk" })), "hk");
+  assertEquals(importKey(new URL("https://x/hae?k=qk"), h({})), "qk");
+  assertEquals(importKey(new URL("https://x/hae"), h({})), "");
+});
+
+Deno.test("key compare: equal only when the same and not empty", () => {
+  assertEquals(safeEqual("abc", "abc"), true);
+  assertEquals(safeEqual("abc", "abd"), false);
+  assertEquals(safeEqual("abc", "abcd"), false);
+  assertEquals(safeEqual("", ""), false);
+});
+
+Deno.test("the import stamp keeps each kind's last arrival and the last sleep trace across a metrics-only sync", () => {
+  const base = { runsAdded: 0, runsUpdated: 0, days: 1, sleepSeen: [] };
+  const first = stampImport(null, { ...base, now: "T1", metrics: ["sleep_analysis", "resting_heart_rate"], workouts: 2, sleepShape: { n: 1 }, sleepSeen: [{ a: 1 }] });
+  assertEquals([first.lastSleepAt, first.lastWorkoutAt, first.lastRhrAt, first.lastHrvAt], ["T1", "T1", "T1", undefined]);
+  const second = stampImport({ ...first, coachNote: "kept" }, { ...base, now: "T2", metrics: ["heart_rate_variability"], workouts: 0, sleepShape: null });
+  assertEquals(second.lastAt, "T2");
+  assertEquals([second.lastSleepAt, second.lastWorkoutAt, second.lastRhrAt, second.lastHrvAt], ["T1", "T1", "T1", "T2"]);
+  assertEquals(second.sleepShape, { n: 1 });
+  assertEquals(second.sleepSeen, [{ a: 1 }]);
+  assertEquals(second.coachNote, "kept");
+  assertEquals(second.shape, { metrics: ["heart_rate_variability"], workouts: 0 });
 });

@@ -564,7 +564,7 @@ dialog.sheet.med .sh{height:62dvh}
 .sec-h:has(.pth){align-items:center}
 .act .ok{width:14px;height:14px;flex:none;color:var(--good-ink)}
 @media (prefers-color-scheme:light){.race{box-shadow:var(--shadow-card)}}
-
+/* Sign-in screen (platform.js showAuth) */
 .auth{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px 16px calc(24px + env(safe-area-inset-bottom,0px))}
 .auth-in{width:100%;max-width:400px}
 .auth-ic{display:block;width:84px;height:84px;border-radius:19px;margin:0 auto 14px;box-shadow:0 4px 16px rgba(0,0,0,.18)}
@@ -882,9 +882,16 @@ function blobSrc(id){
 }
 
 /* Text extraction so the nightly review can read PT plans. Runs on the phone. */
-function loadScript(src){ return new Promise((res,rej)=>{ const s=document.createElement("script"); s.src=src; s.onload=res; s.onerror=rej; document.head.appendChild(s); }); }
+/* Both libraries come from public CDNs, pinned to one version and checked against these hashes (Subresource
+   Integrity), so a changed file is refused instead of running on a page that holds the sign-in token. The hashes are
+   of the npm package files (tesseract.js 5.1.1 dist/tesseract.min.js, pdfjs-dist 3.11.174 build/pdf.min.js). */
+const LIBS = {
+  tesseract: {src:"https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js", integrity:"sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F"},
+  pdf: {src:"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", integrity:"sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e", worker:"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"},
+};
+function loadScript(lib){ return new Promise((res,rej)=>{ const s=document.createElement("script"); s.src=lib.src; s.integrity=lib.integrity; s.crossOrigin="anonymous"; s.onload=res; s.onerror=rej; document.head.appendChild(s); }); }
 async function ocr(img){
-  if(!window.Tesseract) await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js");
+  if(!window.Tesseract) await loadScript(LIBS.tesseract);
   /* Clean up phone photos first: grayscale, stronger contrast, about 2000 px wide. Much better results on handouts. */
   try{ const bmp = img instanceof HTMLCanvasElement ? img : await createImageBitmap(img); const sc=Math.min(2.5, 2000/Math.max(bmp.width,1));
     const c=document.createElement("canvas"); c.width=Math.round(bmp.width*sc); c.height=Math.round(bmp.height*sc); const x=c.getContext("2d");
@@ -893,7 +900,7 @@ async function ocr(img){
   return (r && r.data && r.data.text || "").trim();
 }
 async function pdfText(file){
-  if(!window.pdfjsLib){ await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"); window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; }
+  if(!window.pdfjsLib){ await loadScript(LIBS.pdf); window.pdfjsLib.GlobalWorkerOptions.workerSrc=LIBS.pdf.worker; }
   const doc = await window.pdfjsLib.getDocument({data: await file.arrayBuffer()}).promise;
   let out = [];
   for(let p=1; p<=Math.min(doc.numPages, 20); p++){ const pg=await doc.getPage(p); const tc=await pg.getTextContent(); out.push(tc.items.map(i=>i.str).join(" ")); }
@@ -981,7 +988,7 @@ async function pushSubscribe(){
 }
 async function pushUnsubscribe(){ try{ const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); if(sub) await sub.unsubscribe(); }catch(_){} return "off"; }
 
-return { ready: !!sb, get onSignedOut(){ return onOut; }, set onSignedOut(f){ onOut = f; if(ended && f) signedOut(); }, get signedOut(){ return ended; }, sync: null, makeDb, makeAssets, blobSrc, extractText, session, storedUser, showAuth, signOut, changePassword, email, rpc, standalone, pushState, pushSubscribe, pushUnsubscribe, set onUrl(f){ onUrl=f; } };
+return { ready: !!sb, url: SB_URL, libs: LIBS, get onSignedOut(){ return onOut; }, set onSignedOut(f){ onOut = f; if(ended && f) signedOut(); }, get signedOut(){ return ended; }, sync: null, makeDb, makeAssets, blobSrc, extractText, session, storedUser, showAuth, signOut, changePassword, email, rpc, standalone, pushState, pushSubscribe, pushUnsubscribe, set onUrl(f){ onUrl=f; } };
 })();
 </script>
 
@@ -1272,6 +1279,8 @@ function rolling(arr,key,n){ const pts=arr.filter(d=>d[key]!=null&&d[key]!=="").
 /* ---------- Today: rings, week strip, the day as a timeline, check-in ---------- */
 let selDay = null; /* null means today */
 const PT_SLOTS = {am:"Morning", day:"Through the day", pm:"Evening"};
+/* Row ids for new documents (requests, PT items, added moves): time-based, as the coach expects. */
+const newId = () => Date.now().toString(36);
 /* Run warm-up: about 5 minutes of moving warm-ups, no long static holds before running. Time trial adds easy running and strides. */
 const WARMUP = [["walk","Brisk walk","2 min"],["swingf","Leg swings, front to back","10 per leg"],["swings","Leg swings, side to side","10 per leg"],["lunge","Walking lunges","5 per leg"],["knees","High knees or skips","20 yd"],["calf","Calf raises","10"],["slow","Run the first half mile very easy","Then settle into easy pace"]];
 const WARMUP_TT = [["jog","Easy running","10 to 15 min"],["drills","Leg swings, lunges, high knees","1 round"],["strides","Strides, quick but relaxed","4 × 20 s, walk back"]];
@@ -1561,11 +1570,10 @@ function checkinSheet(){ const t=todayISO();
   openSheet(navBar(navBtn("close","Done"),"Check in","")+`<div class="sh-body">${feelCard(t)}
     <div class="group" style="margin-top:14px"><button class="row" type="button" data-act="logday"><div class="main"><div class="t">Add notes, sleep or weight</div></div>${CHEV}</button></div></div>`); }
 /* ---------- PT editor: daily checklist + PT session exercises ---------- */
-const SLOTNAME={am:"Morning", day:"Through the day", pm:"Evening"};
 function ptEditSheet(){ const items=(S.ptDaily&&S.ptDaily.items)||[], ses=exFor("P");
   const grp=k=>items.map((x,i)=>({x,i})).filter(o=>(o.x.slot||"pm")===k).map(o=>`<button class="row" type="button" data-act="ptitem" data-i="${esc(o.x.id||o.i)}"><div class="main"><div class="t">${esc(o.x.name)}</div><div class="s">${esc(o.x.dose)}${(o.x.target||1)>1?` · ${o.x.target}x a day`:""}</div></div>${CHEV}</button>`).join("");
   openSheet(navBar(navBtn("close","Done"),"Edit PT","")+`<div class="sh-body">
-    ${["am","day","pm"].map(k=>`<div class="cap" style="padding-top:8px">${SLOTNAME[k]}</div><div class="group">${grp(k)||'<div class="empty">Nothing here.</div>'}</div>`).join("")}
+    ${["am","day","pm"].map(k=>`<div class="cap" style="padding-top:8px">${PT_SLOTS[k]}</div><div class="group">${grp(k)||'<div class="empty">Nothing here.</div>'}</div>`).join("")}
     <div class="group" style="margin-top:10px"><button class="row" type="button" data-act="ptitem" data-i="new"><div class="main"><div class="t" style="font-weight:600">Add a daily PT item</div></div></button></div>
     <div class="cap" style="padding-top:22px">PT session</div><div class="group">${ses.map(e=>`<button class="row" type="button" data-act="ptex" data-id="${esc(e.id)}"><div class="main"><div class="t">${esc(e.name)}</div><div class="s">${esc([e.load,e.scheme].filter(Boolean).join(" · "))}</div></div>${CHEV}</button>`).join("")}<button class="row" type="button" data-act="ptex" data-id="new"><div class="main"><div class="t" style="color:var(--tint)">Add an exercise</div></div></button></div>
     <div class="foot">PT moves inside Day A and Day C change through a coach request.</div></div>`); }
@@ -1577,7 +1585,7 @@ function ptItemSheet(i){ ptDelArm=null; const items=(S.ptDaily&&S.ptDaily.items)
     <div class="frow"><input id="piName" maxlength="60" value="${esc(it.name)}" placeholder="Name" aria-label="Name" style="flex:1;text-align:left;color:var(--label);font-weight:600"></div>
     ${frow('<label for="piDose">Dose</label>',`<input id="piDose" value="${esc(it.dose)}" placeholder="10 x 5 s">`)}
     ${frow('<label for="piTarget">Times a day</label>',`<input id="piTarget" type="number" min="1" max="10" step="1" value="${esc(it.target||1)}">`)}
-    ${frow('<label for="piSlot">When</label>',`<select id="piSlot">${["am","day","pm"].map(k=>`<option value="${k}" ${(it.slot||"pm")===k?"selected":""}>${SLOTNAME[k]}</option>`).join("")}</select>`)}
+    ${frow('<label for="piSlot">When</label>',`<select id="piSlot">${["am","day","pm"].map(k=>`<option value="${k}" ${(it.slot||"pm")===k?"selected":""}>${PT_SLOTS[k]}</option>`).join("")}</select>`)}
     ${frow('<label for="piFreq">Note</label>',`<input id="piFreq" value="${esc(it.freq||"")}" placeholder="Light, don't overdo">`)}</div>
     ${i!=="new"?`<div class="sec"><button class="btn-big sec2 dz" type="button" data-act="ptitemdel" data-i="${esc(i)}">Remove item</button></div>`:""}</div>`); }
 let ptBusy=false;
@@ -1586,7 +1594,7 @@ async function ptItemSave(i, del){ if(ptBusy) return; const items=[...((S.ptDail
   if(del){ if(ptDelArm!=="i"+i){ ptDelArm="i"+i; const b=$('[data-act="ptitemdel"]'); if(b) b.textContent="Confirm remove"; return; } items.splice(j,1); }
   else { const name=($("#piName")||{}).value.trim(); if(!name){ toast("Add a name"); return; }
     const it={name, dose:$("#piDose").value.trim(), target:Math.max(1,Math.min(10,parseInt($("#piTarget").value)||1)), slot:$("#piSlot").value, freq:$("#piFreq").value.trim()};
-    if(i==="new") items.push(Object.assign({id:"pt-"+Date.now().toString(36)}, it)); else items[j]=Object.assign({id:items[j].id||"pt-"+Date.now().toString(36)}, items[j], it); }
+    if(i==="new") items.push(Object.assign({id:"pt-"+newId()}, it)); else items[j]=Object.assign({id:items[j].id||"pt-"+newId()}, items[j], it); }
   ptBusy=true; try{ await db.doc("settings/ptDaily").set(Object.assign({}, S.ptDaily||{}, {items, updated:todayISO()})); draftClear(); toast(del?"Item removed":"Saved"); ptEditSheet(); }catch(err){ failed(err); }finally{ ptBusy=false; } }
 function ptExSheet(id){ ptDelArm=null; const e=id==="new"?{name:"",load:"",scheme:"3 x 10",cue:""}:S.loads.find(x=>x.id===id)||{};
   openSheet(navBar(navBtn("ptedit","Back"),id==="new"?"New exercise":"PT Exercise",navBtn("ptexsave","Save",`data-id="${esc(id)}" data-i="ex-${esc(id)}"`))+`<div class="sh-body"><div class="group">
@@ -1602,7 +1610,7 @@ async function ptExSave(id, del){ if(ptBusy) return;
     await db.collection("loads").doc(id).delete(); toast("Removed"); ptEditSheet(); return; }
   const name=($("#peName")||{}).value.trim(); if(!name){ toast("Add a name"); return; }
   const upd={name, load:$("#peLoad").value.trim(), scheme:$("#peScheme").value.trim()||"3 x 10", cue:$("#peCue").value.trim()};
-  if(id==="new"){ const ses=exFor("P"), nid="p-"+Date.now().toString(36); const order=Math.max(0,...ses.map(x=>+x.order||0))+1;
+  if(id==="new"){ const ses=exFor("P"), nid="p-"+newId(); const order=Math.max(0,...ses.map(x=>+x.order||0))+1;
     await db.collection("loads").doc(nid).set(Object.assign({day:"P", order, block:(("ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").find(L=>!ses.some(x=>(x.block||"")[0]===L)))||"Z")+"1", pt:true, track:false, rest:60, tempo:"", hold:"", how:[], why:"Added to your PT session."}, upd)); }
   else await db.collection("loads").doc(id).update(upd);
   draftClear(); toast("Saved"); ptEditSheet(); }catch(err){ failed(err); }finally{ ptBusy=false; } }
@@ -1873,16 +1881,21 @@ async function watchSheet(){
     <div class="cap">In Health Auto Export</div><div class="group"><ol class="steps">
     <li>Automations, then New, then REST API.</li>
     <li>Paste the URL below. Method POST, format JSON.</li>
+    <li>Under Headers, add the header below: name first, then the key.</li>
     <li>Turn on Workouts. Pick metrics: resting heart rate, heart rate variability, sleep, weight, VO2 max, steps.</li>
     <li>Period: since last sync. Turn on automatic runs.</li></ol></div>
     <div class="cap" style="padding-top:18px">When data stops arriving</div><div class="group"><ol class="steps">
     <li>Open Health Auto Export. iPhone health data is locked while the phone is locked, so the app can only send after you unlock it.</li>
     <li>Automations, then this REST API automation, then Manual Export for the last 3 days. Missing sleep and HRV fill in.</li>
     <li>In iPhone Settings, General, Background App Refresh: keep it on for Health Auto Export, and do not swipe the app closed.</li></ol></div>
-    <div class="cap" style="padding-top:18px">Your URL</div><div class="group"><p class="para" id="haeUrl" style="font:13px/1.5 var(--mono);word-break:break-all;color:var(--label-2)">Loading…</p></div>
-    <div style="margin-top:12px"><button class="btn-big sec2" type="button" data-act="copyurl">Copy URL</button></div>
-    <div class="foot">The URL carries your private import key. Until this is set up, the coach imports from your Drive folder at its daily review.</div></div>`);
-  try{ const k=FP.rpc?await FP.rpc("fp_owner_secret",{n:"hae_key"}):null; const el=$("#haeUrl"); if(el) el.textContent=k?`https://jpfvrrdxulcawectrozo.supabase.co/functions/v1/hae?k=${k}`:"Key not available yet. The database setup step has not run."; }catch(_){ const el=$("#haeUrl"); if(el) el.textContent="Key not available yet. The database setup step has not run."; }
+    <div class="cap" style="padding-top:18px">Your URL</div><div class="group"><p class="para" id="haeUrl" style="font:13px/1.5 var(--mono);word-break:break-all;color:var(--label-2)">${esc(FP.url+"/functions/v1/hae")}</p></div>
+    <div style="margin-top:12px"><button class="btn-big sec2" type="button" data-act="copy" data-src="haeUrl">Copy URL</button></div>
+    <div class="cap" style="padding-top:18px">Header</div><div class="group"><p class="para" style="font:13px/1.5 var(--mono);word-break:break-all;color:var(--label-2)"><span id="haeHdr" style="color:var(--label)">x-hae-key</span><br><span id="haeKey">Loading…</span></p></div>
+    <div style="margin-top:12px"><button class="btn-big sec2" type="button" data-act="copy" data-src="haeKey">Copy key</button></div>
+    <div class="foot">The key is private; as a header it stays out of server logs. An automation with the key in its URL keeps working. Until this is set up, the coach reads your Drive folder each morning.</div></div>`);
+  /* hae-key-in-logs: the key goes in the x-hae-key header, never in the URL (request URLs are logged). */
+  let k=null; try{ k=FP.rpc?await FP.rpc("fp_owner_secret",{n:"hae_key"}):null; }catch(_){}
+  const el=$("#haeKey"); if(el){ el.textContent=k||"Key not available yet. The database setup step has not run."; el.dataset.ok=k?"1":""; }
 }
 /* Coach tab: the conversation first, then updates, goals and milestones. Settings sit behind the gear (layout pass). */
 let threadAll=false;
@@ -1936,7 +1949,7 @@ async function saveGear(id, retire){
   else { const name=$("#gnName").value.trim(); if(!name){ toast("Add the shoe model"); return; }
     const def=$("#gnDef").value==="1", since=$("#gnSince").value||todayISO(), base=+$("#gnBase").value||0;
     if(def) items.forEach(x=>x.default=false);
-    if(id==="new") items.push({id:"s"+Date.now().toString(36), name, since, base, default:def, retired:false});
+    if(id==="new") items.push({id:"s"+newId(), name, since, base, default:def, retired:false});
     else Object.assign(items.find(x=>x.id===id)||{}, {name, since, base, default:def}); }
   /* Shoes live in Settings: back to it after a save. */
   if(await save(db.doc("settings/gear"), {items, updated:todayISO()}, retire?"Shoes retired":"Shoes saved")) settingsSheet();
@@ -2105,7 +2118,7 @@ async function saveReq(){
   const kt=String(reqDraft.kt||"").trim().toLowerCase(), kind=reqDraft.kind!=="change"&&(!text||(kt&&text.toLowerCase().includes(kt))||(reqDraft.kind==="pt"&&reqDraft.files.length))?reqDraft.kind:"change";
   const reading=reqDraft.files.filter(f=>f.ocr).map(f=>f.ocr);
   if(reading.length){ toast("Reading your attachment…"); await Promise.race([Promise.all(reading), new Promise(r=>setTimeout(r,45000))]); }
-  const id=Date.now().toString(36);
+  const id=newId();
   /* A failed save keeps the draft (text and attachments) and the inline error: the thread is redrawn only after it worked. */
   const ok=await save(db.collection("requests").doc(id), {created:new Date().toISOString(), text: text || (kind==="pt"?"New PT plan attached":"See attachment"), kind, status:"pending", reply:"", attachments:reqDraft.files.map(f=>({id:f.id, name:f.name, type:f.type, text:f.text||""}))}, SENT, false, true);
   if(!ok) return false;
@@ -2570,7 +2583,7 @@ function pickSwap(k){ const a=wAlt[k], ex=W.exercises[wAltIdx]; if(!a||!ex) retu
   const baseId=String(ex.id).split("~")[0], orig=ex.swappedFrom||ex.name, base=S.loads.find(l=>l.id===baseId);
   if(a.back&&base){ const ps=parseScheme(base.scheme); W.exercises[wAltIdx]={id:base.id, name:base.name, block:ex.block||base.block||"", target:[base.load,base.scheme].filter(Boolean).join(" · "), cue:base.cue||"", unit:ps.unit, simple:false, pt:!!base.pt, rest:ex.rest||base.rest||90, sets:ps.sets.map(r=>({load:base.load, reps:r, done:false}))}; wPeek=false; persistWorkout(); renderWorkout(); toast("Back to the planned exercise"); return; }
   W.exercises[wAltIdx]=buildEx(baseId+"~"+a.name.toLowerCase().replace(/[^a-z0-9]+/g,"-"), a.name, a.load, a.scheme, {swappedFrom:orig, block:ex.block, rest:ex.rest});
-  if(perm&&db){ const id=Date.now().toString(36); db.collection("requests").doc(id).set({created:new Date().toISOString(), kind:"change", status:"pending", reply:"", attachments:[], text:`Swap ${orig} for ${a.name} going forward (${a.load} · ${a.scheme}). Equipment.`}).catch(failed); }
+  if(perm&&db){ const id=newId(); db.collection("requests").doc(id).set({created:new Date().toISOString(), kind:"change", status:"pending", reply:"", attachments:[], text:`Swap ${orig} for ${a.name} going forward (${a.load} · ${a.scheme}). Equipment.`}).catch(failed); }
   wPeek=false; persistWorkout(); renderWorkout(); toast(perm?"Swapped. The next review makes it permanent.":"Swapped for today"); }
 let wAdd=[];
 function addSheet(){ wPeek=true; const have=new Set(W.exercises.map(e=>patOf(S.loads.find(l=>l.id===String(e.id).split("~")[0])||e)));
@@ -2582,7 +2595,7 @@ function addSheet(){ wPeek=true; const have=new Set(W.exercises.map(e=>patOf(S.l
     <div class="frow"><label for="axLoad">Weight</label><input id="axLoad" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="35s, 35/15, Band"></div><div class="frow"><label for="axScheme">Sets x reps</label><input id="axScheme" placeholder="3 x 10" value="3 x 10"></div></div>
     <div style="margin-top:12px"><button class="btn-big" type="button" data-w="addcustom">Add to workout</button></div>
     <div class="foot">Added exercises are logged with today's session so the morning review sees them.</div></div>`; sh.scrollTop=0; }
-function addEx(a){ W.exercises.push(buildEx("x-"+Date.now().toString(36), a.name, a.load, a.scheme, {added:true})); wPeek=false; persistWorkout(); renderWorkout();
+function addEx(a){ W.exercises.push(buildEx("x-"+newId(), a.name, a.load, a.scheme, {added:true})); wPeek=false; persistWorkout(); renderWorkout();
   const nb=sh.querySelector(".sh-body"); if(nb) nb.scrollTop=nb.scrollHeight; toast(a.name+" added"); }
 
 /* ---------- day detail (Coming Up) ---------- */
@@ -2781,11 +2794,11 @@ document.addEventListener("click", e=>{
     /* Discard asks once: the first tap turns the row into the confirmation. */
     syncdiscard:async()=>{ if(a.dataset.armed!=="1"){ a.dataset.armed="1"; const t=a.querySelector(".t"); if(t) t.textContent="Confirm discard"; return; } const ok=await FP.sync.discard(a.dataset.k); if(dlg.open&&sh.dataset.sync){ syncSheet(); if(ok!==true){ const e=document.createElement("div"); e.className="sh-err"; e.setAttribute("role","alert"); e.textContent=ok==="changed"?"This change was edited again. Review it and discard again if needed.":"Couldn't reach the server. Try again."; sh.querySelector(".sh-body").prepend(e); } } updSync(); }, thread:()=>{ threadAll=false; coachThread(); }, threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqSending=true; lockCompose();
       /* The composer is locked while the message saves; after it worked the thread is redrawn (empty) if it is the open sheet. */
-      let ok=false; try{ ok=await saveReq(); } finally { reqSending=false; if(dlg.open&&$("#reqText")){ if(ok) coachThread(); else lockCompose(); } } }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copyurl:()=>{ const t=($("#haeUrl")||{}).textContent||""; if(!/^https:/.test(t)){ toast("No URL yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>coachThread(a.dataset.pre||null), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; if(a.dataset.k){ reqDraft.kind=a.dataset.k; reqDraft.kt=a.dataset.t; } t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
+      let ok=false; try{ ok=await saveReq(); } finally { reqSending=false; if(dlg.open&&$("#reqText")){ if(ok) coachThread(); else lockCompose(); } } }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copy:()=>{ const el=$("#"+a.dataset.src); const t=el?el.textContent:""; if(!el||(el.id==="haeKey"&&!el.dataset.ok)){ toast("No key yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>coachThread(a.dataset.pre||null), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; if(a.dataset.k){ reqDraft.kind=a.dataset.k; reqDraft.kt=a.dataset.t; } t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
     gear:()=>gearSheet(a.dataset.id), gearsave:()=>saveGear(a.dataset.id), gearretire:()=>saveGear(a.dataset.id,true), ms:msSheet, mssave:saveMs, upd:()=>updSheet(a.dataset.id), exinfo:()=>exSheet(a.dataset.id),
     goal:()=>goalSheet(a.dataset.i), goalsave:()=>saveGoal(a.dataset.i), goaldel:()=>saveGoal(a.dataset.i,true),
     daysheet:()=>daySheet(a.dataset.d), ptedit:()=>{ if(dlg.open) draftClear(); ptEditSheet(); }, ptitem:()=>ptItemSheet(a.dataset.i), ptitemsave:()=>ptItemSave(a.dataset.i), ptitemdel:()=>ptItemSave(a.dataset.i,true), ptex:()=>ptExSheet(a.dataset.id), ptexsave:()=>ptExSave(a.dataset.id), ptexdel:()=>ptExSave(a.dataset.id,true), sugadd:()=>sugAct(a.dataset.id,true), sugno:()=>sugAct(a.dataset.id,false),
-    altreq:()=>{ const x=exAlt[+a.dataset.k]; if(!x||!exAltFor) return; save(db.collection("requests").doc(Date.now().toString(36)), {created:new Date().toISOString(), kind:"change", status:"pending", reply:"", attachments:[], text:`Swap ${exAltFor.name} for ${x.name} going forward (${x.load} · ${x.scheme}). Equipment.`}, SENT); },
+    altreq:()=>{ const x=exAlt[+a.dataset.k]; if(!x||!exAltFor) return; save(db.collection("requests").doc(newId()), {created:new Date().toISOString(), kind:"change", status:"pending", reply:"", attachments:[], text:`Swap ${exAltFor.name} for ${x.name} going forward (${x.load} · ${x.scheme}). Equipment.`}, SENT); },
     signout:()=>FP.signOut(), liftsheet:()=>liftSheet(a.dataset.day, a.dataset.view==="1", a.dataset.d), password:passwordSheet, daynote:()=>noteSheet(a.dataset.d), workout:()=>startWorkout(a.dataset.day||"A", a.dataset.d)}[act]||(()=>{}))();
 });
 $("#fileIn").addEventListener("change",e=>{ const fs=[...e.target.files]; e.target.value=""; if(fs.length&&assets) addFiles(fs); });
@@ -2820,23 +2833,16 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
   db.collection("liftlog").onSnapshot(s=>{ S.liftlog={}; s.docs.forEach(d=>{ const v=d.data(); (v.exercises||[]).forEach(e=>(e.sets||[]).forEach(x=>{ x.load=noS(x.load); })); (v.done||[]).forEach(x=>{ x.load=noS(x.load); }); S.liftlog[d.id]=Object.assign({date:d.id.split("~")[0]}, v); }); mark(s); },err);
   db.collection("daily").onSnapshot(s=>{ byDate(s,"daily"); mark(s); },err);
   db.doc("settings/main").onSnapshot(d=>{ S.settings=d.exists?d.data():{}; queue(); },()=>{});
-  db.doc("settings/gear").onSnapshot(d=>{ S.gear=d.exists?d.data():null; queue(); },()=>{});
-  db.doc("settings/milestones").onSnapshot(d=>{ S.milestones=d.exists?d.data():null; queue(); },()=>{});
+  /* settings/<id> -> S.<key>; settings/main is S.settings and is {} when missing */
+  for(const [id,k] of Object.entries({gear:"gear", milestones:"milestones", goals:"goals", program:"program", import:"import", fuel:"fuel", coach:"coach", goalSuggestions:"goalSug", ptDaily:"ptDaily"})) db.doc("settings/"+id).onSnapshot(d=>{ S[k]=d.exists?d.data():null; queue(); },()=>{});
   db.collection("requests").onSnapshot(s=>{ S.requests=s.docs.map(d=>Object.assign({id:d.id},d.data())); queue(); },()=>{});
   db.collection("updates").onSnapshot(s=>{ S.updates=s.docs.map(d=>Object.assign({id:d.id},d.data())); queue(); },()=>{});
-  db.doc("settings/goals").onSnapshot(d=>{ S.goals=d.exists?d.data():null; queue(); },()=>{});
-  db.doc("settings/program").onSnapshot(d=>{ S.program=d.exists?d.data():null; queue(); },()=>{});
-  db.doc("settings/import").onSnapshot(d=>{ S.import=d.exists?d.data():null; queue(); },()=>{});
-  db.doc("settings/fuel").onSnapshot(d=>{ S.fuel=d.exists?d.data():null; queue(); },()=>{});
-  db.doc("settings/coach").onSnapshot(d=>{ S.coach=d.exists?d.data():null; queue(); },()=>{});
   refreshPush();
-  db.doc("settings/goalSuggestions").onSnapshot(d=>{ S.goalSug=d.exists?d.data():null; queue(); },()=>{});
-  db.doc("settings/ptDaily").onSnapshot(d=>{ S.ptDaily=d.exists?d.data():null; queue(); },()=>{});
   db.start();
 })();
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.23.1233";</script>
+<script>window.FP_VERSION="2026.12.23.1413";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>

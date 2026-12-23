@@ -10,19 +10,27 @@ const html=fs.readFileSync(path.join(DIR,'app.html'),'utf8');
 const mockSb=require('./mock-sb.js').replace('__SEED__',()=>JSON.stringify(seed));
 const mockTess=`window.Tesseract={recognize:async()=>({data:{text:'Side plank 3 x 30 s each side. Band external rotation 3 x 15.'}})};`;
 const mockPdf=`window.pdfjsLib={GlobalWorkerOptions:{},getDocument:()=>({promise:Promise.resolve({numPages:1,getPage:async()=>({getTextContent:async()=>({items:[{str:'PT plan: Wall slides 3 x 10, prone Y 3 x 12, chin tucks daily.'}]})})})})};`;
-const R=[];process.on('unhandledRejection',e=>{console.log(R.join('\n'));console.log('FAIL crash: '+String(e&&e.message||e).split('\n')[0]);process.exit(1);});const ok=(n,c,x)=>R.push((c?'PASS ':'FAIL ')+n+(x?' :: '+x:''));
-async function route(pg){await pg.route('**/*',r=>{const u=r.request().url();
+const NOISE=/Failed to load resource|net::ERR|ERR_FAILED|Blocked by route/;const R=[];
+const SRC=fs.readFileSync(path.join(DIR,'../coach/flying-pig.html'),'utf8'),PORT=fs.readFileSync(path.join(DIR,'port.py'),'utf8');process.on('unhandledRejection',e=>{console.log(R.join('\n'));console.log('FAIL crash: '+String(e&&e.message||e).split('\n')[0]);process.exit(1);});const ok=(n,c,x)=>R.push((c?'PASS ':'FAIL ')+n+(x?' :: '+x:''));
+// The UI source is what ships: port.py adds only the head tags, the two scripts, the version and the worker
+ok('source: no dead artifact boot, no /_blob/ URLs; the app runs FP directly',!/window\.claude|claude:viewport|\/_blob\//.test(SRC)&&SRC.includes('FP.makeDb(uid)')&&SRC.includes('db.start()')&&SRC.includes('FP.blobSrc('));
+ok('build: port.py patches only the head and the script tags (2 rep calls)',(PORT.match(/^rep\(/gm)||[]).length===2&&!/replace\('\/_blob/.test(PORT),String((PORT.match(/^rep\(/gm)||[]).length));
+// The CDN libraries are served as small mocks. The app checks them by sha384 (Subresource Integrity), so the mocks'
+// own hashes replace the real ones as platform.js creates FP; the CORS header is what a crossorigin load needs.
+const sri=b=>'sha384-'+require('crypto').createHash('sha384').update(b).digest('base64');
+const SRI_TESS=sri(mockTess),SRI_PDF=sri(mockPdf),CORS={'Access-Control-Allow-Origin':'*'};
+async function route(pg){await pg.addInitScript(([t,p])=>{let fp;Object.defineProperty(window,'FP',{configurable:true,get:()=>fp,set:v=>{fp=v;if(v&&v.libs){v.libs.tesseract.integrity=t;v.libs.pdf.integrity=p;}}});},[SRI_TESS,SRI_PDF]);
+ await pg.route('**/*',r=>{const u=r.request().url();
  if(u.includes('supabase-js'))return r.fulfill({contentType:'application/javascript',body:mockSb});
  if(u.startsWith('https://app.test/')&&/\.png$/.test(u))return r.fulfill({contentType:'image/png',body:fs.readFileSync(path.join(DIR,'../..',u.split('/').pop()))});
  if(u.startsWith('https://app.test/')&&/\.(webmanifest|js)$/.test(u))return r.fulfill({contentType:'application/octet-stream',body:fs.readFileSync(path.join(DIR,'../..',u.split('/').pop()))});
  if(u.startsWith('https://app.test/'))return r.fulfill({contentType:'text/html',body:html});
- if(u.includes('tesseract'))return r.fulfill({contentType:'application/javascript',body:mockTess});
- if(u.includes('pdf.min.js'))return r.fulfill({contentType:'application/javascript',body:mockPdf});
- if(u.includes('functions/v1/app?f=icon'))return r.fulfill({contentType:'image/png',body:fs.readFileSync(path.join(DIR,'../../apple-touch-icon.png'))});
+ if(u.includes('tesseract'))return r.fulfill({contentType:'application/javascript',headers:CORS,body:mockTess});
+ if(u.includes('pdf.min.js'))return r.fulfill({contentType:'application/javascript',headers:CORS,body:mockPdf});
  return r.abort();});}
 (async()=>{const b=await chromium.launch();
 // ---- auth gate ----
-{const ctx=await b.newContext({...devices['iPhone 13'],serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+{const ctx=await b.newContext({...devices['iPhone 13'],serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!NOISE.test(m.text()))errs.push('console: '+m.text().slice(0,200));});await route(pg);
  await pg.goto('https://app.test/');await pg.waitForTimeout(500);
  ok('auth: sign-in screen shows when signed out',await pg.isVisible('.auth #auIn'));
  await pg.screenshot({path:out+'-auth.png'});
@@ -40,7 +48,7 @@ async function route(pg){await pg.route('**/*',r=>{const u=r.request().url();
  ok('auth: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // ---- app, light + dark ----
 for(const scheme of ['light','dark']){
- const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:scheme,serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+ const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:scheme,serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!NOISE.test(m.text()))errs.push('console: '+m.text().slice(0,200));});await route(pg);
  await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});
  await pg.goto('https://app.test/');await pg.waitForTimeout(700);
  // The fake clock must still run timers: the data layer saves its cache 400 ms after a change.
@@ -100,7 +108,7 @@ for(const scheme of ['light','dark']){
  ok(scheme+': sign out returns to sign-in screen',await pg.isVisible('.auth #auIn'));
  ok(scheme+': no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // ---- platform: expired sign-in and an empty read ----
-{const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+{const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!NOISE.test(m.text()))errs.push('console: '+m.text().slice(0,200));});await route(pg);
  await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});
  await pg.goto('https://app.test/');await pg.waitForTimeout(1000);
  await pg.evaluate(t=>{const v={date:t,run:{miles:3,label:'Easy 3 mi'}};__store['plan/'+t]=Object.assign({},__store['plan/'+t]||{},v,{soccer:true});__rt({eventType:'UPDATE',new:{coll:'plan',id:t,data:__store['plan/'+t]}});},TDAY);await pg.waitForTimeout(300);
@@ -112,9 +120,19 @@ for(const scheme of ['light','dark']){
  await pg.evaluate(()=>localStorage.setItem('mock-empty','1'));await pg.reload();await pg.waitForTimeout(1000);
  const after=await pg.evaluate(()=>({rows:JSON.parse(localStorage.getItem('fp-cache')).rows.length,tli:document.querySelectorAll('#view .tli').length}));
  ok('an empty read does not wipe the cached plan',after.rows===rows&&after.tli>=1,JSON.stringify([rows,after]));
+ // CDN libraries load pinned and integrity-checked (Subresource Integrity); the route aborts the request itself
+ {const good=await pg.evaluate(()=>FP.libs.pdf.integrity);
+  const bad=await pg.evaluate(async()=>{FP.libs.pdf.integrity='sha384-'+'A'.repeat(64);const t=await FP.extractText(new Blob(['%PDF-1.4'],{type:'application/pdf'}),true);return {t,lib:!!window.pdfjsLib};});
+  ok('a CDN library whose bytes do not match its hash is refused',bad.t===''&&!bad.lib,JSON.stringify(bad));
+  await pg.waitForTimeout(100);const refused=errs.filter(e=>/valid digest in the 'integrity'/.test(e)).length;errs.splice(0,errs.length,...errs.filter(e=>!/valid digest in the 'integrity'/.test(e)));ok('the browser reports the refused file',refused===1,String(refused));
+  await pg.evaluate(g=>{document.querySelectorAll('script[src*="pdf.js"]').forEach(x=>x.remove());FP.libs.pdf.integrity=g;},good);}
+ {const t=await pg.evaluate(()=>FP.extractText(new Blob(['%PDF-1.4'],{type:'application/pdf'}),true));ok('with the matching hash the PDF reader loads and reads',/PT plan/.test(t),t);}
+ const lib=await pg.evaluate(()=>[...document.querySelectorAll('script[src*="pdf.js"]')].map(x=>({src:x.src,sri:x.integrity,co:x.crossOrigin})));
+ ok('PDF reader script loads with an integrity hash and crossorigin',lib.length===1&&/^sha384-[A-Za-z0-9+/=]{64}$/.test(lib[0].sri)&&lib[0].co==='anonymous'&&/3\.11\.174/.test(lib[0].src),JSON.stringify(lib));
+ ok('both CDN libraries carry a pinned version and a sha384 hash',await pg.evaluate(()=>Object.values(FP.libs).every(l=>/@?\d+\.\d+\.\d+/.test(l.src)&&/^sha384-/.test(l.integrity))));
  ok('platform checks: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // ---- launch and offline (L1) ----
-{const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+{const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!NOISE.test(m.text()))errs.push('console: '+m.text().slice(0,200));});await route(pg);
  await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}
   const m=sessionStorage.getItem('mode');if(m==='expired'){window.__offline=true;window.__authHang=true;}if(m==='off')window.__offline=true;});
  await pg.goto('https://app.test/');await pg.waitForTimeout(1000);
@@ -169,7 +187,7 @@ for(const scheme of ['light','dark']){
    s.writeHead(200,{'content-type':MIME[path.extname(f)]||'application/octet-stream'});s.end(fs.readFileSync(f));};
   if(mode==='slow')setTimeout(()=>{if(!s.destroyed)send();},15000);else send();});
  await new Promise(r=>srv.listen(0,r));const URL0='http://localhost:'+srv.address().port+'/';
- const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:'dark',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));
+ const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:'dark',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!NOISE.test(m.text()))errs.push('console: '+m.text().slice(0,200));});
  await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}if(sessionStorage.getItem('off'))window.__offline=true;});
  let navs=0;pg.on('framenavigated',f=>{if(f===pg.mainFrame())navs++;});await pg.goto(URL0);await pg.evaluate(()=>{window.__mark=1;});
  const ctl=await pg.evaluate(async()=>{await navigator.serviceWorker.ready;for(let i=0;i<40&&!navigator.serviceWorker.controller;i++)await new Promise(r=>setTimeout(r,100));return !!navigator.serviceWorker.controller;});

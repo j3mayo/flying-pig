@@ -1,3 +1,6 @@
+# Build src/pwa/app.html from the UI (src/coach/flying-pig.html) and the data layer (platform.js).
+# Everything the app runs is in those two files; this only adds the <head> tags, the supabase-js and platform.js
+# scripts, the version stamp and the service worker registration, then stamps sw.js and the manifest.
 import re, sys, pathlib, datetime
 VERSION = datetime.datetime.now(datetime.timezone.utc).strftime("%Y.%m.%d.%H%M")
 D = pathlib.Path(__file__).parent
@@ -41,22 +44,9 @@ import json
 for w, h, r in json.loads((D.parent/"tools/splash_sizes.json").read_text()):
     for scheme, d in (("dark", ""), ("light", "light/")):
         head += f'<link rel="apple-touch-startup-image" media="screen and (device-width: {w}px) and (device-height: {h}px) and (-webkit-device-pixel-ratio: {r}) and (orientation: portrait) and (prefers-color-scheme: {scheme})" href="splash/{d}{w*r}x{h*r}.png">\n'
-rep('<meta name="claude:viewport-fit-sides" content="cover">\n', '')
 src = head + src
 
-css = '''
-.auth{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px 16px calc(24px + env(safe-area-inset-bottom,0px))}
-.auth-in{width:100%;max-width:400px}
-.auth-ic{display:block;width:84px;height:84px;border-radius:19px;margin:0 auto 14px;box-shadow:0 4px 16px rgba(0,0,0,.18)}
-.auth input{width:100%;border:0;background:transparent;font:inherit;color:var(--label);padding:2px 0;outline:none}
-.auth input::placeholder{color:var(--label-2)}
-.auth .btn-big{margin-top:14px}
-.auth .btn-big:disabled{opacity:.6}
-.auth-h{font:700 30px/1.2 var(--font);margin:0;text-align:center}
-.auth-sub{text-align:center;padding:4px 0 18px}
-.auth-msg{min-height:20px;color:var(--label-2);font-size:13px;padding:8px 16px 0;text-align:center}
-'''
-rep('</style>', css + '</style>\n</head><body>')
+rep('</style>', '</style>\n</head><body>')
 
 # load supabase-js + platform layer before the app script
 rep('<input type="file" id="fileIn" accept="image/*,application/pdf" multiple hidden>\n',
@@ -64,47 +54,6 @@ rep('<input type="file" id="fileIn" accept="image/*,application/pdf" multiple hi
     f'<script src="{SUPABASE_JS}"></script>\n'
     f'<script>window.FP_ICON={ICON!r};\n{plat}</script>\n')
 
-# attachment URLs
-src = src.replace('/_blob/${esc(f.id)}', '${esc(FP.blobSrc(f.id))}')
-src = src.replace('/_blob/${esc(a.id)}', '${esc(FP.blobSrc(a.id))}')
-assert '/_blob/' not in src
-
-# text extraction during attach; wait for it on send
-rep('      entry.id=r.id; entry.uploading=false;\n',
-    '      entry.id=r.id; entry.uploading=false;\n      entry.ocr=FP.extractText(blob, isPdf).then(t=>{ entry.text=t; }).finally(()=>{ entry.ocr=null; });\n')
-rep('''  const id=Date.now().toString(36);
-  /* A failed save''',
-'''  const reading=reqDraft.files.filter(f=>f.ocr).map(f=>f.ocr);
-  if(reading.length){ toast("Reading your attachment…"); await Promise.race([Promise.all(reading), new Promise(r=>setTimeout(r,45000))]); }
-  const id=Date.now().toString(36);
-  /* A failed save''')
-rep('attachments:reqDraft.files.map(f=>({id:f.id, name:f.name, type:f.type}))',
-    'attachments:reqDraft.files.map(f=>({id:f.id, name:f.name, type:f.type, text:f.text||""}))')
-
-# sign out row on You
-rep('''<div class="t">Add a check-in for another day</div></div>${CHEV}</button></div></div>`;''',
-    '''<div class="t">Add a check-in for another day</div></div>${CHEV}</button></div></div>
-  <div class="sec"><div class="group"><button class="row" type="button" data-act="signout"><div class="main"><div class="t" style="color:var(--bad-ink);font-weight:600">Sign out</div></div></button></div><div class="foot" style="text-align:center;padding-top:10px">Healthspan · version ${esc(window.FP_VERSION||"")}</div></div>`;''')
-rep('liftsheet:()=>liftSheet(a.dataset.day, a.dataset.view==="1", a.dataset.d),', 'signout:()=>FP.signOut(), liftsheet:()=>liftSheet(a.dataset.day, a.dataset.view==="1", a.dataset.d),')
-
-# boot
-rep('''  const c=window.claude; db = c&&c.use ? await c.use("db") : null; if(c&&c.use) c.use("assets").then(a=>{ assets=a; }).catch(()=>{});
-  if(!db){ $("#view").innerHTML='<h1 class="large">Today</h1><div class="group"><div class="empty">Your plan can\\'t be reached in this view. Open it from your artifacts while signed in to Claude.</div></div>'; return; }''',
-'''  if(!FP.ready){ $("#view").innerHTML='<h1 class="large">Today</h1><div class="group"><div class="empty">Couldn\\'t load. Check your connection and reopen the app.</div></div>'; return; }
-  /* Draw from the copy on this phone at once. Only ask the network about the sign-in when no user is saved here
-     (with an expired token and no signal that check can take 50 s). The sign-in screen shows only when nobody is
-     signed in on this phone, or when the server says the sign-in has ended (SIGNED_OUT). */
-  let uid = FP.storedUser();
-  if(!uid){ const sess = await FP.session(); if(!sess){ FP.showAuth(()=>location.reload()); return; } uid = sess.user.id; }
-  db = FP.makeDb(uid); assets = FP.makeAssets(uid); FP.onUrl = queue;
-  FP.onSignedOut = () => { if(!document.querySelector(".auth")) FP.showAuth(()=>location.reload()); };''')
-rep('''  db.doc("settings/goalSuggestions").onSnapshot(d=>{ S.goalSug=d.exists?d.data():null; queue(); },()=>{});
-})();''', '''  db.doc("settings/goalSuggestions").onSnapshot(d=>{ S.goalSug=d.exists?d.data():null; queue(); },()=>{});
-  db.doc("settings/ptDaily").onSnapshot(d=>{ S.ptDaily=d.exists?d.data():null; queue(); },()=>{});
-  db.start();
-})();''')
-
-src = src.replace('</body>', '').replace('<div class="foot" style="padding-top:14px">Status compares', '<div class="foot" style="padding-top:14px">Status compares') 
 src += '\n<script>window.FP_VERSION="'+VERSION+'";</script>\n<script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>\n</body></html>\n'
 (D/"app.html").write_text(src)
 
