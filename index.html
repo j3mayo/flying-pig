@@ -1132,7 +1132,7 @@ function arcCard(t){ const P=prog(); if(P.shape!=="new"||!P.race) return "";
 function nextRow(t){ const x=nextCheck(t); if(!x) return "";
   return `<div class="group"><button class="row" type="button" data-act="check" data-k="${x.kind}" data-i="${x.i}"><div class="main"><div class="t">${esc(x.title)}</div><div class="s"><span class="ww">Next check · </span>${esc(fmtDate(x.date)).replace(/ /g,"&nbsp;")}</div></div><div class="v">${esc(inDays(x.date))}</div>${CHEV}</button></div>`; }
 
-window.FPX={prog, stage, phaseFill, weekView, nextCheck, coachLate:()=>coachLate(), strength:t=>strengthStatus(t||todayISO()), ready:t=>readiness(t||todayISO()), metric:(k,n)=>metricPts(k,n)};
+window.FPX={axis:(lo,hi,o)=>lineAxis(lo,hi,o), chart:(p,o)=>lineChart(p,o), prog, stage, phaseFill, weekView, nextCheck, coachLate:()=>coachLate(), strength:t=>strengthStatus(t||todayISO()), ready:t=>readiness(t||todayISO()), metric:(k,n)=>metricPts(k,n)};
 
 /* ---------- coach status: settings/coach, written at the start and end of each review ---------- */
 const SENT="Sent. The coach reads it at the next review.";
@@ -1186,21 +1186,37 @@ function weeklyBars(){
   });
   return `<svg class="cht" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weekly miles, planned and run">${g}</svg>`;
 }
+/* The y axis of every line chart, from the data's low and high. Pad the data by 5% of its span, and widen a flat or nearly
+   flat series to at least o.pad either side of its middle (o.pad defaults to o.min, the finest step the format can show). Then take the
+   smallest round step (1, 2, (2.5,) 5 x 10^n, or the o.steps list) that covers the padded range in at most 5 ticks, and
+   snap the axis to whole steps: the bottom and top gridlines are ticks, so there are always 2 or more. A count (no value
+   under zero) never goes below zero. Returns {y0, y1, st, ticks}. */
+function lineAxis(lo, hi, o){
+  const fine=o.min||0, pd=(o.pad!=null?o.pad:fine)||Math.abs(hi)*.05||1, sp=(hi-lo)*.05, mid=(lo+hi)/2;
+  let a=Math.min(lo-sp, mid-pd), b=Math.max(hi+sp, mid+pd); if(lo>=0&&a<0) a=0;
+  const e0=Math.floor(Math.log10(Math.max((b-a)/5, fine, 1e-9))), cand=o.steps?[...o.steps]:[];
+  if(!o.steps) for(let e=e0; e<e0+5; e++){ const mag=Math.pow(10,e); (mag>=10?[1,2,2.5,5]:[1,2,5]).forEach(m=>cand.push(m*mag)); }
+  const r=v=>Math.round(v*1e6)/1e6||0, span=s=>[r(Math.floor(a/s+1e-9)*s), r(Math.ceil(b/s-1e-9)*s)];
+  let st=cand.filter(s=>s>=fine-1e-12).find(s=>{ const [p,q]=span(s); return (q-p)/s+1<=5+1e-9; });
+  if(st==null){ st=cand[cand.length-1]; while(st<fine) st*=10; while((span(st)[1]-span(st)[0])/st>4+1e-9) st*=2; }
+  let [y0,y1]=span(st); if(y1-y0<st/2) y1=r(y0+st);
+  const ticks=[]; for(let i=0; y0+i*st<=y1+1e-9; i++) ticks.push(r(y0+i*st));
+  return {y0, y1, st, ticks};
+}
 function lineChart(points, o){
-  /* A point with y null is a gap: the line breaks there instead of drawing across it. Ticks always land on round values. */
+  /* A point with y null is a gap: the line breaks there instead of drawing across it. */
   const real=points.filter(p=>p.y!=null);
   if(real.length<1) return `<div class="empty" style="padding:8px 0">${o.empty}</div>`;
-  const W=chartW(o.sheet),H=150,L=2,R=44,T=10,B=22;
+  const ys=real.map(p=>p.y), ax=lineAxis(Math.min(...ys), Math.max(...ys), o), {y0,y1,ticks}=ax;
+  /* Right-axis labels in their short form (o.axis gets the step too); the gutter is as wide as the widest label
+     (12 px tabular digits are about 7.2 px each) so no label is ever cut by the svg edge. */
+  const lab=ticks.map(v=>(o.axis||o.fmt)(v, ax.st)), R=Math.max(30, 6+Math.ceil(Math.max(...lab.map(s=>String(s).length))*7.4)+2);
+  /* The plot starts 7 px in, so the first point's ring (r 5, stroke 2) is never cut by the left edge. */
+  const W=chartW(o.sheet),H=150,L=7,T=10,B=22;
   const xs=points.map(p=>parse(p.x).getTime()); let x0=Math.min(...xs), x1=Math.max(...xs); if(x0===x1){x0-=3*864e5;x1+=3*864e5;}
-  const ys=real.map(p=>p.y); let y0=Math.min(...ys), y1=Math.max(...ys); const py=(y1-y0)*.3||o.pad||5; y0-=py; y1+=py; if(ys.every(v=>v>=0)&&y0<0) y0=0;
-  /* One rule for every line chart: the smallest step from 1, 2, (25,) 5 x a power of ten that gives at most 5 ticks.
-     o.steps overrides the list (pace in seconds: 15 s, 30 s, 1 min); o.min is the finest step the format can show. */
-  const mag=Math.pow(10,Math.floor(Math.log10((y1-y0)/4))), cand=o.steps||(mag>=10?[1,2,2.5,5,10]:[1,2,5,10]).map(m=>m*mag);
-  const nT=s=>Math.floor(y1/s+1e-9)-Math.ceil(y0/s-1e-9)+1, st=Math.max(o.min||0, cand.find(s=>nT(s)<=5)||cand[cand.length-1]), ticks=[];
-  for(let v=Math.ceil(y0/st-1e-9)*st; v<=y1+1e-9; v+=st) ticks.push(Math.round(v*1e6)/1e6);
   /* The plot ends 10 px before the gridlines do, so the latest point never sits under a right-axis label. */
   const X=v=>L+(W-L-R-10)*((v-x0)/(x1-x0)), Y=v=> o.invert ? T+(H-T-B)*((v-y0)/(y1-y0)) : T+(H-T-B)*(1-(v-y0)/(y1-y0));
-  let g=""; ticks.forEach(v=>{ g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--sep)" stroke-dasharray="2 3"/><text x="${W-R+6}" y="${Y(v)+4}">${o.fmt(v)}</text>`; });
+  let g=""; ticks.forEach((v,i)=>{ g+=`<line x1="0" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--sep)" stroke-dasharray="2 3"/><text class="ax" x="${W-R+6}" y="${Y(v)+4}">${esc(lab[i])}</text>`; });
   const pts=real.map(p=>[X(parse(p.x).getTime()),Y(p.y)]), col=o.color||"var(--tint)";
   if(pts.length>1){ let d="", pen=false; points.forEach(p=>{ if(p.y==null){ pen=false; return; } const q=[X(parse(p.x).getTime()),Y(p.y)]; d+=(pen?"L":"M")+q[0].toFixed(1)+" "+q[1].toFixed(1)+" "; pen=true; });
     g+=`<path d="${d.trim()}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`; }
@@ -1208,7 +1224,7 @@ function lineChart(points, o){
      data, while the latest point stays the only filled one. */
   const lone=points.map((p,i)=>p.y!=null&&(i===0||points[i-1].y==null)&&(i===points.length-1||points[i+1].y==null)).filter((v,i)=>points[i].y!=null);
   pts.forEach((p,i)=>{ const last=i===pts.length-1, iso=lone[i]&&pts.length>1; if(pts.length>20&&!last&&!iso) return; g+=`<circle${iso&&!last?' class="iso"':""} cx="${p[0]}" cy="${p[1]}" r="${last?5:iso?4:3}" fill="${last?col:'var(--card)'}" stroke="${col}" stroke-width="${iso&&!last?3:2}"/>`; });
-  g+=`<text x="${L}" y="${H-6}">${shortDate(points[0].x)}</text><text x="${W-R-10}" y="${H-6}" text-anchor="end">${shortDate(points[points.length-1].x)}</text>`;
+  g+=`<text x="0" y="${H-6}">${shortDate(points[0].x)}</text><text x="${W-R-10}" y="${H-6}" text-anchor="end">${shortDate(points[points.length-1].x)}</text>`;
   return `<svg class="cht" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label)}">${g}</svg>`;
 }
 function rolling(arr,key,n){ const pts=arr.filter(d=>d[key]!=null&&d[key]!=="").sort((a,b)=>a.date.localeCompare(b.date));
@@ -2498,9 +2514,14 @@ function metricPts(k, days){ const t=todayISO(), from=addDays(t,-days);
   if(k==="pace") return easyRuns(from).map(r=>({x:r.date,y:pace(r)}));
   if(k==="long") return [...S.runs].filter(r=>r.date>=from&&r.long).sort((a,b)=>a.date.localeCompare(b.date)).map(r=>({x:r.date,y:+r.miles}));
   if(k.startsWith("lift:")){ const l=liftE1(k.slice(5)); return l?l.pts.filter(q=>q.x>=from):[]; }
-  return series(k,PARTIAL[k]?addDays(t,-1):t,days).filter(q=>!PARTIAL[k]||q.x<t); }
+  /* Partial-day metrics (steps) use full days only: never today, and never the day the watch record began, which
+     started part way through the day. */
+  const first=PARTIAL[k]?Object.values(S.daily).filter(d=>d[k]!=null&&d[k]!==""&&!isNaN(+d[k])).map(d=>d.date).sort()[0]:null;
+  return series(k,PARTIAL[k]?addDays(t,-1):t,days).filter(q=>!PARTIAL[k]||(q.x<t&&q.x!==first)); }
 function metricSheet(k){ const lift=k.startsWith("lift:"), L=lift?liftE1(k.slice(5)):null, m=lift?{name:(L&&L.name||"Lift")+" est. max",unit:"lb",dp:0,col:"var(--lift)",up:true}:METRIC[k]; if(!m) return;
   const pts=metricPts(k,mRange), f=v=>k==="pace"?fmtPace(v):k==="steps"?Math.round(+v).toLocaleString():(+v).toFixed(m.dp), ys=pts.map(q=>q.y);
+  /* Axis labels: as few digits as the step needs (181, not 181.0), steps in thousands as 5k, 10k. */
+  const ax=(v,st)=>k==="pace"?fmtPace(v):k==="steps"?(st>=1000&&v?(v/1000)+"k":f(v)):(+v).toFixed(Math.min(m.dp, st>=1?0:Math.ceil(-Math.log10(st)-1e-9)));
   const t=todayISO(), end=PARTIAL[k]?addDays(t,-1):t, last7=pts.filter(q=>q.x>addDays(end,-7)).map(q=>q.y), cur=last7.length?mean(last7):ys.length?ys[ys.length-1]:null;
   /* Nothing in the range: show the last reading there is, with its date. */
   const older=!ys.length&&!lift?metricPts(k,3650):[], lastOld=older.length?older[older.length-1]:null, today=PARTIAL[k]&&S.daily[t]&&S.daily[t][k]!=null?+S.daily[t][k]:null;
@@ -2512,7 +2533,7 @@ function metricSheet(k){ const lift=k.startsWith("lift:"), L=lift?liftE1(k.slice
   openSheet(navBar(navBtn("close","Close"),esc(m.name),"")+`<div class="sh-body">
     <div class="hero"><div class="k" style="font-size:12px;font-weight:700;color:var(--label-2);">${last7.length?(PARTIAL[k]?"7-day average, full days":"7-day average"):lastOld?"Latest, "+esc(shortDate(lastOld.x)):"Latest"}</div><div class="big">${cur!=null?f(cur):lastOld?f(lastOld.y):k==="weight"?"Not logged yet":NA}${cur!=null||lastOld?`<small style="font-size:15px;color:var(--label-2)"> ${esc(m.unit)}</small>`:""}</div></div>
     <div class="seg" role="group" aria-label="Range" style="margin-bottom:12px">${[30,90,180].map(n=>`<button type="button" data-act="mrange" data-n="${n}" data-k="${esc(k)}" aria-pressed="${n===mRange}">${n} days</button>`).join("")}</div>
-    <div class="chart">${pts.length>=2?lineChart(pts.map(q=>({x:q.x,y:k==="pace"?q.y:q.y})),{label:m.name,color:m.col,invert:k==="pace",empty:"",sheet:true,fmt:f,pad:k==="pace"?15:1,min:Math.pow(10,-m.dp),steps:k==="pace"?[5,10,15,30,60,120,300]:null}):'<div class="empty" style="padding:8px 0">Not enough data in this range yet.</div>'}</div>
+    <div class="chart">${pts.length>=2?lineChart(pts.map(q=>({x:q.x,y:k==="pace"?q.y:q.y})),{label:m.name,color:m.col,invert:k==="pace",empty:"",sheet:true,fmt:f,axis:ax,pad:k==="pace"?15:Math.pow(10,-m.dp),min:Math.pow(10,-m.dp),steps:k==="pace"?[5,10,15,30,60,120,300]:null}):'<div class="empty" style="padding:8px 0">Not enough data in this range yet.</div>'}</div>
     <div class="sec group">${row("Change in range",ch==null?NA:(ch>0?"+":"")+(k==="pace"?Math.round(ch)+" s":k==="steps"?f(ch):(+ch).toFixed(m.dp)+(m.unit&&m.unit!=="/day"?" "+m.unit:"")),good)}${row(m.up===false?"Lowest":"Highest",best==null?NA:f(best))}${row("Readings",ys.length)}${today!=null?row("So far today",f(today)):""}</div>
     <div class="sec"><div class="cap">Recent</div><div class="group">${pts.slice(-8).reverse().map(q=>`<div class="row"><div class="main"><div class="t">${esc(fmtDate(q.x))}</div></div><div class="v">${f(q.y)}</div></div>`).join("")||'<div class="empty">No readings yet.</div>'}</div></div></div>`); }
 
@@ -2608,6 +2629,6 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.23.0522";</script>
+<script>window.FP_VERSION="2026.12.23.0604";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>

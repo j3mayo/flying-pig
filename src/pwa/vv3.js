@@ -47,7 +47,7 @@ const msN=Math.min(5,((seed['settings/milestones']||{}).items||[]).filter(x=>x.d
 // must keep 4 px to every right-axis label and must not touch the end date label. Returns the labels that fail.
 const CLEAR=`window.__clear=s=>{if(!s)return null;const k=s.getBoundingClientRect().width/s.viewBox.baseVal.width,c=[...s.querySelectorAll('circle')].pop(),R=c.getBoundingClientRect(),sw=(+c.getAttribute('stroke-width')||0)*k,W=s.viewBox.baseVal.width;
  const p={l:R.left-sw/2,r:R.right+sw/2,t:R.top-sw/2,b:R.bottom+sw/2};return [...s.querySelectorAll('text')].filter(e=>{const r=e.getBoundingClientRect();
- if(+e.getAttribute('x')>=W-40) return r.left-p.r<4&&r.bottom>p.t&&r.top<p.b; return r.left<p.r&&r.right>p.l&&r.top<p.b&&r.bottom>p.t;}).map(e=>e.textContent);};`;
+ if(e.classList.contains('ax')) return r.left-p.r<4&&r.bottom>p.t&&r.top<p.b; return r.left<p.r&&r.right>p.l&&r.top<p.b&&r.bottom>p.t;}).map(e=>e.textContent);};`;
 (async()=>{const b=await chromium.launch();
 for(const scheme of ['light','dark']){
  const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:scheme,serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
@@ -1251,28 +1251,55 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
    const g=await pg.evaluate(()=>{const k=document.querySelector('.sg.done .ck');return k?getComputedStyle(k).backgroundColor===__c('--good'):null;});
    ok(P+'a done set check is filled in --good',g===true,String(g));}
   ok(P+'no script errors',errs.length===0,errs.join('|'));await ctx.close();}
- // ---- L4a fix 3: every metric sheet draws round ticks (a multiple of one round step, none past the data by a step) ----
- {const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:'light',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
+ // ---- L4a: every metric sheet chart, all 8 metrics x 3 ranges, at 320 (dark) and 390 (light) ----
+ // Ticks: 2 to 5 on one round step that cover the data; labels fit inside the svg; no "-0"; the first and latest points are not cut.
+ for(const [scheme,width] of [['dark',320],['light',390]]){const P=`metric sheets ${width} ${scheme}: `;
+  const ctx=await b.newContext({...devices['iPhone 13'],viewport:{width,height:width===320?568:844},colorScheme:scheme,serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
   await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});
   await pg.addInitScript(CLEAR);await pg.goto('https://app.test/');await W(1000);
   const round=v=>{const m=Math.pow(10,Math.floor(Math.log10(v)+1e-9)),f=Math.round(v/m*100)/100;return [1,2,2.5,5].includes(f);};
-  const bad=[],near=[];let n=0;
-  for(const k of ['hrv','rhr','vo2','sleep','weight','steps','pace','long'])for(const d of [30,90,180]){
+  const PAD={hrv:1,rhr:1,vo2:.1,sleep:.1,weight:.1,steps:1,pace:15,long:.1};
+  const bad=[],near=[],cut=[],neg=[],edge=[];let n=0,stepsLab=[];
+  for(const k of Object.keys(PAD))for(const d of [30,90,180]){
    await pg.evaluate(([k,d])=>{const b=document.createElement('button');b.dataset.act='mrange';b.dataset.n=d;b.dataset.k=k;document.getElementById('view').appendChild(b);b.click();b.remove();},[k,d]);await W(250);
-   const r=await pg.evaluate(([k,d])=>{const s=document.querySelector('dialog[open] svg.cht');if(!s)return null;const W=s.viewBox.baseVal.width;
-    const t=[...s.querySelectorAll('text')].filter(e=>+e.getAttribute('x')>=W-40).map(e=>e.textContent),ys=FPX.metric(k,d).map(q=>+q.y);
-    return {t,v:t.map(x=>/:/.test(x)?x.split(':').reduce((a,b)=>a*60+ +b,0):+x.replace(/,/g,'')),lo:Math.min(...ys),hi:Math.max(...ys),clear:__clear(s)};},[k,d]);
-   if(!r) continue; n++; const v=[...r.v].sort((a,b)=>a-b), st=v.length>1?Math.round((v[1]-v[0])*1e6)/1e6:0;
+   const r=await pg.evaluate(([k,d])=>{const s=document.querySelector('dialog[open] svg.cht');if(!s)return null;const S=s.getBoundingClientRect(),k2=S.width/s.viewBox.baseVal.width;
+    const t=[...s.querySelectorAll('text.ax')].map(e=>e.textContent),ys=FPX.metric(k,d).map(q=>+q.y);
+    const out=[...s.querySelectorAll('text')].filter(e=>{const r=e.getBoundingClientRect();return r.left<S.left-0.5||r.right>S.right+0.5||r.top<S.top-0.5||r.bottom>S.bottom+0.5;}).map(e=>e.textContent);
+    const cs=[...s.querySelectorAll('circle')],c0=cs[0],R0=c0.getBoundingClientRect(),sw=(+c0.getAttribute('stroke-width')||0)*k2;
+    return {t,v:t.map(x=>/:/.test(x)?x.split(':').reduce((a,b)=>a*60+ +b,0):/k$/.test(x)?+x.slice(0,-1)*1000:+x.replace(/,/g,'')),lo:Math.min(...ys),hi:Math.max(...ys),clear:__clear(s),out,first:Math.round(R0.left-sw/2-S.left)};},[k,d]);
+   if(!r) continue; n++; const v=[...r.v].sort((a,b)=>a-b), st=v.length>1?Math.round((v[1]-v[0])*1e6)/1e6:0, py=Math.max((r.hi-r.lo)*.1,PAD[k]);
    const okStep=k==='pace'?[5,10,15,30,60,120,300].includes(st):st>0&&round(st);
-   if(v.length<2||!okStep||v.some(x=>Math.abs(x/st-Math.round(x/st))>1e-6)||v[v.length-1]>r.hi+st+1e-9||v[0]<r.lo-st-1e-9) bad.push(k+d+':'+r.t.join('/')+' ['+r.lo+'..'+r.hi+']');
-   if(r.clear.length) near.push(k+d+':'+r.clear.join('/'));}
+   if(v.length<2||v.length>5||!okStep||v.some(x=>Math.abs(x/st-Math.round(x/st))>1e-6)||v[0]>r.lo+1e-9||v[v.length-1]<r.hi-1e-9||v[v.length-1]>r.hi+py+st+1e-9||v[0]<r.lo-py-st-1e-9) bad.push(k+d+':'+r.t.join('/')+' ['+r.lo+'..'+r.hi+']');
+   if(r.clear.length) near.push(k+d+':'+r.clear.join('/'));
+   if(r.out.length) cut.push(k+d+':'+r.out.join('/'));
+   if(r.t.some(x=>/^-0(\D|$)/.test(x))) neg.push(k+d+':'+r.t.join('/'));
+   if(r.first<0) edge.push(k+d+':'+r.first);
+   if(k==='steps') stepsLab.push(...r.t);}
   await pg.evaluate(()=>document.getElementById('dlg').close());
-  ok('metric sheets: every chart has 2+ ticks on one round step (1, 2, 2.5 or 5 x 10^n; pace 15 s, 30 s, 1 min), none past the data range by more than a step',n>=16&&!bad.length,n+' '+bad.slice(0,4).join(' | '));
-  ok('metric sheets: the latest point keeps 4 px or more to every axis label',n>=16&&!near.length,near.slice(0,4).join(' | '));
-  // HRV over 90 days: never the old raw 148 / 87 / 26 style; the top tick is a multiple of 5 or more
-  ok('metric sheets: HRV ticks are whole multiples of 5 or 10, not raw values',await pg.evaluate(async()=>{const b=document.createElement('button');b.dataset.act='mrange';b.dataset.n=90;b.dataset.k='hrv';document.getElementById('view').appendChild(b);b.click();b.remove();await new Promise(r=>setTimeout(r,250));const s=document.querySelector('dialog[open] svg.cht'),W=s.viewBox.baseVal.width;const t=[...s.querySelectorAll('text')].filter(e=>+e.getAttribute('x')>=W-40).map(e=>+e.textContent);return t.length>=2&&t.every(x=>x%5===0);}));
-  await pg.evaluate(()=>document.getElementById('dlg').close());
-  ok('metric sheets: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+  ok(P+'every chart has 2 to 5 ticks on one round step (1, 2, 2.5 or 5 x 10^n; pace 15 s, 30 s, 1 min) that cover the data and stop within a step of the padding',n>=16&&!bad.length,n+' '+bad.slice(0,4).join(' | '));
+  ok(P+'the latest point keeps 4 px or more to every axis label',n>=16&&!near.length,near.slice(0,4).join(' | '));
+  ok(P+'every chart label, axis and dates, sits inside its svg (none cut, like 20,00)',n>=16&&!cut.length,cut.slice(0,4).join(' | '));
+  ok(P+'no tick label reads -0',n>=16&&!neg.length,neg.slice(0,4).join(' | '));
+  ok(P+'steps axis labels are plain: 0 or 5k style, never a minus sign',stepsLab.length>=6&&stepsLab.every(x=>/^(0|\d+(\.\d)?k|\d{1,3}(,\d{3})*)$/.test(x)),stepsLab.join(','));
+  ok(P+'the first point, ring and stroke included, is not cut by the left edge',n>=16&&!edge.length,edge.slice(0,4).join(' | '));
+  if(width===390) ok('metric sheets: HRV ticks are whole multiples of 5 or 10, not raw values',await pg.evaluate(async()=>{const b=document.createElement('button');b.dataset.act='mrange';b.dataset.n=90;b.dataset.k='hrv';document.getElementById('view').appendChild(b);b.click();b.remove();await new Promise(r=>setTimeout(r,250));const s=document.querySelector('dialog[open] svg.cht');const t=[...s.querySelectorAll('text.ax')].map(e=>+e.textContent);return t.length>=2&&t.every(x=>x%5===0);}));
+  // Near-flat data: every line chart keeps a scale (2+ ticks), the same rule as the sheets
+  if(width===390){const fl=await pg.evaluate(()=>{const tk=(lo,hi,o)=>FPX.axis(lo,hi,o).ticks;
+    return {pace:tk(540,541,{pad:15,min:1,steps:[5,10,15,30,60,120,300]}),pct:tk(-.2,.3,{min:1}),long:tk(12,12.4,{pad:.1,min:.1}),lift:tk(12,12.4,{min:1}),flat:tk(50,50,{pad:1,min:1}),zero:tk(0,0,{min:1}),
+     steps:tk(0,18000,{pad:1,min:1}),neg:tk(-.0001,.0001,{min:1}).map(String)};});
+   ok('line charts: near-flat data still draws 2+ ticks (pace 540..541 s, strength -0.2..0.3%, long run 12..12.4, lift 12..12.4, flat 50, all zero)',['pace','pct','long','lift','flat','zero'].every(k=>fl[k].length>=2&&fl[k].length<=5),JSON.stringify(fl));
+   ok('line charts: a tick at zero is 0, never -0',fl.neg.every(x=>x!=='-0')&&fl.pct.every(v=>!Object.is(v,-0))&&fl.steps[0]===0&&!Object.is(fl.steps[0],-0),JSON.stringify(fl.pct));
+   const sp=await pg.evaluate(()=>{const lab=v=>FPX.chart([{x:'2026-11-01',y:0},{x:'2026-11-02',y:v}],{label:'t',fmt:x=>Math.round(+x).toLocaleString(),min:1,pad:1,empty:'',sheet:true});const d=document.createElement('div');d.innerHTML=lab(18000);return [...d.querySelectorAll('text.ax')].map(e=>e.textContent);});
+   ok('line charts: the raw axis text never reads -0 (steps with a toLocaleString format)',sp.length>=2&&!sp.some(x=>/^-0(\D|$)/.test(x)),sp.join(','));}
+  ok(P+'no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+ // Steps use full days only: never today and never the first day of the record (it began part way through a day)
+ {const first=Object.keys(seed).filter(k=>k.startsWith('daily/')&&seed[k].steps!=null).map(k=>k.slice(6)).sort()[0];
+  const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:'light',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});await route(pg);
+  await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});
+  await pg.goto('https://app.test/');await W(1000);
+  const xs=await pg.evaluate(()=>FPX.metric('steps',3650).map(q=>q.x));
+  ok('steps chart and Change in range use full days only: no first record day, no today',xs.length>=2&&!xs.includes(first)&&!xs.includes(TDAY)&&xs[0]>first,first+' '+xs[0]+' '+xs[xs.length-1]);
+  await ctx.close();}
  // Thread at 320: the reply chips bleed to the sheet edges
  {const ctx=await b.newContext({...devices['iPhone SE'],viewport:{width:320,height:568},colorScheme:'light',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});await route(pg);
   await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});
@@ -1281,6 +1308,20 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   const ch=await pg.evaluate(()=>{const c=document.querySelector('dialog[open] .compose .chips');if(!c)return null;const r=c.getBoundingClientRect(),d=document.querySelector('dialog[open] .sh-body').getBoundingClientRect();return {l:Math.round(r.left-d.left),r:Math.round(d.right-r.right),scroll:c.scrollWidth>c.clientWidth};});
   ok('thread chips at 320 run to within 4 px of the sheet edges, so a cut chip reads as a scroller',!!ch&&ch.l<=4&&ch.r<=4,JSON.stringify(ch));
   await ctx.close();}
+ // Steps from a few hundred to 18,000 (the real-data shape): the axis reaches 0 and 20,000, so labels must fit and 0 is never -0
+ {const sd=JSON.parse(JSON.stringify(seed));for(let i=1;i<=40;i++){const d=addD(TDAY,-i);sd['daily/'+d]=Object.assign({},sd['daily/'+d]||{date:d},{steps:i%2?18000-i*20:300+i*10});}
+  const mk=require('./mock-sb.js').replace('__SEED__',()=>JSON.stringify(sd));
+  for(const width of [320,390]){const ctx=await b.newContext({...devices['iPhone 13'],viewport:{width,height:width===320?568:844},colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});
+   await pg.route('**/*',r=>{const u=r.request().url();if(u.includes('supabase-js'))return r.fulfill({contentType:'application/javascript',body:mk});if(u.startsWith('https://app.test/')&&!/\.(png|js|webmanifest)$/.test(u))return r.fulfill({contentType:'text/html',body:html});return r.abort();});
+   await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));}});
+   await pg.goto('https://app.test/');await W(1000);
+   await pg.evaluate(()=>{const b=document.createElement('button');b.dataset.act='mrange';b.dataset.n=90;b.dataset.k='steps';document.getElementById('view').appendChild(b);b.click();b.remove();});await W(400);
+   const r=await pg.evaluate(()=>{const s=document.querySelector('dialog[open] svg.cht');if(!s)return null;const S=s.getBoundingClientRect(),W=s.viewBox.baseVal.width;
+    const t=[...s.querySelectorAll('text')].filter(e=>+e.getAttribute('x')>W/2&&!e.hasAttribute('text-anchor'));
+    return {t:t.map(e=>e.textContent),out:t.filter(e=>e.getBoundingClientRect().right>S.right+0.5).map(e=>e.textContent)};});
+   ok(`steps sheet ${width}: with 300 to 18,000 steps every right-axis label fits inside the chart (no 20,00 cut)`,!!r&&r.t.length>=2&&!r.out.length,JSON.stringify(r));
+   ok(`steps sheet ${width}: the bottom tick reads 0, never -0`,!!r&&r.t.length>=2&&!r.t.some(x=>/^-0(\D|$)/.test(x))&&r.t.some(x=>x==='0'),JSON.stringify(r&&r.t));
+   await ctx.close();}}
  // 4-week average comes from raw miles: four 10.4 mi weeks average 10.4, not the rounded 10
  {const sd=JSON.parse(JSON.stringify(seed));for(const k of Object.keys(sd))if(k.startsWith('runs/')&&sd[k].date>=addD(MON0,-28)&&sd[k].date<MON0)delete sd[k];
   for(let i=1;i<=4;i++){const d=addD(MON0,-7*i+2);sd['runs/avg'+i]={date:d,miles:10.4,timeSec:6240,avgHR:140};}
