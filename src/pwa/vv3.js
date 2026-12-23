@@ -204,9 +204,11 @@ for(const scheme of ['light','dark']){
    __store[k]=orig;__rt({eventType:'UPDATE',new:{coll:'settings',id:'program',data:orig}});return [a,b];});
   ok(P+'prog reads the first-draft names (phase1.rebuildStart, goNoGo, checkpoints, replan.reason) the same way',r[0]===r[1],r.join(' / '));}
  {const r=await pg.$$eval('#view [data-act="paces"]',x=>x.map(e=>({t:(e.querySelector('.t')||{}).textContent,v:(e.querySelector('.v')||{}).textContent,rows:e.querySelectorAll('.row').length})));
-  ok(P+'Program has one paces row with the easy pace as its value, no zone list',r.length===1&&r[0].t==='Your paces'&&/^\d{1,2}:\d\d to \d{1,2}:\d\d$/.test(r[0].v||'')&&r[0].rows===0,JSON.stringify(r));}
+  ok(P+'Program carries no paces row (it lives on Progress; the goal line opens the same sheet)',r.length===0,JSON.stringify(r));}
  await pg.tap('.tab[data-tab="progress"]');await W(300);
- ok(P+'Progress shows one weekly-miles chart and at most three recent runs, no paces',(await pg.$$('#view [data-h="running"]')).length===1&&(await pg.textContent('#view')).includes('Recent runs')&&(await pg.$$('#view [data-act="rundetail"]')).length<=3&&!(await pg.$('#view [data-act="paces"]')));
+ ok(P+'Progress shows one weekly-miles chart and at most three recent runs',(await pg.$$('#view [data-h="running"]')).length===1&&(await pg.textContent('#view')).includes('Recent runs')&&(await pg.$$('#view [data-act="rundetail"]')).length<=3);
+ {const r=await pg.$$eval('#view [data-act="paces"]',x=>x.map(e=>({t:(e.querySelector('.t')||{}).textContent,v:(e.querySelector('.v')||{}).textContent,rows:e.querySelectorAll('.row').length})));
+  ok(P+'Progress has one paces row with the easy pace as its value, no zone list',r.length===1&&r[0].t==='Your paces'&&/^\d{1,2}:\d\d to \d{1,2}:\d\d$/.test(r[0].v||'')&&r[0].rows===0,JSON.stringify(r));}
  {const ar=await pg.$('#view [data-act="allruns"]');let n=-1;if(ar){await ar.tap();await W(300);n=(await pg.$$('.sh [data-act="rundetail"]')).length;}
   ok(P+'All runs opens every run',n===(await pg.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('runs/')).length)),String(n));if(ar){await pg.tap('.sh [data-act="close"]');await W(200);}}
  await pg.tap('#view [data-act="liftdays"]');await W(250);await pg.tap('.sh [data-act="liftsheet"][data-day="A"]');await W(250);ok(P+'loads show plain numbers, no "s" after dumbbell weights',!/\b\d+(\.\d+)?s\b/.test(await pg.textContent('.sh-body'))&&await pg.evaluate(()=>Object.entries(__store).some(([k,v])=>k.startsWith('loads/')&&/\ds$/.test(String(v.load||'')))));
@@ -400,10 +402,11 @@ for(const scheme of ['light','dark']){
  // Paces and Fuel
  await pg.tap('.tab[data-tab="today"]');await W(250);
  ok(P+'planned run shows a pace and heart-rate target, each fully visible',await pg.$$eval('.tlc .s',x=>{const p=x.find(e=>/^\d{1,2}:\d\d to \d{1,2}:\d\d \/mi$/.test(e.textContent));const h=x.find(e=>/^HR /.test(e.textContent));return !!p&&!!h&&p.scrollWidth<=p.clientWidth&&h.scrollWidth<=h.clientWidth;}),await pg.$$eval('.tlc .s',x=>x.map(e=>e.textContent).join(' | ')));
- await pg.tap('.tab[data-tab="plan"]');await W(200);await pg.tap('[data-pseg="program"]');await W(250);
+ await pg.tap('.tab[data-tab="progress"]');await W(250);
  await pg.tap('#view [data-act="paces"]');await W(300);
  ok(P+'the paces sheet lists every zone above the 5K box',(await pg.textContent('.sh .pzones')).includes('Marathon pace')&&(await pg.textContent('.sh .pzones')).includes('Threshold')&&!!(await pg.$('.sh #ref5k')));await pg.fill('#ref5k','23:00');await pg.tap('.sh-nav [data-act="pacesave"]');await W(400);
  ok(P+'saving a 5K time updates the paces',await pg.evaluate(()=>__store['settings/main'].ref5k==='23:00'));
+ await pg.tap('.tab[data-tab="plan"]');await W(200);await pg.tap('[data-pseg="program"]');await W(250);
  await openFuel(pg);
  ok(P+'Fuel opens as a sheet from the Today row and gives carb and protein grams for today, with sources',/Carbs[\s\S]*\d+ to \d+ g/.test(await pg.textContent('.hcard'))&&/Protein/.test(await pg.textContent('.hcard'))&&/Thomas[\s\S]*2016[\s\S]*J.ger[\s\S]*2017/.test(await pg.textContent('.hcard')));
  ok(P+'Fuel shows before, during and after as one-line rows',(await pg.$$eval('.sh [data-act="fueltime"] .t',x=>x.map(e=>e.textContent).join(',')))==='Before,During,After');
@@ -461,9 +464,9 @@ for(const scheme of ['light','dark']){
  const openGate=async()=>{await pg.tap('#view [data-act="level"][data-n="2"]');await W(250);await pg.tap('.sh [data-act="check"][data-k="gate"]');await W(250);};
  ok(P+'Program: levels, the phase you are in open, other phases folded, paces',(await pg.$$eval('#view .sec-h h2',x=>x.map(e=>e.textContent).join('|')))==='Levels|Rebuild|Other phases'&&(await pg.textContent('#view .phero')).includes('Next: '),await pg.$$eval('#view .sec-h h2',x=>x.map(e=>e.textContent).join('|')));
  ok(P+'the build is one row stated once as "if ready"',(await pg.textContent('#view [data-act="phase"][data-p="build"] .t')).startsWith('Build, if ready'));
- {const r=await pg.evaluate(()=>({w:[...document.querySelectorAll('#view [data-act="pweek"]')].map(e=>e.dataset.w),all:(document.querySelector('#view [data-act="phase"][data-p="rebuild"] .t')||{}).textContent||''}));
+ {const r=await pg.evaluate(()=>({w:[...document.querySelectorAll('#view [data-act="pweek"]')].map(e=>e.dataset.w),all:(document.querySelector('#view .sec-h [data-act="phase"][data-p="rebuild"]')||{}).textContent||'',rows:document.querySelectorAll('#view .group [data-act="phase"][data-p="rebuild"]').length}));
   const want=RBW.map(w=>w.start).sort().filter(m=>m>=MON0).slice(0,1);
-  ok(P+'the open phase shows this week only, then one row for all its weeks',JSON.stringify(r.w)===JSON.stringify(want)&&r.all===`All ${RBW.length} weeks`&&/\d+ mi$/.test(await pg.textContent('#view [data-act="pweek"] >> nth=0')),JSON.stringify([r,want]));}
+  ok(P+'the open phase shows this week only; its header link (not a row) opens all its weeks',JSON.stringify(r.w)===JSON.stringify(want)&&r.all==='All weeks'&&r.rows===0&&/\d+ mi$/.test(await pg.textContent('#view [data-act="pweek"] >> nth=0')),JSON.stringify([r,want]));}
  {const row=await pg.$(`#view [data-act="pweek"][data-w="${MON0}"]`);const v=row&&await row.$eval('.v',e=>e.textContent);const tbl=RBW.find(w=>w.start===MON0);
   const live=await pg.evaluate(m=>{const e=new Date(m+'T12:00:00Z');e.setUTCDate(e.getUTCDate()+6);const end=e.toISOString().slice(0,10);return Object.entries(__store).filter(([k,v])=>k.startsWith('plan/')&&v&&k.slice(5)>=m&&k.slice(5)<=end&&v.run).reduce((a,[,v])=>a+(+v.run.miles||0),0);},MON0).then(wkMi);
   ok(P+'Program uses the live plan miles this week, not the stored target',!!v&&v.endsWith(` of ${live} mi`)&&tbl.miles!==live&&(await row.textContent()).includes('This week'),v);
@@ -864,6 +867,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   await put('plan/'+TDAY,{date:TDAY,lift:'A',note:NOTE});await put(lk,{date:TDAY,day:'A',status:'done',done:[],exercises:[]});await W(300);
   const r=await pg.evaluate(n=>({n:document.getElementById('view').textContent.split(n).length-1,recNext:!!document.querySelector('#view .tl.rec .tli.next')}),NOTE);
   ok(P+'the day note shows once on Today and home PT is never the Up next card',r.n===1&&!r.recNext,JSON.stringify(r));
+  {const tx=await pg.textContent('#view');ok(P+'Today names the session as the Week list does, in sentence case: Day A · Upper strength',tx.includes('Day A · Upper strength')&&!/Upper Strength|Lower Strength|Upper Hypertrophy/.test(tx),tx.slice(0,0));}
   await put('plan/'+TDAY,t0);if(l0)await put(lk,l0);else await pg.evaluate(k=>{delete __store[k];__rt({eventType:'DELETE',old:{coll:'liftlog',id:k.slice(8)}});},lk);await W(300);}
  ok(P+'four tabs in the order Today, Plan, Progress, Coach with Today first',(await pg.$$eval('.tab',x=>x.map(e=>e.textContent.trim()).join('|')))==='Today|Plan|Progress|Coach'&&(await pg.getAttribute('.tab[data-tab="today"]','aria-current'))==='page');
  {const h=await pg.evaluate(()=>{const r=document.querySelector('#view .race');return r?{n:r.querySelector('.rh b').textContent,px:parseFloat(getComputedStyle(r.querySelector('.rh b')).fontSize),t:r.innerText,bar:!!r.querySelector('.rbar i'),i:[...document.querySelectorAll('#view > *')].indexOf(r)}:null;});
@@ -873,10 +877,10 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
  await pg.tap('#view .race');await W(300);
  ok(P+'tapping the hero opens Plan > Program',(await pg.getAttribute('.tab[data-tab="plan"]','aria-current'))==='page'&&(await pg.getAttribute('[data-pseg="program"]','aria-pressed'))==='true'&&!!(await pg.$('#view .phero')));
  {const ph=await pg.textContent('#view .phero b');ok(P+'Program header: race date, days and level',ph===`${sd(race)} · ${dBetween(TDAY,race)} days · Level ${lad.level} of ${nLev}`,ph);}
- {const want=await pg.evaluate(t=>{const P=FPX.prog(),L=__store['settings/program'].ladder,c=[];(P.checks||[]).forEach(x=>{if(x.date>=t)c.push([x.date,x.title]);});if(P.gate&&!P.gate.decision&&P.gate.date>=t)c.push([P.gate.date,P.gate.title]);
-    Object.keys(L).filter(k=>/^level\d+$/.test(k)).forEach(k=>{const n=+k.slice(5);if(n>L.level&&L[k].decide>=t)c.push([L[k].decide,'Level '+n+' decision']);});c.sort((a,b)=>a[0].localeCompare(b[0]));return c[0];},TDAY);
+ {const want=await pg.evaluate(t=>{const P=FPX.prog(),L=__store['settings/program'].ladder,c=[],ks=Object.keys(L).filter(k=>/^level\d+$/.test(k)),own=d=>ks.some(k=>L[k].decide===d);(P.checks||[]).forEach(x=>{if(x.date>=t&&!own(x.date))c.push([x.date,x.title]);});if(P.gate&&!P.gate.decision&&P.gate.date>=t&&!own(P.gate.date))c.push([P.gate.date,P.gate.title]);
+    ks.forEach(k=>{const n=+k.slice(5);if(n>L.level&&L[k].decide>=t)c.push([L[k].decide,'Level '+n+' check']);});c.sort((a,b)=>a[0].localeCompare(b[0]));return c[0];},TDAY);
   const nx=await pg.evaluate(()=>{const e=document.querySelector('#view .phero .pnext');return e?{t:e.querySelector('.t').textContent,h:e.getBoundingClientRect().height,card:!!e.closest('.group')}:null;});
-  ok(P+'the next decision is one 44 px line inside the header (no card): the earliest open check, gate or level decision',!!want&&!!nx&&nx.t==='Next: '+want[1]+' · '+sd(want[0])&&nx.h>=44&&!nx.card,JSON.stringify(nx)+' want '+JSON.stringify(want));
+  ok(P+'the next decision is one 44 px line inside the header (no card): the earliest open check, gate or level check, a gate or check on a level day counted once as that level',!!want&&!!nx&&nx.t==='Next: '+want[1]+' · '+sd(want[0])&&nx.h>=44&&!nx.card,JSON.stringify(nx)+' want '+JSON.stringify(want));
   ok(P+'with a ladder the Rebuild section has no go / no-go row (the level row and its sheet carry it)',!(await pg.$('#view .sec [data-act="check"][data-k="gate"]')));}
  {const rows=await pg.$$eval('#view [data-act="level"]',x=>x.map(e=>({n:e.dataset.n,t:e.querySelector('.t').textContent,now:!!e.querySelector('.pill')})));
   ok(P+'Levels card: one row per level, Now on the current one, read from the ladder',rows.length===nLev&&rows.filter(r=>r.now).length===1&&rows.find(r=>r.now).n===String(lad.level)&&rows[1].t==='Level 2',JSON.stringify(rows));}
@@ -893,15 +897,29 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   ok(P+'between the check day and the answer-by day nothing reads Decided: Check and Answer by show',d.includes('Check'+fd(addD(TDAY,-1)))&&d.includes('Answer by'+fd(addD(TDAY,6)))&&!d.includes('Decided'),d.slice(0,120));
   const d3=await lvSheet(3,l=>{l.level3.on=false;l.level3.decide=addD(TDAY,-1);l.level3.answerBy=addD(TDAY,3);});
   ok(P+'on:false before the answer-by day is not an outcome',!d3.includes('Decided')&&!d3.includes('Not taken'),d3.slice(0,120));
-  const d4=await lvSheet(2,l=>{l.level2.decide=addD(TDAY,-9);l.level2.answerBy=addD(TDAY,-2);});
+  const lvSheetP=async(n,f)=>{const q=JSON.parse(JSON.stringify(seed['settings/program']));f(q.ladder,q);await put('settings/program',q);await W(200);await pg.tap(`#view [data-act="level"][data-n="${n}"]`);await W(300);const x=await pg.textContent('.sh-body');await shClose(pg);return x;};
+  const d4=await lvSheetP(2,(l,q)=>{l.level2.decide=addD(TDAY,-9);l.level2.answerBy=addD(TDAY,-2);delete l.updated;q.updated=addD(TDAY,-1);});
   ok(P+'after the answer-by day with the program updated since and no yes, the level reads Decided · Not taken',d4.includes('DecidedNot taken')&&!d4.includes('Answer by'),d4.slice(0,120));
-  const d6=await lvSheet(2,l=>{l.level2.decide=addD(TDAY,-9);l.level2.answerBy=addD(TDAY,-1);});
+  const d6=await lvSheetP(2,(l,q)=>{l.level2.decide=addD(TDAY,-9);l.level2.answerBy=addD(TDAY,-1);delete l.updated;q.updated=addD(TDAY,-1);});
   ok(P+'past the answer-by day but no coach update since, the level reads Waiting for the coach, never Not taken',d6.includes('AnswerWaiting for the coach')&&!d6.includes('Not taken')&&!d6.includes('Decided'),d6.slice(0,120));
+  const d8=await lvSheetP(2,(l,q)=>{l.level2.decide=addD(TDAY,-9);l.level2.answerBy=addD(TDAY,-3);l.updated=addD(TDAY,-4);q.updated=addD(TDAY,-1);});
+  ok(P+'ladder.updated beats program.updated: a ladder last written before the answer-by day reads Waiting even after a later program write',d8.includes('AnswerWaiting for the coach')&&!d8.includes('Not taken'),d8.slice(0,120));
   const d7=await lvSheet(2,l=>{l.level2.decided=true;l.level2.decide=addD(TDAY,-1);l.level2.answerBy=addD(TDAY,6);});
   ok(P+'an explicit no from the coach (decided:true, not on) reads Decided · Not taken before the answer-by day',d7.includes('DecidedNot taken')&&!d7.includes('Answer by'),d7.slice(0,120));
-  {const q=JSON.parse(JSON.stringify(seed['settings/program']));q.checks=[];q.gonogo.decision='go';q.ladder.level2.decide=addD(TDAY,-1);q.ladder.level2.answerBy=addD(TDAY,6);q.ladder.level3.decide=addD(TDAY,40);await put('settings/program',q);await W(250);
+  {const q=JSON.parse(JSON.stringify(seed['settings/program']));q.checks=[];q.ladder.level2.decide=addD(TDAY,-1);q.ladder.level2.answerBy=addD(TDAY,6);q.ladder.level3.decide=addD(TDAY,40);delete q.gonogo;await put('settings/program',q);await W(250);
    const nx=await pg.$eval('#view .pnext',e=>({t:e.querySelector('.t').textContent,n:e.dataset.n})).catch(()=>null);
-   ok(P+'a level past its check day but before its answer-by day stays the next decision, as an answer due',!!nx&&nx.n==='2'&&nx.t==='Next: Level 2 answer · '+sd(addD(TDAY,6)),JSON.stringify(nx));
+   ok(P+'a level past its check day but before its answer-by day stays the next decision, as an answer due',!!nx&&nx.n==='2'&&nx.t==='Next: Level 2 answer · '+sd(addD(TDAY,6)),JSON.stringify(nx));}
+  // The real shape: the go / no-go and a check share Level 2's check day; the day after, its result is in and no decision is written yet.
+  {const q=JSON.parse(JSON.stringify(seed['settings/program'])),D=addD(TDAY,-1),BY=addD(TDAY,13);q.gonogo.date=D;q.gonogo.answerBy=BY;q.gonogo.decision='';q.gonogo.result={pass:true,path:'build',items:[{text:'Long run done',met:true}]};
+   q.checks=[{date:D,title:'Level 2 check',pass:'x'},{date:addD(TDAY,60),title:'Half marathon',pass:'y'}];q.ladder.level2.decide=D;q.ladder.level2.answerBy=BY;q.ladder.level3.decide=addD(TDAY,40);delete q.ladder.level3.answerBy;q.ladder.level3.on=false;await put('settings/program',q);await W(250);
+   const nx=await pg.$$eval('#view .pnext',x=>x.map(e=>({t:e.querySelector('.t').textContent,v:e.querySelector('.v').textContent,k:e.dataset.k})));
+   ok(P+'real shape, day after the check with the result in: one Next line, the Level 2 answer by its answer-by day, no date printed twice, opening the go / no-go',nx.length===1&&nx[0].t==='Next: Level 2 answer · '+sd(BY)&&nx[0].v==='In 13 days'&&nx[0].k==='gate',JSON.stringify(nx));
+   await pg.tap('#view [data-act="level"][data-n="2"]');await W(300);
+   const ck=await pg.$eval('.sh [data-act="check"][data-k="gate"]',e=>({s:(e.querySelector('.s')||{}).textContent,pill:(e.querySelector('.pill')||{}).textContent})).catch(()=>null);await shClose(pg);
+   ok(P+'the Level 2 sheet Check row says the result is in and when to answer, with a status pill',!!ck&&ck.s==='Result in · answer by '+sd(BY)&&ck.pill==='Answer',JSON.stringify(ck));
+   q.gonogo.answerBy=addD(TDAY,-1);q.ladder.level2.answerBy=addD(TDAY,-1);q.gonogo.date=addD(TDAY,-3);q.ladder.level2.decide=addD(TDAY,-3);q.checks[0].date=addD(TDAY,-3);delete q.ladder.updated;q.updated=addD(TDAY,-2);await put('settings/program',q);await W(250);
+   const nx2=await pg.$$eval('#view .pnext',x=>x.map(e=>e.querySelector('.t').textContent));
+   ok(P+'after the answer-by day with no decision, Next moves on to the Level 3 check',nx2.length===1&&nx2[0]==='Next: Level 3 check · '+sd(addD(TDAY,40)),JSON.stringify(nx2));
    await put('settings/program',seed['settings/program']);await W(250);}
   const d5=await lvSheet(2,l=>{l.level2.on=true;l.level2.decide=addD(TDAY,-1);l.level2.answerBy=addD(TDAY,6);});
   ok(P+'a level the coach switched on reads Decided · On',d5.includes('DecidedOn')&&!d5.includes('Answer by'),d5.slice(0,120));
@@ -910,9 +928,11 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   {const q=JSON.parse(JSON.stringify(seed['settings/program'])),wk=(n,mi,lg)=>({n,start:addD(TDAY,70+7*n),miles:mi,long:lg,sessions:[{day:'Sat',type:'Long run',miles:lg}]});
    q.ladder.level2.weeks=[wk(1,98,1),wk(2,99,1)];q.ladder.level3.weeksL1=[wk(3,97,25)];q.ladder.level3.weeksL2=[wk(3,99.5,25)];await put('settings/program',q);await W(300);
    const rows=await pg.$$eval('#view [data-act="level"]',x=>x.map(e=>{const s=e.querySelector('.s');return s?{t:s.textContent,one:s.getBoundingClientRect().height<=22}:{t:'',one:true};}));
-   ok(P+'level rows all carry the same one-line format worked out from their weeks: the whole-mile peak, no "about" (longest run in the sheet)',rows[1].t==='Peak 99 mi'&&rows[2].t==='Peak 97 to 100 mi'&&rows.every(r=>r.one&&/^Peak \d+( to \d+)? mi$/.test(r.t))&&!rows.some(r=>r.t.includes(lad.level2.adds)),JSON.stringify(rows));
+   ok(P+'each level row gives the one number that grows most from the level below, to 0.1 mi: the peak, or the longest run',/^Peak [\d.]+ mi$/.test(rows[0].t)&&rows[1].t==='Peak 99 mi'&&rows[2].t==='Longest run 25 mi'&&rows.every(r=>r.one)&&!rows.some(r=>r.t.includes(lad.level2.adds)),JSON.stringify(rows));
    await pg.tap('#view [data-act="level"][data-n="3"]');await W(300);const x=await pg.textContent('.sh-body');await shClose(pg);
-   ok(P+'the level sheet gives the peak week (a range when it depends on the level below) and the longest run',x.includes('Peak week97 to 100 mi')&&x.includes('Longest run25 mi')&&x.includes(lad.level3.adds),x.slice(0,160));}
+   ok(P+'the level sheet gives the peak week (a range when the two stacks differ by 2 mi or more) and the longest run',x.includes('Peak week97 to 99.5 mi')&&x.includes('Longest run25 mi')&&x.includes(lad.level3.adds),x.slice(0,160));
+   {const q2=JSON.parse(JSON.stringify(q));q2.ladder.level3.weeksL1=[wk(3,98.9,25)];await put('settings/program',q2);await W(300);await pg.tap('#view [data-act="level"][data-n="3"]');await W(300);const y=await pg.textContent('.sh-body');await shClose(pg);
+    ok(P+'stacks under 2 mi apart show one peak, the upper value, never a fussy range',y.includes('Peak week99.5 mi')&&!y.includes(' to 99.5'),y.slice(0,160));}}
   await put('settings/program',seed['settings/program']);await W(200);}
  ok(P+'no goal line until the coach sets a goal',!(await pg.$('#view .phero + .group [data-act="paces"]')));
  {const m=Object.assign({},await pg.evaluate(()=>__store['settings/main']),{goalMarathon:'3:58:00'});await put('settings/main',m);
@@ -1021,7 +1041,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   await put('plan/'+TDAY,t0);if(l0)await put(lk,l0);else await pg.evaluate(k=>{delete __store[k];__rt({eventType:'DELETE',old:{coll:'liftlog',id:k.slice(8)}});},lk);if(p2)await put('plan/'+d2,p2);await put('daily/'+TDAY,d0);
   await pg.tap('.tab[data-tab="plan"]');await W(200);await pg.tap('[data-pseg="program"]');await W(300);
   {const lv=await pg.$$eval('#view [data-act="level"] .s',x=>x.map(e=>({t:e.textContent,h:Math.round(e.getBoundingClientRect().height)})));
-   ok(P+"Levels at 320: every row has the same one-line Peak subtitle",lv.length>=1&&lv.every(r=>/^Peak \d+( to \d+)? mi$/.test(r.t)&&r.h<=22),JSON.stringify(lv));}
+   ok(P+"Levels at 320: every row subtitle is one line: a peak or a longest run",lv.length>=1&&lv.every(r=>/^(Peak|Longest run) [\d.]+( to [\d.]+)? mi$/.test(r.t)&&r.h<=22),JSON.stringify(lv));}
   await pg.tap('.tab[data-tab="today"]');await W(300);}
  await startDay(pg,'B');await wToLift(pg);
  ok(P+'the nav bar Finish is plain text; the filled action is the Log button',await pg.evaluate(()=>{const f=document.querySelector('.sh-nav [data-w="finish"]');return !!f&&!f.classList.contains('pri')&&!!document.querySelector('.wlog');}));

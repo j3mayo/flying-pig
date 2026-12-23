@@ -522,6 +522,8 @@ dialog.sheet.med .sh{height:62dvh}
 .rest.cue [data-w="m15"],.rest.cue [data-w="p15"]{visibility:hidden}
 @media (max-width:359px){button.pv{white-space:normal;line-height:18px;overflow:visible}button.pv span{display:block;white-space:nowrap}}
 .feel.one{gap:10px}
+.sec-h .phd{display:inline-flex;align-items:baseline;gap:10px;flex:none}.sec-h .phd .lnk{align-self:center}.sec-h:has(.phd) h2{flex:none}
+@media (max-width:359px){.sec-h .phd .ms-when{display:none}} /* at 320 the open phase's dates give way to its title and All weeks (each week row and the sheet carry dates) */
 .sec-h .pth{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:-8px 0;border:0;background:none;padding:0;color:var(--label);font:600 17px/22px var(--font);cursor:pointer;min-width:0}
 .sec-h .pth .chev{width:7px;height:12px;color:var(--label-3);flex:none}
 .sec-h:has(.pth){align-items:center}
@@ -638,7 +640,7 @@ function dayStatus(d){
   if(p.skipped) return "miss";
   return d < todayISO() ? "miss" : "";
 }
-const LIFT_NAMES = {A:"Upper Strength", B:"Lower Strength", C:"Power", D:"Upper Hypertrophy", P:"PT Session"};
+const LIFT_NAMES = {A:"Upper strength", B:"Lower strength", C:"Power", D:"Upper hypertrophy", P:"PT session"};
 const exFor = day => S.loads.filter(l=>l.day===day).sort((a,b)=>(a.order||0)-(b.order||0));
 /* The PT moves for a date: the plan row's ptGroup picks its group; a move with no ptGroup (or a day with none) shows every PT day. */
 const ptFor = d => { const g=(S.plan[d]||{}).ptGroup, all=exFor("P"); return g?all.filter(e=>!e.ptGroup||e.ptGroup===g):all; };
@@ -746,8 +748,6 @@ function arcCard(t){ const P=prog(); if(P.shape!=="new"||!P.race) return "";
   const aria=`${st.label}. ${rt}. ${groups.map(g=>`${g.l}: ${g.n} weeks`).join(", ")}.`;
   return `<button class="arc" type="button" data-act="myplan" aria-label="${esc(aria)}"><div class="arc-top"><span class="t">${esc(st.label)}</span>${CHEV}</div>
     <div class="arc-cols" aria-hidden="true">${bars}</div><div class="arc-ph" aria-hidden="true">${groups.map(g=>`<span style="flex:${g.n} 1 0"${g.k===cur?' class="on"':""}>${esc(g.l)}</span>`).join("")}</div>${ul?`<div class="arc-q">${esc(ul)}</div>`:""}</button>`; }
-function nextRow(t){ const x=nextCheck(t); if(!x) return "";
-  return `<div class="group"><button class="row" type="button" data-act="check" data-k="${x.kind}" data-i="${x.i}"><div class="main"><div class="t">${esc(x.title)}</div><div class="s"><span class="ww">Next check · </span>${esc(fmtDate(x.date)).replace(/ /g,"&nbsp;")}</div></div><div class="v">${esc(inDays(x.date))}</div>${CHEV}</button></div>`; }
 
 window.FPX={axis:(lo,hi,o)=>lineAxis(lo,hi,o), chart:(p,o)=>lineChart(p,o), prog, stage, phaseFill, weekView, nextCheck, coachLate:()=>coachLate(), strength:t=>strengthStatus(t||todayISO()), ready:t=>readiness(t||todayISO()), metric:(k,n)=>metricPts(k,n), wsteps:()=>W?wSteps():[], wstep:()=>wStep, wex:()=>W?W.exercises.map(e=>({name:e.name, simple:!!e.simple, block:e.block||"", pt:!!e.pt, sets:e.sets.length})):[]};
 
@@ -861,7 +861,7 @@ function runKind(run){ const t=`${(run&&run.label)||""} ${(run&&run.detail)||""}
 const fmtRange=r=>`${fmtPace(Math.round(r[0]))} to ${fmtPace(Math.round(r[1]))}`;
 function hrText(z){ const h=paces().hr[z]; if(!h) return ""; return h[0]?`HR ${h[0]} to ${h[1]}`:`HR under ${h[1]}`; }
 function runTarget(run){ const k=runKind(run); if(k==="race") return "All out, even pacing, no HR cap"; const P=paces(); if(!P.ok&&P.hr[k]&&!P[k]) return `${PACE_NAMES[k]} effort · ${hrText(k)}`; const r=P[k]||P.easy; return `${fmtRange(r)} /mi · ${hrText(P[k]?k:"easy")}`; }
-/* Program carries one paces row with today's easy pace; every zone and the 5K that sets them live in its sheet. */
+/* Progress carries one paces row with today's easy pace; every zone and the 5K that sets them live in its sheet. */
 function pacesCard(){ const P=paces();
   return `<div class="group" style="margin-top:12px"><button class="row" type="button" data-act="paces"><div class="main"><div class="t">Your paces</div><div class="s">${P.ok?`Easy · ${esc(P.ref.label)}`:"Easy · add a 5K for the rest"}</div></div><div class="v">${esc(fmtRange(P.easy))}</div>${CHEV}</button></div>`; }
 function pacesSheet(){ const st=settings(), P=paces(), zones=P.ok?["rec","easy","long","mp","lt","vo2"]:["rec","easy","long"];
@@ -1186,11 +1186,11 @@ function feelCard(t, head, only){
 /* ---------- Runs ---------- */
 function runRow(r){ const cap=settings().easyCap;
   return `<button class="row" type="button" data-act="rundetail" data-id="${esc(r.id)}"><div class="main"><div class="t">${esc(fmtDate(r.date))}${r.long?" · Long":""}</div><div class="s">${r.awaitWatch?`<span class="st tint">Marked done</span> · waiting for the watch`:`${fmtTime(r.timeSec)} · ${paceMi(pace(r))}${r.avgHR?` · HR <span style="color:${r.avgHR>cap+2?"var(--warn)":"inherit"}">${r.avgHR}</span>`:""}`}</div></div><div class="v" style="color:var(--label);font-weight:600">${r1(r.miles)} mi</div>${CHEV}</button>`; }
-/* Progress carries one weekly-miles chart (the Running card) and the run list under it. Paces live on Program. */
+/* Progress carries one weekly-miles chart (the Running card), the run list under it and the paces row (they come from your 5K). */
 function runList(){ const runs=[...S.runs].sort((a,b)=>b.date.localeCompare(a.date)), total=r1(sum(S.runs.map(r=>r.miles)));
   return `<div class="sec"><div class="sec-h"><h2>Recent runs</h2><button class="lnk" type="button" data-act="logrun">Add</button></div><div class="group">${
     runs.length? runs.slice(0,3).map(runRow).join("")+(runs.length>3?`<button class="row" type="button" data-act="allruns"><div class="main"><div class="t">All runs</div></div><div class="v">${runs.length}</div>${CHEV}</button>`:"")
-    : '<div class="empty">Runs from your Apple Watch arrive here after each sync.</div>'}</div>${runs.length?`<div class="foot">${total} mi logged in ${S.runs.length} runs.</div>`:""}</div>`; }
+    : '<div class="empty">Runs from your Apple Watch arrive here after each sync.</div>'}</div>${runs.length?`<div class="foot">${total} mi logged in ${S.runs.length} runs.</div>`:""}${pacesCard()}</div>`; }
 function allRunsSheet(){ const runs=[...S.runs].sort((a,b)=>b.date.localeCompare(a.date));
   openSheet(navBar(navBtn("close","Close"),`All runs<small>${runs.length} runs · ${r1(sum(runs.map(r=>r.miles)))} mi</small>`,"")+`<div class="sh-body"><div class="group">${runs.map(runRow).join("")}</div></div>`); }
 
@@ -1217,18 +1217,18 @@ function viewProgram(){ const P=prog(), t=todayISO(), mt=monday(t), upd=P.update
   const gateRow=g&&!L?`<button class="row" type="button" data-act="check" data-k="gate" data-i="0"><div class="main"><div class="t">${esc(g.title)}</div><div class="s">${esc(fmtDate(g.date))}${g.decision?" · Decided":g.result?" · Result in":""}</div></div>${g.date>=t?`<div class="v">${esc(inDays(g.date))}</div>`:""}${CHEV}</button>`:"";
   /* Only the phase you are in is open; the others are one row each that opens its weeks in a sheet (layout pass). */
   const inBuild=!!(rb.end&&t>rb.end), bTitle=b.confirmed?"Build":"Build, if ready", bDates=`${shortDate(b.start)} to ${shortDate(P.race||b.race||b.start)}`, rDates=`${shortDate(rb.start)} to ${shortDate(rb.end)}`;
-  /* Inside the open phase only this week shows (next week is on the Week tab); the rest open from one row (layout pass: about 1.2 screens). */
-  const near=(ws,id)=>{ const all=ws.slice().sort(byStart), i=Math.max(0,all.findIndex(w=>w.start>=mt)), cur=all.findIndex(w=>w.start>=mt)<0?[]:all.slice(i,i+1);
-    return cur.map(wrow).join("")+(all.length>cur.length?`<button class="row" type="button" data-act="phase" data-p="${id}"><div class="main"><div class="t">All ${all.length} weeks</div></div>${CHEV}</button>`:"")||'<div class="empty">The coach adds these weeks.</div>'; };
-  const openSec=inBuild?`<div class="sec"><div class="sec-h"><h2>${bTitle}</h2><span class="ms-when">${esc(bDates)}</span></div>${b.name?`<div class="sec-s">${esc(b.name)}</div>`:""}<div class="group">${near(b.weeks,"build")}</div></div>`
-    :`<div class="sec"><div class="sec-h"><h2>Rebuild</h2><span class="ms-when">${esc(rDates)}</span></div><div class="group">${near(rb.weeks,"rebuild")}${gateRow}</div></div>`;
+  /* Inside the open phase only this week shows (next week is on the Week tab); its header's All weeks link opens the rest (layout pass: about 1.2 screens). */
+  const near=ws=>{ const all=ws.slice().sort(byStart), i=all.findIndex(w=>w.start>=mt); return (i<0?[]:all.slice(i,i+1)).map(wrow).join(""); };
+  const head=(title,dates,ws,id)=>`<div class="sec-h"><h2>${esc(title)}</h2><span class="phd"><span class="ms-when">${esc(dates)}</span>${ws.length>1?`<button class="lnk" type="button" data-act="phase" data-p="${id}" aria-label="All ${ws.length} weeks of ${esc(title)}">All weeks</button>`:""}</span></div>`;
+  const openBody=(ws,extra)=>`<div class="group">${near(ws)+extra||'<div class="empty">The coach adds these weeks.</div>'}</div>`;
+  const openSec=inBuild?`<div class="sec">${head(bTitle,bDates,b.weeks,"build")}${b.name?`<div class="sec-s">${esc(b.name)}</div>`:""}${openBody(b.weeks,"")}</div>`
+    :`<div class="sec">${head("Rebuild",rDates,rb.weeks,"rebuild")}${openBody(rb.weeks,gateRow)}</div>`;
   const phRow=(id,title,sub)=>`<button class="row" type="button" data-act="phase" data-p="${id}"><div class="main"><div class="t">${esc(title)}</div><div class="s">${esc(sub)}</div></div>${CHEV}</button>`;
   const bf=P.before, fbSub=fb?(typeof fb.title==="string"&&fb.title.trim()?fb.title:forYou(fb.you, "")||(g?`If not ready on ${shortDate(g.date)}`:"If you are not ready")):"";
   const others=[inBuild?phRow("rebuild","Rebuild",`${rDates} · ${rb.weeks.length} weeks`):phRow("build",b.name&&b.name!==bTitle?`${bTitle} · ${b.name}`:bTitle,`${bDates} · ${b.weeks.length} weeks`),
     fb?phRow("fallback",fb.name||"Gentler plan",fbSub):"", bf.length?phRow("before","Before the rebuild",`${shortDate(bf[0].start)} to ${shortDate(addDays(rb.start,-1))} · ${bf.length} weeks`):"", inBuild&&gateRow?gateRow:""].join("");
   return `${progHero(t)}${arcCard(t)}${L?ladderCard(t,L):""}${openSec}
   <div class="sec"><div class="sec-h"><h2>Other phases</h2></div><div class="group">${others}</div></div>
-  ${pacesCard()}
   ${foot}`; }
 /* A marathon goal reads h:mm (3:52); seconds are noise at that length. */
 const hmm=sec=>{ const m=Math.round(sec/60); return `${Math.floor(m/60)}:${pad(m%60)}`; };
@@ -1242,40 +1242,51 @@ function progHero(t){ const P=prog(), race=P.race, L=ladderInfo(); if(!race) ret
   const next=nx?`<button class="pnext" type="button" data-act="${nx.act}" ${nx.attrs}><span class="t">Next: ${esc(nx.title)} · ${esc(shortDate(nx.date))}</span><span class="v">${esc(inDays(nx.date))}</span>${CHEV}</button>`:"";
   const inner=`${gm?`<button class="row" type="button" data-act="paces"><div class="main"><div class="t">Goal ${esc(hmm(gm))}</div><div class="s">${st.ref5k?`From 5K ${esc(st.ref5k)}`:"Marathon goal"}</div></div>${raised?spill("neutral",`Raised ${shortDate(raised)}`):""}${CHEV}</button>`:""}`.trim();
   return `<div class="phero"><b>${line}</b>${next}</div>${inner?`<div class="group" style="margin-top:12px">${inner}</div>`:""}`; }
-/* The earliest open decision: a check, the go / no-go while undecided, or the next level's decision day. */
-function nextDecision(t){ const P=prog(), L=ladderInfo(), out=[];
-  (P.checks||[]).forEach((c,i)=>{ if(c.date>=t) out.push({date:c.date, title:c.title, act:"check", attrs:`data-k="check" data-i="${i}"`}); });
-  if(P.gate&&!P.gate.decision&&(P.gate.date>=t||P.gate.result)) out.push({date:P.gate.date, title:P.gate.title, act:"check", attrs:'data-k="gate" data-i="0"'});
-  /* A level stays the next decision until it is decided or its answer-by day (else its check day) passes; after its check day it reads as an answer due. */
-  if(L) L.ups.forEach(u=>{ const st=levelState(u, L, t), by=st.by; if(u.n>L.level&&!st.decided&&by&&by>=t) out.push(u.decide&&u.decide>=t?{date:u.decide, title:`Level ${u.n} decision`, act:"level", attrs:`data-n="${u.n}"`}:{date:by, title:`Level ${u.n} answer`, act:"level", attrs:`data-n="${u.n}"`}); });
+/* The earliest open decision, one item per decision. A ladder level owns its check day: a check or the go / no-go on that day is the
+   same decision, never a second line. Before its check day (and on it until the result is in) it reads "<name> check"; after that it reads
+   "<name> answer" dated by the answer-by day, and leaves Next once that day has passed or it is decided. Every item is dated today or later. */
+function nextDecision(t){ const P=prog(), L=ladderInfo(), g=P.gate, out=[], own=d=>!!L&&L.ups.some(u=>u.decide===d);
+  const add=(title, aTitle, day, by, result, open, answer)=>{ if(day&&day>=t&&!result) out.push(Object.assign({date:day, title}, open)); else if(by&&by>=t) out.push(Object.assign({date:by, title:aTitle}, answer||open)); };
+  (P.checks||[]).forEach((c,i)=>{ if(c.date>=t&&!own(c.date)) out.push({date:c.date, title:c.title, act:"check", attrs:`data-k="check" data-i="${i}"`}); });
+  const gs={act:"check", attrs:'data-k="gate" data-i="0"'};
+  if(g&&!g.decision&&!own(g.date)) add(g.title, `${g.title} answer`, g.date, g.answerBy||g.date, !!g.result, gs);
+  if(L) L.ups.forEach(u=>{ const st=levelState(u, L, t); if(u.n<=L.level||st.decided) return;
+    add(`Level ${u.n} check`, `Level ${u.n} answer`, u.decide, st.by, !!(st.gate&&st.gate.result), {act:"level", attrs:`data-n="${u.n}"`}, st.gate&&st.gate.result?gs:null); });
   return out.sort(byDate)[0]||null; }
 const peakOf=ws=>Math.max(0,...(ws||[]).filter(w=>!(w.sessions||[]).some(x=>+x.miles>=26)).map(w=>+weekMiles(w)||0));
 /* A level's weeks: every array of weeks it carries (weeks, or weeksL1 and weeksL2 when it stacks on either level). */
 const lvWeeks=u=>Object.values(u||{}).filter(v=>Array.isArray(v)&&v.some(w=>w&&typeof w==="object"&&w.miles!=null)).flat();
 const longOf=ws=>Math.max(0,...(ws||[]).flatMap(w=>[+w.long||0,...(w.sessions||[]).map(x=>+x.miles||0)]).filter(x=>x<26));
-/* A level's numbers, whole miles: the peak week (a range when it stacks on either level) and the longest run. Rows and sheet share them. */
-const lvNums=u=>{ const P=prog(), ws=u?lvWeeks(u):P.build.weeks||[], lists=u?Object.values(u).filter(v=>Array.isArray(v)&&v.some(w=>w&&w.miles!=null)):[ws];
-  const pks=lists.map(peakOf).filter(Boolean).map(Math.round), lo=Math.min(...pks), hi=Math.max(...pks);
-  return {peak:pks.length?(lo===hi?`${hi} mi`:`${lo} to ${hi} mi`):"", long:longOf(ws)?`${Math.round(longOf(ws))} mi`:""}; };
-/* Level rows: the same short line on every row (the peak) so the rows compare; peak plus longest run wraps at 320 beside Now, so the longest run and the coach's text are in the sheet. */
-function ladderCard(t, L){ const P=prog(), lv=[{n:1}].concat(L.ups.map(u=>({n:u.n, u})));
-  const sub=x=>{ const v=lvNums(x.u); return v.peak?`Peak ${v.peak}`:""; };
+/* A level's numbers: the peak week to 0.1 mi, so it matches the coach's own text (a range only when it stacks on either level and the two differ
+   by 2 mi or more, else the upper value), and the longest run. Rows and sheet share them. */
+const lvNums=u=>{ const P=prog(), lists=u?Object.values(u).filter(v=>Array.isArray(v)&&v.some(w=>w&&w.miles!=null)):[P.build.weeks||[]], ws=lists.flat();
+  const pks=lists.map(peakOf).filter(Boolean).map(r1), lo=Math.min(...pks), hi=Math.max(...pks), lg=r1(longOf(ws));
+  return {pk:pks.length?hi:0, lg, peak:pks.length?(hi-lo>=2?`${lo} to ${hi} mi`:`${hi} mi`):"", long:lg?`${lg} mi`:""}; };
+/* Level rows: one short line each, the number that grows most from the level below (the peak, or the longest run), so each row says what the level changes. */
+function ladderCard(t, L){ const P=prog(), lv=[{n:1}].concat(L.ups.map(u=>({n:u.n, u}))), nums=lv.map(x=>lvNums(x.u));
+  const sub=i=>{ const v=nums[i], p=nums[i-1], pk=v.peak?`Peak ${v.peak}`:v.long?`Longest run ${v.long}`:"";
+    return p&&v.lg&&p.lg&&v.pk&&p.pk&&(v.lg-p.lg)/p.lg>(v.pk-p.pk)/p.pk?`Longest run ${v.long}`:pk; };
   const row=(n,title,sub,when)=>`<button class="row lvl" type="button" data-act="level" data-n="${n}"><div class="main"><div class="t">${esc(title)}</div>${sub?`<div class="s">${esc(sub)}</div>`:""}</div>${n===L.level?spill("neutral","Now"):when?`<div class="v">${esc(when)}</div>`:""}${CHEV}</button>`;
-  return `<div class="sec"><div class="sec-h"><h2>Levels</h2><span class="ms-when">Earned, not automatic</span></div><div class="group">${lv.map(x=>row(x.n, x.n===1?`Level 1 · ${P.build.name||"The plan"}`:`Level ${x.n}`, sub(x), x.u&&x.u.decide?shortDate(x.u.decide):"")).join("")}</div></div>`; }
-/* A level is decided when it is taken (on:true, or the ladder is at it) or the coach wrote an explicit no: decided:true with on not true,
-   or the ladder (else the program) updated after the answer-by day with the level still off. on:false alone is the coach's default, never an outcome.
-   Past the answer-by day with neither, it is waiting for the coach. */
-function levelState(u, L, t){ const on=u.on===true||L.level>=u.n, by=typeof u.answerBy==="string"&&u.answerBy?u.answerBy:typeof u.decide==="string"?u.decide:"";
-  const P=prog(), lad=(S.program&&S.program.ladder)||{}, upd=String((typeof lad.updated==="string"&&lad.updated)||P.updated||"").slice(0,10);
-  const no=!on&&(u.decided===true||(!!by&&!!upd&&upd>by));
-  return {decided:on||no, on, waiting:!on&&!no&&!!by&&by<t, by}; }
+  return `<div class="sec"><div class="sec-h"><h2>Levels</h2><span class="ms-when">Earned, not automatic</span></div><div class="group">${lv.map((x,i)=>row(x.n, x.n===1?`Level 1 · ${P.build.name||"The plan"}`:`Level ${x.n}`, sub(i), x.u&&x.u.decide?shortDate(x.u.decide):"")).join("")}</div></div>`; }
+/* A level is decided when it is taken (on:true, the ladder is at it, or the go / no-go on its check day says go) or the coach wrote an explicit no:
+   decided:true with on not true, a go / no-go decision on its check day, or the ladder (else the program) updated after the answer-by day with the
+   level still off. on:false alone is the coach's default, never an outcome. Past the answer-by day with neither, it is waiting for the coach.
+   The go / no-go on a level's check day is that level's check: its answer-by day counts when the level has none. */
+function levelState(u, L, t){ const P=prog(), s=x=>typeof x==="string"&&x?x:"", g=P.gate&&u.decide&&P.gate.date===u.decide?P.gate:null;
+  const on=u.on===true||L.level>=u.n||!!g&&/^(go|yes)$/i.test(s(g.decision)), by=s(u.answerBy)||(g&&s(g.answerBy))||s(u.decide);
+  const lad=(S.program&&S.program.ladder)||{}, upd=(s(lad.updated)||s(P.updated)).slice(0,10);
+  const no=!on&&(u.decided===true||!!(g&&g.decision)||(!!by&&!!upd&&upd>by));
+  return {decided:on||no, on, waiting:!on&&!no&&!!by&&by<t, by, gate:g}; }
 function levelSheet(n){ const L=ladderInfo(), P=prog(); if(!L) return; const u=n>1?L.ups.find(x=>x.n===n):null; if(n>1&&!u) return;
   const para=(h,txt)=>txt?`<div class="sec"><div class="cap">${h}</div><div class="group"><p class="para">${esc(txt)}</p></div></div>`:"";
   const t=todayISO(), vrow=(k,v)=>v?`<div class="row"><div class="main"><div class="t">${k}</div></div><div class="v">${esc(v)}</div></div>`:"";
   const lvn=lvNums(u), nums=vrow("Peak week", lvn.peak)+vrow("Longest run", lvn.long);
   const st=u?levelState(u, L, t):null;
-  const gate=P.gate&&u&&u.decide&&P.gate.date===u.decide, chk=gate?`<button class="row" type="button" data-act="check" data-k="gate" data-i="0"><div class="main"><div class="t">Check</div></div><div class="v">${esc(fmtDate(u.decide))}</div>${CHEV}</button>`:vrow("Check", u&&u.decide?fmtDate(u.decide):"");
-  const when=u?chk+(st.decided?vrow("Decided", st.on?"On":"Not taken"):st.waiting?vrow("Answer", "Waiting for the coach"):typeof u.answerBy==="string"&&u.answerBy>=t?vrow("Answer by", fmtDate(u.answerBy)):"")+vrow("Starts", u.from?fmtDate(u.from):""):"";
+  /* The Check row opens what is checked that day: the go / no-go (its answer buttons), else the check on that day. A result waiting for an answer says so. */
+  const ci=u&&u.decide?(P.checks||[]).findIndex(c=>c.date===u.decide):-1, link=st&&st.gate?'data-k="gate" data-i="0"':ci>=0?`data-k="check" data-i="${ci}"`:"";
+  const due=!!(st&&st.gate&&st.gate.result&&!st.decided&&st.by>=t);
+  const chk=!u||!u.decide?"":link?`<button class="row" type="button" data-act="check" ${link}><div class="main"><div class="t">Check</div>${due?`<div class="s">Result in · answer by ${esc(shortDate(st.by))}</div>`:""}</div>${due?spill("attn","Answer"):`<div class="v">${esc(fmtDate(u.decide))}</div>`}${CHEV}</button>`:vrow("Check", fmtDate(u.decide));
+  const when=u?chk+(st.decided?vrow("Decided", st.on?"On":"Not taken"):st.waiting?vrow("Answer", "Waiting for the coach"):!due&&st.by&&st.by>=t&&st.by!==u.decide?vrow("Answer by", fmtDate(st.by)):"")+vrow("Starts", u.from?fmtDate(u.from):""):"";
   const body=u?`<div class="group">${when}${nums}</div>`+para("What it adds",typeof u.adds==="string"?u.adds:"")+para("For and against",typeof u.tradeoff==="string"?u.tradeoff:"")
     :`<div class="group"><div class="row"><div class="main"><div class="t">${esc(P.build.name||"The plan")}</div></div></div>${nums}</div>`;
   openSheet(navBar(navBtn("close","Close"),`Level ${n}${n===L.level?"<small>Where you are</small>":""}`,"")+`<div class="sh-body">${body}${L.rule?`<div class="foot">${esc(L.rule)}</div>`:""}</div>`); }
@@ -2144,7 +2155,7 @@ function dateBlock(d, cls){ const x=parse(d); return `<div class="dt ${cls||""}"
 /* Week list PT line: "PT · 4 moves" (the moves are listed in the day sheet); a single item keeps its name. */
 const ptShort=x=>{ const m=String(x||"").replace(/^PT:?\s*/,"").split(",").map(v=>v.trim()).filter(Boolean); return m.length>1?`PT · ${m.length} moves`:"PT"+(m[0]?": "+m[0]:""); };
 /* Week list lift line: the session type in sentence case ("Lower strength"); the Day letter is in the day sheet, so the type never gets cut at 320. */
-const liftShort=k=>{ const n=LIFT_NAMES[k]; return n?n.charAt(0)+n.slice(1).toLowerCase().replace(/\bpt\b/,"PT"):`Day ${k}`; };
+const liftShort=k=>LIFT_NAMES[k]||`Day ${k}`;
 function upcoming(t, n, withToday){
   /* Two activity lines, then "+N more"; a done item shows the check in place of its dot. */
   const cap=a=>a.length>2?a.slice(0,2).concat([{c:"transparent", t:`+${a.length-2} more`, more:true}]):a;
