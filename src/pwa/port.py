@@ -10,6 +10,10 @@ SUPABASE_JS = "vendor/supabase-js-2.45.4.js"
 _bg = re.search(r"--bg:(#[0-9A-Fa-f]{6})", src)
 if not _bg: sys.exit("no --bg colour in flying-pig.html")
 BG = _bg.group(1)
+# Light appearance: the page colour inside the prefers-color-scheme:light block
+_bgl = re.search(r"prefers-color-scheme:light\)\{\s*:root\{\s*--bg:(#[0-9A-Fa-f]{6})", src)
+if not _bgl: sys.exit("no light --bg colour in flying-pig.html")
+BG_LIGHT = _bgl.group(1)
 
 def rep(old, new, count=1):
     global src
@@ -23,8 +27,10 @@ head = f'''<!doctype html>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Healthspan">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="{BG}">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="{BG}">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="{BG_LIGHT}">
 <meta name="format-detection" content="telephone=no">
 <link rel="apple-touch-icon" href="{ICON}">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -33,7 +39,8 @@ head = f'''<!doctype html>
 # iOS launch images (first frame of the launch animation); regenerate with src/tools/make_splash.js
 import json
 for w, h, r in json.loads((D.parent/"tools/splash_sizes.json").read_text()):
-    head += f'<link rel="apple-touch-startup-image" media="screen and (device-width: {w}px) and (device-height: {h}px) and (-webkit-device-pixel-ratio: {r}) and (orientation: portrait)" href="splash/{w*r}x{h*r}.png">\n'
+    for scheme, d in (("dark", ""), ("light", "light/")):
+        head += f'<link rel="apple-touch-startup-image" media="screen and (device-width: {w}px) and (device-height: {h}px) and (-webkit-device-pixel-ratio: {r}) and (orientation: portrait) and (prefers-color-scheme: {scheme})" href="splash/{d}{w*r}x{h*r}.png">\n'
 rep('<meta name="claude:viewport-fit-sides" content="cover">\n', '')
 src = head + src
 
@@ -45,7 +52,7 @@ css = '''
 .auth input::placeholder{color:var(--label-2)}
 .auth .btn-big{margin-top:14px}
 .auth .btn-big:disabled{opacity:.6}
-.auth-h{font:700 30px/1.12 var(--font-d);letter-spacing:.01em;margin:0;text-align:center}
+.auth-h{font:700 30px/1.2 var(--font);margin:0;text-align:center}
 .auth-sub{text-align:center;padding:4px 0 18px}
 .auth-msg{min-height:20px;color:var(--label-2);font-size:13px;padding:8px 16px 0;text-align:center}
 '''
@@ -77,7 +84,7 @@ rep('attachments:reqDraft.files.map(f=>({id:f.id, name:f.name, type:f.type}))',
 # sign out row on You
 rep('''<div class="t">Add a check-in for another day</div></div>${CHEV}</button></div></div>`;''',
     '''<div class="t">Add a check-in for another day</div></div>${CHEV}</button></div></div>
-  <div class="sec"><div class="group"><button class="row" type="button" data-act="signout"><div class="main"><div class="t" style="color:var(--bad)">Sign out</div></div></button></div><div class="foot" style="text-align:center;padding-top:10px">Healthspan · version ${esc(window.FP_VERSION||"")}</div></div>`;''')
+  <div class="sec"><div class="group"><button class="row" type="button" data-act="signout"><div class="main"><div class="t" style="color:var(--bad-ink);font-weight:600">Sign out</div></div></button></div><div class="foot" style="text-align:center;padding-top:10px">Healthspan · version ${esc(window.FP_VERSION||"")}</div></div>`;''')
 rep('liftsheet:()=>liftSheet(a.dataset.day, a.dataset.view==="1", a.dataset.d),', 'signout:()=>FP.signOut(), liftsheet:()=>liftSheet(a.dataset.day, a.dataset.view==="1", a.dataset.d),')
 
 # boot
