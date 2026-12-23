@@ -345,6 +345,22 @@ function showAuth(done){
   };
   el.querySelector("#auP").addEventListener("keydown", e=>{ if(e.key==="Enter") btn.click(); });
 }
+/* Change the password of the signed-in user. Returns "" on success or a plain message. */
+async function changePassword(password){
+  if(!sb) return "Couldn't change it here. Try again.";
+  if(!password || password.length < 8) return "Use at least 8 characters";
+  let error = null;
+  try{ const r = await sb.auth.updateUser({password}); error = r && r.error; }catch(e){ error = e; }
+  if(!error) return "";
+  const m = String(error.message||"");
+  if(netErr(error) || navigator.onLine===false) return "No connection. Try again when you're back online.";
+  if(/different from the old|same/i.test(m)) return "That is your current password. Pick a new one.";
+  if(/weak|short|at least|characters/i.test(m)) return "That password is too weak. Try a longer one.";
+  if(/reauth|session|jwt|not authenticated|expired/i.test(m)) return "Sign out and back in, then try again.";
+  if(/rate|too many/i.test(m)) return "Too many tries. Wait a minute and try again.";
+  return "Couldn't change the password. Try again.";
+}
+function email(){ try{ const s=JSON.parse(ls.get("fp-auth")||"null"); const u=s&&(s.user||(s.currentSession&&s.currentSession.user)); return (u&&u.email)||""; }catch(_){ return ""; } }
 async function signOut(){ await sb.auth.signOut(); try{ localStorage.removeItem("fp-cache"); }catch(_){} location.reload(); }
 
 /* Push notifications and small helpers */
@@ -368,5 +384,5 @@ async function pushSubscribe(){
 }
 async function pushUnsubscribe(){ try{ const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); if(sub) await sub.unsubscribe(); }catch(_){} return "off"; }
 
-return { ready: !!sb, get onSignedOut(){ return onOut; }, set onSignedOut(f){ onOut = f; if(ended && f) signedOut(); }, get signedOut(){ return ended; }, sync: null, makeDb, makeAssets, blobSrc, extractText, session, storedUser, showAuth, signOut, rpc, standalone, pushState, pushSubscribe, pushUnsubscribe, set onUrl(f){ onUrl=f; } };
+return { ready: !!sb, get onSignedOut(){ return onOut; }, set onSignedOut(f){ onOut = f; if(ended && f) signedOut(); }, get signedOut(){ return ended; }, sync: null, makeDb, makeAssets, blobSrc, extractText, session, storedUser, showAuth, signOut, changePassword, email, rpc, standalone, pushState, pushSubscribe, pushUnsubscribe, set onUrl(f){ onUrl=f; } };
 })();

@@ -326,6 +326,7 @@ dialog.sheet .sh-nav{padding-top:0;min-height:50px;background:transparent;-webki
 .tlc{background:var(--card);border-radius:var(--r-card);padding:13px 12px 13px 14px;display:flex;align-items:center;gap:10px;min-height:66px}
 .tlc .main{flex:1;min-width:0}
 .syncwarn{margin-top:16px;background:color-mix(in srgb,var(--warn) 14%,var(--card));border-radius:var(--r-card)}.syncwarn .dot{width:10px;height:10px;border-radius:5px;background:var(--warn);flex:none}
+.tnote{display:block;width:100%;border:0;background:none;padding:0;text-align:left;color:inherit;font:inherit;cursor:pointer}.dnote{margin-top:10px}.dnote .t{font-size:15px}
 .focusbox{margin-top:14px;padding-left:0}.focusbox::before{display:none}.focusbox .tdot{display:none}
 .tli.next .tlc{flex-direction:column;align-items:stretch;gap:14px;padding:16px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 55%,transparent)}
 .tli.next .t{font-size:20px}.tli.next .s{font-size:15px}.tli.next .go{width:100%;min-height:48px;font-size:17px}
@@ -336,6 +337,7 @@ dialog.sheet .sh-nav{padding-top:0;min-height:50px;background:transparent;-webki
 .hcard{background:var(--card);border-radius:var(--r-card);padding:16px;margin-top:12px}
 .hh{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.hh h2{margin:0;font:600 17px var(--font-d);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.hh span{flex:none;font-size:13px;color:var(--label-2);white-space:nowrap}
 .hs3,.hs2{display:grid;gap:10px;margin:12px 0 10px}.hs3{grid-template-columns:repeat(3,minmax(0,1fr))}.hs2{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:359px){.hs2{grid-template-columns:1fr}}
 .hs{min-width:0}.hs .k{font-size:12px;color:var(--label-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hs .v{font:600 20px var(--font-r);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}.hs .v small{font-size:13px;color:var(--label-2);font-weight:500}
 .hs .d{font-size:12px;color:var(--label-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
@@ -663,12 +665,12 @@ function lineChart(points, o){
   if(points.length<1) return `<div class="empty" style="padding:8px 0">${o.empty}</div>`;
   const W=640,H=210,L=6,R=84,T=14,B=38;
   const xs=points.map(p=>parse(p.x).getTime()); let x0=Math.min(...xs), x1=Math.max(...xs); if(x0===x1){x0-=3*864e5;x1+=3*864e5;}
-  const ys=points.map(p=>p.y); let y0=Math.min(...ys), y1=Math.max(...ys); const py=(y1-y0)*.3||o.pad||5; y0-=py; y1+=py;
+  const ys=points.map(p=>p.y); let y0=Math.min(...ys), y1=Math.max(...ys); const py=(y1-y0)*.3||o.pad||5; y0-=py; y1+=py; if(ys.every(v=>v>=0)&&y0<0) y0=0;
   const X=v=>L+(W-L-R)*((v-x0)/(x1-x0)), Y=v=> o.invert ? T+(H-T-B)*((v-y0)/(y1-y0)) : T+(H-T-B)*(1-(v-y0)/(y1-y0));
   let g=""; [y0+(y1-y0)*.15, (y0+y1)/2, y1-(y1-y0)*.15].forEach(v=>{ g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--sep)" stroke-dasharray="2 3"/><text x="${W-R+8}" y="${Y(v)+7}">${o.fmt(v)}</text>`; });
-  const pts=points.map(p=>[X(parse(p.x).getTime()),Y(p.y)]), col=o.color||"var(--tint)", gid="g"+Math.random().toString(36).slice(2,7);
+  const pts=points.map(p=>[X(parse(p.x).getTime()),Y(p.y)]), col=o.color||"var(--tint)";
   if(pts.length>1){ const d=pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" ");
-    g+=`<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".25"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs><path d="${d} L${pts[pts.length-1][0].toFixed(1)} ${H-B} L${pts[0][0].toFixed(1)} ${H-B}Z" fill="url(#${gid})"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`; }
+    g+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`; }
   pts.forEach((p,i)=>{ if(pts.length>20&&i<pts.length-1) return; g+=`<circle cx="${p[0]}" cy="${p[1]}" r="${i===pts.length-1?5:3}" fill="${i===pts.length-1?col:'var(--card)'}" stroke="${col}" stroke-width="2"/>`; });
   g+=`<text x="${L}" y="${H-8}">${shortDate(points[0].x)}</text><text x="${W-R}" y="${H-8}" text-anchor="end">${shortDate(points[points.length-1].x)}</text>`;
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label)}">${g}</svg>`;
@@ -688,27 +690,30 @@ function ptSlot(d, slot){ const items=((S.ptDaily&&S.ptDaily.items)||[]).filter(
   const done=items.filter(x=>(got[x.id]||0)>=(x.target||1)).length; return {items, done, all:items.length>0&&done===items.length}; }
 function ptWeek(m, t){ const items=(S.ptDaily&&S.ptDaily.items)||[]; let done=0; for(let i=0;i<7;i++){ const d=addDays(m,i); if(d>t) continue; const got=(S.daily[d]&&S.daily[d].pt)||{}; if(items.length&&items.every(x=>(got[x.id]||0)>=(+x.target||1))) done++; } return {n:7, done}; }
 function ptToday(d){ const items=(S.ptDaily&&S.ptDaily.items)||[], got=(S.daily[d]&&S.daily[d].pt)||{}; return {n:items.length, done:items.filter(x=>(got[x.id]||0)>=(x.target||1)).length}; }
-function easyPaceSec(){ const cap=settings().easyCap; const e=[...S.runs].filter(r=>r.avgHR&&r.avgHR<=cap+2&&pace(r)).sort((a,b)=>a.date.localeCompare(b.date)); return e.length?pace(e[e.length-1]):570; }
+/* Easy runs: under the heart-rate cap (+2 for watch noise), oldest first. One rule for paces, Health and the pace chart. */
+function easyRuns(from){ const cap=+settings().easyCap||143; return S.runs.filter(r=>r.avgHR&&r.avgHR<=cap+2&&pace(r)&&(!from||r.date>=from)).sort((a,b)=>a.date.localeCompare(b.date)); }
+function easyPaceSec(){ const e=easyRuns(); return e.length?pace(e[e.length-1]):570; }
 /* The day in the order he does it: morning PT, lift (Day C comes before the run), run, PT session, soccer, home PT through the day and evening. */
 const RIEGEL=(t,d1,d2)=>t*Math.pow(d2/d1,1.06);
 function refRace(){ const st=settings(); const t=st.ref5k?toSec(st.ref5k):null; return t?{sec:t, miles:3.107, label:`5K in ${fmtTime(t)}`}:null; }
+const hrBands=max=>({vo2:[Math.round(max*.94),max], lt:[Math.round(max*.86),Math.round(max*.92)], mp:[Math.round(max*.80),Math.round(max*.88)]});
 function paces(){ const st=settings(), ref=refRace(), max=+st.maxHR||188, cap=+st.easyCap||143;
-  if(!ref){ const e=easyPaceSec(); return {ok:false, easy:[e*0.98,e*1.08], long:[e,e*1.1], rec:[e*1.08,e*1.2], hr:{easy:[0,cap], long:[0,cap], rec:[0,cap-10]}, note:"Easy pace comes from your recent runs under the heart-rate cap. Add a recent 5K time to unlock marathon, threshold and interval paces."}; }
+  if(!ref){ const e=easyPaceSec(); return {ok:false, easy:[e*0.98,e*1.08], long:[e,e*1.1], rec:[e*1.08,e*1.2], hr:Object.assign(hrBands(max),{easy:[0,cap], long:[0,cap], rec:[0,cap-10]}), note:"Easy pace comes from your recent runs under the heart-rate cap. Add a recent 5K time to unlock marathon, threshold and interval paces."}; }
   const p5=ref.sec/ref.miles, pm=RIEGEL(ref.sec,ref.miles,26.219)/26.219, p15=RIEGEL(ref.sec,ref.miles,9.32)/9.32;
   return {ok:true, ref, vo2:[p5-5,p5+5], lt:[p15-5,p15+10], mp:[pm-5,pm+5], easy:[pm+60,pm+105], long:[pm+45,pm+105], rec:[pm+105,pm+150],
-    hr:{vo2:[Math.round(max*.94),max], lt:[Math.round(max*.86),Math.round(max*.92)], mp:[Math.round(max*.80),Math.round(max*.88)], easy:[0,cap], long:[0,cap+5], rec:[0,cap-10]},
+    hr:Object.assign(hrBands(max),{easy:[0,cap], long:[0,cap+5], rec:[0,cap-10]}),
     note:`From ${ref.label}. Easy and long runs stay under heart rate ${cap} whatever the pace says.`}; }
 const PACE_NAMES={rec:"Recovery", easy:"Easy", long:"Long run", mp:"Marathon pace", lt:"Threshold", vo2:"Intervals"};
-function runKind(run){ const t=`${(run&&run.label)||""} ${(run&&run.detail)||""}`.toLowerCase(); if(/marathon.pace|\bmp\b|dress rehearsal/.test(t)) return "mp"; if(/time trial|5k race|tune-up|\brace\b(?!\s*pace)/.test(t)) return "race"; if(/threshold|\blt\b|tempo/.test(t)) return "lt"; if(/vo2|interval|\d+\s*[x×]\s*\d+\s*m\b/.test(t)) return "vo2"; if(/recovery/.test(t)) return "rec"; if((run&&run.long)||/long/.test(t)) return "long"; return "easy"; }
+function runKind(run){ const t=`${(run&&run.label)||""} ${(run&&run.detail)||""}`.toLowerCase(); if(/marathon.pace|\bmp\b|dress rehearsal/.test(t)) return "mp"; if(/time trial|5k race|tune-up|goal marathon|flying pig|\brace\b(?!\s*pace)/.test(t)||+(run&&run.miles)>=26) return "race"; if(/threshold|\blt\b|tempo/.test(t)) return "lt"; if(/vo2|interval|\d+\s*[x×]\s*\d+\s*m\b/.test(t)) return "vo2"; if(/recovery/.test(t)) return "rec"; if((run&&run.long)||/long/.test(t)) return "long"; return "easy"; }
 const fmtRange=r=>`${fmtPace(Math.round(r[0]))} to ${fmtPace(Math.round(r[1]))}`;
 function hrText(z){ const h=paces().hr[z]; if(!h) return ""; return h[0]?`HR ${h[0]} to ${h[1]}`:`HR under ${h[1]}`; }
-function runTarget(run){ const k=runKind(run); if(k==="race") return "All out, even pacing, no HR cap"; const P=paces(); const r=P[k]||P.easy; return `${fmtRange(r)} /mi · ${hrText(P[k]?k:"easy")}`; }
+function runTarget(run){ const k=runKind(run); if(k==="race") return "All out, even pacing, no HR cap"; const P=paces(); if(!P.ok&&P.hr[k]&&!P[k]) return `${PACE_NAMES[k]} effort · ${hrText(k)}`; const r=P[k]||P.easy; return `${fmtRange(r)} /mi · ${hrText(P[k]?k:"easy")}`; }
 function pacesCard(){ const P=paces(); const zones=P.ok?["rec","easy","long","mp","lt","vo2"]:["rec","easy","long"];
   return `<div class="sec"><div class="sec-h"><h2>Your paces</h2><span class="ms-when">${P.ok?esc(P.ref.label):"Set a 5K time"}</span></div><button class="group" type="button" data-act="paces" style="display:block;width:100%;text-align:left;border:0;color:inherit;cursor:pointer;padding:0">${zones.map(z=>`<div class="row"><div class="main"><div class="t">${PACE_NAMES[z]}</div><div class="s">${esc(hrText(z))}</div></div><div class="v">${esc(fmtRange(P[z]))}</div></div>`).join("")}</button><div class="foot">${esc(P.note)}</div></div>`; }
 function pacesSheet(){ const st=settings(), P=paces();
   openSheet(navBar(navBtn("close","Close"),"Training paces",navBtn("pacesave","Save",'style="font-weight:600"'))+`<div class="sh-body"><div class="group"><div class="frow"><label for="ref5k">Recent 5K time</label><input id="ref5k" type="text" inputmode="text" autocomplete="off" placeholder="24:30" value="${esc(st.ref5k||"")}" aria-label="5K time"></div><div class="frow"><label for="maxHR">Max heart rate</label><input id="maxHR" type="number" value="${esc(String(st.maxHR||188))}" aria-label="Max heart rate"></div><div class="frow"><label for="easyCap">Easy run HR cap</label><input id="easyCap" type="number" value="${esc(String(st.easyCap||143))}" aria-label="Easy heart rate cap"></div></div>
     <div class="foot">Paces are predicted from the 5K with the Riegel formula (Riegel PS, American Scientist, 1981) and Daniels' training zones. The coach fills in the 5K after a time trial or race, or type one here.</div>
-    <div class="sec">${pacesCard().replace('data-act="paces"','').replace('cursor:pointer','cursor:default')}</div></div>`); }
+    </div>`); }
 async function savePaces(){ const ref5k=($("#ref5k")||{}).value||"", maxHR=+($("#maxHR")||{}).value||188, easyCap=+($("#easyCap")||{}).value||143;
   const r5=toSec(ref5k); if(ref5k&&(!r5||r5<12*60||r5>60*60)){ toast("Enter the 5K like 24:30"); return; }
   await save(db.doc("settings/main"), {ref5k, maxHR, easyCap}, "Paces saved", true); }
@@ -718,14 +723,17 @@ function dayItems(d){
   home("am");
   if(p.lift){ const l=sessOn(d,p.lift)||logsOn(d).find(x=>x.day!=="P")||null, n=exFor(p.lift).filter(e=>e.block!=="Prep"&&e.block!=="Finish").length;
     out.push({k:"lift", day:p.lift, when:"Lift", title:`Day ${p.lift} · ${LIFT_NAMES[p.lift]||""}`, sub:`${n} exercises${p.liftNote?" · "+p.liftNote:""}`, done:!!l&&l.status!=="in_progress", open:!!l&&l.status==="in_progress"}); }
+  else { const l=logsOn(d).find(x=>x.day!=="P"&&x.day); if(l) out.push({k:"lift", day:l.day, when:"Lift", title:`Day ${l.day} · ${LIFT_NAMES[l.day]||""}`, sub:"Not planned", done:l.status!=="in_progress", open:l.status==="in_progress"}); }
   const tot=rr=>({miles:sum(rr.map(r=>r.miles)), timeSec:sum(rr.map(r=>r.timeSec))});
   if(p.run&&p.run.miles>0){ const rr=runsOn(d), tt=/time trial/i.test(p.run.label||""), w=warmState(d);
     out.push({k:"warm", when:"Before the run", title:tt?"Warm-up · 15 to 20 min":"Warm-up · 5 min", sub:w.all?"Done":w.n?`${w.n} of ${w.list.length} done`:tt?"Easy running, drills, 4 strides":"Walk, leg swings, lunges, high knees", done:w.all||rr.length>0});
     out.push({k:"run", when:p.run.long?"Long run":"Run", title:shortRun(p.run), sub:rr.length?(rr[0].awaitWatch?"Done · waiting for the watch":`${r1(sum(rr.map(r=>r.miles)))} mi · ${paceMi(pace(tot(rr)))}${rr[0].avgHR?" · HR "+rr[0].avgHR:""}`):tt?"All out · even pacing":runTarget(p.run).split(" · ")[0], sub2:!rr.length&&!tt?runTarget(p.run).split(" · ")[1]||"":"", done:rr.length>0, runId:rr.length?rr[0].id:null}); }
+  else if(d===prog().race&&!runsOn(d).length) out.push({k:"run", when:"Race", title:"Race day", sub:"All out, even pacing", done:false, race:true});
   else if(runsOn(d).length){ const rr=runsOn(d); out.push({k:"run", when:"Run", title:`Run · ${r1(sum(rr.map(r=>r.miles)))} mi`, sub:`${paceMi(pace(tot(rr)))}${rr[0].avgHR?" · HR "+rr[0].avgHR:""}`, done:true, runId:rr[0].id}); }
   if(p.extra){ const ex=ptFor(d), n=ex.length, got=ptSessDone(d), k=ex.filter(e=>got.has(e.id)).length;
     out.push({k:"pt", day:"P", when:p.run&&p.run.miles>0?"After the run":p.lift?"After the lift":"PT", title:`PT${n?" · "+n+" moves":""}`, sub:n&&k>=n?"All done":k?`${k} of ${n} done`:ex.map(e=>e.name).join(", ")||String(p.extra).replace(/^PT:\s*/,""), done:n>0&&k>=n, has:n>0}); }
   if(p.soccer) out.push({k:"soc", when:"Soccer", title:"Soccer", sub:soccerSub(p), done:!!(S.daily[d]&&S.daily[d].soccer)});
+  else if(S.daily[d]&&S.daily[d].soccer) out.push({k:"soc", when:"Soccer", title:"Soccer", sub:"Not planned", done:true});
   home("day"); home("pm");
   return out; }
 /* Soccer says what the plan says: the coach's note when it names the intensity, light while faster running is locked. */
@@ -742,17 +750,35 @@ function itemBtn(x, d){ const t=todayISO();
   if(x.k==="home") return d===t?`<button class="go grey" type="button" data-act="ptslot" data-slot="${x.slot}">${x.done?"Edit":"Check off"}</button>`:"";
   if(d>t){ const v=x.k==="run"?`data-act="runsheet" data-d="${d}"`:`data-act="liftsheet" data-view="1" data-day="${esc(x.day)}"`; return `<button class="go grey" type="button" ${v}>View</button>`; }
   if(x.k==="pt"&&!x.has) return "";
+  if(x.race) return "";
   if(x.k==="run"){ const arm=d<t&&runArm===d, mi=r1(+((S.plan[d]||{}).run||{}).miles||0); return `<button class="go ${arm?"tint":d<t?"grey":"run"}" type="button" data-act="rundone" data-d="${d}"${arm?` aria-label="Count ${mi} miles for ${esc(longDate(d))}"`:""}>${arm?`Count ${mi} mi?`:"Mark done"}</button>`; }
-  if(d<t) return `<span class="pill bad">Missed</span>`;
+  if(d<t&&x.open) return `<button class="go grey" type="button" data-act="workout" data-day="${esc(x.day)}" data-d="${d}">Resume</button>`;
+  if(d<t) return spill("neutral", (S.plan[d]||{}).skipped?"Skipped":pausedOn(d)?"Paused":"Missed");
   return `<button class="go ${x.k}" type="button" data-act="workout" data-day="${esc(x.day)}">${x.open?"Resume":"Start"}</button>`; }
+/* The strip's third line: what the day holds, or its state in plain words (never colour alone). [text, colour, aria word] */
+/* A day inside a sick or missed spell in settings/program is paused, not missed: nothing there counts against him. */
+const pausedOn=d=>{ const ph=phaseAt(d); return !!ph&&PAUSE_IDS.test(ph.id||""); };
+function dayWord(d){ const t=todayISO(), p=S.plan[d], st=dayStatus(d), rr=runsOn(d);
+  if(!p){ if(rr.length) return [`${r1(sum(rr.map(r=>+r.miles||0)))} mi`,"var(--run)","run"]; if(liftDone(d)) return ["Lift","var(--lift)","lift"]; if(d===prog().race) return ["Race","var(--run)","race day"]; return ["Not set","var(--label-3)","not planned yet"]; }
+  if(d<t&&st!=="done"&&st!=="part"&&p.skipped) return ["Skipped","var(--label-3)","skipped"];
+  if(d<t&&st==="miss"&&pausedOn(d)) return ["Paused","var(--label-3)","paused"];
+  if(!(p.run&&p.run.miles>0)&&!p.lift&&!p.soccer&&!p.extra){ if(rr.length) return [`${r1(sum(rr.map(r=>+r.miles||0)))} mi`,"var(--run)","run"]; if(liftDone(d)) return ["Lift","var(--lift)","lift"]; }
+  if(d<t&&st==="miss") return ["Missed","var(--label-3)","missed"];
+  if(p.run&&p.run.miles>0) return [`${r1(p.run.miles)} mi`,"var(--run)",`${r1(p.run.miles)} miles`];
+  if(p.soccer) return ["Soccer","var(--soc)","soccer"]; if(p.lift) return ["Lift","var(--lift)","lift"]; if(p.extra) return ["PT","var(--pt)","PT"];
+  return ["Rest","var(--label-2)","rest"]; }
 function weekStrip(m, sel){ const t=todayISO();
   return `<div class="ws" role="group" aria-label="This week">${Array.from({length:7},(_,i)=>{ const d=addDays(m,i), p=S.plan[d]||{}, x=parse(d);
-    const dl=p.run&&p.run.miles>0?[`${r1(p.run.miles)} mi`,"var(--run)"]:p.soccer?["Soccer","var(--soc)"]:p.lift?["Lift","var(--lift)"]:p.extra?["PT","var(--pt)"]:["Rest","var(--label-2)"];
-    return `<button type="button" class="wd${d===sel?" on":""}${d<t&&dayStatus(d)==="done"?" past":""}" data-sday="${d}" aria-pressed="${d===sel}" aria-label="${esc(longDate(d))}"><small>${DOW[x.getDay()][0]}</small><b>${x.getDate()}</b><span class="dl" style="color:${dl[1]}">${dl[0]}</span></button>`; }).join("")}</div>`; }
+    const dl=dayWord(d);
+    return `<button type="button" class="wd${d===sel?" on":""}${d<t&&dayStatus(d)==="done"?" past":""}" data-sday="${d}" aria-pressed="${d===sel}" aria-label="${esc(longDate(d))}, ${dl[2]}"><small>${DOW[x.getDay()][0]}</small><b>${x.getDate()}</b><span class="dl" style="color:${dl[1]}">${dl[0]}</span></button>`; }).join("")}</div>`; }
 // Readiness compares the last week with his own baseline (the four weeks before it), inside a tolerance band.
 // HRV arrives as single readings that swing a lot, so it uses medians and a band of half his usual spread (on the
 // log scale, at least 10%) before it counts as low (Plews et al., Sports Med, 2013). Missing data never counts as poor.
 const median=a=>{ if(!a.length) return null; const b=[...a].sort((x,y)=>x-y), m=b.length>>1; return b.length%2?b[m]:(b[m-1]+b[m])/2; };
+/* Days since the last run or lift, counted from the comeback start at the earliest (nothing before it counts as missed). 0 when there is no plan to miss. */
+function trainGap(t){ const st=(prog().rebuild||{}).start||""; let last=st&&st<=t?addDays(st,-1):"";
+  S.runs.forEach(r=>{ if(r.date<=t&&r.date>last) last=r.date; }); Object.values(S.liftlog).forEach(l=>{ if(l.date<=t&&l.date>last&&l.day!=="P"&&l.status!=="in_progress") last=l.date; });
+  return last?Math.max(0,daysBetween(last,t)-1):0; }
 function readiness(t){
   const h7=dvals("hrv",addDays(t,-6),t).filter(v=>v>0), hB=dvals("hrv",addDays(t,-34),addDays(t,-7)).filter(v=>v>0);
   const r7=dvals("rhr",addDays(t,-6),t), rB=dvals("rhr",addDays(t,-34),addDays(t,-7));
@@ -764,12 +790,14 @@ function readiness(t){
   // last night = today's row; the night before is shown when it has not synced yet, but never judged
   const has=v=>v!=null&&v!==""&&!isNaN(+v)&&+v>0, sleepOld=!has(last.sleep)&&has(y.sleep), sleep=has(last.sleep)?+last.sleep:(sleepOld?+y.sleep:null);
   const sB=dvals("sleep",addDays(t,-14),addDays(t,-1)).filter(v=>v>0), sleepUsual=sB.length>=5?median(sB):null;
-  const sleepShort=sleep!=null&&!sleepOld&&(sleep<5||(sleep<6&&(sleepUsual==null||sleepUsual-sleep>=1)));
+  const sleepShort=sleep!=null&&(sleep<5||(sleep<6&&(sleepUsual==null||sleepUsual-sleep>=1)));
+  /* Same windows as Health's Recovery card, so the two tabs cannot disagree; a short sleep week and a long gap also count. */
+  const s7=dvals("sleep",addDays(t,-7),addDays(t,-1)).filter(v=>v>0), sleep7=s7.length>=4?mean(s7):null, trS=trendOf("sleep",true,t), trH=trendOf("hrv",true,t), gap=trainGap(t);
   const sore=Math.max(last.soreness!=null?+last.soreness:-1, y.soreness!=null?+y.soreness:-1);
   const lowE=[last,y].filter(x=>x.energy!=null&&x.energy!==""&&+x.energy<=2).length;
   const hrvLn=hrv7!=null&&hrvB?Math.log(hrv7/hrvB):null, hrvCh=hrv7!=null&&hrvB?(hrv7-hrvB)/hrvB:null, rhrUp=rhr7!=null&&rhrB!=null?rhr7-rhrB:null;
   const hrvLow=hrvLn!=null&&hrvLn<-hrvBand, hrvVeryLow=hrvLn!=null&&hrvLn<-2*hrvBand, rhrHigh=rhrUp!=null&&rhrUp>=rhrBand;
-  const facts={hrv7, hrvB, rhr7, rhrB, sleep, sleepOld, sleepUsual, sore, lowE, hrvCh, rhrUp};
+  const facts={hrv7, hrvB, rhr7, rhrB, sleep, sleepOld, sleepUsual, sore, lowE, hrvCh, rhrUp, sleep7, gap};
   if(hrv7==null&&rhr7==null&&sleep==null&&!lowE&&sore<0) return Object.assign({lvl:"none", t:"Readiness unknown", s:"Needs watch data or a check-in", c:"var(--label-3)"}, facts);
   if(sore>=7) return Object.assign({lvl:"low", t:"Rest or very easy", s:`Soreness ${sore} of 10, keep loads where they are`, c:"var(--bad)"}, facts);
   if(hrvVeryLow&&rhrHigh&&(lowE||sore>=5)) return Object.assign({lvl:"low", t:"Rest or very easy", s:`HRV ${Math.round(hrv7)}, ${Math.round(-hrvCh*100)}% under baseline, resting HR up ${Math.round(rhrUp)}`, c:"var(--bad)"}, facts);
@@ -777,11 +805,15 @@ function readiness(t){
   if(lowE>=2) why.push("Energy low two check-ins in a row");
   if(hrvLow) why.push(`HRV ${Math.round(hrv7)}, ${Math.round(-hrvCh*100)}% under your baseline`);
   if(rhrHigh) why.push(`Resting HR up ${Math.round(rhrUp)} bpm on the week`);
-  if(sleepShort) why.push(`Slept ${sleep} h`);
+  if(sleepShort) why.push(sleepOld?`Slept ${sleep} h the night before`:`Slept ${sleep} h`);
   if(sore>=5) why.push(`Soreness ${sore} of 10`);
+  if(sleep7!=null&&sleep7<6.5) why.push(`Sleep ${r1(sleep7)} h a night this week`);
+  else if(trS.st==="watch") why.push(`Sleep down ${r1(Math.abs(trS.diff))} h on your usual`);
+  if(!hrvLow&&trH.st==="watch") why.push("HRV under your usual");
+  if(gap>=5) why.push(`Easing back after ${gap} days off`);
   if(why.length) return Object.assign({lvl:"watch", t:"Take it easy today", s:why[0], c:"var(--warn)"}, facts);
-  const ok=[]; if(hrv7!=null) ok.push(`HRV ${Math.round(hrv7)}`); if(rhr7!=null) ok.push(`RHR ${Math.round(rhr7)}`); if(sleepOld) ok.push("last night's sleep not synced"); else if(sleep!=null) ok.push(`${sleep} h sleep`);
-  return Object.assign({lvl:"good", t:"Go as planned", s:(ok.length?ok.join(" · ")+", ":"")+"near your baseline", c:"var(--rec)"}, facts);
+  const ok=[]; if(sleepOld) ok.push("Sleep not synced"); else if(sleep!=null) ok.push(`Slept ${sleep} h`); if(hrv7!=null||rhr7!=null) ok.push("heart rate and HRV normal");
+  return Object.assign({lvl:"good", t:"Go as planned", s:ok.join(", ")||"Near your usual", c:"var(--rec)"}, facts);
 }
 function readySheet(){ const t=todayISO(), r=readiness(t), last=S.daily[t]||{}, y=S.daily[addDays(t,-1)]||{};
   const row=(k,v,s)=>`<div class="row"><div class="main"><div class="t">${k}</div>${s?`<div class="s">${s}</div>`:""}</div><div class="v">${v}</div></div>`;
@@ -792,31 +824,42 @@ function readySheet(){ const t=todayISO(), r=readiness(t), last=S.daily[t]||{}, 
     ${row("Resting HR, 7-day average", r.rhr7!=null?Math.round(r.rhr7)+" bpm":NA, r.rhrUp!=null?`${r.rhrUp>0?"+":""}${Math.round(r.rhrUp)} bpm vs baseline`:"No baseline yet")}
     ${row("Sleep, last night", r.sleepOld?"Not synced yet":r.sleep!=null?r.sleep+" h":NA, r.sleepOld?`Night before: ${r.sleep} h`:"7 or more hours is the target")}
     ${row("Check-in", last.energy!=null?`Energy ${last.energy} · Soreness ${last.soreness!=null?last.soreness:NA}`:(y.energy!=null?`Yesterday: energy ${y.energy} · soreness ${y.soreness!=null?y.soreness:NA}`:"None yet"), "")}
+    ${row("Sleep, last 7 nights", r.sleep7!=null?r1(r.sleep7)+" h":NA, "Under 6.5 h a night means take it easy")}
+    ${row("Days since you trained", String(r.gap), "5 or more means ease back in")}
     </div>
-    <div class="cap" style="padding-top:18px">How it decides</div><div class="group"><p class="para">Your last week is compared with the four weeks before it. Rest or very easy when soreness is 7 or more, or when HRV is well under your usual range while resting HR is up and you feel low. Take it easy when energy is low two days running, HRV is under your usual range (at least 10% under), resting HR is up more than usual (at least 3 bpm), last night was under 5 hours or under 6 and an hour short of your usual, or soreness is 5 or more. Missing data never counts against you.</p></div></div>`); }
+    <div class="cap" style="padding-top:18px">How it decides</div><div class="group">
+    ${row("Rest or very easy","","Very sore, or HRV and heart rate both off")}
+    ${row("Take it easy","","Tired, short sleep, or HRV or heart rate off")}
+    ${row("Go as planned","","All near your usual; gaps never count")}</div></div>`); }
 function viewToday(){
-  const t=todayISO(), d=selDay||t, m=monday(t), wk=weekDays(m);
+  const t=todayISO(), d=selDay||t, m=monday(d), wk=weekDays(m);
   const planMi=sum(wk.map(x=>x.p&&x.p.run?x.p.run.miles:0)), actMi=sum(weekRuns(m).map(r=>r.miles));
-  const liftPlan=wk.filter(x=>x.p&&x.p.lift).length, liftsDone=wk.filter(x=>liftDone(x.date)).length, pt=ptWeek(m, t);
+  const liftPlan=wk.filter(x=>x.p&&x.p.lift).length, liftsDone=wk.filter(x=>liftDone(x.date)).length, pt=ptWeek(m, t), ptN=Math.max(0,Math.min(7,daysBetween(m,t)+1));
   const tile=(v,den,lab,col)=>{ const f=den?Math.min(1,v/den):(v>0?1:0); return `<div class="bx"><div class="bxh"><span>${lab}</span><b>${den?`${v} of ${den}`:v>0?`${v}, none planned`:"None planned"}</b></div><div class="bxb"><i style="width:${v>0?Math.max(2,Math.round(f*100)):0}%;background:${col}"></i></div></div>`; };
   const items=dayItems(d); let nextSet=false;
-  const isRec=x=>x.k==="home"||x.k==="pt";
+  /* Gym PT is the day's focus when there is no run, lift or soccer (a PT-only day is not a rest day). */
+  const ptFocus=!items.some(x=>x.k==="run"||x.k==="lift"||x.k==="soc"), isRec=x=>x.k==="home"||(x.k==="pt"&&!ptFocus);
   const card=x=>{ const next=d===t&&!x.done&&!nextSet&&x.k!=="soc"&&!isRec(x); if(next){ nextSet=true; x.isNext=true; }
     const state=x.done?"Done":next?"Up next":"";
     const title=x.k==="home"?esc(x.when)+" PT":esc(x.title);
     return `<div class="tli${x.done?" done":""}${next?" next":""}" style="--c:${KCOL[x.k]}"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">${state?`<span class="k">${state}</span>`:""}${title}</div>${x.sub?`<div class="s">${esc(x.sub)}</div>`:""}${x.sub2?`<div class="s">${esc(x.sub2)}</div>`:""}</div>${itemBtn(x,d)}</div></div>`; };
   const tr=items.filter(x=>!isRec(x)), trn=tr.map(card), fi=tr.findIndex(x=>x.isNext), focus=fi>=0?trn.splice(fi,1)[0]:"", tl=trn.join(""), rec=items.filter(isRec), recDone=rec.filter(x=>x.done).length, tlr=rec.map(card).join("");
-  const p=S.plan[d]||{}, checked=S.daily[t]&&S.daily[t].energy!=null;
+  const row=S.plan[d], p=row||{}, checked=S.daily[t]&&S.daily[t].energy!=null, noteTxt=String(p.note||"").trim(), showNote=!!noteTxt&&!soccerNote(p);
+  const pw=!row?progWeek(m):null, pss=pw&&(pw.sessions||[]).filter(x=>x.day===DOW[parse(d).getDay()]);
+  /* The day with nothing to do: the coach's note when that is all the day holds, then rest, then not planned yet. */
+  const empty=!row?`<div class="tl"><div class="tli" style="--c:var(--label-3)"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">Not planned yet</div><div class="s">${pss&&pss.length?esc(pss.map(x=>[x.type,x.miles?x.miles+" mi":""].filter(Boolean).join(" ")).join(", ")):"The coach adds days two weeks ahead"}</div></div></div></div></div>`
+    :showNote?`<div class="tl focusbox"><button class="tli tnote" type="button" data-act="daynote" data-d="${d}" style="--c:var(--label-3)"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">${esc(noteTxt)}</div><div class="s">Note from your coach</div></div>${CHEV}</div></button></div>`
+    :`<div class="tl"><div class="tli" style="--c:var(--label-3)"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">Rest day</div><div class="s">Recovery is training too</div></div></div></div></div>`;
+  const noteRow=showNote&&(tl||focus)?`<div class="group dnote"><button class="row" type="button" data-act="daynote" data-d="${d}"><div class="main"><div class="t">${esc(noteTxt)}</div></div>${CHEV}</button></div>`:"";
   return `<h1 class="large dt1">${esc(longDate(d).replace(/^(\w+), (\w{3})\w* /,"$1, $2 "))}</h1>
   ${d===t&&syncStale()?`<button class="row syncwarn" type="button" data-act="watchsync"><span class="dot" aria-hidden="true"></span><div class="main"><div class="t">Watch data is behind</div><div class="s">Last arrived ${esc(ago(S.import.lastAt))}${S.daily[t]&&S.daily[t].sleep!=null?"":" · no sleep yet for today"}</div></div>${CHEV}</button>`:""}
-  ${d===t?(()=>{ const r=readiness(t); return `<button class="ready" type="button" data-act="ready" style="--c:${r.c}" aria-label="Readiness: ${esc(r.t)}"><i class="dot"></i><div class="main"><div class="t">${esc(r.t)}</div><div class="s">Readiness · ${esc(r.s)}</div></div>${CHEV}</button>`; })():""}
+  ${d===t?(()=>{ const r=readiness(t); return `<button class="ready" type="button" data-act="ready" style="--c:${r.c}" aria-label="Readiness: ${esc(r.t)}"><i class="dot"></i><div class="main"><div class="t">${esc(r.t)}</div><div class="s">${esc(r.s)}</div></div>${CHEV}</button>`; })():""}
   ${d===t?needsYouRow():""}
-  ${focus?`<div class="tl focusbox">${focus}</div>`:""}
-  <div class="bars" role="group" aria-label="This week">${tile(r1(actMi),r1(planMi),"Miles","var(--run)")}${tile(liftsDone,liftPlan,"Lifts","var(--lift)")}${tile(pt.done,pt.n,"PT days","var(--pt)")}</div>
+  ${focus?`<div class="tl focusbox">${focus}</div>`:""}${noteRow}
+  <div class="bars" role="group" aria-label="${m===monday(t)?"This week":"Week of "+esc(shortDate(m))}">${tile(r1(actMi),r1(planMi),"Miles","var(--run)")}${tile(liftsDone,liftPlan,"Lifts","var(--lift)")}${ptN?tile(pt.done,ptN,"Home PT days","var(--pt)"):""}</div>
   <div class="wkc"><div class="wkh"><span class="cap2">Week of ${esc(shortDate(monday(d)))}</span><span class="wkn">${d!==t?`<button class="lnk back" type="button" data-sday="${t}" aria-label="Back to today"><span class="ww">Back to today</span><span class="nw">Today</span></button>`:""}<button class="wkb" type="button" data-sday="${addDays(d,-7)}" aria-label="Previous week">‹</button><button class="wkb" type="button" data-sday="${addDays(d,7)}" aria-label="Next week">›</button></span></div>${weekStrip(monday(d), d)}</div>
-  ${tl?`<div class="tl">${tl}</div>`:focus?"":`<div class="tl"><div class="tli" style="--c:var(--label-3)"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">Rest day</div><div class="s">Recovery is training too</div></div></div></div></div>`}
+  ${tl?`<div class="tl">${tl}</div>`:focus?"":empty}
   ${rec.length?`<div class="sec-h" style="margin-top:22px"><h2>Recovery</h2><span class="ms-when">${recDone} of ${rec.length} done</span></div><div class="tl rec">${tlr}</div>`:""}
-  ${p.note&&!soccerNote(p)?`<div class="foot" style="padding:2px 4px 0">${esc(p.note)}</div>`:""}
   ${d===t?`<button class="ckin${checked?" did":""}" type="button" data-act="checkin">${checked?`${CHECK}Checked in`:`<i></i>Check in · 30 sec`}</button>`:""}`; }
 /* PT gym moves (Day P loads) are one checklist on every PT day, Mon, Wed and Fri alike: one tap per move, saved as a
    manual session row liftlog/{date}~P {day:"P", source:"manual", done:[{id, load, scheme}]}. */
@@ -1033,25 +1076,26 @@ function viewLifts(){
 }
 
 const KG=lb=>lb/2.2046;
-function fuelWeight(){ const ds=Object.values(S.daily).filter(d=>d&&d.date&&isFinite(+d.weight)&&+d.weight>60).sort((a,b)=>String(b.date).localeCompare(String(a.date))); if(ds.length) return {lb:+ds[0].weight, src:`weight ${ds[0].weight} lb on ${shortDate(ds[0].date)}`}; const st=settings(); if(isFinite(+st.weightLb)&&+st.weightLb>60) return {lb:+st.weightLb, src:`weight ${st.weightLb} lb from Settings`}; return {lb:180, src:"180 lb assumed until a weight is logged"}; }
+function fuelWeight(){ const ds=Object.values(S.daily).filter(d=>d&&d.date&&isFinite(+d.weight)&&+d.weight>60).sort((a,b)=>String(b.date).localeCompare(String(a.date))); if(ds.length) return {lb:+ds[0].weight, src:`weight ${ds[0].weight} lb on ${shortDate(ds[0].date)}`}; const st=settings(); if(isFinite(+st.weightLb)&&+st.weightLb>60) return {lb:+st.weightLb, src:`weight ${st.weightLb} lb from Settings`}; return {lb:null, src:""}; }
 function dayLoad(d){ const p=S.plan[d]||{}; const run=p.run&&p.run.miles>0?p.run:null, k=run?runKind(run):null, mi=run?+run.miles:0;
   const minutes=run?Math.round(mi*((paces()[k]||paces().easy)[1])/60):0;
   const hard=(!!run&&(minutes>=75||k==="mp"||k==="lt"||k==="vo2"||k==="race"))||!!p.soccer;
   const level=hard?"high":(run||p.lift||p.soccer)?"moderate":"light";
   const parts=[run?(k==="long"?`${mi} mi long run`:k==="easy"||k==="rec"?`${mi} mi easy run`:`${mi} mi ${PACE_NAMES[k]||"run"}`.toLowerCase()):"", p.lift?`Day ${p.lift} lift`:"", p.extra?"PT session":"", p.soccer?"soccer":""].filter(Boolean);
-  return {level, run, k, mi, lift:!!p.lift, soccer:!!p.soccer, label:parts.join(" + ")||"Rest day", longMin:run?Math.round(mi*((paces()[k]||paces().easy)[1])/60):0}; }
+  return {level, run, k, mi, lift:!!p.lift, soccer:!!p.soccer, noPlan:!S.plan[d], label:parts.join(" + ")||(S.plan[d]?"Rest day":"No plan yet"), longMin:run?Math.round(mi*((paces()[k]||paces().easy)[1])/60):0}; }
 const FUEL_LEVELS={light:{cho:[3,5], name:"Light day"}, moderate:{cho:[5,7], name:"Moderate day"}, high:{cho:[6,8], name:"Hard day"}};
 const FUEL_FOODS=[["Bagel, plain",55],["Cooked rice, 1 cup",45],["Cooked pasta, 1 cup",43],["Baked potato, medium",37],["Dates, 2 Medjool",36],["Oats, 1/2 cup dry",27],["Banana",27],["Orange juice, 1 cup",26],["Flour tortilla, 8 inch",25],["Apple",25],["Sports drink, 20 oz",34],["Energy gel",22],["Chews, 6 pieces",48],["Pretzels, 1 oz",23],["Honey, 1 tbsp",17],["Bread, 2 slices",30],["Pancakes, 3 small",40],["Greek yogurt, 1 cup",9]];
 const FUEL_DAYS=[{name:"Light (rest or PT)", g:300, meals:"Eggs and 2 toast, apple; chicken salad with a tortilla; salmon, potato and vegetables; yogurt with berries"},{name:"Moderate (lift or easy run)", g:450, meals:"Oats with banana and honey; turkey sandwich and pretzels; stir fry over 1.5 cups rice; yogurt and granola"},{name:"Hard (long run or soccer)", g:600, meals:"Bagel with jam and juice before; gel or chews during; rice bowl after; pasta dinner; dates or a smoothie between"}];
-function fuelCtx(){ const t=todayISO(), w=fuelWeight(), kg=KG(w.lb), L=dayLoad(t), lv=FUEL_LEVELS[L.level];
-  const g=(a,b)=>`${Math.round(kg*a)} to ${Math.round(kg*b)} g`, meal=`${Math.round(kg*0.3)} to ${Math.round(kg*0.4)} g`;
+/* With no weight logged the amounts are given per kilogram (never an assumed weight). */
+function fuelCtx(){ const t=todayISO(), w=fuelWeight(), kg=w.lb?KG(w.lb):null, L=dayLoad(t), lv=L.noPlan?FUEL_LEVELS.light:FUEL_LEVELS[L.level];
+  const g=(a,b,u)=>kg?`${Math.round(kg*a)} to ${Math.round(kg*b)} ${u||"g"}`:`${a} to ${b} ${u||"g"} per kg`, one=(a,u)=>kg?`${Math.round(kg*a)} ${u||"g"}`:`${a} ${u||"g"} per kg`, meal=g(0.3,0.4);
   const during=L.run&&L.longMin>=75?`${L.longMin>=150?"60 to 90":"30 to 60"} g of carbs an hour after the first 45 minutes (gel, chews or sports drink), 400 to 800 ml of fluid an hour to thirst.`:L.soccer?"Water or a sports drink at breaks; 30 to 60 g of carbs over the match if it runs past 75 minutes.":"Water is enough.";
-  const before=L.run||L.soccer?`A carb-based meal of ${g(1,2)} carbs 2 to 3 hours before${L.run&&(L.k==="long"||L.k==="mp")?", the same breakfast you will use on race day":""}; if it is under an hour away, ${Math.round(kg*0.5)} g of easy carbs (banana, toast, chews). Drink ${Math.round(kg*5)} to ${Math.round(kg*7)} ml of water 2 to 4 hours before.`:L.lift?"A normal meal 2 to 3 hours before, or a small carb and protein snack within the hour.":"Eat to hunger; this is a lower-carb day.";
-  const after=L.lift||L.run||L.soccer?`${meal} of protein within 2 hours${(L.run&&L.mi>=6)||L.soccer?`, plus about ${Math.round(kg*1)} g of carbs in the first hour if you train again within 24 hours`:""}. Weigh before and after a long session: drink 1.25 to 1.5 L for every kilogram lost.`:"Spread protein over 3 or 4 meals today.";
+  const before=L.run||L.soccer?`A carb-based meal of ${g(1,2)} carbs 2 to 3 hours before${L.run&&(L.k==="long"||L.k==="mp")?", the same breakfast you will use on race day":""}; if it is under an hour away, ${one(0.5)} of easy carbs (banana, toast, chews). Drink ${g(5,7,"ml")} of water 2 to 4 hours before.`:L.lift?"A normal meal 2 to 3 hours before, or a small carb and protein snack within the hour.":"Eat to hunger; this is a lower-carb day.";
+  const after=L.lift||L.run||L.soccer?`${meal} of protein within 2 hours${(L.run&&L.mi>=6)||L.soccer?`, plus about ${one(1)} of carbs in the first hour if you train again within 24 hours`:""}. Weigh before and after a long session: drink 1.25 to 1.5 L for every kilogram lost.`:"Spread protein over 3 or 4 meals today.";
   const sum3=[L.run||L.soccer?"Carb meal 2 to 3 hours before":L.lift?"Normal meal 2 to 3 hours before":"Eat to hunger",
     L.run&&L.longMin>=75?`${L.longMin>=150?"60 to 90":"30 to 60"} g of carbs an hour`:L.soccer?"Water or a sports drink at breaks":"Water is enough",
-    L.lift||L.run||L.soccer?`${meal} of protein within 2 hours`:"Protein across 3 or 4 meals"];
-  return {t, w, kg, L, lv, g, meal, before, during, after, sum3}; }
+    L.lift||L.run||L.soccer?(kg?`${meal} of protein within 2 hours`:"Protein within 2 hours"):"Protein across 3 or 4 meals"];
+  return {t, w, kg, L, lv, g, one, meal, before, during, after, sum3}; }
 const FUEL_INFO={
   foods:{t:"Carbs in common foods", s:"Grams per portion, roughly"},
   days:{t:"Sample days", s:"What 300, 450 and 600 g look like"},
@@ -1061,12 +1105,14 @@ const FUEL_INFO={
   alcohol:{t:"Alcohol", s:"Keep it to easy evenings"}};
 function viewFuel(){ const c=fuelCtx(), fuel=(S.fuel&&S.fuel.notes)||"", pf=(S.plan[c.t]||{}).fuel||"";
   const stat=(k,v,d)=>`<div class="hs"><div class="k">${k}</div><div class="v">${v}</div>${d?`<div class="d">${d}</div>`:""}</div>`;
-  const wk=weekDays(monday(c.t)).map(x=>{ const l=dayLoad(x.date); return `<div class="wd" style="cursor:default;min-height:52px"><small>${DOW[parse(x.date).getDay()][0]}</small><b style="width:auto;height:auto;border-radius:0;font-size:12px;font-weight:600;color:${l.level==="high"?"var(--soc)":l.level==="moderate"?"var(--run)":"var(--label-2)"}">${l.level==="high"?"High":l.level==="moderate"?"Mod":"Light"}</b></div>`; }).join("");
+  const wk=weekDays(monday(c.t)).map(x=>{ const l=dayLoad(x.date); return `<div class="wd" style="cursor:default;min-height:52px"><small>${DOW[parse(x.date).getDay()][0]}</small><b style="width:auto;height:auto;border-radius:0;font-size:12px;font-weight:600;color:${l.noPlan?"var(--label-3)":l.level==="high"?"var(--soc)":l.level==="moderate"?"var(--run)":"var(--label-2)"}">${l.noPlan?"Not set":l.level==="high"?"High":l.level==="moderate"?"Mod":"Light"}</b></div>`; }).join("");
+  const mid=(a,b)=>`~${Math.round(c.kg*(a+b)/2/10)*10} g`;
   return `<h1 class="large">Fuel</h1><div class="sub">${esc(c.L.label.charAt(0).toUpperCase()+c.L.label.slice(1))}</div>
   ${fuel||pf?`<div class="callout" style="margin-bottom:12px"><div class="h">${ICON.note} From your coach</div><p>${esc(pf||fuel)}</p></div>`:""}
-  <section class="hcard" style="margin-top:0"><div class="hh"><h2>${esc(c.lv.name)}</h2><span>Today</span></div>
-    <div class="hs2">${stat("Carbs",c.g(c.lv.cho[0],c.lv.cho[1]),`${c.lv.cho[0]} to ${c.lv.cho[1]} g per kg`)}${stat("Protein",c.g(1.4,1.8),`${c.meal} a meal`)}</div>
-    <div class="hcap">Based on ${esc(c.w.src)}. Drink to thirst. Targets from Thomas, Erdman and Burke, J Acad Nutr Diet, 2016 and Jäger et al., JISSN, 2017.</div></section>
+  <section class="hcard" style="margin-top:0"><div class="hh"><h2>${esc(c.L.noPlan?"No plan yet":c.lv.name)}</h2><span>Today</span></div>
+    ${c.kg?`<div class="hs2">${stat("Carbs",mid(c.lv.cho[0],c.lv.cho[1]),c.g(c.lv.cho[0],c.lv.cho[1]))}${stat("Protein",mid(1.4,1.8),`${c.meal} a meal`)}</div>`
+      :`<div class="hs2">${stat("Carbs",`${c.lv.cho[0]} to ${c.lv.cho[1]} g`,"Per kg a day")}${stat("Protein","1.4 to 1.8 g","Per kg a day")}</div><button class="btn-big sec2" type="button" data-act="logday">Add your weight</button>`}
+    <div class="hcap">${c.kg?`Based on ${esc(c.w.src)}. `:""}Drink to thirst. Targets from Thomas, Erdman and Burke, J Acad Nutr Diet, 2016 and Jäger et al., JISSN, 2017.</div></section>
   <div class="sec"><div class="sec-h"><h2>Around training</h2></div><div class="group">${["Before","During","After"].map((k,i)=>`<button class="row" type="button" data-act="fueltime" data-i="${i}"><div class="main"><div class="t">${k}</div><div class="s">${esc(c.sum3[i])}</div></div>${CHEV}</button>`).join("")}</div></div>
   <div class="sec"><div class="sec-h"><h2>This week</h2><span class="ms-when">Carbs by day</span></div><div class="wkc" style="margin-top:0"><div class="ws">${wk}</div></div></div>
   <div class="sec"><div class="sec-h"><h2>Guides</h2></div><div class="group">${Object.entries(FUEL_INFO).map(([k,x])=>`<button class="row" type="button" data-act="fuelinfo" data-i="${k}"><div class="main"><div class="t">${x.t}</div><div class="s">${x.s}</div></div>${CHEV}</button>`).join("")}</div><div class="foot">General guidance from sports nutrition position stands, not medical advice.</div></div>`; }
@@ -1074,16 +1120,16 @@ function fuelTimeSheet(i){ const c=fuelCtx();
   openSheet(navBar(navBtn("close","Close"),`Around training<small>${esc(c.lv.name)}</small>`,"")+`<div class="sh-body"><div class="group"><div class="cap" id="ft0" style="padding-top:12px">Before</div><p class="para">${c.before}</p><div class="cap" id="ft1">During</div><p class="para">${c.during}</p><div class="cap" id="ft2">After</div><p class="para">${c.after}</p></div>
     <div class="foot">Thomas, Erdman and Burke, Nutrition and Athletic Performance, J Acad Nutr Diet 2016.</div></div>`); const el=i>0&&$("#ft"+i); if(el) el.scrollIntoView({block:"start"}); }
 function fuelInfoSheet(k){ const c=fuelCtx(), x=FUEL_INFO[k]; if(!x) return; let body="";
-  if(k==="foods") body=`<div class="group"><table class="ftab"><tbody>${FUEL_FOODS.map(([n,g])=>`<tr><td>${esc(n)}</td><td>${g} g</td></tr>`).join("")}</tbody></table></div><div class="foot">A hard day for you is about ${Math.round(c.kg*c.lv.cho[1]/50)*50} g, roughly ${Math.round(c.kg*7/50)} of these portions over the day. A light day is about half that.</div>`;
-  else if(k==="days") body=`<div class="group">${FUEL_DAYS.map(d=>`<div class="para"><b>${esc(d.name)}</b> <span class="ms-when">about ${d.g} g</span><br><span style="color:var(--label-2)">${esc(d.meals)}</span></div>`).join("")}</div><div class="foot">Sketches for about ${Math.round(c.w.lb)} lb. The carb total matters, not the menu.</div>`;
+  if(k==="foods") body=`<div class="group"><table class="ftab"><tbody>${FUEL_FOODS.map(([n,g])=>`<tr><td>${esc(n)}</td><td>${g} g</td></tr>`).join("")}</tbody></table></div><div class="foot">${c.kg?(()=>{ const hard=Math.round(c.kg*FUEL_LEVELS.high.cho[1]/50)*50, light=Math.round(c.kg*FUEL_LEVELS.light.cho[1]/50)*50; return `A hard day for you is about ${hard} g, roughly ${Math.round(hard/50)} portions of about 50 g. A light day is about ${light} g.`; })():`A hard day is about ${FUEL_LEVELS.high.cho[1]} g per kg of body weight, a light day about ${FUEL_LEVELS.light.cho[1]} g per kg.`}</div>`;
+  else if(k==="days") body=`<div class="group">${FUEL_DAYS.map(d=>`<div class="para"><b>${esc(d.name)}</b> <span class="ms-when">about ${d.g} g</span><br><span style="color:var(--label-2)">${esc(d.meals)}</span></div>`).join("")}</div><div class="foot">${c.w.lb?`Sketches for about ${Math.round(c.w.lb)} lb. `:""}The carb total matters, not the menu.</div>`;
   else { const P={race:[`${c.g(1,4)} of carbs 1 to 4 hours before the start, practiced on long-run mornings. Nothing new on race day.`,"Thomas, Erdman and Burke, J Acad Nutr Diet, 2016"],
       creatine:["3 to 5 g of creatine monohydrate a day is well supported for strength and recovery and is safe for healthy adults. Expect 1 to 2 lb of water weight.","Kreider et al., ISSN position stand on creatine, JISSN, 2017"],
-      caffeine:[`3 to 6 mg per kg (about ${Math.round(c.kg*3)} to ${Math.round(c.kg*6)} mg) 60 minutes before a key run or race improves endurance for most people. Skip it on easy days if it hurts sleep.`,"Guest et al., ISSN position stand on caffeine, JISSN, 2021"],
+      caffeine:[`3 to 6 mg per kg ${c.kg?`(about ${Math.round(c.kg*3)} to ${Math.round(c.kg*6)} mg) `:""} 60 minutes before a key run or race improves endurance for most people. Skip it on easy days if it hurts sleep.`,"Guest et al., ISSN position stand on caffeine, JISSN, 2021"],
       alcohol:["Alcohol within a few hours of a hard session blunts muscle repair and sleep quality. Keep it to easy evenings.","Parr et al., PLoS One, 2014"]}[k];
     body=`<div class="group"><p class="para">${P[0]}</p></div><div class="foot">${P[1]}.</div>`; }
   openSheet(navBar(navBtn("close","Close"),esc(x.t),"")+`<div class="sh-body">${body}</div>`); }
 /* ---------- You ---------- */
-function ago(iso){ const ms=Date.now()-new Date(iso).getTime(); if(!(ms>=0)) return ""; const m=Math.round(ms/60000); if(m<60) return m<=1?"just now":m+" min ago"; const h=Math.round(m/60); if(h<36) return h+" h ago"; return Math.round(h/24)+" days ago"; }
+function ago(iso){ let ms=Date.now()-new Date(iso).getTime(); if(isNaN(ms)) return ""; if(ms<0) ms=0; const m=Math.round(ms/60000); if(m<60) return m<=1?"just now":m+" min ago"; const h=Math.round(m/60); if(h<36) return h+" h ago"; return Math.round(h/24)+" days ago"; }
 let pushSt="";
 function pushLabel(){ return {on:"On · coach replies and anything that needs you", off:"Off", denied:"Blocked in iOS Settings for Healthspan", unsupported:(FP.standalone&&FP.standalone())?"Needs iOS 16.4 or later":"Add to Home Screen, then turn on"}[pushSt]||"Checking…"; }
 async function refreshPush(){ try{ pushSt=FP.pushState?await FP.pushState():"unsupported"; }catch(_){ pushSt="unsupported"; } const el=$("#pushS"); if(el) el.textContent=pushLabel(); }
@@ -1092,8 +1138,24 @@ async function pushToggle(){ const st=FP.pushState?await FP.pushState():"unsuppo
   if(st==="denied"){ toast("Turn notifications on in iOS Settings for Healthspan"); return; }
   try{ if(st==="on"){ await FP.pushUnsubscribe(); toast("Notifications off"); } else { const r=await FP.pushSubscribe(); toast(r==="on"?"Notifications on":"Notifications not allowed"); } }catch(err){ toast("Couldn't turn on notifications"); }
   refreshPush(); }
+/* Change password: typed here, never in chat. The hidden username box lets iCloud Keychain save the new one. */
+function noteSheet(d){ const n=String((S.plan[d]||{}).note||"").trim(); if(!n) return;
+  openSheet(navBar(navBtn("close","Close"),`Note<small>${esc(longDate(d))}</small>`,"")+`<div class="sh-body"><div class="group"><p class="para">${esc(n)}</p></div><div class="foot">From your coach</div></div>`); }
+function passwordSheet(){ const u=(FP.email&&FP.email())||"";
+  openSheet(navBar(navBtn("close","Cancel"),"Change password",`<button class="nav-btn" type="submit" form="fPw" style="font-weight:600">Save</button>`)+`<div class="sh-body"><form id="fPw" autocomplete="on" novalidate><input type="text" name="username" autocomplete="username" value="${esc(u)}" hidden aria-hidden="true" tabindex="-1"><div class="group">
+    ${frow('<span id="pw1L">New password</span>','<input id="pw1" type="password" autocomplete="new-password" aria-labelledby="pw1L">')}
+    ${frow('<span id="pw2L">Confirm</span>','<input id="pw2" type="password" autocomplete="new-password" aria-labelledby="pw2L">')}
+  </div><div class="pwmsg foot" id="pwM" role="alert"></div><div class="foot">At least 8 characters. You stay signed in on this phone.</div></form></div>`);
+  let busy=false;
+  $("#fPw").addEventListener("submit", async e=>{ e.preventDefault(); if(busy) return; const a=$("#pw1").value, b=$("#pw2").value, m=$("#pwM"), btn=sh.querySelector('.sh-nav [type="submit"]');
+    const say=t=>{ m.textContent=t; };
+    if(a.length<8){ say("Use at least 8 characters"); return; } if(a!==b){ say("The two passwords don't match"); return; }
+    busy=true; if(btn){ btn.disabled=true; btn.textContent="Saving…"; } say("");
+    const err=FP.changePassword?await FP.changePassword(a):"Couldn't change it here. Try again.";
+    busy=false; if(btn){ btn.disabled=false; btn.textContent="Save"; }
+    if(err){ say(err); return; } closeSheet(); toast("Password changed"); }); }
 const syncStale=()=>!!(S.import&&S.import.lastAt)&&(Date.now()-new Date(S.import.lastAt).getTime())>16*3600*1000;
-const syncLabel=()=>S.import&&S.import.lastAt?`Last run from the watch ${ago(S.import.lastAt)}`:"Not set up";
+const syncLabel=()=>S.import&&S.import.lastAt?`Synced ${ago(S.import.lastAt)}`:"Not set up";
 async function watchSheet(){
   openSheet(navBar(navBtn("close","Close"),"Watch sync","")+`<div class="sh-body"><div class="hero"><div class="big" style="font-size:22px">${S.import&&S.import.lastAt?"Synced "+esc(ago(S.import.lastAt)):"Not set up yet"}</div><div class="foot" style="padding:4px 0 0">${S.import&&S.import.lastAt?`${esc(String(S.import.runsAdded||0))} run${S.import.runsAdded===1?"":"s"} added last time`:"Runs and health numbers arrive minutes after a workout once this is on."}</div></div>
     <div class="cap">In Health Auto Export</div><div class="group"><ol class="steps">
@@ -1126,7 +1188,7 @@ function viewYou(){
   <div class="cap caprow"><span>Updates</span><button class="lnk" type="button" data-act="updates">Coach log</button></div><div class="group">${ups||'<div class="empty">Plan changes and the reasons show here.</div>'}</div></div>
   <div class="sec"><div class="sec-h"><h2>Milestones</h2><button class="lnk" type="button" data-act="ms">Edit</button></div><div class="group">${ms.map(m=>`<div class="row ms-row">${dateBlock(m.date, !m.status&&daysBetween(t,m.date)<=14?"soon":"")}<div class="main"><div class="t">${esc(m.title)}</div><div class="s">${m.status?"":`<span class="ms-when">${when(m.date)}</span> · `}${esc(MON[parse(m.date).getMonth()])} ${parse(m.date).getFullYear()}</div></div>${m.status?spill("neutral",String(m.status).charAt(0).toUpperCase()+String(m.status).slice(1)):""}</div>`).join("")||'<div class="empty">No upcoming milestones.</div>'}</div></div>
   <div class="sec"><div class="sec-h"><h2>Shoes</h2><button class="lnk" type="button" data-act="gear" data-id="new">Add</button></div><div class="group">${gear.map(g=>{ const mi=shoeMiles(g), pct=Math.min(100,Math.round(mi/500*100)); return `<button class="row" type="button" data-act="gear" data-id="${esc(g.id)}"><div class="main"><div class="t">${esc(g.name)}</div><div class="meter"><div style="width:${pct}%;background:${mi>=400?"var(--warn)":"var(--run)"}"></div></div><div class="s">${g.default?"Default · ":""}since ${g.since?esc(shortDate(g.since)):"?"}</div></div><div class="v" style="color:${mi>=400?"var(--warn)":"var(--label)"};font-weight:600">${mi} mi</div>${CHEV}</button>`; }).join("")||'<button class="row" type="button" data-act="gear" data-id="new"><div class="main"><div class="t" style="color:var(--tint)">Add your running shoes</div><div class="s">Tracks miles so you know when to replace them</div></div></button>'}</div>${gear.length?'<div class="foot">Replace around 300 to 500 mi</div>':""}</div>
-  <div class="sec"><div class="sec-h"><h2>Settings</h2></div><div class="group"><button class="row" type="button" data-act="push"><div class="main"><div class="t">Notifications</div><div class="s" id="pushS">${esc(pushLabel())}</div></div>${CHEV}</button><button class="row" type="button" data-act="paces"><div class="main"><div class="t">Training paces</div><div class="s">${paces().ok?esc(paces().ref.label):"Set a 5K time for pace targets"}</div></div>${CHEV}</button><button class="row" type="button" data-act="watchsync"><div class="main"><div class="t">Watch sync</div><div class="s">${esc(syncLabel())}</div></div>${CHEV}</button></div></div>
+  <div class="sec"><div class="sec-h"><h2>Settings</h2></div><div class="group"><button class="row" type="button" data-act="push"><div class="main"><div class="t">Notifications</div><div class="s" id="pushS">${esc(pushLabel())}</div></div>${CHEV}</button><button class="row" type="button" data-act="paces"><div class="main"><div class="t">Training paces</div><div class="s">${paces().ok?esc(paces().ref.label):"Set a 5K time for pace targets"}</div></div>${CHEV}</button><button class="row" type="button" data-act="watchsync"><div class="main"><div class="t">Watch sync</div><div class="s">${esc(syncLabel())}</div></div>${CHEV}</button><button class="row" type="button" data-act="password"><div class="main"><div class="t">Change password</div></div>${CHEV}</button></div></div>
   <div class="sec"><div class="sec-h"><h2>History</h2></div><div class="group"><button class="row" type="button" data-act="checkins"><div class="main"><div class="t">All check-ins</div></div>${CHEV}</button><button class="row" type="button" data-act="logday"><div class="main"><div class="t">Add a check-in for another day</div></div>${CHEV}</button></div></div>`;
 }
 const msStored=()=>[...((S.milestones&&S.milestones.items)||[])].filter(x=>x&&x.date).sort((a,b)=>a.date.localeCompare(b.date));
@@ -1477,8 +1539,9 @@ function splitSimple(e){ const parts=String(e.name).split(/,\s*/).filter(Boolean
     const dose=m? m[2].replace(/\s*x\s*/i," x ").replace(/(\d)s\b/,"$1 s").replace("/side"," per side") : "";
     return one(e.id+"-"+(k+1), nm, dose); }); }
 function wLocal(){ try{ return JSON.parse(localStorage.getItem("fp-w")||"null"); }catch(_){ return null; } }
-function startWorkout(day){
-  const t=todayISO(), cur=sessOn(t,day), loc=wLocal(), docId=sessId(t,day);
+/* date: a past day's open session (left open past midnight) resumes on its own date. */
+function startWorkout(day, date){
+  const t=date&&date<todayISO()?date:todayISO(), cur=sessOn(t,day), loc=wLocal(), docId=sessId(t,day);
   if(loc&&loc.status==="done"&&loc.pending){ try{ localStorage.setItem("fp-w-pending", JSON.stringify(loc)); }catch(_){} }
   if(loc&&loc.date===t&&loc.day===day&&loc.status==="in_progress"&&(!cur||!cur.exercises||String(loc.updatedAt||"")>=String(cur.updatedAt||""))) W=loc;
   else if(cur&&cur.exercises&&cur.day===day) W=JSON.parse(JSON.stringify(cur));
@@ -1778,14 +1841,18 @@ function daySheet(d){ const p=S.plan[d]||{};
 /* ---------- Health ---------- */
 const dvals=(key,from,to)=>Object.values(S.daily).filter(d=>d.date>=from&&d.date<=to&&d[key]!=null&&d[key]!==""&&!isNaN(+d[key])).map(d=>+d[key]);
 const mean=a=>a.length?sum(a)/a.length:null;
-function trendOf(key, goodUp, t){ const rec=dvals(key,addDays(t,-13),t), base=dvals(key,addDays(t,-60),addDays(t,-14)), cur=mean(dvals(key,addDays(t,-6),t));
+/* Steps add up through the day, so their windows end yesterday. */
+const PARTIAL={steps:1}, MINCH={sleep:.5};
+function trendOf(key, goodUp, t){ if(PARTIAL[key]) t=addDays(t,-1); const rec=dvals(key,addDays(t,-13),t), base=dvals(key,addDays(t,-60),addDays(t,-14)), cur=mean(dvals(key,addDays(t,-6),t));
   if(rec.length<4||base.length<4) return {cur, st:null}; const r=mean(rec), b=mean(base), ch=(r-b)/(b||1);
-  return {cur, diff:r-b, st: Math.abs(ch)<.02?"steady":((ch>0)===goodUp?"improving":"watch")}; }
+  return {cur, diff:r-b, st: Math.abs(ch)<.02||Math.abs(r-b)<(MINCH[key]||0)?"steady":((ch>0)===goodUp?"improving":"watch")}; }
 function series(key,t,days){ return Object.values(S.daily).filter(d=>d.date>=addDays(t,-(days||90))&&d[key]!=null&&d[key]!==""&&!isNaN(+d[key])).sort((a,b)=>a.date.localeCompare(b.date)).map(d=>({x:d.date,y:+d[key]})); }
 function pillarStatus(list){ const s=list.map(x=>x&&x.st).filter(Boolean); if(!s.length) return null; if(s.includes("watch")) return "watch"; if(s.includes("improving")) return "improving"; return "steady"; }
-const stPill = s => s? `<span class="pill ${s==="improving"?"good":s==="watch"?"warn":"tint"}">${s==="improving"?"Improving":s==="watch"?"Watch":"Steady"}</span>` : '<span class="pill">Building baseline</span>';
+const stPill = s => s==="paused"?'<span class="pill">Paused</span>':s? `<span class="pill ${s==="improving"?"good":s==="watch"?"warn":"tint"}">${s==="improving"?"Improving":s==="watch"?"Watch":"Steady"}</span>` : '<span class="pill">Building baseline</span>';
+/* The last reading of a metric (any age), for a row whose recent window is empty. */
+const latestOf=k=>{ const s=Object.values(S.daily).filter(d=>d[k]!=null&&d[k]!==""&&+d[k]>0).sort((a,b)=>b.date.localeCompare(a.date))[0]; return s?(+s[k]).toFixed(1):NA; };
 const fmtN=(v,dp)=>v==null||isNaN(v)?NA:(+v).toFixed(dp||0);
-const dTxt=(x,unit,dp)=>{ if(!x||x.cur==null) return "Syncs from your watch"; if(x.diff==null) return "7-day average"; const a=Math.abs(x.diff).toFixed(dp||0); return +a===0?"Steady":`${x.diff>0?"Up":"Down"} ${a}${unit}`; };
+const dTxt=(x,unit,dp,none)=>{ if(!x||x.cur==null) return none||"From your watch"; if(x.diff==null) return "7-day average"; const v=+Math.abs(x.diff).toFixed(dp||0); return v===0?"Steady":`${x.diff>0?"Up":"Down"} ${v.toLocaleString("en-US")}${unit}`; };
 function liftE1(id){ const l=S.loads.find(x=>x.id===id); if(!l||!l.history) return null; const pts=l.history.map(h=>({x:h.date,y:e1rm(+h.load,+h.reps)})).filter(q=>q.y).sort((a,b)=>a.x.localeCompare(b.x)); return pts.length?{id, name:l.name, pts, last:pts[pts.length-1].y, first:pts[0].y}:null; }
 function weekStarts(t, n){ const m=monday(t), out=[]; for(let i=n-1;i>=0;i--) out.push(addDays(m,-7*i)); return out; }
 function barChart(bars, o){ const W=320, H=120, padL=6, padB=18, n=bars.length||1, gap=6, bw=(W-padL*2-gap*(n-1))/n;
@@ -1793,37 +1860,45 @@ function barChart(bars, o){ const W=320, H=120, padL=6, padB=18, n=bars.length||
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label||"")}">${bars.map((b,i)=>{ const x=padL+i*(bw+gap); return `${b.p?`<rect x="${x.toFixed(1)}" y="${y(b.p).toFixed(1)}" width="${bw.toFixed(1)}" height="${(H-padB-y(b.p)).toFixed(1)}" rx="4" fill="var(--fill)"/>`:""}<rect x="${x.toFixed(1)}" y="${y(b.v).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,H-padB-y(b.v)).toFixed(1)}" rx="4" fill="${b.now?o.color:"color-mix(in srgb,"+o.color+" 70%,transparent)"}"/>${b.v?`<text x="${(x+bw/2).toFixed(1)}" y="${(y(b.v)-4).toFixed(1)}" text-anchor="middle" style="font-size:11px;fill:var(--label-2)">${b.v}</text>`:""}${((bars.length-1-i)%3===0)?`<text x="${(x+bw/2).toFixed(1)}" y="${H-4}" text-anchor="middle" style="font-size:10px;fill:var(--label-3)">${esc(b.l)}</text>`:""}`; }).join("")}</svg>`; }
 function strengthIndex(t){ const lifts=S.loads.filter(l=>l.track&&Array.isArray(l.history)&&l.history.length);
   const pts=lifts.map(l=>({id:l.id, name:l.name, h:l.history.map(x=>({d:x.date, v:e1rm(+x.load,+x.reps)})).filter(x=>x.v).sort((a,b)=>a.d.localeCompare(b.d))})).filter(l=>l.h.length);
-  const asOf=(l,d)=>{ let v=null; for(const x of l.h){ if(x.d<=d) v=x.v; else break; } return v; };
-  const weeks=weekStarts(t,12).map(m=>{ const end=addDays(m,6); const vals=pts.map(l=>asOf(l,end)).filter(v=>v!=null); return {m, n:vals.length, sum:Math.round(sum(vals))}; }).filter(w=>w.n>0);
+  /* Each week: the mean % change of the tracked lifts logged that week against each lift's first value in the 12 weeks (no summed index, no carried-forward values). */
+  const wk=weekStarts(t,12), from=wk[0];
+  const weeks=wk.map(m=>{ const end=addDays(m,6); const ch=pts.map(l=>{ const b=l.h.find(x=>x.d>=from), inW=l.h.filter(x=>x.d>=m&&x.d<=end&&x.d<=t); return b&&inW.length?(Math.max(...inW.map(x=>x.v))/b.v-1)*100:null; }).filter(v=>v!=null); return {m, n:ch.length, pct:ch.length?mean(ch):null}; }).filter(w=>w.n>0);
   return {lifts:pts, weeks}; }
+/* Strength status (one window for pill, number and chart): mean e1RM in the last 14 days against days 15 to 56, per tracked lift with data in both. */
+function strengthStatus(t){ const si=strengthIndex(t), r0=addDays(t,-13), p0=addDays(t,-55), p1=addDays(t,-14);
+  const sess=Object.values(S.liftlog).filter(l=>l.date>=r0&&l.date<=t&&l.day&&l.day!=="P"&&l.status!=="in_progress").length;
+  const per=si.lifts.map(l=>{ const a=l.h.filter(x=>x.d>=r0&&x.d<=t).map(x=>x.v), b=l.h.filter(x=>x.d>=p0&&x.d<=p1).map(x=>x.v); return a.length&&b.length?{id:l.id, ch:mean(a)/mean(b)-1}:null; }).filter(Boolean);
+  if(sess<2) return {st:"paused", ch:null, per, si, sess};
+  if(!per.length) return {st:null, ch:null, per, si, sess};
+  const ch=mean(per.map(x=>x.ch)); return {st:Math.abs(ch)<.02?"steady":ch>0?"improving":"watch", ch, per, si, sess}; }
+const pctTxt=v=>{ const n=Math.round(v*100); return (n>0?"+":"")+n+"%"; };
 function viewHealth(){
   const t=todayISO(), st=settings();
   const vo2=trendOf("vo2",true,t), rhr=trendOf("rhr",false,t), hrv=trendOf("hrv",true,t), slp=trendOf("sleep",true,t), wt=trendOf("weight",false,t), stp=trendOf("steps",true,t);
-  const easy=[...S.runs].filter(r=>r.avgHR&&r.avgHR<=st.easyCap+2&&pace(r)).sort((a,b)=>a.date.localeCompare(b.date));
+  const easy=easyRuns();
   let epSt=null; if(easy.length>=6){ const a=mean(easy.slice(-3).map(r=>pace(r))), b=mean(easy.slice(0,3).map(r=>pace(r))); const ch=(a-b)/b; epSt={st:Math.abs(ch)<.02?"steady":ch<0?"improving":"watch"}; }
   const wk=weekStarts(t,12), mt=monday(t);
   const bars=wk.map(m=>({l:shortDate(m).replace(/^(\w{3}) /,"$1 "), v:weekRan(m), p:r1(sum(weekDays(m).map(x=>x.p&&x.p.run?+x.p.run.miles||0:0))), now:m===mt}));
-  const recent=bars.slice(-4), avg4=r1(sum(recent.map(b=>b.v))/Math.max(1,recent.length)), longest=Math.max(0,...S.runs.filter(r=>r.date>=addDays(t,-29)).map(r=>+r.miles||0)), thisW=bars[bars.length-1];
-  const si=strengthIndex(t), w=si.weeks, last=w.length?w[w.length-1].sum:null, back=w.length>4?w[w.length-5].sum:(w.length?w[0].sum:null);
+  const recent=bars.slice(-5,-1), avg4=r1(sum(recent.map(b=>b.v))/Math.max(1,recent.length)), longest=Math.max(0,...S.runs.filter(r=>r.date>=addDays(t,-29)).map(r=>+r.miles||0)), thisW=bars[bars.length-1];
+  const ss=strengthStatus(t), si=ss.si, w=si.weeks, strSt=ss.st;
   const top=si.lifts.map(l=>({id:l.id, name:l.name, last:l.h[l.h.length-1].v, first:l.h[0].v})).sort((a,b)=>b.last-a.last).slice(0,2);
-  const strL=["a1","b1","b3","a3","d3"].map(liftE1).filter(Boolean); let strSt=null; if(strL.some(l=>l.pts.length>=3)){ const ch=mean(strL.filter(l=>l.pts.length>=3).map(l=>(l.last-l.first)/l.first)); strSt=Math.abs(ch)<.02?"steady":ch>0?"improving":"watch"; }
-  const gain=(a,b)=>{ const d=Math.round(a-b); return d>0?`+${d} since start`:d<0?`${d} since start`:"Est. max"; };
+  const gain=id=>{ const x=ss.per.find(q=>q.id===id); return x?pctTxt(x.ch)+" vs before":"Est. max"; };
   const longs=[...S.runs].filter(r=>r.long).sort((a,b)=>a.date.localeCompare(b.date)), lastLong=longs.length?r1(longs[longs.length-1].miles):null;
   const nextLong=Object.values(S.plan).filter(x=>x.date>=t&&x.run&&x.run.long&&x.run.miles).sort((a,b)=>a.date.localeCompare(b.date))[0];
-  let paceTake=`At heart rate under ${st.easyCap}`; if(easy.length>=2){ const dl=Math.round(pace(easy[0])-pace(easy[easy.length-1])); paceTake=dl>0?`${dl} sec/mi faster since ${shortDate(easy[0].date)}`:dl<0?`${-dl} sec/mi slower since ${shortDate(easy[0].date)}`:`Holding steady at HR under ${st.easyCap}`; }
+  let paceTake=`At heart rate under ${st.easyCap}`; if(easy.length>=2){ const n=Math.min(3,Math.floor(easy.length/2)), dl=Math.round(mean(easy.slice(0,n).map(pace))-mean(easy.slice(-n).map(pace))); paceTake=dl>0?`${dl} sec/mi faster since ${shortDate(easy[0].date)}`:dl<0?`${-dl} sec/mi slower since ${shortDate(easy[0].date)}`:`Steady at HR under ${st.easyCap}`; }
   const cap1=n=>n.charAt(0).toUpperCase()+n.slice(1);
   const stat=(k,v,u,d,key)=>`<${key?`button type="button" data-act="metric" data-k="${esc(key)}"`:"div"} class="hs"><div class="k">${k}</div><div class="v">${v}${u&&v!==NA?`<small> ${u}</small>`:""}</div>${d?`<div class="d">${d}</div>`:""}</${key?"button":"div"}>`;
   const runCard=`<section class="hcard" data-h="running"><div class="hh"><h2>Running</h2><span>Last 12 weeks</span></div>
-    <div class="hs3">${stat("This week",thisW.v,`of ${thisW.p} mi`)}${stat("4-week avg",avg4,"mi")}${stat("Longest",r1(longest),"mi","Last 30 days")}</div>
+    <div class="hs3">${stat("This week",thisW.v,`of ${thisW.p} mi`)}${stat("4-week avg",avg4,"mi","Full weeks")}${stat("Longest",r1(longest),"mi","Last 30 days")}</div>
     ${barChart(bars,{label:"Miles per week, planned in grey", color:"var(--run)"})}<div class="hcap">Miles run each week. Grey is the plan.</div></section>`;
   const strCard=`<section class="hcard" data-h="strength"><div class="hh"><h2>Strength</h2>${stPill(strSt)}</div>
-    <div class="hs3">${stat("Index",last!=null?last:NA,"lb",last!=null&&back!=null?`${last-back>=0?"+":""}${last-back} in 4 weeks`:"")}${top.map(l=>stat(esc(cap1(l.name.replace(/^Smith /,""))),Math.round(l.last),"lb",gain(l.last,l.first),"lift:"+l.id)).join("")}</div>
-    ${w.length>=2?lineChart(w.map(x=>({x:x.m,y:x.sum})),{label:"Strength index by week", color:"var(--lift)", empty:"", fmt:v=>Math.round(v)}):'<div class="empty" style="padding:10px 0 0">Log two weeks of lifts to see the trend.</div>'}<div class="hcap">Index is the sum of your estimated one-rep maxes.</div><button class="row hrow" type="button" data-act="alllifts"><div class="main"><div class="t">All lifts</div></div><div class="v">${si.lifts.length}</div>${CHEV}</button></section>`;
+    <div class="hs3">${stat("Change",ss.ch!=null?pctTxt(ss.ch):NA,"",ss.ch!=null?"vs before":ss.st==="paused"?`${ss.sess} lift${ss.sess===1?"":"s"} in 2 weeks`:"Not enough recent lifts")}${top.map(l=>stat(esc(cap1(l.name.replace(/^Smith /,""))),Math.round(l.last),"lb",gain(l.id),"lift:"+l.id)).join("")}</div>
+    ${w.length>=2?lineChart(w.map(x=>({x:x.m,y:x.pct})),{label:"Change in estimated max by week, percent", color:"var(--lift)", empty:"", fmt:v=>Math.round(v)+"%"}):'<div class="empty" style="padding:10px 0 0">Log two weeks of lifts to see the trend.</div>'}<div class="hcap">Change in your estimated maxes since the first week shown.</div><button class="row hrow" type="button" data-act="alllifts"><div class="main"><div class="t">All lifts</div></div><div class="v">${si.lifts.length}</div>${CHEV}</button></section>`;
   const mrow=(key,label,v,u,sub)=>`<button class="row" type="button" data-act="metric" data-k="${key}"><div class="main"><div class="t">${label}</div><div class="s">${sub}</div></div><div class="v">${v}${u&&v!==NA?" "+u:""}</div>${CHEV}</button>`;
   const grp=(title,status,rows)=>`<div class="sec"><div class="sec-h"><h2>${title}</h2>${stPill(status)}</div><div class="group">${rows}</div></div>`;
   const fit=grp("Fitness",pillarStatus([vo2,rhr,epSt]), mrow("vo2","VO2 max",fmtN(vo2.cur,1),"",dTxt(vo2,"",1))+mrow("rhr","Resting heart rate",fmtN(rhr.cur),"bpm",dTxt(rhr," bpm"))+mrow("pace","Easy pace",easy.length?fmtPace(pace(easy[easy.length-1])):NA,"/mi",paceTake)+mrow("long","Long run",lastLong!=null?lastLong:NA,"mi",nextLong?`Next ${r1(nextLong.run.miles)} mi ${shortDate(nextLong.date)}`:"Saturday long runs build week by week"));
   const rec=grp("Recovery",pillarStatus([hrv,slp]), mrow("hrv","HRV",fmtN(hrv.cur),"ms",dTxt(hrv," ms"))+mrow("sleep","Sleep",fmtN(slp.cur,1),"h",dTxt(slp," h",1)));
-  const body=grp("Body",pillarStatus([wt,stp]), mrow("weight","Weight",fmtN(wt.cur,1),"lb",dTxt(wt," lb",1))+mrow("steps","Steps",stp.cur==null?NA:Math.round(stp.cur).toLocaleString(),"a day",dTxt(stp,"",0)));
+  const body=grp("Body",pillarStatus([wt,stp]), mrow("weight","Weight",wt.cur==null?latestOf("weight"):fmtN(wt.cur,1),"lb",dTxt(wt," lb",1,"Not logged yet"))+mrow("steps","Steps",stp.cur==null?NA:Math.round(stp.cur).toLocaleString("en-US"),"a day",dTxt(stp," a day",0)));
   const noWatch=!Object.values(S.daily).some(d=>d.rhr!=null||d.hrv!=null||d.sleep!=null||d.vo2!=null);
   const banner=noWatch?`<div class="callout" style="margin-top:4px"><div class="h">${ICON.heart} Waiting on your watch</div><p>Resting HR, HRV, sleep, VO2 max and steps arrive through Watch sync in Settings. Trends appear after about two weeks.</p></div>`:"";
   return `<h1 class="large">Health</h1><div class="sub">${S.import&&S.import.lastAt?`Synced ${esc(ago(S.import.lastAt))}`:"Trends from your watch and training"}</div>${banner}${runCard}${strCard}${fit}${rec}${body}
@@ -1846,21 +1921,23 @@ const METRIC={vo2:{name:"VO2 max",unit:"",dp:1,col:"var(--run)",up:true}, rhr:{n
   sleep:{name:"Sleep",unit:"h",dp:1,col:"var(--rec)",up:true}, weight:{name:"Weight",unit:"lb",dp:1,col:"var(--bod)",up:null}, steps:{name:"Steps",unit:"/day",dp:0,col:"var(--bod)",up:true}, pace:{name:"Easy pace",unit:"/mi",dp:0,col:"var(--run)",up:false}, long:{name:"Long run",unit:"mi",dp:1,col:"var(--run)",up:true}};
 let mRange=90;
 function metricPts(k, days){ const t=todayISO(), from=addDays(t,-days);
-  if(k==="pace"){ const cap=settings().easyCap; return [...S.runs].filter(r=>r.date>=from&&r.avgHR&&r.avgHR<=cap+2&&pace(r)).sort((a,b)=>a.date.localeCompare(b.date)).map(r=>({x:r.date,y:pace(r)})); }
+  if(k==="pace") return easyRuns(from).map(r=>({x:r.date,y:pace(r)}));
   if(k==="long") return [...S.runs].filter(r=>r.date>=from&&r.long).sort((a,b)=>a.date.localeCompare(b.date)).map(r=>({x:r.date,y:+r.miles}));
   if(k.startsWith("lift:")){ const l=liftE1(k.slice(5)); return l?l.pts.filter(q=>q.x>=from):[]; }
-  return series(k,t,days); }
+  return series(k,PARTIAL[k]?addDays(t,-1):t,days).filter(q=>!PARTIAL[k]||q.x<t); }
 function metricSheet(k){ const lift=k.startsWith("lift:"), L=lift?liftE1(k.slice(5)):null, m=lift?{name:(L&&L.name||"Lift")+" est. max",unit:"lb",dp:0,col:"var(--lift)",up:true}:METRIC[k]; if(!m) return;
   const pts=metricPts(k,mRange), f=v=>k==="pace"?fmtPace(v):k==="steps"?Math.round(+v).toLocaleString():(+v).toFixed(m.dp), ys=pts.map(q=>q.y);
-  const last7=pts.filter(q=>q.x>addDays(todayISO(),-7)).map(q=>q.y), cur=last7.length?mean(last7):ys.length?ys[ys.length-1]:null;
+  const t=todayISO(), end=PARTIAL[k]?addDays(t,-1):t, last7=pts.filter(q=>q.x>addDays(end,-7)).map(q=>q.y), cur=last7.length?mean(last7):ys.length?ys[ys.length-1]:null;
+  /* Nothing in the range: show the last reading there is, with its date. */
+  const older=!ys.length&&!lift?metricPts(k,3650):[], lastOld=older.length?older[older.length-1]:null, today=PARTIAL[k]&&S.daily[t]&&S.daily[t][k]!=null?+S.daily[t][k]:null;
   const hi=ys.length?Math.max(...ys):null, lo=ys.length?Math.min(...ys):null, best=m.up===false?lo:hi, ch=ys.length>1?ys[ys.length-1]-ys[0]:null;
   const good=ch==null||m.up==null||Math.abs(ch)<1e-9?"":((ch>0)===m.up?"up":"down");
   const row=(a,b,c)=>`<div class="row"><div class="main"><div class="t">${a}</div></div><div class="v ${c||""}">${b}</div></div>`;
   openSheet(navBar(navBtn("close","Close"),esc(m.name),"")+`<div class="sh-body">
-    <div class="hero"><div class="k" style="font-size:12px;font-weight:700;color:var(--label-2);">${last7.length?"7-day average":"Latest"}</div><div class="big">${cur==null?NA:f(cur)}<small style="font-size:15px;color:var(--label-2)"> ${esc(m.unit)}</small></div></div>
+    <div class="hero"><div class="k" style="font-size:12px;font-weight:700;color:var(--label-2);">${last7.length?(PARTIAL[k]?"7-day average, full days":"7-day average"):lastOld?"Latest, "+esc(shortDate(lastOld.x)):"Latest"}</div><div class="big">${cur!=null?f(cur):lastOld?f(lastOld.y):k==="weight"?"Not logged yet":NA}${cur!=null||lastOld?`<small style="font-size:15px;color:var(--label-2)"> ${esc(m.unit)}</small>`:""}</div></div>
     <div class="seg" role="group" aria-label="Range" style="margin-bottom:12px">${[30,90,180].map(n=>`<button type="button" data-act="mrange" data-n="${n}" data-k="${esc(k)}" aria-pressed="${n===mRange}">${n} days</button>`).join("")}</div>
     <div class="chart">${pts.length>=2?lineChart(pts.map(q=>({x:q.x,y:k==="pace"?q.y:q.y})),{label:m.name,color:m.col,invert:k==="pace",empty:"",fmt:f,pad:k==="pace"?15:1}):'<div class="empty" style="padding:8px 0">Not enough data in this range yet.</div>'}</div>
-    <div class="sec group">${row("Change in range",ch==null?NA:(ch>0?"+":"")+(k==="pace"?Math.round(ch)+" s":(+ch).toFixed(m.dp)+(m.unit&&m.unit!=="/day"?" "+m.unit:"")),good)}${row(m.up===false?"Lowest":"Highest",best==null?NA:f(best))}${row("Readings",ys.length)}</div>
+    <div class="sec group">${row("Change in range",ch==null?NA:(ch>0?"+":"")+(k==="pace"?Math.round(ch)+" s":k==="steps"?f(ch):(+ch).toFixed(m.dp)+(m.unit&&m.unit!=="/day"?" "+m.unit:"")),good)}${row(m.up===false?"Lowest":"Highest",best==null?NA:f(best))}${row("Readings",ys.length)}${today!=null?row("So far today",f(today)):""}</div>
     <div class="sec"><div class="cap">Recent</div><div class="group">${pts.slice(-8).reverse().map(q=>`<div class="row"><div class="main"><div class="t">${esc(fmtDate(q.x))}</div></div><div class="v">${f(q.y)}</div></div>`).join("")||'<div class="empty">No readings yet.</div>'}</div></div></div>`); }
 
 /* ---------- goal suggestions ---------- */
@@ -1905,7 +1982,7 @@ document.addEventListener("click", e=>{
     goal:()=>goalSheet(a.dataset.i), goalsave:()=>saveGoal(a.dataset.i), goaldel:()=>saveGoal(a.dataset.i,true),
     daysheet:()=>daySheet(a.dataset.d), ptedit:()=>{ if(dlg.open) draftClear(); ptEditSheet(); }, ptitem:()=>ptItemSheet(a.dataset.i), ptitemsave:()=>ptItemSave(a.dataset.i), ptitemdel:()=>ptItemSave(a.dataset.i,true), ptex:()=>ptExSheet(a.dataset.id), ptexsave:()=>ptExSave(a.dataset.id), ptexdel:()=>ptExSave(a.dataset.id,true), sugadd:()=>sugAct(a.dataset.id,true), sugno:()=>sugAct(a.dataset.id,false),
     altreq:()=>{ const x=exAlt[+a.dataset.k]; if(!x||!exAltFor) return; save(db.collection("requests").doc(Date.now().toString(36)), {created:new Date().toISOString(), kind:"change", status:"pending", reply:"", attachments:[], text:`Swap ${exAltFor.name} for ${x.name} going forward (${x.load} · ${x.scheme}). Equipment.`}, SENT); },
-    liftsheet:()=>liftSheet(a.dataset.day, a.dataset.view==="1", a.dataset.d), workout:()=>startWorkout(a.dataset.day||"A")}[act]||(()=>{}))();
+    liftsheet:()=>liftSheet(a.dataset.day, a.dataset.view==="1", a.dataset.d), password:passwordSheet, daynote:()=>noteSheet(a.dataset.d), workout:()=>startWorkout(a.dataset.day||"A", a.dataset.d)}[act]||(()=>{}))();
 });
 $("#fileIn").addEventListener("change",e=>{ const fs=[...e.target.files]; e.target.value=""; if(fs.length&&assets) addFiles(fs); });
 $("#logBtn").addEventListener("click",()=>{ if(!db){ toast("Saving isn't available here"); return; } chooser(); });
@@ -1923,7 +2000,7 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
   let retried=false;
   const mark=s=>{ if(!s.metadata.fromCache){ S.loaded=true; clearTimeout(timer); } queue();
     if(!retried&&S.loaded){ retried=true; setTimeout(retryPendingW,0); }
-    if(!reopened&&S.loaded&&S.loads.length){ reopened=true; let d=null; try{ d=localStorage.getItem("fp-w-open"); }catch(_){} const loc=wLocal(); if(d&&loc&&loc.date===todayISO()&&loc.status==="in_progress"&&!W) setTimeout(()=>startWorkout(d),50); } };
+    if(!reopened&&S.loaded&&S.loads.length){ reopened=true; let d=null; try{ d=localStorage.getItem("fp-w-open"); }catch(_){} const loc=wLocal(); if(d&&loc&&loc.date>=addDays(todayISO(),-1)&&loc.status==="in_progress"&&!W) setTimeout(()=>startWorkout(d, loc.date),50); } };
   const err=()=>{ S.loaded=true; clearTimeout(timer); queue(); };
   const byDate=(s,k)=>{ S[k]={}; s.docs.forEach(d=>{ const v=d.data(); S[k][v.date||d.id]=v; }); };
   db.collection("plan").onSnapshot(s=>{ byDate(s,"plan"); mark(s); },err);

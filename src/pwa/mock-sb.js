@@ -147,6 +147,14 @@ function mockSupabase() {
             LS.setItem("fp-auth", JSON.stringify(sess));
             return { data: { session: sess } };
           },
+          // __pwErr = message: updateUser({password}) returns that error; __pwSet holds the last password set
+          updateUser: async ({ password }) => {
+            if (isOff())
+              return { error: { name: "AuthRetryableFetchError", message: "Failed to fetch" } };
+            if (window.__pwErr) return { error: { message: window.__pwErr } };
+            window.__pwSet = password;
+            return { data: { user: sess && sess.user }, error: null };
+          },
           signOut: async () => {
             LS.removeItem("mock-sess");
             LS.removeItem("fp-auth");
