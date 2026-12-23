@@ -474,11 +474,11 @@ for(const scheme of ['light','dark']){
   await pg.evaluate(ts=>{const v={created:ts,text:'Late evening test',kind:'change',status:'pending',reply:'',attachments:[]};__store['requests/zz']=v;__rt({eventType:'INSERT',new:{coll:'requests',id:'zz',data:v}});},ts);await W(200);
   await pg.tap('[data-act="thread"]');await W(300);const m=await pg.$$eval('.sh .msg.me',x=>{const e=x[x.length-1];return [e.textContent,e.nextElementSibling.textContent];});
   ok(P+'request dates are the local day',m[0].includes('Late evening test')&&m[0].includes(sd(TDAY)),m[0]+' want '+sd(TDAY)+' '+late);
-  ok(P+'a waiting message names the next review',m[1].startsWith('Waiting for the next review, tomorrow at 9 AM'),m[1]);
+  ok(P+'a waiting message names the next review',m[1].startsWith('Waiting for the coach. Next review tomorrow at 9 AM'),m[1]);
   await pg.tap('.sh [data-act="close"]');await W(200);
   const wait=async c=>{await pg.evaluate(c=>{const v=Object.assign({},__store['settings/coach'],c);__store['settings/coach']=v;__rt({eventType:'UPDATE',new:{coll:'settings',id:'coach',data:v}});},c);await W(200);
    await pg.tap('[data-act="thread"]');await W(300);const t=await pg.$$eval('.sh .msg.me',x=>x[x.length-1].nextElementSibling.textContent);await pg.tap('.sh [data-act="close"]');await W(200);return t;};
-  const nyH=+new Intl.DateTimeFormat('en-US',{timeZone:TZ,hourCycle:'h23',hour:'numeric'}).format(FP_NOW), todayW='Waiting for the next review, '+(nyH>=9?'due now':'today at 9 AM');
+  const nyH=+new Intl.DateTimeFormat('en-US',{timeZone:TZ,hourCycle:'h23',hour:'numeric'}).format(FP_NOW), todayW='Waiting for the coach. Next review '+(nyH>=9?'due now':'today at 9 AM');
   const due=await wait({lastRunAt:etAt(addD(TDAY,-1),'09:05').toISOString(),lastRunOk:true}),run=await wait({lastRunAt:new Date(FP_NOW.getTime()-5*60e3).toISOString(),lastRunOk:false});
   ok(P+'before today\'s review finishes, the waiting message names today',due.startsWith(todayW)&&run.startsWith(todayW),due+' / '+run);
   await pg.evaluate(o=>{__store['settings/coach']=o;__rt({eventType:'UPDATE',new:{coll:'settings',id:'coach',data:o}});},seed['settings/coach']);await W(200);}
@@ -1197,7 +1197,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));localStorage.setItem('fp-auth',JSON.stringify({user:{id:'u1'}}));localStorage.setItem('mock-empty','1');}});
   await pg.goto('https://app.test/');await W(1200);
   const e=await pg.evaluate(()=>({t:document.getElementById('view').innerText,bars:!!document.querySelector('#view .bars')}));
-  ok('empty plan: Today says No plan yet and when the coach writes it, with no None planned bars',/No plan yet/.test(e.t)&&/next review/.test(e.t)&&!e.bars&&!/None planned/.test(e.t),e.t.slice(0,160));
+  ok('empty plan: Today says No plan yet and when the coach writes it, with no None planned bars',/No plan yet/.test(e.t)&&/Your coach writes it\. Next review (due now|today at|tomorrow at)/.test(e.t)&&!/review, due now/.test(e.t)&&!e.bars&&!/None planned/.test(e.t),e.t.slice(0,160));
   ok('empty plan: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 }
 // ---- L4a fix 1: set check inside its card, nav title fits, schedule wraps, neutral controls, body metrics unhued ----
@@ -1214,14 +1214,21 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   ok(P+'no button, chip or nav button uses an activity hue for its fill or text',!hued.length,hued.slice(0,6).join(' | '));
   // Schedule: activity lines wrap (two lines) instead of cutting off sideways; a check date never splits
   await pg.tap('.tab[data-tab="plan"]');await W(200);await pg.tap('[data-pseg="schedule"]');await W(300);
-  {const r=await pg.evaluate(()=>{const els=[...document.querySelectorAll('#view .act .tx, #view .act .sm')];const cut=els.filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.textContent);const nc=[...document.querySelectorAll('#view .row .s')].filter(e=>/^Next check/.test(e.textContent));
-    return {n:els.length,cut,ws:els.length?getComputedStyle(els[0]).whiteSpace:'',date:nc.every(e=>/ /.test(e.textContent))};});
+  {const r=await pg.evaluate(()=>{const els=[...document.querySelectorAll('#view .act .tx, #view .act .sm')];const cut=els.filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.textContent);const nc=[...document.querySelectorAll('#view [data-act="check"] .s')];const one=e=>{const s=getComputedStyle(e),lh=s.lineHeight==='normal'?parseFloat(s.fontSize)*1.2:parseFloat(s.lineHeight);return e.getBoundingClientRect().height<=lh*1.5;};
+    return {n:els.length,cut,ws:els.length?getComputedStyle(els[0]).whiteSpace:'',nc:nc.length,date:nc.length>0&&nc.every(one),txt:nc.map(e=>e.textContent)};});
    ok(P+'Schedule activity text wraps to two lines instead of cutting off, and a check date stays on one line',r.n>0&&!r.cut.length&&r.ws!=='nowrap'&&r.date,JSON.stringify(r).slice(0,200));}
   // Health: VO2 max and resting HR drawn without a hue; Fitness rows share one label format; bars carry no per-bar value
   await pg.tap('.tab[data-tab="health"]');await W(300);
   {const f=await pg.$$eval('#view [data-act="metric"][data-k="vo2"] .s, #view [data-act="metric"][data-k="rhr"] .s, #view [data-act="metric"][data-k="hrv"] .s',x=>x.map(e=>e.textContent));
    ok(P+'Fitness and recovery rows all read "7-day avg · <trend>"',f.length===3&&f.every(t=>/^7-day avg · \S/.test(t)),f.join(' | '));
-   const lbl=await pg.$$eval('#view [data-h="running"] svg text',x=>x.map(e=>e.textContent));ok(P+'Health weekly miles chart prints no per-bar value that reads as the plan',lbl.length>0&&lbl.every(t=>!/^\d+(\.\d+)?$/.test(t)),lbl.join(','));}
+   const ax=await pg.evaluate(()=>{const s=document.querySelector('#view [data-h="running"] svg');const W=s.viewBox.baseVal.width;const t=[...s.querySelectorAll('text')].filter(e=>/^[\d.]+$/.test(e.textContent));
+     return {ticks:t.map(e=>e.textContent),right:t.every(e=>+e.getAttribute('x')>=W-30),grid:s.querySelectorAll('line[stroke-dasharray]').length};});
+   ok(P+'Health weekly miles chart has the Runs chart axis: 3+ whole-number ticks in steps of 5 or 10 at the right, dashed gridlines, no per-bar values',ax.ticks.length>=3&&ax.ticks.every(t=>/^\d+$/.test(t)&&+t%5===0)&&ax.right&&ax.grid>=2,JSON.stringify(ax));
+   const sp=await pg.evaluate(()=>{const e=document.querySelector('#view [data-act="metric"][data-k="steps"] .s');if(!e)return null;const s=getComputedStyle(e),lh=s.lineHeight==='normal'?parseFloat(s.fontSize)*1.2:parseFloat(s.lineHeight);return {t:e.textContent,one:e.getBoundingClientRect().height<=lh*1.5};});
+   ok(P+'Steps trend carries no repeated unit and stays on one line',!!sp&&!/a day/.test(sp.t)&&sp.one,JSON.stringify(sp));
+   const sc=await pg.evaluate(()=>{const s=document.querySelector('#view [data-h="strength"] svg');if(!s)return null;const c=[...s.querySelectorAll('circle')].pop().getBoundingClientRect();
+     return [...s.querySelectorAll('text')].filter(e=>{const r=e.getBoundingClientRect();return r.left<c.right&&r.right>c.left&&r.top<c.bottom&&r.bottom>c.top;}).map(e=>e.textContent);});
+   ok(P+'Strength chart: no axis label overlaps the latest point',Array.isArray(sc)&&!sc.length,JSON.stringify(sc));}
   for(const k of ['vo2','rhr']){await tap(pg,'metric',{k});await W(400);
    const c=await pg.evaluate(()=>{const run=__c('--run');const m=[...document.querySelectorAll('dialog[open] svg *')].map(e=>getComputedStyle(e));return {n:m.length,run:m.some(s=>s.stroke===run||s.fill===run)};});
    ok(P+k+' chart carries no run hue (body metrics are neutral)',c.n>0&&!c.run,JSON.stringify(c));await pg.evaluate(()=>document.getElementById('dlg').close());await W(200);}
@@ -1235,7 +1242,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
     const t=document.querySelector('.sh-nav .ttl'),l=document.querySelector('.sh-nav .l button'),rb=document.querySelector('.sh-nav .r button');const T=t.getBoundingClientRect();
     return {n:document.querySelectorAll('.sets .ck').length,bad:out,clip:t.scrollWidth>t.clientWidth+1,gl:Math.round(T.left-l.getBoundingClientRect().right),gr:Math.round(rb.getBoundingClientRect().left-T.right),t:t.firstChild.textContent};});
    ok(P+'every 48 px set check stays at least 4 px inside its card',w.n>0&&!w.bad.length,JSON.stringify(w.bad.slice(0,4)));
-   ok(P+'workout nav title is not clipped and keeps 8 px or more to Close and Finish',!w.clip&&w.gl>=8&&w.gr>=8&&/^Day A/.test(w.t),JSON.stringify(w));
+   ok(P+'workout nav title is not clipped and keeps 12 px or more to Close and Finish',!w.clip&&w.gl>=12&&w.gr>=12&&/^Day A/.test(w.t),JSON.stringify(w));
    await pg.tap('.sg:not(.done) [data-w="tick"] >> nth=0').catch(()=>{});await W(500);
    const g=await pg.evaluate(()=>{const k=document.querySelector('.sg.done .ck');return k?getComputedStyle(k).backgroundColor===__c('--good'):null;});
    ok(P+'a done set check is filled in --good',g===true,String(g));}
@@ -1255,6 +1262,12 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   await pg.addInitScript(m=>{if(m==='offline')window.__offline=true;else window.__rangeDelay=1500;if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));localStorage.setItem('fp-auth',JSON.stringify({user:{id:'u1'}}));}},mode);
   await pg.goto('https://app.test/');let seen=false,last='';for(let i=0;i<14;i++){await W(200);last=await pg.evaluate(()=>document.getElementById('view').innerText);if(/No plan yet/.test(last))seen=true;}
   ok(`${mode} launch with no copy on the phone never claims No plan yet`,!seen&&(mode==='offline'||/Rest day|Up next|Not planned yet|Mark done|Check off|mi\b/.test(last)),last.slice(0,120));await ctx.close();}
+// Offline start with no copy, then the signal returns and the server has no plan: No plan yet only after that read
+ {const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});await route(pg);
+  await pg.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');window.__offline=true;localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));localStorage.setItem('fp-auth',JSON.stringify({user:{id:'u1'}}));localStorage.setItem('mock-empty','1');}});
+  await pg.goto('https://app.test/');let before=false;for(let i=0;i<8;i++){await W(200);if(/No plan yet/.test(await pg.evaluate(()=>document.getElementById('view').innerText)))before=true;}
+  await pg.evaluate(()=>{window.__offline=false;window.dispatchEvent(new Event('online'));});let after='';for(let i=0;i<10&&!/No plan yet/.test(after);i++){await W(200);after=await pg.evaluate(()=>document.getElementById('view').innerText);}
+  ok('offline start, then online with an empty plan table: No plan yet appears only after the server read',!before&&/No plan yet/.test(after),String(before)+' '+after.slice(0,120));await ctx.close();}
 }
 ok('no em dashes',!html.includes('\u2014'));
 console.log(R.join('\n'));await b.close();})();
