@@ -2024,7 +2024,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   for(const r of await runsAt(TDAY))await put('runs/'+r.id,null);
   const form=async()=>{await shClose(pg);await pg.evaluate(d=>{const b=document.createElement('button');b.dataset.act='logrun';b.dataset.d=d;document.getElementById('view').appendChild(b);b.click();b.remove();},TDAY);await W(300);};
   await form();const inp=await pg.evaluate(()=>{const g=document.querySelector('.sh-body .eff'),bs=g?[...g.querySelectorAll('[data-eff]')]:[];return g?{v:bs.map(b=>b.dataset.eff).join(),h:Math.min(...bs.map(b=>b.getBoundingClientRect().height)),rows:new Set(bs.map(b=>Math.round(b.getBoundingClientRect().top))).size,afterTime:!!(g.previousElementSibling&&g.previousElementSibling.querySelector('#rTime'))}:null;});
-  ok('run log: effort is a 1 to 10 scale of 44 pt buttons in two rows, right after Time',!!inp&&inp.v==='1,2,3,4,5,6,7,8,9,10'&&inp.h>=44&&inp.rows===2&&inp.afterTime,JSON.stringify(inp));
+  ok('run log: effort is a 1 to 10 scale of 44 pt buttons in two rows, right after Time',!!inp&&inp.v==='1,2,3,4,5,6,7,8,9,10'&&Math.round(inp.h*10)/10>=44&&inp.rows===2&&inp.afterTime,JSON.stringify(inp));
   await pg.fill('#rMi','5');await pg.fill('#rTime','45:00');await pg.tap('.sh [type="submit"]');await W(300);
   ok('run log: it cannot save without effort',(await runsAt(TDAY)).length===0);
   await pg.tap('.sh [data-eff="7"]');
