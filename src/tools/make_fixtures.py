@@ -37,8 +37,12 @@ def default_today():
 ap = argparse.ArgumentParser(description="Write synthetic test fixtures.")
 ap.add_argument("--out", default=str(pathlib.Path(__file__).resolve().parent.parent / "export"))
 ap.add_argument("--today", type=datetime.date.fromisoformat, default=None)
+ap.add_argument("--numcheck", action="store_true",
+                help="shape for src/pwa/numcheck.js: the program as the real one is laid out (rebuild starts this week, race 18 weeks on), "
+                     "coach targets on most runs, 60 days of watch data, a race week written without its race row")
 ap.add_argument("rows_json", nargs="?")
 ARGS = ap.parse_args()
+NUMCHECK = ARGS.numcheck
 OUT = pathlib.Path(ARGS.out)
 T = ARGS.today or default_today()
 iso = datetime.date.isoformat
@@ -75,6 +79,8 @@ for i in range(START, 35):
             "detail": "HR under 143",
             "long": False,
         }
+        if NUMCHECK:
+            p["run"]["target"] = {"kind": "easy", "label": "9:20 to 10:10/mi, HR under 143"}
         p["extra"] = "PT: T/Y, row, shrug"
         p["ptGroup"] = "MWF"
     elif wd == 3:
@@ -94,6 +100,8 @@ for i in range(START, 35):
             "detail": "Easy, HR under 143",
             "long": True,
         }
+        if NUMCHECK:
+            p["run"]["target"] = {"kind": "long", "label": "9:10 to 10:00/mi, HR under 148"}
     else:
         p["soccer"] = True
     row("plan", iso(d), p)
@@ -346,6 +354,13 @@ for i in range(-14, 0):
         },
     )
 
+if NUMCHECK:
+    # Sixty days of watch data with a trend, ending yesterday (the older days are the check-ins above, which the update below keeps).
+    for i in range(-60, -14):
+        d = iso(day(i))
+        row("daily", d, {"date": d, "sleep": round(7.4 - (i % 3) * 0.2, 1), "hrv": 68 + i // 8, "rhr": 52 - i // 10, "steps": 9000 + i * 10,
+                         "weight": round(182 + i * 0.03, 1), "vo2": round(46 + i * 0.03, 1)})
+
 # ---- settings and updates
 row("settings", "main", {"maxHR": 188, "easyCap": 143, "ref5k": "24:30"})
 row(
@@ -468,7 +483,7 @@ for x in rows:
         if x["data"]["run"].get("long"):
             w[1] = max(w[1], x["data"]["run"]["miles"])
 MON0 = T - datetime.timedelta(days=T.weekday())
-RB = MON0 - datetime.timedelta(days=7)
+RB = MON0 - datetime.timedelta(days=0 if NUMCHECK else 7)
 RB_END = RB + datetime.timedelta(days=48)
 B_START = RB_END + datetime.timedelta(days=1)
 race = B_START + datetime.timedelta(days=83)
@@ -551,6 +566,17 @@ row("settings", "program", {
                           "answers": {"no": "Keep the longest run as planned.", "yes": "Yes, build to 20 mi."}, "tradeoff": "For: a longer longest run. Against: bigger weekly steps."}},
     "tailoring": ["Long runs on Saturday", "Sunday soccer counts as a hard day", "Lifting on Days A, B (trimmed) and D", "Key runs before lifting"],
 })
+if NUMCHECK:
+    # Race week written Monday to Saturday with no row for the race itself, and no later week written at all.
+    rw = race - datetime.timedelta(days=6)
+    for k, (lift, mi, kind, label) in enumerate([("A", 0, "", ""), ("", 6, "easy", "Easy 6 mi"), ("B", 0, "", ""), ("", 4, "tempo", "Dress rehearsal 4 mi"), ("", 0, "", ""), ("", 3, "easy", "Shakeout 3 mi")]):
+        d = rw + datetime.timedelta(days=k)
+        p = {"date": iso(d), "phase": "Taper", "week": 18, "note": ""}
+        if lift:
+            p["lift"] = lift
+        if mi:
+            p["run"] = {"miles": mi, "label": label, "detail": "", "long": False, "target": {"kind": kind, "label": f"{label}, coach target"}}
+        row("plan", iso(d), p)
 row("requests", "r1", {"created": f"{iso(day(-2))}T18:10:00.000Z", "text": "Swap Smith bench for barbell bench going forward. Equipment: full gym.", "kind": "change",
                        "status": "applied", "reply": "Done. Day A now has barbell bench at 135 for 4 x 6; Smith bench history kept.", "resolvedAt": iso(day(-1)), "attachments": []})
 

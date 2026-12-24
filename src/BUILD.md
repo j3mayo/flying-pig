@@ -29,6 +29,12 @@ Test hook: `window.FPX.numbers(date)` (today when no date) returns each shared v
 
 Attributes: an element that prints one of those values carries `data-num="<key>"` and its text is exactly `FPX.numbers()[key]`. They describe today (today's week, today's sessions), so check them with today selected. The vv3 block "shared numbers" walks every tab and the main sheets and fails on any element whose text differs from the hook, and on a listed key that shows on fewer than two screens.
 
+## Number check
+`src/pwa/numcheck.js` (run by `bash src/build.sh` after the two suites) sets the clock to each of fourteen dates (Dec 23 2026, Dec 26, Jan 4 2027, Feb 7, Feb 8, Feb 21, Feb 22, Mar 15, Mar 20, Mar 22, Apr 17, May 1, May 2, May 3), opens every screen and sheet that shows a shared number, and checks each number two ways: every `data-num` element reads the same as `FPX.numbers()`, and that text equals what the loaded rows say (weekly miles from the plan rows by the one rule, the program table for an unwritten week, the race counted on race day; the row's `run.target`; level and next decision from `settings/program` ladder, gate and checks; the fuel day from that date's plan row; HRV, resting HR, sleep, VO2 max, weight, steps, easy pace and long run from the daily and run rows; exercise counts from the loads). That second side is a separate implementation inside `numcheck.js`, not a call into the app. Every date runs the same 56 assertions (a number that does not apply that day passes as n/a), so the count is the same on every date and `src/pwa/check-floor` holds it.
+- The build writes its data with `python3 src/tools/make_fixtures.py --numcheck --today 2026-12-24 --out <dir>` (synthetic: the real program's layout, coach targets on most runs, 60 days of watch data, a race week written Monday to Saturday without a race row, no later week written). Run it alone: `NUMCHECK_EXPORT=<dir> node src/pwa/numcheck.js` from `src/pwa` (needs `app.html` from a build).
+- Local only, on a private copy of the real rows (never gates, never committed): `NUMCHECK_REAL=<copy> NUMCHECK_REPORT=<file.md> node src/pwa/numcheck.js` reads `<copy>/src/export`. `NUMCHECK_DATES=2027-05-02,...` limits the dates; `NUMCHECK_SHOW=1` prints each date's hook and data values.
+- A new shared number: add its `data-num`, its key to `KEYS`, and its expected value to `expected()` in `numcheck.js`, then raise the floor.
+
 Setup on a new machine:
 
 ```

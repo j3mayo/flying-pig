@@ -6,6 +6,7 @@
 #   bash src/build.sh --suites   run the suites only, on the app.html already built (used by src/tools/datematrix.sh)
 #   bash src/build.sh --real     build, then run the suites on src/export (real rows); prints the counts, never gates
 #
+# The number check (src/pwa/numcheck.js) also runs in the full build; see src/BUILD.md, "Number check".
 # Clock: both suites pin the browser to FP_NOW (default 2026-12-15T10:00:00-05:00) in America/New_York.
 # Pass any ISO time to test another day, for example FP_NOW=2026-12-20T10:00:00-05:00 bash src/build.sh
 set -euo pipefail
@@ -58,11 +59,22 @@ echo "Clock $FP_NOW ($FP_NOW_DATE in America/New_York)"
 node vv2.js | tee "$OUT/vv2.out"
 node vv3.js | tee "$OUT/vv3.out"
 count vv2; count vv3
+# Number check (src/pwa/numcheck.js): fourteen pinned dates from Dec 2026 to race week on one synthetic data set that has the
+# real program's layout (make_fixtures.py --numcheck). It sets its own clocks, so it runs once, not per FP_NOW date.
+NUMCHECK=0
+if [ "$MODE" = "" ]; then
+  python3 ../tools/make_fixtures.py --numcheck --today 2026-12-24 --out "$OUT/numexport" > /dev/null
+  NUMCHECK_EXPORT="$OUT/numexport" node numcheck.js > "$OUT/numcheck.out" 2>&1 || true
+  grep -v '^PASS' "$OUT/numcheck.out" || true
+  NUMCHECK=1
+fi
 if grep -q '^FAIL' "$OUT/vv2.out" "$OUT/vv3.out"; then echo "TESTS FAILED"; exit 1; fi
+if [ "$NUMCHECK" = 1 ] && { grep -q '^FAIL' "$OUT/numcheck.out" || ! grep -q '^numcheck: ' "$OUT/numcheck.out"; }; then echo "NUMBER CHECK FAILED"; echo "TESTS FAILED"; exit 1; fi
 # Check-count floor: a check that silently stops running (a guard that skips it, a crash part way) fails the gate.
 # Raise the numbers in src/pwa/check-floor when checks are added; lower them only when a check is removed on purpose.
 while read -r suite floor; do
   [ -n "$suite" ] || continue
+  [ -f "$OUT/$suite.out" ] || continue   # numcheck runs only in the full build, not with --suites
   n=$(grep -c '^PASS' "$OUT/$suite.out" || true)
   if [ "$n" -lt "$floor" ]; then echo "$suite ran $n checks, fewer than the floor of $floor in src/pwa/check-floor"; echo "TESTS FAILED"; exit 1; fi
 done < check-floor
