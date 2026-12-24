@@ -1905,5 +1905,36 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   await pg.evaluate(()=>{window.__offline=false;window.dispatchEvent(new Event('online'));});let after='';for(let i=0;i<10&&!/No plan yet/.test(after);i++){await W(200);after=await pg.evaluate(()=>document.getElementById('view').innerText);}
   ok('offline start, then online with an empty plan table: No plan yet appears only after the server read',!before&&/No plan yet/.test(after),String(before)+' '+after.slice(0,120));await ctx.close();}
 }
+// POLISH-LOOP START: coach note, run targets, marathon pace, run effort, watch run edits (pt-split-app.md)
+{const {ctx,pg,errs}=await openAt(FP_NOW);
+ const put=(k,v)=>pg.evaluate(([k,v])=>{const [c,...r]=k.split('/'),id=r.join('/');if(v===null){delete __store[k];__rt({eventType:'DELETE',old:{coll:c,id}});}else{__store[k]=v;__rt({eventType:'UPDATE',new:{coll:c,id,data:v}});}},[k,v]);
+ const tab=async t=>{await shClose(pg);await pg.tap(`.tab[data-tab="${t}"]`);await W(250);};
+ // Daily coach note: coachnote/<today> near the top of Today and at the top of Coach, lines kept, hidden when there is none
+ {const card=()=>pg.evaluate(()=>{const c=document.querySelector('#view .cnote');return c?{t:c.querySelector('.tx').innerText,ws:getComputedStyle(c.querySelector('.tx')).whiteSpace,h:c.querySelector('.h').innerText,full:c.classList.contains('full'),afterH1:c.previousElementSibling&&c.previousElementSibling.matches('h1')}:null;});
+  for(const k of await pg.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('coachnote/')||/^updates\/(coach-today|.*-coach)$/.test(k))))await put(k,null);
+  await tab('today');ok('coach note: no note means no card on Today',!(await card()));
+  await tab('coach');ok('coach note: no note means no card on Coach',!(await card()));
+  await put('coachnote/'+TDAY,{date:TDAY,title:'Coach note',detail:'Yesterday: rest day.\nToday: easy run, heart rate under the cap.\nProgress: on plan.'});await W(200);
+  await tab('today');let c=await card();
+  ok('coach note: today\'s note shows on Today with its lines kept (pre-line)',!!c&&!c.full&&c.ws==='pre-line'&&c.t.split('\n').length===3&&/^Today: easy run/m.test(c.t)&&/Coach note/.test(c.h)&&/Today/.test(c.h),JSON.stringify(c));
+  const pos=await pg.evaluate(()=>{const c=document.querySelector('#view .cnote'),f=document.querySelector('#view .focusbox, #view .tl');return c&&f?c.getBoundingClientRect().top<f.getBoundingClientRect().top:null;});
+  ok('coach note: on Today it sits above the day\'s sessions',pos===true,String(pos));
+  await pg.tap('#view .cnote');await W(300);const sh=await pg.evaluate(()=>{const d=document.querySelector('dialog[open] .sh-body .cnote .tx');return d?d.innerText:'';});
+  ok('coach note: tapping it opens the whole note',sh.split('\n').length===3,sh);
+  await tab('coach');c=await card();ok('coach note: shown at the top of Coach, in full',!!c&&c.full&&c.afterH1&&c.ws==='pre-line'&&c.t.split('\n').length===3,JSON.stringify(c));
+  // Older note: Coach shows it with its date; Today hides a note older than yesterday
+  await put('coachnote/'+TDAY,null);await put('coachnote/'+addD(TDAY,-3),{date:addD(TDAY,-3),title:'Coach note',detail:'Old line.'});await W(200);
+  c=await card();ok('coach note: with no note today, Coach shows the newest with its date',!!c&&c.t==='Old line.'&&c.h.includes(sd(addD(TDAY,-3))),JSON.stringify(c));
+  await tab('today');ok('coach note: a note older than yesterday stays off Today',!(await card()));
+  // A future note never shows; the interim updates/coach-today stands in and stays out of the updates strip and log
+  await put('coachnote/'+addD(TDAY,2),{date:addD(TDAY,2),detail:'Future.'});await put('updates/coach-today',{date:TDAY,title:'Coach note',detail:'Interim line one.\nInterim line two.'});await put('updates/'+addD(TDAY,-1)+'-coach',{date:addD(TDAY,-1),title:'Coach note',detail:'Old interim.'});await W(200);
+  c=await card();ok('coach note: updates/coach-today is the fallback, a future note never shows',!!c&&/^Interim line one\.\nInterim line two\.$/.test(c.t),JSON.stringify(c));
+  await tab('coach');const strip=await pg.evaluate(()=>[...document.querySelectorAll('#view [data-act="upd"]')].map(e=>e.dataset.id));
+  ok('coach note: coach-today and -coach rows never show in the updates strip',!strip.some(x=>x==='coach-today'||/-coach$/.test(x)),strip.join());
+  await pg.tap('#view [data-act="updates"]');await W(300);const log=await pg.evaluate(()=>[...document.querySelectorAll('.sh-body [data-act="upd"]')].map(e=>e.dataset.id));
+  ok('coach note: and never in the coach log',log.length>0&&!log.some(x=>x==='coach-today'||/-coach$/.test(x)),log.join());
+  for(const k of ['coachnote/'+addD(TDAY,2),'coachnote/'+addD(TDAY,-3),'updates/coach-today','updates/'+addD(TDAY,-1)+'-coach'])await put(k,null);await tab('today');}
+ ok('polish loop checks: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+// POLISH-LOOP END
 ok('no em dashes',!html.includes('\u2014'));
 console.log(R.join('\n'));await b.close();})();

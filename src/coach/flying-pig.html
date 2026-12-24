@@ -502,6 +502,13 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .row.lvl .s{-webkit-line-clamp:2}
 .cthread .cprev{padding:12px 12px 0}
 .cprev .msg.coach .bub{background:var(--card-2)}
+/* Coach note: the coach's voice in its own card, lines kept as written. Today clamps it to 4 lines; Coach and its sheet show it all. */
+.cnote{display:block;width:100%;margin-top:12px;background:var(--card);border:0;border-radius:var(--r-card);padding:12px 16px 14px;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.cnote:active{background:var(--card-2)}.cnote.full{cursor:auto;margin-top:0}.cnote.full:active{background:var(--card)}.sh-body .cnote.full{padding:14px 16px}
+.cnote .h{display:flex;justify-content:space-between;gap:12px;font-size:13px;line-height:18px;font-weight:600;color:var(--label-2)}.cnote .w{font-weight:400}
+.cnote .tx{margin:4px 0 0;font-size:17px;line-height:1.4;white-space:pre-line;overflow-wrap:anywhere}
+button.cnote .tx{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+h1.large + .cnote.full{margin-bottom:28px}
 .cprev{cursor:pointer}.cprev .bub{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;padding-bottom:0;border-bottom:10px solid transparent}
 .group+.arc{margin-top:12px}.phero+.arc{margin-top:4px}
 /* At 320 the Next line gives its width to the title (the sheet it opens says how far off it is), so a long title takes 2 lines, not 3. */
@@ -567,7 +574,7 @@ dialog.sheet.med .sh{height:62dvh}
 <script>
 (function(){
 { const spl=document.getElementById("spl"); if(spl){ const gone=()=>spl.remove(); spl.addEventListener("animationend",e=>{ if(e.target===spl) gone(); }); setTimeout(gone,2500); } }
-const S = {plan:{}, runs:[], loads:[], liftlog:{}, daily:{}, settings:{}, coach:null, goals:null, goalSug:null, ptDaily:null, gear:null, milestones:null, requests:[], updates:[], program:null, import:null, fuel:null, loaded:false, got:{}};
+const S = {plan:{}, runs:[], loads:[], liftlog:{}, daily:{}, settings:{}, coach:null, goals:null, goalSug:null, ptDaily:null, gear:null, milestones:null, requests:[], updates:[], notes:[], program:null, import:null, fuel:null, loaded:false, got:{}};
 let assets = null, reqDraft = {kind:"change", files:[]};
 let db = null, tab = "today", rq = false;
 try{ const t = localStorage.getItem("fp_tab"); if(t) tab = t; }catch(e){}
@@ -795,6 +802,19 @@ const lateRow=()=>{ const L=coachLate(); return L.late?`<div class="row late"><d
 const REQ_L={pending:["neutral","Pending"], applied:["ok","Applied"], done:["ok","Applied"], "needs chat":["attn","Needs you"], declined:["miss","Not applied"]};
 const reqPill=st=>{ const x=REQ_L[st||"pending"]||["neutral",String(st)]; return spill(x[0],x[1]); };
 const needsYou=()=>S.requests.filter(r=>r.status==="needs chat").sort((a,b)=>String(b.created).localeCompare(String(a.created)));
+/* The coach's daily note: coachnote/{date} (3 to 5 lines). The older copies in updates/coach-today and updates/*-coach
+   stand in only when no coachnote row is newer, and never show in the updates strip or the coach log. */
+const noteUpd=u=>!!u&&(u.id==="coach-today"||/-coach$/.test(String(u.id)));
+const logUpdates=()=>S.updates.filter(u=>!noteUpd(u));
+function coachNote(t){ const ok=x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||""))&&x.date<=t&&String(x.detail||"").trim();
+  const c=[...S.notes.filter(ok).map(x=>({date:x.date, detail:String(x.detail).trim(), r:1})), ...S.updates.filter(u=>noteUpd(u)&&ok(u)).map(x=>({date:x.date, detail:String(x.detail).trim(), r:0}))];
+  c.sort((a,b)=>b.date.localeCompare(a.date)||b.r-a.r); return c[0]||null; }
+function coachNoteCard(t, full){ const n=coachNote(t); if(!n) return ""; if(!full&&n.date<addDays(t,-1)) return "";
+  const when=n.date===t?"Today":shortDate(n.date), head=`<div class="h"><span>Coach note</span><span class="w">${esc(when)}</span></div>`;
+  return full?`<div class="cnote full" role="note" aria-label="Coach note, ${esc(when)}">${head}<p class="tx">${esc(n.detail)}</p></div>`
+    :`<button class="cnote" type="button" data-act="cnote" aria-label="Coach note, ${esc(when)}">${head}<p class="tx">${esc(n.detail)}</p></button>`; }
+function coachNoteSheet(){ const t=todayISO(), n=coachNote(t); if(!n) return;
+  openSheet(navBar(navBtn("close","Close"),`Coach note<small>${esc(fmtDate(n.date))}</small>`,"")+`<div class="sh-body"><div class="cnote full"><p class="tx">${esc(n.detail)}</p></div></div>`, "med"); }
 function needsYouRow(){ const r=needsYou()[0]; if(!r) return ""; const txt=String(r.reply||r.text||"").trim();
   return `<div class="group" style="margin-top:12px"><button class="row nyou" type="button" data-act="thread"><div class="main"><div class="t">Coach needs you</div><div class="s">${esc(txt.length>40?txt.slice(0,40).trim()+"…":txt)}</div></div>${spill("attn","Needs you")}${CHEV}</button></div>`; }
 
@@ -1098,6 +1118,7 @@ function viewToday(){
   ${d===t&&syncStale()?`<button class="row syncwarn" type="button" data-act="watchsync"><span class="dot" aria-hidden="true"></span><div class="main"><div class="t">Watch data is behind</div><div class="s">Last arrived ${esc(ago(S.import.lastAt))}${S.daily[t]&&S.daily[t].sleep!=null?"":" · no sleep yet for today"}</div></div>${CHEV}</button>`:""}
   ${d===t?(()=>{ const r=readiness(t); return `<button class="ready" type="button" data-act="ready" data-ready="${r.lvl}" aria-label="Readiness: ${esc(r.t)}"><i class="dot"></i><div class="main"><div class="t">${esc(r.t)}</div><div class="s">${esc(r.s)}</div></div>${CHEV}</button>`; })():""}
   ${d===t?needsYouRow():""}
+  ${d===t?coachNoteCard(t):""}
   ${focus?`<div class="tl focusbox">${focus}</div>`:""}
   ${tl?`<div class="tl">${tl}</div>`:focus?"":empty}
   ${d===t?ckinInline(t):""}
@@ -1550,11 +1571,12 @@ function viewCoach(){
   const t=todayISO(), all=[...S.requests].sort((a,b)=>String(a.created).localeCompare(String(b.created))), last=all[all.length-1], pend=all.filter(r=>r.status==="pending").length, ny=needsYou().length;
   const bub=last?`<div class="msgs cprev" data-act="thread">${msgPair(last)}</div>`:`<div class="empty">Ask for a change, report how something felt, or send a PT update. ${esc(nextReviewText())}.</div>`;
   const P=prog(), rp=P.replan;
-  const ups=[...S.updates].sort((a,b)=>String(b.date+b.id).localeCompare(String(a.date+a.id))).slice(0,3).map(u=>`<button class="row" type="button" data-act="upd" data-id="${esc(u.id)}"><div class="main"><div class="t">${esc(u.title)}</div><div class="s">${esc(shortDate(u.date))}${u.detail?" · "+esc(u.detail):""}</div></div>${CHEV}</button>`).join("");
+  const ups=[...logUpdates()].sort((a,b)=>String(b.date+b.id).localeCompare(String(a.date+a.id))).slice(0,3).map(u=>`<button class="row" type="button" data-act="upd" data-id="${esc(u.id)}"><div class="main"><div class="t">${esc(u.title)}</div><div class="s">${esc(shortDate(u.date))}${u.detail?" · "+esc(u.detail):""}</div></div>${CHEV}</button>`).join("");
   const goals=(S.goals&&S.goals.items)||[], sug=sugItems();
   const ms=msItems().filter(x=>x.date>=t).slice(0,2);
   const when=d=>{ const n=daysBetween(t,d); return n===0?"Today":n===1?"Tomorrow":n<60?`In ${n} days`:`In ${Math.round(n/7)} weeks`; };
   return `<h1 class="large">Coach</h1>
+  ${coachNoteCard(t,true)}
   <div class="sec" style="margin-top:0"><div class="group cthread">${lateRow()}${bub}<button class="cmsg" type="button" data-act="compose"><span>Message the coach</span></button>${all.length?`<button class="row" type="button" data-act="thread"><div class="main"><div class="t">Conversation</div><div class="s">${all.length} message${all.length===1?"":"s"}</div></div>${ny?spill("attn",`${ny} needs you`):pend?spill("neutral",`${pend} waiting`):""}${CHEV}</button>`:""}</div></div>
   <div class="sec"><div class="sec-h"><h2>Updates</h2><button class="lnk" type="button" data-act="updates">Coach log</button></div><div class="group">${rp?`<button class="row" type="button" data-act="myplan"><div class="main"><div class="t">${esc(rp.title||"Plan changed")}</div>${rp.sub?`<div class="s">${esc(rp.sub)}</div>`:""}</div>${CHEV}</button>`:""}${ups||(rp?"":'<div class="empty">Plan changes and the reasons show here.</div>')}</div></div>
   <div class="sec"><div class="sec-h"><h2>Goals</h2><button class="lnk" type="button" data-act="goal" data-i="new">Add</button></div><div class="group">${goals.slice(0,3).map((it,i)=>goalRow(it,i)).join("")||'<div class="empty">No goals yet.</div>'}${goals.length>3?`<button class="row" type="button" data-act="goals"><div class="main"><div class="t">All goals</div></div><div class="v">${goals.length}</div>${CHEV}</button>`:""}${sug.length?`<button class="row" type="button" data-act="sugs"><div class="main"><div class="t">Suggested goals</div><div class="s">From the weekly review of your progress</div></div><div class="v">${sug.length}</div>${CHEV}</button>`:""}</div></div>
@@ -1792,7 +1814,7 @@ function coachThread(pre, focus){ const all=[...S.requests].sort((a,b)=>String(a
   lockCompose(); const b=sh.querySelector(".sh-body"); if(b){ b.scrollTop=b.scrollHeight; requestAnimationFrame(()=>{ b.scrollTop=b.scrollHeight; }); } if(pre!=null||focus){ const ta=$("#reqText"); if(ta){ ta.focus(); ta.setSelectionRange(ta.value.length,ta.value.length); } } }
 function updSheet(id){ const u=S.updates.find(x=>x.id===id); if(!u) return;
   openSheet(navBar(navBtn("close","Close"),"Update","")+`<div class="sh-body"><div class="hero"><div class="big" style="font-size:22px">${esc(u.title)}</div><div class="pills"><span class="pill">${esc(fmtDate(u.date))}</span></div></div><div class="cap">Why</div><div class="group"><p class="para">${esc(u.detail||"")}</p></div></div>`); }
-function updList(){ const ups=[...S.updates].sort((a,b)=>String(b.date+b.id).localeCompare(String(a.date+a.id)));
+function updList(){ const ups=[...logUpdates()].sort((a,b)=>String(b.date+b.id).localeCompare(String(a.date+a.id)));
   const byDay=[]; ups.forEach(u=>{ const g=byDay.find(x=>x.d===u.date); if(g) g.items.push(u); else byDay.push({d:u.date, items:[u]}); });
   openSheet(navBar(navBtn("close","Close"),"Coach log","")+`<div class="sh-body">${byDay.map((g,i)=>`<div class="cap"${i?' style="padding-top:18px"':""}>${esc(fmtDate(g.d))}</div><div class="group">${g.items.map(u=>`<button class="row" type="button" data-act="upd" data-id="${esc(u.id)}"><div class="main"><div class="t">${esc(u.title)}</div>${u.detail?`<div class="s">${esc(u.detail)}</div>`:""}</div>${CHEV}</button>`).join("")}</div>`).join("")||'<div class="group"><div class="empty">No updates yet. The coach logs every change it makes here.</div></div>'}<div class="foot" style="padding-top:14px">One entry per change the coach makes, with the reason.</div></div>`); }
 function checkinList(){ const ds=Object.values(S.daily).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30);
@@ -2441,7 +2463,7 @@ document.addEventListener("click", e=>{
     syncdiscard:async()=>{ if(a.dataset.armed!=="1"){ a.dataset.armed="1"; const t=a.querySelector(".t"); if(t) t.textContent="Confirm discard"; return; } const ok=await FP.sync.discard(a.dataset.k); if(dlg.open&&sh.dataset.sync){ syncSheet(); if(ok!==true){ const e=document.createElement("div"); e.className="sh-err"; e.setAttribute("role","alert"); e.textContent=ok==="changed"?"This change was edited again. Review it and discard again if needed.":"Couldn't reach the server. Try again."; sh.querySelector(".sh-body").prepend(e); } } updSync(); }, thread:()=>{ threadAll=false; coachThread(); }, threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqSending=true; lockCompose();
       /* The composer is locked while the message saves; after it worked the thread is redrawn (empty) if it is the open sheet. */
       let ok=false; try{ ok=await saveReq(); } finally { reqSending=false; if(dlg.open&&$("#reqText")){ if(ok) coachThread(); else lockCompose(); } } }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copy:()=>{ const el=$("#"+a.dataset.src); const t=el?el.textContent:""; if(!el||(el.id==="haeKey"&&!el.dataset.ok)){ toast("No key yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>coachThread(a.dataset.pre||null), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; if(a.dataset.k){ reqDraft.kind=a.dataset.k; reqDraft.kt=a.dataset.t; } t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
-    gear:()=>gearSheet(a.dataset.id), gearsave:()=>saveGear(a.dataset.id), gearretire:()=>saveGear(a.dataset.id,true), ms:msSheet, mssave:saveMs, upd:()=>updSheet(a.dataset.id), exinfo:()=>exSheet(a.dataset.id),
+    gear:()=>gearSheet(a.dataset.id), gearsave:()=>saveGear(a.dataset.id), gearretire:()=>saveGear(a.dataset.id,true), ms:msSheet, mssave:saveMs, upd:()=>updSheet(a.dataset.id), cnote:coachNoteSheet, exinfo:()=>exSheet(a.dataset.id),
     goal:()=>goalSheet(a.dataset.i), goalsave:()=>saveGoal(a.dataset.i), goaldel:()=>saveGoal(a.dataset.i,true),
     daysheet:()=>daySheet(a.dataset.d), ptedit:()=>{ if(dlg.open) draftClear(); ptEditSheet(); }, ptitem:()=>ptItemSheet(a.dataset.i), ptitemsave:()=>ptItemSave(a.dataset.i), ptitemdel:()=>ptItemSave(a.dataset.i,true), ptex:()=>ptExSheet(a.dataset.id), ptexsave:()=>ptExSave(a.dataset.id), ptexdel:()=>ptExSave(a.dataset.id,true), sugadd:()=>sugAct(a.dataset.id,true), sugno:()=>sugAct(a.dataset.id,false),
     altreq:()=>{ const x=exAlt[+a.dataset.k]; if(!x||!exAltFor) return; save(db.collection("requests").doc(newId()), reqRow(`Swap ${exAltFor.name} for ${x.name} going forward (${x.load} · ${x.scheme}). Equipment.`), SENT); },
@@ -2483,6 +2505,7 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
   for(const [id,k] of Object.entries({gear:"gear", milestones:"milestones", goals:"goals", program:"program", import:"import", fuel:"fuel", coach:"coach", goalSuggestions:"goalSug", ptDaily:"ptDaily"})) db.doc("settings/"+id).onSnapshot(d=>{ S[k]=d.exists?d.data():null; queue(); if(k==="import") watchRefresh(); },()=>{});
   db.collection("requests").onSnapshot(s=>{ S.requests=s.docs.map(d=>Object.assign({id:d.id},d.data())); queue(); },()=>{});
   db.collection("updates").onSnapshot(s=>{ S.updates=s.docs.map(d=>Object.assign({id:d.id},d.data())); queue(); },()=>{});
+  db.collection("coachnote").onSnapshot(s=>{ S.notes=s.docs.map(d=>Object.assign({id:d.id},d.data())); queue(); },()=>{});
   refreshPush();
   db.start();
 })();
