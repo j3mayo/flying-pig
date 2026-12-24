@@ -1934,6 +1934,35 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   await pg.tap('#view [data-act="updates"]');await W(300);const log=await pg.evaluate(()=>[...document.querySelectorAll('.sh-body [data-act="upd"]')].map(e=>e.dataset.id));
   ok('coach note: and never in the coach log',log.length>0&&!log.some(x=>x==='coach-today'||/-coach$/.test(x)),log.join());
   for(const k of ['coachnote/'+addD(TDAY,2),'coachnote/'+addD(TDAY,-3),'updates/coach-today','updates/'+addD(TDAY,-1)+'-coach'])await put(k,null);await tab('today');}
+ // run.target: the plan row's target is what Today and the run sheet show, one row per field set, nothing from the old guess
+ {for(const k of await pg.evaluate(d=>Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===d),TDAY))await put(k,null);
+  const base=Object.assign({},seed['plan/'+TDAY]||{date:TDAY});delete base.note;
+  const show=async run=>{await put('plan/'+TDAY,Object.assign({},base,{date:TDAY,run}));await tab('today');
+   const subs=await pg.evaluate(()=>[...document.querySelectorAll('#view .tli .s')].map(e=>e.innerText));
+   await pg.evaluate(d=>{const b=document.createElement('button');b.dataset.act='runsheet';b.dataset.d=d;document.getElementById('view').appendChild(b);b.click();b.remove();},TDAY);await W(300);
+   const sh=await pg.evaluate(()=>({rows:Object.fromEntries([...document.querySelectorAll('.sh-body .trow')].map(e=>[e.querySelector('.t').innerText,(e.querySelector('.v')||e.querySelector('.s')).innerText])),label:(document.querySelector('.sh-body .tlabel')||{}).innerText||'',all:document.querySelector('.sh-body').innerText}));
+   await shClose(pg);return {subs,...sh};};
+  const leak=x=>/All out|\/mi · HR|HR under/.test(x.subs.join('|')+'|'+x.label);
+  const K=[
+   ['easy',{miles:3,label:'Easy 3 mi',target:{kind:'easy',label:'Easy: heart rate under 143',paceSec:null,hr:{max:143},effort:[2,4],treadmill:{inclinePct:1,speedMph:null},setOn:TDAY}},{'Heart rate':'Under 143','Effort':'2 to 4 out of 10','On a treadmill':'1% incline'}],
+   ['long',{miles:8,long:true,label:'Long run 8 mi',detail:'Easy, race fuel practice',target:{kind:'long',label:'Easy long run: heart rate under 143',paceSec:null,hr:{max:143},effort:[2,4],setOn:TDAY}},{'Heart rate':'Under 143','Effort':'2 to 4 out of 10'}],
+   ['recovery',{miles:2,label:'Recovery 2 mi',target:{kind:'recovery',label:'Recovery: very easy, heart rate under 133',paceSec:null,hr:{max:133},effort:null,setOn:TDAY}},{'Heart rate':'Under 133'}],
+   ['tempo',{miles:6,label:'Tempo 6 mi',target:{kind:'tempo',label:'3 mi at 8:40 to 8:50/mi, effort 6 to 7',paceSec:[520,530],hr:{min:155,max:165},effort:[6,7],seg:{miles:3,part:'middle'},rest:{hr:{max:143}},setOn:TDAY}},{'Pace, middle 3 mi':'8:40 to 8:50/mi','Heart rate, middle 3 mi':'155 to 165','Effort, middle 3 mi':'6 to 7 out of 10','Heart rate, rest of the run':'Under 143'}],
+   ['hill (speed by feel)',{miles:5,label:'Hill repeats',target:{kind:'hill',label:'6 x 60 sec at 5% incline, effort 7 to 8',paceSec:null,hr:null,effort:[7,8],reps:{n:6,sec:60,recoverySec:120},treadmill:{inclinePct:5,speedMph:null},outdoor:{gradePct:5,landmark:null},log:'incline, speed, reps, effort out of 10 on the hardest rep',setOn:TDAY}},{'Effort':'7 to 8 out of 10','Reps':'6 x 60 sec, 2 min easy between','Treadmill':'5% incline, speed by feel','Outdoors':'5% grade','What to note':'incline, speed, reps, effort out of 10 on the hardest rep'}],
+   ['hill (speed set)',{miles:5,label:'Hill repeats',target:{kind:'hill',label:'6 x 60 sec at 5% incline, effort 7 to 8',effort:[7,8],reps:{n:6,sec:60,recoverySec:90},treadmill:{inclinePct:5,speedMph:6.5},setOn:TDAY}},{'Effort':'7 to 8 out of 10','Reps':'6 x 60 sec, 90 sec easy between','Treadmill':'5% incline at 6.5 mph'}],
+   ['mp',{miles:12,long:true,label:'Long run with marathon pace',detail:'Last 3 mi at marathon pace',target:{kind:'mp',label:'Easy under 143; last 3 mi at 9:37 to 9:47/mi',paceSec:[577,587],hr:{min:150,max:165},effort:null,seg:{miles:3,part:'last'},rest:{hr:{max:143}},setOn:TDAY}},{'Pace, last 3 mi':'9:37 to 9:47/mi','Heart rate, last 3 mi':'150 to 165','Heart rate, rest of the run':'Under 143'}],
+   ['tt',{miles:5,label:'5K time trial',target:{kind:'tt',label:'5K time trial: all out, even pacing',paceSec:null,hr:null,effort:[9,10],log:'Your 5K time and effort out of 10',setOn:TDAY}},{'Heart rate':'No cap','Effort':'9 to 10 out of 10','What to note':'Your 5K time and effort out of 10'}],
+   ['race',{miles:26.2,label:'Race day',target:{kind:'race',label:'Goal 9:42/mi; first half 9:52 to 9:57',paceSec:[577,587],firstHalfSec:[592,597],hr:null,effort:null,setOn:TDAY}},{'Pace':'9:37 to 9:47/mi','Heart rate':'No cap','First half':'9:52 to 9:57/mi'}],
+   ['controlledRace',{miles:14.6,label:'Half marathon',target:{kind:'controlledRace',label:'Half at effort 7 or lower; 14.6 mi in all',paceSec:null,hr:null,effort:[6,7],setOn:TDAY}},{'Heart rate':'No cap','Effort':'6 to 7 out of 10'}]];
+  for(const [n,run,want] of K){const x=await show(run);const lab=run.target.label;
+   ok(`run target ${n}: Today shows the plan's label, nothing from the old guess`,x.subs.includes(lab)&&!leak(x),JSON.stringify(x.subs));
+   ok(`run target ${n}: the run sheet shows the label and exactly the fields set`,x.label===lab&&JSON.stringify(x.rows)===JSON.stringify(want)&&!/All out/.test(x.all),JSON.stringify(x.rows));}
+  {const x=await show({miles:4,label:'Easy 4 mi',target:{kind:'easy',label:'Easy, by feel'}});ok('run target: a target with no optional fields draws no detail rows',x.label==='Easy, by feel'&&!Object.keys(x.rows).length&&x.subs.includes('Easy, by feel'),JSON.stringify(x));}
+  // runKind: "race fuel" and "race pace" are not races; with no target the old guess still runs
+  const rk=await pg.evaluate(()=>[FPX.runKind({label:'Long run 16 mi',detail:'Easy, race fuel practice',miles:16,long:true}),FPX.runKind({label:'Easy 8 mi',detail:'Strides at race pace'}),FPX.runKind({label:'Easy 6',detail:'race-pace strides'}),FPX.runKind({label:'Half marathon race',miles:13.1}),FPX.runKind({label:'Easy 3 mi',target:{kind:'hill',label:'x'}})].join());
+  ok('runKind: race fuel and race pace are not races, a real race still is, target kind wins',rk==='long,easy,easy,race,vo2',rk);
+  {const x=await show({miles:16,long:true,label:'Long run 16 mi',detail:'Easy, race fuel practice'});ok('run target: a long run with race fuel practice never shows All out',!x.subs.some(s=>/All out/.test(s))&&!/All out/.test(x.all),JSON.stringify(x.subs));}
+  await put('plan/'+TDAY,seed['plan/'+TDAY]||null);await tab('today');}
  ok('polish loop checks: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // POLISH-LOOP END
 ok('no em dashes',!html.includes('\u2014'));

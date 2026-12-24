@@ -509,6 +509,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .cnote .tx{margin:4px 0 0;font-size:17px;line-height:1.4;white-space:pre-line;overflow-wrap:anywhere}
 button.cnote .tx{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
 h1.large + .cnote.full{margin-bottom:28px}
+.row.trow{flex-wrap:wrap;column-gap:12px}.row.trow .v{max-width:none;white-space:normal;text-align:right;margin-left:auto}.para.tlabel{font-weight:600}
 .cprev{cursor:pointer}.cprev .bub{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;padding-bottom:0;border-bottom:10px solid transparent}
 .group+.arc{margin-top:12px}.phero+.arc{margin-top:4px}
 /* At 320 the Next line gives its width to the title (the sheet it opens says how far off it is), so a long title takes 2 lines, not 3. */
@@ -779,7 +780,7 @@ function arcCard(t){ const P=prog(); if(P.shape!=="new"||!P.race) return "";
   return `<button class="arc" type="button" data-act="myplan" aria-label="${esc(aria)}${twv?` This week ${esc(twv)}.`:""}"><div class="arc-top"><span class="t">${esc(st.label)}</span>${twv?`<span class="r">${esc(twv)}</span>`:""}${CHEV}</div>
     <div class="arc-cols" aria-hidden="true">${bars}</div><div class="arc-ph" aria-hidden="true">${groups.map(g=>`<span style="flex:${g.n} 1 0"${g.k===cur?' class="on"':""}>${esc(g.l)}</span>`).join("")}</div></button>`; }
 
-window.FPX={axis:(lo,hi,o)=>lineAxis(lo,hi,o), chart:(p,o)=>lineChart(p,o), prog, stage, phaseFill, weekView, nextCheck, coachLate:()=>coachLate(), strength:t=>strengthStatus(t||todayISO()), ready:t=>readiness(t||todayISO()), metric:(k,n)=>metricPts(k,n), wsteps:()=>W?wSteps():[], wstep:()=>wStep, wex:()=>W?W.exercises.map(e=>({name:e.name, simple:!!e.simple, block:e.block||"", pt:!!e.pt, sets:e.sets.length})):[]};
+window.FPX={runKind:r=>runKind(r), runTarget:r=>runTarget(r), targetRows:r=>targetRows(r), axis:(lo,hi,o)=>lineAxis(lo,hi,o), chart:(p,o)=>lineChart(p,o), prog, stage, phaseFill, weekView, nextCheck, coachLate:()=>coachLate(), strength:t=>strengthStatus(t||todayISO()), ready:t=>readiness(t||todayISO()), metric:(k,n)=>metricPts(k,n), wsteps:()=>W?wSteps():[], wstep:()=>wStep, wex:()=>W?W.exercises.map(e=>({name:e.name, simple:!!e.simple, block:e.block||"", pt:!!e.pt, sets:e.sets.length})):[]};
 
 /* ---------- coach status: settings/coach, written at the start and end of each review ---------- */
 const SENT="Sent. The coach reads it at the next review.";
@@ -886,7 +887,7 @@ const reqRow = (text, kind="change", attachments=[]) => ({created:new Date().toI
 /* Run warm-up: about 5 minutes of moving warm-ups, no long static holds before running. Time trial adds easy running and strides. */
 const WARMUP = [["walk","Brisk walk","2 min"],["swingf","Leg swings, front to back","10 per leg"],["swings","Leg swings, side to side","10 per leg"],["lunge","Walking lunges","5 per leg"],["knees","High knees or skips","20 yd"],["calf","Calf raises","10"],["slow","Run the first half mile very easy","Then settle into easy pace"]];
 const WARMUP_TT = [["jog","Easy running","10 to 15 min"],["drills","Leg swings, lunges, high knees","1 round"],["strides","Strides, quick but relaxed","4 × 20 s, walk back"]];
-const warmList = p => /time trial/i.test((p&&p.run&&p.run.label)||"") ? WARMUP_TT : WARMUP;
+const warmList = p => isTT(p&&p.run) ? WARMUP_TT : WARMUP;
 function warmState(d){ const p=S.plan[d]||{}, list=warmList(p), got=(S.daily[d]&&S.daily[d].warm)||{}; const n=list.filter(([id])=>got[id]).length; return {list, got, n, all:n===list.length}; }
 function ptSlot(d, slot){ const items=((S.ptDaily&&S.ptDaily.items)||[]).filter(x=>(x.slot||"pm")===slot), got=(S.daily[d]&&S.daily[d].pt)||{};
   const done=items.filter(x=>(got[x.id]||0)>=(x.target||1)).length; return {items, done, all:items.length>0&&done===items.length}; }
@@ -906,10 +907,35 @@ function paces(){ const st=settings(), ref=refRace(), max=+st.maxHR||188, cap=+s
     hr:Object.assign(hrBands(max),{easy:[0,cap], long:[0,cap+5], rec:[0,cap-10]}),
     note:`From ${ref.label}. Easy and long runs stay under heart rate ${cap} whatever the pace says.`}; }
 const PACE_NAMES={rec:"Recovery", easy:"Easy", long:"Long run", mp:"Marathon pace", lt:"Threshold", vo2:"Intervals"};
-function runKind(run){ const t=`${(run&&run.label)||""} ${(run&&run.detail)||""}`.toLowerCase(); if(/marathon.pace|\bmp\b|dress rehearsal/.test(t)) return "mp"; if(/time trial|5k race|tune-up|goal marathon|flying pig|\brace\b(?!\s*pace)/.test(t)||+(run&&run.miles)>=26) return "race"; if(/threshold|\blt\b|tempo/.test(t)) return "lt"; if(/vo2|interval|\d+\s*[x×]\s*\d+\s*m\b/.test(t)) return "vo2"; if(/recovery/.test(t)) return "rec"; if((run&&run.long)||/long/.test(t)) return "long"; return "easy"; }
+/* The plan row's run.target (written by the coach) is the target for that run; the word rules below are only for rows
+   without one. "Race pace" and "race fuel" (practice on long runs) are not races. */
+const TKIND={easy:"easy", long:"long", recovery:"rec", tempo:"lt", hill:"vo2", mp:"mp", tt:"race", race:"race", controlledRace:"lt"};
+const TNAME={hill:"hill repeats", tempo:"tempo", controlledRace:"controlled race", tt:"time trial", race:"race"};
+const tgt=run=>run&&run.target&&typeof run.target==="object"&&TKIND[run.target.kind]?run.target:null;
+const isTT=run=>{ const g=tgt(run); return g?g.kind==="tt":/time trial/i.test((run&&run.label)||""); };
+function runKind(run){ const g=tgt(run); if(g) return TKIND[g.kind]; const t=`${(run&&run.label)||""} ${(run&&run.detail)||""}`.toLowerCase(); if(/marathon.pace|\bmp\b|dress rehearsal/.test(t)) return "mp"; if(/time trial|5k race|tune-up|goal marathon|flying pig|\brace\b(?![\s-]*(pace|fuel))/.test(t)||+(run&&run.miles)>=26) return "race"; if(/threshold|\blt\b|tempo/.test(t)) return "lt"; if(/vo2|interval|\d+\s*[x×]\s*\d+\s*m\b/.test(t)) return "vo2"; if(/recovery/.test(t)) return "rec"; if((run&&run.long)||/long/.test(t)) return "long"; return "easy"; }
 const fmtRange=r=>`${fmtPace(Math.round(r[0]))} to ${fmtPace(Math.round(r[1]))}`;
 function hrText(z){ const h=paces().hr[z]; if(!h) return ""; return h[0]?`HR ${h[0]} to ${h[1]}`:`HR under ${h[1]}`; }
-function runTarget(run){ const k=runKind(run); if(k==="race") return "All out, even pacing, no HR cap"; const P=paces(); if(!P.ok&&P.hr[k]&&!P[k]) return `${PACE_NAMES[k]} effort · ${hrText(k)}`; const r=P[k]||P.easy; return `${fmtRange(r)}/mi · ${hrText(P[k]?k:"easy")}`; }
+function runTarget(run){ const g=tgt(run); if(g&&String(g.label||"").trim()) return String(g.label).trim(); const k=runKind(run); if(k==="race") return "All out, even pacing, no HR cap"; const P=paces(); if(!P.ok&&P.hr[k]&&!P[k]) return `${PACE_NAMES[k]} effort · ${hrText(k)}`; const r=P[k]||P.easy; return `${fmtRange(r)}/mi · ${hrText(P[k]?k:"easy")}`; }
+/* The detail rows of a run.target, one per field the coach set; a missing field draws nothing. */
+const nums=a=>Array.isArray(a)&&a.length===2&&a.every(x=>Number.isFinite(+x)&&x!==null);
+const span=(a,f)=>+a[0]===+a[1]?f(+a[0]):`${f(+a[0])} to ${f(+a[1])}`;
+const secTxt=n=>n>=60&&n%60===0?`${n/60} min`:`${n} sec`;
+function hrRange(h){ if(!h||typeof h!=="object") return ""; const mn=+h.min||0, mx=+h.max||0; return mn&&mx?`${mn} to ${mx}`:mx?`Under ${mx}`:mn?`Over ${mn}`:""; }
+function targetRows(run){ const g=tgt(run); if(!g) return []; const out=[], add=(k,v)=>{ if(v) out.push([k,v]); };
+  const seg=g.seg&&+g.seg.miles>0?`, ${g.seg.part==="middle"?"middle":"last"} ${+g.seg.miles} mi`:"";
+  if(nums(g.paceSec)) add("Pace"+seg, span(g.paceSec.slice().sort((a,b)=>a-b),fmtPace)+"/mi");
+  add("Heart rate"+seg, hrRange(g.hr)||(["race","tt","controlledRace"].includes(g.kind)?"No cap":""));
+  if(nums(g.effort)) add("Effort"+seg, span(g.effort,String)+" out of 10");
+  if(g.rest&&g.rest.hr) add("Heart rate, rest of the run", hrRange(g.rest.hr));
+  const rp=g.reps; if(rp&&+rp.n>0&&+rp.sec>0) add("Reps", `${+rp.n} x ${+rp.sec} sec${+rp.recoverySec>0?`, ${secTxt(+rp.recoverySec)} easy between`:""}`);
+  const tm=g.treadmill; if(tm&&Number.isFinite(+tm.inclinePct)&&tm.inclinePct!==null) add(g.kind==="hill"?"Treadmill":"On a treadmill", `${+tm.inclinePct}% incline${g.kind==="hill"?(+tm.speedMph>0?` at ${+tm.speedMph} mph`:", speed by feel"):""}`);
+  const od=g.outdoor; if(od&&Number.isFinite(+od.gradePct)&&od.gradePct!==null) add("Outdoors", `${+od.gradePct}% grade${od.landmark?", "+String(od.landmark):""}`);
+  if(nums(g.firstHalfSec)) add("First half", span(g.firstHalfSec.slice().sort((a,b)=>a-b),fmtPace)+"/mi");
+  return out; }
+const targetLog=run=>{ const g=tgt(run); return g&&String(g.log||"").trim()?String(g.log).trim():""; };
+/* Rows for a sheet: label first, then each field; long values wrap under their name. */
+const targetHTML=run=>targetRows(run).map(([k,v])=>`<div class="row trow"><div class="main"><div class="t">${esc(k)}</div></div><div class="v">${esc(v)}</div></div>`).join("")+(targetLog(run)?`<div class="row trow"><div class="main"><div class="t">What to note</div><div class="s">${esc(targetLog(run))}</div></div></div>`:"");
 /* Progress carries one paces row with today's easy pace; every zone and the 5K that sets them live in its sheet. */
 function pacesCard(){ const P=paces();
   return `<div class="group" style="margin-top:12px"><button class="row" type="button" data-act="paces"><div class="main"><div class="t">Your paces</div><div class="s">${P.ok?`Easy · ${esc(P.ref.label)}`:"Easy · add a 5K for the rest"}</div></div><div class="v">${esc(fmtRange(P.easy))}</div>${CHEV}</button></div>`; }
@@ -928,9 +954,9 @@ function dayItems(d){
     out.push({k:"lift", day:p.lift, when:"Lift", title:`Day ${p.lift} · ${LIFT_NAMES[p.lift]||""}`, sub:`${n} exercises${p.liftNote?" · "+p.liftNote:""}`, done:!!l&&l.status!=="in_progress", open:!!l&&l.status==="in_progress"}); }
   else { const l=logsOn(d).find(x=>x.day!=="P"&&x.day); if(l) out.push({k:"lift", day:l.day, when:"Lift", title:`Day ${l.day} · ${LIFT_NAMES[l.day]||""}`, sub:"Not planned", done:l.status!=="in_progress", open:l.status==="in_progress"}); }
   const tot=rr=>({miles:sum(rr.map(r=>r.miles)), timeSec:sum(rr.map(r=>r.timeSec))});
-  if(p.run&&p.run.miles>0){ const rr=runsOn(d), tt=/time trial/i.test(p.run.label||""), w=warmState(d);
+  if(p.run&&p.run.miles>0){ const rr=runsOn(d), tt=isTT(p.run), w=warmState(d);
     out.push({k:"warm", when:"Before the run", title:tt?"Warm-up · 15 to 20 min":"Warm-up · 5 min", sub:w.n&&!w.all?`${w.n} of ${w.list.length} done`:tt?"Easy running, drills, 4 strides":"Walk, leg swings, lunges, high knees", done:w.all||rr.length>0});
-    out.push({k:"run", when:p.run.long?"Long run":"Run", title:shortRun(p.run), sub:rr.length?(rr[0].awaitWatch?"Done · waiting for the watch":`${r1(sum(rr.map(r=>r.miles)))} mi · ${paceMi(pace(tot(rr)))}${rr[0].avgHR?" · HR "+rr[0].avgHR:""}`):tt?"All out · even pacing":runTarget(p.run), subH:!rr.length&&!tt?hlRun(runTarget(p.run)):"", done:rr.length>0, runId:rr.length?rr[0].id:null}); }
+    out.push({k:"run", when:p.run.long?"Long run":"Run", title:shortRun(p.run), sub:rr.length?(rr[0].awaitWatch?"Done · waiting for the watch":`${r1(sum(rr.map(r=>r.miles)))} mi · ${paceMi(pace(tot(rr)))}${rr[0].avgHR?" · HR "+rr[0].avgHR:""}`):tt&&!tgt(p.run)?"All out · even pacing":runTarget(p.run), subH:!rr.length&&!tt&&!tgt(p.run)?hlRun(runTarget(p.run)):"", done:rr.length>0, runId:rr.length?rr[0].id:null}); }
   else if(d===prog().race&&!runsOn(d).length) out.push({k:"run", when:"Race", title:"Race day", sub:"All out, even pacing", done:false, race:true});
   else if(runsOn(d).length){ const rr=runsOn(d); out.push({k:"run", when:"Run", title:`Run · ${r1(sum(rr.map(r=>r.miles)))} mi`, sub:`${paceMi(pace(tot(rr)))}${rr[0].avgHR?" · HR "+rr[0].avgHR:""}`, done:true, runId:rr[0].id}); }
   if(p.extra){ const ex=ptFor(d), n=ex.length, got=ptSessDone(d), k=ex.filter(e=>got.has(e.id)).length;
@@ -1454,7 +1480,8 @@ function dayLoad(d){ const p=S.plan[d]||{}; const run=p.run&&p.run.miles>0?p.run
   const minutes=run?Math.round(mi*((paces()[k]||paces().easy)[1])/60):0;
   const hard=(!!run&&(minutes>=75||k==="mp"||k==="lt"||k==="vo2"||k==="race"))||!!p.soccer;
   const level=hard?"high":(run||p.lift||p.soccer)?"moderate":"light";
-  const parts=[run?(k==="long"?`${mi} mi long run`:k==="easy"||k==="rec"?`${mi} mi easy run`:`${mi} mi ${PACE_NAMES[k]||"run"}`.toLowerCase()):"", p.lift?`Day ${p.lift} lift`:"", p.extra?"PT session":"", p.soccer?"soccer":""].filter(Boolean);
+  const tn=run&&tgt(run)?TNAME[tgt(run).kind]:"";
+  const parts=[run?(tn?`${mi} mi ${tn}`:k==="long"?`${mi} mi long run`:k==="easy"||k==="rec"?`${mi} mi easy run`:`${mi} mi ${PACE_NAMES[k]||"run"}`.toLowerCase()):"", p.lift?`Day ${p.lift} lift`:"", p.extra?"PT session":"", p.soccer?"soccer":""].filter(Boolean);
   return {level, run, k, mi, lift:!!p.lift, soccer:!!p.soccer, noPlan:!S.plan[d], label:parts.join(" + ")||(S.plan[d]?"Rest day":"No plan yet"), longMin:run?Math.round(mi*((paces()[k]||paces().easy)[1])/60):0}; }
 const FUEL_LEVELS={light:{cho:[3,5], name:"Light day"}, moderate:{cho:[5,7], name:"Moderate day"}, high:{cho:[6,8], name:"Hard day"}};
 const FUEL_FOODS=[["Bagel, plain",55],["Cooked rice, 1 cup",45],["Cooked pasta, 1 cup",43],["Baked potato, medium",37],["Dates, 2 Medjool",36],["Oats, 1/2 cup dry",27],["Banana",27],["Orange juice, 1 cup",26],["Flour tortilla, 8 inch",25],["Apple",25],["Sports drink, 20 oz",34],["Energy gel",22],["Chews, 6 pieces",48],["Pretzels, 1 oz",23],["Honey, 1 tbsp",17],["Bread, 2 slices",30],["Pancakes, 3 small",40],["Greek yogurt, 1 cup",9]];
@@ -1736,15 +1763,16 @@ function runSheet(day){
   /* A past run not done leads with its state and the one thing left to do: count it late. The pre-run warm-up is dropped. */
   openSheet(navBar(navBtn("close","Close"),`${esc(shortRun(p.run))}${late?`<small>${pastWord(t)} · ${esc(fmtDate(t))}</small>`:""}`,"")+`<div class="sh-body">${late?(canCount(t)?`<button class="btn-big sec2" type="button" data-act="runquick" data-d="${t}" style="margin-bottom:22px">Count ${r1(+p.run.miles)} mi as done</button>`:`<button class="btn-big sec2" type="button" data-act="logrun" data-d="${t}">Log a run</button><div class="foot" style="padding:8px 4px 22px">${pastWord(t)==="Skipped"?"You skipped this day":"The coach paused this day"}, so it does not count against you. Log a run only if you went anyway.</div>`):""}<div class="group">
     <div class="row"><div class="main"><div class="t">Distance</div></div><div class="v">${esc(p.run.miles)} mi</div></div>
-    ${late?"":`<div class="row"><div class="main"><div class="t">Heart rate</div></div><div class="v">${/time trial/i.test(p.run.label||"")?"No cap":"Under "+st.easyCap}</div></div>
-    <div class="row"><div class="main"><div class="t">Warm-up</div></div><div class="v">${/time trial/i.test(p.run.label||"")?"15 to 20 min":"5 min"}</div></div>`}</div>
+    ${late?"":`${tgt(p.run)?"":`<div class="row"><div class="main"><div class="t">Heart rate</div></div><div class="v">${isTT(p.run)?"No cap":"Under "+st.easyCap}</div></div>`}
+    <div class="row"><div class="main"><div class="t">Warm-up</div></div><div class="v">${isTT(p.run)?"15 to 20 min":"5 min"}</div></div>`}</div>
+    ${tgt(p.run)?`<div class="sec"><div class="cap">Target</div><div class="group"><p class="para tlabel">${esc(runTarget(p.run))}</p>${targetHTML(p.run)}</div></div>`:""}
     ${p.run.detail?`<div class="sec"><div class="cap">${late?"The plan":"Details"}</div><div class="group"><p class="para">${esc(p.run.detail)}</p></div></div>`:""}
     ${late?"":`<div class="sec"><div class="cap">Warm-up</div><div class="group"><ol class="steps">${warmList(p).map(([,n,d])=>`<li>${esc(n)}, ${esc(d)}</li>`).join("")}</ol></div></div>
     <div class="sec"><div class="foot" style="padding-top:0">Your watch run syncs in minutes once Watch sync is on. Use + only if it never shows up.</div></div>`}</div>`);
 }
 function runDetail(id){ const r=S.runs.find(x=>x.id===id); if(!r) return; const st=settings(), p=S.plan[r.date]||{}, g=r.shoe?gearItems().find(x=>x.id===r.shoe):gearItems().find(x=>x.default&&(!x.since||x.since<=r.date));
   const row=(k,v,c)=>`<div class="row"><div class="main"><div class="t">${k}</div></div><div class="v"${c?` style="color:${c}"`:""}>${v}</div></div>`;
-  const hot=r.avgHR&&!/time trial/i.test((p.run&&p.run.label)||"")&&r.avgHR>st.easyCap+2;
+  const hot=r.avgHR&&!isTT(p.run)&&r.avgHR>st.easyCap+2;
   openSheet(navBar(navBtn("close","Close"),`${esc(fmtDate(r.date))}<small>${r.long?"Long run":"Run"}${r.source==="watch"?" · Apple Watch":""}</small>`,"")+`<div class="sh-body">
     <div class="hero"><div class="big" style="font-size:24px">${r1(r.miles)}<small style="font-size:15px;color:var(--label-2)"> mi</small></div>${p.run&&p.run.miles?`<div class="pills"><span class="pill ${r.miles>=p.run.miles*.95?"good":"warn"}">Plan ${esc(p.run.miles)} mi</span>${hot?'<span class="pill warn">Above easy HR</span>':r.avgHR?'<span class="pill good">Easy effort</span>':""}</div>`:""}</div>
     ${r.awaitWatch?`<div class="callout" style="margin-bottom:12px"><div class="h">${ICON.run} Waiting for your watch</div><p>Time, pace and heart rate arrive with the next sync. The planned distance is counted now.</p></div>`:""}<div class="group">${r.awaitWatch?"":row("Time",fmtTime(r.timeSec))+row("Pace",paceMi(pace(r)))}${row("Avg heart rate",r.avgHR?r.avgHR+" bpm":NA,hot?"var(--warn)":"")}${row("Max heart rate",r.maxHR?r.maxHR+" bpm":NA)}${r.elevFt!=null?row("Elevation gain",Math.round(r.elevFt)+" ft"):""}${row("Shoes",g?esc(g.name):NA)}</div>
@@ -2291,7 +2319,7 @@ function upcoming(t, n, withToday){
     rows.push(`<button class="day${d===t?" today":""}" type="button" data-act="daysheet" data-d="${d}"${d===t?' aria-current="date"':""}>${dateBlock(d, d===t?"now":"")}<div class="acts">${a.length?a.map(x=>x.more?`<div class="act more"><span class="sm">${esc(x.t)}</span></div>`:`<div class="act${x.done?" did":""}">${x.done?CHECK.replace("<svg",'<svg class="ok" aria-label="Done"'):`<span class="dot" style="background:${x.c}"></span>`}<span class="tx">${esc(x.t)}</span></div>`).join(""):`<div class="act off"><span class="dot" style="background:var(--fill-2)"></span><span class="tx">Rest</span></div>`}${p.note&&a.length<2?`<div class="act"><span class="sm">${esc(p.note)}</span></div>`:""}</div>${CHEV}</button>`); }
   return rows.join("") || '<div class="empty">Next weeks are added two weeks ahead.</div>'; }
 function daySheet(d){ const p=S.plan[d]||{};
-  let h=""; if(p.run&&p.run.miles>0) h+=`<div class="sec"><div class="cap">Run</div><div class="group"><div class="row"><span class="ico run">${ICON.run}</span><div class="main"><div class="t">${esc(shortRun(p.run))}</div></div><div class="v">${esc(p.run.miles)} mi</div></div><p class="para" style="color:var(--label-2)">Target ${esc(runTarget(p.run))}</p>${p.run.detail?`<p class="para">${esc(p.run.detail)}</p>`:""}</div></div>`;
+  let h=""; if(p.run&&p.run.miles>0) h+=`<div class="sec"><div class="cap">Run</div><div class="group"><div class="row"><span class="ico run">${ICON.run}</span><div class="main"><div class="t">${esc(shortRun(p.run))}</div></div><div class="v">${esc(p.run.miles)} mi</div></div><p class="para" style="color:var(--label-2)">Target ${esc(runTarget(p.run))}</p>${targetHTML(p.run)}${p.run.detail?`<p class="para">${esc(p.run.detail)}</p>`:""}</div></div>`;
   if(p.lift) h+=`<div class="sec"><div class="cap">Day ${esc(p.lift)} · ${esc(LIFT_NAMES[p.lift]||"")}${p.liftNote?" · "+esc(p.liftNote):""}</div><div class="group">${exFor(p.lift).map(exRow).join("")}</div></div>`;
   if(p.extra) h+=`<div class="sec"><div class="cap">PT</div><div class="group"><div class="row"><span class="ico extra">${ICON.extra}</span><div class="main"><div class="t">${esc(String(p.extra).replace(/^PT:\s*/,""))}</div><div class="s">From your PT plan</div></div></div></div></div>`;
   if(p.soccer) h+=`<div class="sec"><div class="cap">Soccer</div><div class="group"><div class="row"><span class="ico soc">${ICON.soc}</span><div class="main"><div class="t">${esc(soccerSub(p))}</div></div></div></div></div>`;
