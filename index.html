@@ -1384,6 +1384,8 @@ function itemBtn(x, d){ const t=todayISO();
 const pastWord=d=>(S.plan[d]||{}).skipped?"Skipped":pausedOn(d)?"Paused":"Missed";
 /* A past day that does not count: skipped by choice or inside a sick or missed spell. */
 const dayOff=d=>d<todayISO()&&((S.plan[d]||{}).skipped||pausedOn(d));
+/* The one rule for counting the planned miles in one tap (run sheet, Add run form, quickRun): a planned run on a day that counts. On a paused or skipped day he can only log a run he actually did. */
+const canCount=d=>{ const p=S.plan[d]; return !!(p&&p.run&&p.run.miles)&&!dayOff(d); };
 /* The strip's third line: what the day holds, or its state in plain words (never colour alone), short enough for a 320 px column (a skipped day reads Skip, never a word that could mean rest). [text, colour, aria word] */
 /* A day inside a sick or missed spell in settings/program is paused, not missed: nothing there counts against him. */
 const pausedOn=d=>{ const ph=phaseAt(d); return !!ph&&PAUSE_IDS.test(ph.id||""); };
@@ -2145,7 +2147,7 @@ function exSheet(id){
 function runSheet(day){
   const t=day||todayISO(), p=S.plan[t]; if(!p||!p.run) return; const st=settings(), late=t<todayISO()&&!runsOn(t).length;
   /* A past run not done leads with its state and the one thing left to do: count it late. The pre-run warm-up is dropped. */
-  openSheet(navBar(navBtn("close","Close"),`${esc(shortRun(p.run))}${late?`<small>${pastWord(t)} · ${esc(fmtDate(t))}</small>`:""}`,"")+`<div class="sh-body">${late?`<button class="btn-big sec2" type="button" data-act="runquick" data-d="${t}" style="margin-bottom:22px">Count ${r1(+p.run.miles)} mi as done</button>`:""}<div class="group">
+  openSheet(navBar(navBtn("close","Close"),`${esc(shortRun(p.run))}${late?`<small>${pastWord(t)} · ${esc(fmtDate(t))}</small>`:""}`,"")+`<div class="sh-body">${late?(canCount(t)?`<button class="btn-big sec2" type="button" data-act="runquick" data-d="${t}" style="margin-bottom:22px">Count ${r1(+p.run.miles)} mi as done</button>`:`<button class="btn-big sec2" type="button" data-act="logrun" data-d="${t}">Log a run</button><div class="foot" style="padding:8px 4px 22px">${pastWord(t)==="Skipped"?"You skipped this day":"The coach paused this day"}, so it does not count against you. Log a run only if you went anyway.</div>`):""}<div class="group">
     <div class="row"><div class="main"><div class="t">Distance</div></div><div class="v">${esc(p.run.miles)} mi</div></div>
     ${late?"":`<div class="row"><div class="main"><div class="t">Heart rate</div></div><div class="v">${/time trial/i.test(p.run.label||"")?"No cap":"Under "+st.easyCap}</div></div>
     <div class="row"><div class="main"><div class="t">Warm-up</div></div><div class="v">${/time trial/i.test(p.run.label||"")?"15 to 20 min":"5 min"}</div></div>`}</div>
@@ -2247,7 +2249,7 @@ async function saveGoal(i, del){
 }
 const frow=(label,input)=>`<div class="frow"><label>${label}</label>${input}</div>`;
 /* Today's Mark done is one tap with Undo in the toast; a past run is counted from its sheet. */
-async function quickRun(d){ const p=S.plan[d]||{}; if(!p.run||!p.run.miles){ toast("No planned run that day"); return; } if(S.runs.some(r=>r.date===d&&r.awaitWatch)){ toast("Already marked done"); return; } const def=gearItems().find(g=>g.default&&!g.retired);
+async function quickRun(d){ const p=S.plan[d]||{}; if(!canCount(d)){ toast(dayOff(d)?"That day does not count. Log the run you did":"No planned run that day"); return; } if(S.runs.some(r=>r.date===d&&r.awaitWatch)){ toast("Already marked done"); return; } const def=gearItems().find(g=>g.default&&!g.retired);
   const ref=db.collection("runs").doc(d+"-w"+Math.random().toString(36).slice(2,5)); let r;
   try{ r=await ref.set({date:d, miles:+p.run.miles, timeSec:null, avgHR:null, maxHR:null, long:!!p.run.long, shoe:def?def.id:null, notes:"", source:"manual", awaitWatch:true}); }catch(err){ failed(err); return; }
   closeSheet(); const q=r&&r.queued?QUEUED:null;
@@ -2255,9 +2257,9 @@ async function quickRun(d){ const p=S.plan[d]||{}; if(!p.run||!p.run.miles){ toa
   else toast(q||`${r1(+p.run.miles)} mi counted for ${shortDate(d)}`); }
 function runForm(day){
   const t=day||todayISO(), p=S.plan[t];
-  openSheet(navBar(navBtn("close","Cancel"),"Add run",`<button class="nav-btn pri" type="submit" form="fRun">Save</button>`)+`<div class="sh-body">${p&&p.run&&p.run.miles?`<button class="btn-big" type="button" data-act="runquick" data-d="${t}">Ran it, fill in from my watch</button><div class="foot" style="padding:8px 4px 14px">Saves the planned ${esc(String(p.run.miles))} mi now. Time, pace and heart rate arrive with the next watch sync.</div><div class="cap">Or enter it yourself</div>`:""}<form id="fRun"><div class="group">
+  openSheet(navBar(navBtn("close","Cancel"),"Add run",`<button class="nav-btn pri" type="submit" form="fRun">Save</button>`)+`<div class="sh-body">${canCount(t)?`<button class="btn-big" type="button" data-act="runquick" data-d="${t}">Ran it, fill in from my watch</button><div class="foot" style="padding:8px 4px 14px">Saves the planned ${esc(String(p.run.miles))} mi now. Time, pace and heart rate arrive with the next watch sync.</div><div class="cap">Or enter it yourself</div>`:""}<form id="fRun"><div class="group">
     ${frow('<span id="l1">Date</span>',`<input id="rDate" type="date" value="${t}" aria-labelledby="l1" required>`)}
-    ${frow('<span id="l2">Distance (mi)</span>',`<input id="rMi" type="number" step="any" min="0" placeholder="3.0" aria-labelledby="l2" value="${p&&p.run&&p.run.miles?p.run.miles:""}" required>`)}
+    ${frow('<span id="l2">Distance (mi)</span>',`<input id="rMi" type="number" step="any" min="0" placeholder="3.0" aria-labelledby="l2" value="${canCount(t)?p.run.miles:""}" required>`)}
     ${frow('<span id="l3">Time</span>',`<input id="rTime" type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="27:00" aria-labelledby="l3" required>`)}
     ${frow('<span id="l4">Avg heart rate</span>',`<input id="rHR" type="number" step="any" min="0" placeholder="138" aria-labelledby="l4">`)}
     ${frow('<span id="l5">Max heart rate</span>',`<input id="rMax" type="number" step="any" min="0" placeholder="149" aria-labelledby="l5">`)}
@@ -2922,6 +2924,6 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.24.0125";</script>
+<script>window.FP_VERSION="2026.12.24.0230";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>
