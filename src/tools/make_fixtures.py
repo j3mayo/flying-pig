@@ -554,7 +554,7 @@ row("settings", "program", {
                        "pass": "All met and you want it: Level 2 adds a Thursday medium-long run.", "fail": "You stay on Level 1. Nothing else changes."},
                "fail": {"missed": "More than a week lost: the gentler plan or a recheck.", "medical": "Illness or pain: easy running and a recheck."},
                "result": None, "decision": "", "answers": {"no": "Stay on Level 1.", "yes": "Yes, move me up to Level 2."}},
-    "phase2": {"name": "Book plan 12/55", "plan": "12/55", "source": "Synthetic book plan, 12 weeks", "start": iso(B_START), "race": iso(race), "confirmed": False, "weeks": p2},
+    "phase2": {"name": "Book plan 12/55", "plan": "12/55", "source": "Synthetic book plan, 12 weeks", "start": iso(B_START), "race": iso(race), "confirmed": NUMCHECK, "weeks": p2},
     "fallback": {"name": "Gentle backup", "plan": "Gentle build", "start": iso(B_START), "race": iso(race), "confirmed": False, "use": "Only if the safety check fails and he says yes (see gonogo).", "you": "Used only if you are not ready at the safety check and say yes.", "weeks": fb},
     "replan": {"date": iso(day(-1)), "title": "Plan changed", "sub": "A rebuild leads into the book plan", "changes": [{"what": "Main plan", "was": "Old plan", "now": "Book plan"},
                                                                                                           {"what": "This week", "was": "6 mi", "now": "9 mi"}],

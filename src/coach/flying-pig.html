@@ -797,6 +797,8 @@ function weekNums(m){ const days=Array.from({length:7},(_,i)=>addDays(m,i)), row
   return {m, live, table, plan:src.miles, long:src.long, ran:weekRan(m), lifts:rows.filter(p=>p.lift).length, lifted:days.filter(liftDone).length}; }
 /* The one wording of a week's miles (done of planned) and of its lifts. */
 const wkOf=(ran,plan)=>`${wkMi(ran)} of ${wkMi(plan)} mi`;
+/* A week's miles line: done of planned; with nothing planned, the miles run; with neither, nothing (never "0 of 0 mi"). */
+const wkLine=N=>N.plan>0?wkOf(N.ran,N.plan):N.ran>0?`${wkMi(N.ran)} mi`:"";
 const liftsOf=N=>`${N.lifted} of ${N.lifts} lift${N.lifts===1?"":"s"}`;
 /* One week of the program merged with the live plan rows: the rows win for miles and the long run; the stored target stays as table.
    Only the running plan (before, rebuild, build) owns the plan rows: a backup plan's week (alt) always shows its own table miles,
@@ -1252,13 +1254,15 @@ function todayCards(d, t){
   const empty=todayEmpty(d, m, row, showNote, noteTxt, noteSub);
   return {focus, tl, empty, rec, recDone, tlr}; }
 /* The day with no cards: no plan yet, not planned yet, only the coach's note, or rest. */
+/* A day with no plan row: "Not planned yet" and what the program holds for it. Today and the day sheet both print this. */
+const NOT_PLANNED="Not planned yet";
+const notPlannedSub=d=>{ const pss=progSess(d); return pss.length?pss.map(x=>[x.type,x.miles?x.miles+" mi":""].filter(Boolean).join(" ")).join(", "):"The coach adds days two weeks ahead"; };
 function todayEmpty(d, m, row, showNote, noteTxt, noteSub){
-  const pss=!row?progSess(d):null;
   /* The day with nothing to do: the coach's note when that is all the day holds, then rest, then not planned yet. */
   /* "No plan yet" only when the server has answered with no plan rows; offline or still loading stays neutral. */
   const noRows=!Object.keys(S.plan).length, noPlan=noRows&&!!S.got.plan;
   return noPlan?`<div class="tl"><div class="tli" style="--c:var(--label-3)"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">No plan yet</div><div class="s">${esc(noPlanWhen())}</div></div></div></div></div>`
-    :!row?`<div class="tl"><div class="tli" style="--c:var(--label-3)"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">Not planned yet</div><div class="s">${pss&&pss.length?esc(pss.map(x=>[x.type,x.miles?x.miles+" mi":""].filter(Boolean).join(" ")).join(", ")):"The coach adds days two weeks ahead"}</div></div></div></div></div>`
+    :!row?`<div class="tl"><div class="tli" style="--c:var(--label-3)"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">${NOT_PLANNED}</div><div class="s">${esc(notPlannedSub(d))}</div></div></div></div></div>`
     :showNote?`<div class="tl focusbox">${noteRow(d, noteTxt, noteSub)}</div>`
     :`<div class="tl"><div class="tli" style="--c:var(--label-3)"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">Rest day</div><div class="s">Recovery is training too</div></div></div></div></div>`;
 }
@@ -1267,7 +1271,7 @@ function todayWeek(d, t){
   const planMi=N.plan, actMi=N.ran, liftPlan=N.lifts, liftsDone=N.lifted;
   /* A week inside a sick or missed spell does not count: its header says Paused, never 0 of 5. */
   const plannedWk=wk.filter(x=>x.p&&((x.p.run&&x.p.run.miles>0)||x.p.lift||x.p.extra)), pausedWk=(plannedWk.length?plannedWk:wk).every(x=>pausedOn(x.date));
-  const miTxt=planMi>0||actMi>0?wkOf(actMi,planMi):"", liTxt=liftPlan||liftsDone?liftsOf(N):"";
+  const miTxt=wkLine(N), liTxt=liftPlan||liftsDone?liftsOf(N):"";
   /* The week label is whole pieces (hl()): when the Back to today pill squeezes it, it breaks only between pieces. */
   const wkTotP=noRows?[]:pausedWk?["Paused"]:[miTxt,liTxt].filter(Boolean), wkTot=wkTotP.join(" · ")||(noRows?"":"Not planned yet");
   const wkLabP=[cur?(wkTot?"":"This week"):shortDate(m)].concat(wkTotP.length?wkTotP:[wkTot]).filter(Boolean), wkLab=wkLabP.join(" · ");
@@ -1601,7 +1605,7 @@ function viewSchedule(){ const t=todayISO();
 function myPlanSheet(){ const P=prog(), t=todayISO(), st=stage(t), mt=monday(t), lw=addDays(mt,-7), lv=weekView(progWeek(lw)||{start:lw, miles:0});
   const rb=P.rebuild||{}, since=rb.start||"", longest=longestRun(since), ul=unlockText(), sec=(h,b)=>b?`<div class="sec"><div class="cap">${h}</div>${b}</div>`:"";
   const row=(tt,v,s,k)=>`<div class="row"><div class="main"><div class="t"${k?` data-num="${k}"`:""}>${esc(tt)}</div>${s?`<div class="s">${esc(s)}</div>`:""}</div>${v!=null&&v!==""?`<div class="v">${esc(v)}</div>`:""}</div>`;
-  const where=P.shape==="new"?`<div class="group">${row(st.label, raceText(t,true), "", "stage")}${lv.ran!=null&&lv.state!=="paused"&&lv.miles>0?row("Last week",wkOf(lv.ran,lv.miles)):""}${row(since?"Longest run since "+shortDate(since):"Longest run", longest?r1(longest)+" mi":"None yet")}${ul?row("Faster running", "Around "+shortDate((P.unlock.around||P.unlock.date))):""}</div>`:"";
+  const where=P.shape==="new"?`<div class="group">${row(st.label, raceText(t,true)===st.label?"":raceText(t,true), "", "stage")}${lv.ran!=null&&lv.state!=="paused"&&lv.miles>0?row("Last week",wkOf(lv.ran,lv.miles)):""}${row(since?"Longest run since "+shortDate(since):"Longest run", longest?r1(longest)+" mi":"None yet")}${ul?row("Faster running", "Around "+shortDate((P.unlock.around||P.unlock.date))):""}</div>`:"";
   const rp=P.replan, changed=rp&&(rp.changes||[]).length?`<div class="group">${rp.changes.map(c=>`<div class="row"><div class="main"><div class="t">${esc(c.what||"")}</div><div class="s">${esc(c.now||"")}</div>${c.was?`<div class="s">Was ${esc(c.was)}</div>`:""}</div></div>`).join("")}</div>`:"";
   const why=rp&&(rp.why||[]).length?`<div class="group"><ul class="steps">${rp.why.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:"";
   /* Each phase opens its weeks: before the rebuild, the rebuild, or the build (taper included). */
@@ -2582,7 +2586,7 @@ function daySheet(d){ const p=dayPlan(d);
   if(p.extra){ const pe=ptFor(d); h+=`<div class="sec"><div class="cap"${pe.length?' data-num="ptTitle"':""}>${esc(ptTitle(d))}</div><div class="group">${pe.length?pe.map(exRow).join(""):`<div class="row"><span class="ico pt">${ICON.pt}</span><div class="main"><div class="t">${esc(String(p.extra).replace(/^PT:\s*/,""))}</div><div class="s">From your PT plan</div></div></div>`}</div></div>`; }
   if(p.soccer) h+=`<div class="sec"><div class="cap">Soccer</div><div class="group"><div class="row"><span class="ico soc">${ICON.soc}</span><div class="main"><div class="t">${esc(soccerSub(p))}</div></div></div></div></div>`;
   if(p.note&&!soccerNote(p)) h+=`<div class="sec"><div class="cap">Note</div><div class="group"><p class="para">${esc(p.note)}</p></div></div>`;
-  openSheet(navBar(navBtn("close","Close"), esc(longDate(d))+(p.week!=null?`<small>Week ${esc(p.week)}</small>`:""), "")+`<div class="sh-body">${h||'<div class="group"><div class="empty">Rest day. Recovery is training too.</div></div>'}</div>`); }
+  openSheet(navBar(navBtn("close","Close"), esc(longDate(d))+(p.week!=null?`<small>Week ${esc(p.week)}</small>`:""), "")+`<div class="sh-body">${h||(S.plan[d]?'<div class="group"><div class="empty">Rest day. Recovery is training too.</div></div>':`<div class="group"><div class="row"><div class="main"><div class="t">${NOT_PLANNED}</div><div class="s">${esc(notPlannedSub(d))}</div></div></div></div>`)}</div>`); }
 
 /* ---------- Health ---------- */
 const dvals=(key,from,to)=>Object.values(S.daily).filter(d=>d.date>=from&&d.date<=to&&d[key]!=null&&d[key]!==""&&!isNaN(+d[key])).map(d=>+d[key]);
@@ -2631,10 +2635,10 @@ const pctTxt=v=>{ const n=Math.round(v*100); return (n>0?"+":"")+n+"%"; };
 /* Progress: the running card, the strength card, then the Fitness, Recovery and Body groups. */
 function healthRun(t){
   const wk=weekStarts(t,12), mt=monday(t);
-  const bars=wk.map(m=>{ const N=weekNums(m); return {l:shortDate(m), raw:N.ran, v:wkMi(N.ran), p:wkMi(N.plan), now:m===mt}; });
+  const bars=wk.map(m=>{ const N=weekNums(m); return {l:shortDate(m), raw:N.ran, v:wkMi(N.ran), p:wkMi(N.plan), now:m===mt, N}; });
   const recent=bars.slice(-5,-1), avg4=r1(sum(recent.map(b=>b.raw))/Math.max(1,recent.length)), longest=longestRun(addDays(t,-29)), thisW=bars[bars.length-1];
   return `<section class="hcard" data-h="running"><div class="hh"><h2>Running</h2><span>Last 12 weeks</span></div>
-    <div class="hs3">${stat("This week",thisW.v,`of ${thisW.p} mi`,"","","weekMiles")}${stat("4-week avg",avg4,"mi","Full weeks")}${stat("Longest",r1(longest),"mi","Last 30 days")}</div>
+    <div class="hs3">${thisW.N.plan>0?stat("This week",thisW.v,`of ${thisW.p} mi`,"","","weekMiles"):stat("This week",thisW.v,"mi","Not planned yet","",thisW.N.ran>0?"weekMiles":"")}${stat("4-week avg",avg4,"mi","Full weeks")}${stat("Longest",r1(longest),"mi","Last 30 days")}</div>
     ${barChart(bars,{label:"Miles per week, run and planned", color:"var(--run)"})}${LEGEND("var(--run)","Run")}</section>`; }
 function healthStrength(t){
   const ss=strengthStatus(t), si=ss.si, w=ss.weeks, strSt=ss.st, vsTxt=ss.brk?"vs pre-break":"vs before";
@@ -2751,7 +2755,7 @@ function metricSheet(k){ const lift=k.startsWith("lift:"), L=lift?liftE1(k.slice
 function numbers(day){ const t=day||todayISO(), P=prog(), N=weekNums(monday(t)), L=ladderInfo(), run=(r=>r&&+r.miles>0?r:null)(dayPlan(t).run), c=fuelCtx(t), ps=ptSess(t), ph=ptHome(t), nx=nextDecision(t), o={};
   if(P.race) o.raceDays=raceDays(t)===0?"Race day":String(raceDays(t));
   o.stage=stage(t).label; if(L) o.level=lvText(L);
-  o.weekMiles=wkOf(N.ran,N.plan); o.weekPlan=`${wkMi(N.plan)} mi`; o.weekLifts=liftsOf(N);
+  o.weekMiles=wkLine(N); o.weekPlan=`${wkMi(N.plan)} mi`; o.weekLifts=liftsOf(N);
   o.readiness=readiness(t).t;
   ["hrv","rhr","sleep","vo2","weight","steps","pace","long"].forEach(k=>{ const M=metricNow(k,t); o["metric."+k]=M.v!=null?metricTxt(k,M.v):NA; });
   o.hrvBase=vsBase("hrv",recentOf("hrv",t)); o.rhrBase=vsBase("rhr",recentOf("rhr",t));
