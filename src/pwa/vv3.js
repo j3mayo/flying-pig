@@ -424,7 +424,7 @@ for(const scheme of ['light','dark']){
   await pg.tap('.sh [data-act="close"]');await W(150);
   const prevImp=await pg.evaluate(()=>__store['settings/import']||null);
   const imp=async v=>{await pg.evaluate(v=>{__store['settings/import']=v;__rt({eventType:'UPDATE',new:{coll:'settings',id:'import',data:v}});},v);await W(150);await openSettings(pg);await pg.tap('.sh [data-act="watchsync"]');await W(300);const f=await pg.textContent('.sh-body .group + .foot'),caps=await pg.$$eval('.sh-body .cap',x=>x.map(e=>e.textContent).join());await pg.tap('.sh [data-act="close"]');await W(150);return {f,caps};};
-  const iNew=await imp({lastAt:new Date(Date.now()-60000).toISOString(),runsAdded:0}),iNone=await imp({source:'hae'}),fNew=iNew.f,fNone=iNone.f;
+  const iNew=await imp({lastAt:new Date(FP_NOW.getTime()-60000).toISOString(),runsAdded:0}),iNone=await imp({source:'hae'}),fNew=iNew.f,fNone=iNone.f;
   ok(P+'watch sync footnote drops the Drive sentence once a sync has arrived and shows it while none has',!/Drive/.test(fNew)&&/Drive/.test(fNone),fNew+' | '+fNone);
   ok(P+'watch sync: once synced, When data stops arriving comes first and the setup sits under Set up again; before any sync, setup comes first',iNew.caps===ORD.yes&&iNone.caps===ORD.no,iNew.caps+' | '+iNone.caps);
   await pg.evaluate(v=>{__store['settings/import']=v;__rt({eventType:'UPDATE',new:{coll:'settings',id:'import',data:v}});},prevImp||{});await W(150);
@@ -1317,7 +1317,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
      Object.keys(__store).filter(k=>k.startsWith('liftlog/')&&__store[k].date===y).forEach(k=>{delete __store[k];__rt({eventType:'DELETE',old:{coll:'liftlog',id:k.slice(8)}});});__store['plan/'+y]=v;__rt({eventType:'UPDATE',new:{coll:'plan',id:y,data:v}});Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===y).forEach(k=>{delete __store[k];__rt({eventType:'DELETE',old:{coll:'runs',id:k.slice(5)}});});
      const np=Object.assign({},p,{phases:[...(p.phases||[]).filter(x=>!/^(sick|missed|paused|ill|injured|injury)$/i.test(x.id||'')),{id:'sick',name:'Sick',start:y,end:y}]});__store['settings/program']=np;__rt({eventType:'UPDATE',new:{coll:'settings',id:'program',data:np}});},[y2,prog0]);await W(300);
    await pg.tap('.tab[data-tab="today"]');await W(200);await goDay(pg,y2);
-   const pr=await pg.evaluate(()=>{const v=document.querySelector('#view'),items=[...v.querySelectorAll('.tl .tli:not(.done)')].map(e=>({t:e.querySelector('.t').textContent,pill:(e.querySelector('.pst')||{}).textContent||'',go:!!e.querySelector('.go')})),n=[...v.querySelectorAll('[data-act="daynote"]')].find(e=>e.innerText.includes('Run only today'));
+   const pr=await pg.evaluate(()=>{const v=document.querySelector('#view'),items=[...v.querySelectorAll('.tl .tli:not(.done):not([data-act="daynote"])')].map(e=>({t:e.querySelector('.t').textContent,pill:(e.querySelector('.pst')||{}).textContent||'',go:!!e.querySelector('.go')})),n=[...v.querySelectorAll('[data-act="daynote"]')].find(e=>e.innerText.includes('Run only today'));
      return {items,runSub:((v.querySelector('button.tli[data-act="runsheet"] .s')||{}).textContent||''),rec:[...v.querySelectorAll('.sec-h .ms-when')].map(e=>e.textContent).join('|'),ofDone:/ of \d+ done/.test(v.innerText),note:n?(n.getAttribute('aria-label')||'')+'|'+n.innerText:''};});
    ok('a past day inside a sick spell: every undone item (run, PT) reads Paused with no button, nothing says N of M done, and the plan note stays, marked Paused',pr.items.length>=2&&pr.items.every(i=>i.pill==='Paused'&&!i.go)&&!pr.ofDone&&/Paused · note from your coach/.test(pr.note),JSON.stringify(pr));
    ok('a past run inside a sick spell says Log a run, never Count it late (no nudge to make up work)',pr.runSub==='Log a run',pr.runSub);
@@ -1393,7 +1393,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   await pg.evaluate(()=>{const b=document.createElement('button');b.dataset.act='workout';b.dataset.day='B';document.getElementById('view').appendChild(b);b.click();b.remove();});await W(500);
   const w0=await pg.evaluate(()=>!!document.querySelector('.sh .wbody'));
   await imp(null);await W(300);const w1=await pg.evaluate(()=>!!document.querySelector('.sh .wbody')&&!document.getElementById('watchHero'));
-  await imp({lastAt:new Date().toISOString(),source:'hae',runsAdded:1});await W(300);const w2=await pg.evaluate(()=>!!document.querySelector('.sh .wbody')&&!document.getElementById('watchHero'));
+  await imp({lastAt:FP_NOW.toISOString(),source:'hae',runsAdded:1});await W(300);const w2=await pg.evaluate(()=>!!document.querySelector('.sh .wbody')&&!document.getElementById('watchHero'));
   ok('Watch sync: closing clears its mark, and a sync that flips state during a later workout leaves the workout cover in place',mark===''&&w0&&w1&&w2,JSON.stringify({mark,w0,w1,w2}));
   ok('Watch sync and a later workout: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
  {const {ctx,pg,errs}=await openAt(FP_NOW);
@@ -1407,14 +1407,14 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
    await pg.setViewportSize(vp);await W(250);
    ok('Watch sync not set up: the hero explanation is shown whole at 320, never cut off',!!us&&us.t.length>0&&!us.cut,JSON.stringify(us));}
   await pg.evaluate(()=>{const b=document.querySelector('.sh-body');b.scrollTop=b.scrollHeight;});await W(100);
-  await imp({lastAt:new Date().toISOString(),source:'hae',runsAdded:0});await W(500);
+  await imp({lastAt:FP_NOW.toISOString(),source:'hae',runsAdded:0});await W(500);
   const fs=await pg.evaluate(()=>{const b=document.querySelector('.sh-body'),gs=b?b.querySelectorAll('.group'):[],lg=gs[gs.length-1],br=b&&b.getBoundingClientRect(),lr=lg&&lg.getBoundingClientRect();
     return {open:document.getElementById('dlg').open,caps:b?[...b.querySelectorAll('.cap')].map(e=>e.textContent).join():'',t:(document.querySelector('#watchHero .t')||{}).textContent||'',s:(document.querySelector('#watchHero .s')||{}).textContent||'',key:(document.getElementById('haeKey')||{}).textContent||'',inView:!!lr&&lr.top<br.bottom&&lr.bottom>br.top};});
   ok('Watch sync: a first sync while the sheet is open redraws it in synced order, open, scrolled to the same part, key shown',caps0==='In Health Auto Export,URL and header,When data stops arriving'&&fs.open&&fs.caps==='When data stops arriving,Set up again,URL and header'&&/^Watch data, /.test(fs.t)&&fs.key!=='Loading…'&&fs.key.length>0&&fs.inView,JSON.stringify([caps0,fs]));
   ok('Watch sync: no runs in the last sync reads No new runs last time, never 0 runs',fs.s==='No new runs last time',fs.s);
   // a later sync updates the live region in place (same node, role=status), so VoiceOver announces it
   await pg.evaluate(()=>{window.__wh=document.getElementById('watchHero');});
-  await imp({lastAt:new Date(Date.now()+1000).toISOString(),source:'hae',runsAdded:2});await W(300);
+  await imp({lastAt:new Date(FP_NOW.getTime()+1000).toISOString(),source:'hae',runsAdded:2});await W(300);
   const lr=await pg.evaluate(()=>{const h=document.getElementById('watchHero');return {same:h===window.__wh,role:h&&h.getAttribute('role'),t:h&&h.querySelector('.s').textContent};});
   ok('Watch sync: the hero is one live region updated in place (same node, role status) when the next sync lands',lr.same&&lr.role==='status'&&lr.t==='2 runs added last time',JSON.stringify(lr));
   ok('Watch sync live updates: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
