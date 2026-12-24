@@ -7,7 +7,7 @@
 // nightly coach used to from Drive. Add ?dry=1 to see what would be written without writing.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { applySoccer, bestEffort, collectDaily, type Eqable, importFailed, importKey, onlyIfVersion, compose, fillPlaceholder, fillTwin, mergeDaily, safeEqual, stampImport, type WatchRun } from "./daily.ts";
+import { applySoccer, bestEffort, collectDaily, type Eqable, importFailed, importKey, onlyIfVersion, compose, fillPlaceholder, fillTwin, findTwin, mergeDaily, safeEqual, stampImport, type WatchRun } from "./daily.ts";
 
 type Row = { coll: string; id: string; data: Record<string, unknown>; version?: number };
 
@@ -128,7 +128,6 @@ Deno.serve(async (req: Request) => {
     };
     const plan = planRows.find((p) => p.id === date);
     const planRun = (plan?.data as Record<string, unknown> | undefined)?.run as Record<string, unknown> | undefined;
-    const startMin = Number(start.slice(11, 13)) * 60 + Number(start.slice(14, 16));
     // a run he marked done by hand ("ran it, fill in from my watch"): take the watch numbers wholesale
     const placeholder = existingRuns.find((r) => String(r.data.date) === date && r.data.awaitWatch === true);
     if (placeholder) {
@@ -137,15 +136,7 @@ Deno.serve(async (req: Request) => {
       runsUpdated++;
       continue;
     }
-    const twin = existingRuns.find((r) => {
-      const rd = r.data;
-      if (String(rd.date) !== date) return false;
-      if (Math.abs(Number(rd.miles || 0) - run.miles) > 0.3) return false;
-      const rs = String(rd.startedAt || rd.start || "");
-      if (!rs) return true; // a hand-logged run with no clock time on the same day and distance is the same run
-      const rm = Number(rs.slice(11, 13)) * 60 + Number(rs.slice(14, 16));
-      return Math.abs(rm - startMin) <= 30;
-    });
+    const twin = findTwin(existingRuns, date, run.miles, start);
     if (twin) {
       if (fillTwin(twin.data, run)) { runOps.push({ id: twin.id, op: (cur) => fillTwin(cur, run), first: twin }); runsUpdated++; }
       continue;
@@ -154,7 +145,7 @@ Deno.serve(async (req: Request) => {
     if (existingRuns.some((r) => r.id === id)) continue;
     const row = { date, miles: run.miles, timeSec: run.timeSec, avgHR: run.avgHR, maxHR: run.maxHR, elevFt: run.elevFt, startedAt: start, long: !!(planRun && planRun.long), notes: "", source: "watch" };
     runOps.push({ id, op: (cur) => (cur ? null : row), first: null }); // never overwrite a row that appeared meanwhile
-    existingRuns.push({ coll: "runs", id, data: { date, miles: run.miles, startedAt: start } });
+    existingRuns.push({ coll: "runs", id, data: { date, miles: run.miles, startedAt: start, source: "watch" } });
     runsAdded++;
   }
   for (const w of soccer) {

@@ -1,7 +1,7 @@
 // deno test supabase/functions/hae/
 // Synthetic payloads shaped like Health Auto Export's (made-up numbers, no real data).
 import { assertEquals } from "jsr:@std/assert@1";
-import { applySoccer, bestEffort, collectDaily, compose, errText, type Eqable, fillPlaceholder, importFailed, importKey, mergeDaily, onlyIfVersion, safeEqual, stampImport } from "./daily.ts";
+import { applySoccer, bestEffort, collectDaily, compose, errText, type Eqable, fillPlaceholder, findTwin, importFailed, isTwin, importKey, mergeDaily, onlyIfVersion, safeEqual, stampImport } from "./daily.ts";
 
 const metric = (name: string, units: string, data: unknown[]) => ({ name, units, data });
 
@@ -188,4 +188,43 @@ Deno.test("a metric sent with no readings (data: []) is listed in the shape but 
   });
   assertEquals([s.lastAt, s.lastRhrAt, s.lastHrvAt], ["T2", "T1", "T2"]);
   assertEquals(s.shape, { metrics: ["resting_heart_rate", "heart_rate_variability", "step_count"], workouts: 0 });
+});
+
+// The import as index.ts runs it: each workout is matched against the rows so far, and a new row joins them.
+function importRuns(existing: { id: string; data: Record<string, unknown> }[], runs: { start: string; miles: number }[]) {
+  const rows = existing.map((r) => ({ ...r, data: { ...r.data } }));
+  for (const w of runs) {
+    const date = w.start.slice(0, 10);
+    if (findTwin(rows, date, w.miles, w.start)) continue;
+    rows.push({ id: `hae-${date}-${w.start.slice(11, 13)}${w.start.slice(14, 16)}`, data: { date, miles: w.miles, startedAt: w.start, source: "watch" } });
+  }
+  return rows;
+}
+
+Deno.test("twins: a split long run's road and treadmill segments of similar length both become rows", () => {
+  const rows = importRuns([], [{ start: "2026-03-01 07:00:00 -0500", miles: 2.0 }, { start: "2026-03-01 07:25:00 -0500", miles: 1.9 }]);
+  assertEquals(rows.map((r) => r.id), ["hae-2026-03-01-0700", "hae-2026-03-01-0725"]);
+});
+
+Deno.test("twins: the treadmill segment arriving in a later payload is still its own row", () => {
+  const first = importRuns([], [{ start: "2026-03-01 07:00:00 -0500", miles: 2.0 }]);
+  const rows = importRuns(first, [{ start: "2026-03-01 07:25:00 -0500", miles: 1.9 }]);
+  assertEquals(rows.length, 2);
+});
+
+Deno.test("twins: the same payload sent twice makes one row (starts within 2 minutes)", () => {
+  const p = [{ start: "2026-03-01 07:00:00 -0500", miles: 2.0 }];
+  assertEquals(importRuns(importRuns([], p), p).length, 1);
+  assertEquals(importRuns(importRuns([], p), [{ start: "2026-03-01 07:02:00 -0500", miles: 2.01 }]).length, 1);
+  assertEquals(importRuns(importRuns([], p), [{ start: "2026-03-01 07:03:00 -0500", miles: 2.0 }]).length, 2);
+});
+
+Deno.test("twins: a hand entry keeps the 0.3 mi and 30 minute rule", () => {
+  const hand = (data: Record<string, unknown>) => [{ id: "2026-03-01-ab12", data: { date: "2026-03-01", source: "manual", ...data } }];
+  const w = [{ start: "2026-03-01 07:20:00 -0500", miles: 2.1 }];
+  assertEquals(importRuns(hand({ miles: 2.0 }), w).length, 1); // no clock time: same day and distance
+  assertEquals(importRuns(hand({ miles: 2.0, startedAt: "2026-03-01 07:00:00 -0500" }), w).length, 1);
+  assertEquals(importRuns(hand({ miles: 2.0, startedAt: "2026-03-01 06:40:00 -0500" }), w).length, 2); // 40 minutes apart
+  assertEquals(importRuns(hand({ miles: 2.5 }), w).length, 2); // 0.4 mi apart
+  assertEquals(isTwin({ date: "2026-03-02", miles: 2.1, source: "watch", startedAt: "2026-03-02 07:20:00 -0500" }, "2026-03-01", 2.1, w[0].start), false);
 });

@@ -292,6 +292,23 @@ export function fillTwin(cur: Rec | null, run: WatchRun): Rec | null {
   return changed ? next : null;
 }
 
+// Is an existing runs row the same run as this watch workout? Another watch row is the same run only when the starts are
+// within about 2 minutes (a re-sent payload): a split long run's road and treadmill segments can be close in distance
+// and start within 30 minutes, and both must be kept. A hand entry keeps the looser rule (same day, within 0.3 mi,
+// starts within 30 minutes, or no clock time at all).
+export const clockMin = (s: string) => Number(s.slice(11, 13)) * 60 + Number(s.slice(14, 16));
+export function isTwin(rd: Rec, date: string, miles: number, start: string): boolean {
+  if (String(rd.date) !== date) return false;
+  const rs = String(rd.startedAt || rd.start || "");
+  const gap = rs ? Math.abs(clockMin(rs) - clockMin(start)) : null;
+  if (rd.source === "watch" && gap != null) return gap <= 2;
+  if (Math.abs(Number(rd.miles || 0) - miles) > 0.3) return false;
+  return gap == null || gap <= 30; // a hand-logged run with no clock time on the same day and distance is the same run
+}
+export function findTwin<T extends { data: Rec }>(existing: T[], date: string, miles: number, start: string): T | undefined {
+  return existing.find((r) => isTwin(r.data, date, miles, start));
+}
+
 // The import key: the x-hae-key header first (request URLs are logged, headers are not), then the old ?k= query
 // parameter, kept working until every Health Auto Export automation sends the header.
 export function importKey(url: URL, headers: Headers): string {
