@@ -135,6 +135,9 @@ button.row:active{background:var(--fill)}
 .pill.tint{color:var(--label);background:var(--fill-2)}
 /* Status pills: a word plus a shape, never colour alone. Neutral states, ok (check), needs you (triangle), missed (hollow ring). */
 .pill.neutral{background:var(--fill-2);color:var(--label)}
+/* A past day's state on an item (Paused, Skipped, Missed) is a quiet label, never a capsule, so it cannot read as a button. */
+.pst{flex:none;font-size:15px;font-weight:400;color:var(--label-2);white-space:nowrap}
+.tlc .s .chev{display:inline-block;width:6px;height:10px;margin-left:5px;vertical-align:0}
 .pill svg{width:12px;height:12px;flex:none}
 .row>.pill{flex:none;margin-left:8px}.tlc>.pill{flex:none}
 .row .s>.pill{margin-right:6px;padding:1px 8px;font-size:12px;vertical-align:1px}
@@ -376,11 +379,13 @@ dialog.sheet .sh-nav{padding-top:0;min-height:50px;background:transparent;-webki
 .tlc{background:var(--card);border-radius:var(--r-card);padding:13px 12px 13px 14px;display:flex;align-items:center;gap:10px;min-height:66px}
 .tlc .main{flex:1;min-width:0}
 .syncwarn{margin-top:16px;background:color-mix(in srgb,var(--warn) 12%,var(--card));border-radius:var(--r-card)}.swhero{margin:0 0 28px;background:var(--card);border-radius:var(--r-card)}.swhero.syncwarn{background:color-mix(in srgb,var(--warn) 12%,var(--card))}.syncwarn .dot{width:14px;height:13px;background:var(--warn);flex:none;clip-path:polygon(50% 0,100% 100%,0 100%)}
-.tnote{display:block;width:100%;border:0;background:none;padding:0;text-align:left;color:inherit;font:inherit;cursor:pointer}.dnote{margin-top:10px}.dnote .t{font-size:15px}
+.tnote{display:block;width:100%;border:0;background:none;padding:0;text-align:left;color:inherit;font:inherit;cursor:pointer}.dnote{margin-top:10px}.dnote .t{font-size:15px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .focusbox{margin-top:14px;padding-left:0}.focusbox::before{display:none}.focusbox .tdot{display:none}
 .tli.next .tlc{flex-direction:column;align-items:stretch;gap:16px;padding:18px 16px 16px}
 .tli.next .t{font-size:22px;font-weight:700;line-height:1.273}.tli.next .s{font-size:15px}.tli.next .go{width:100%;min-height:var(--btn-h);font-size:17px}
 .tli.next .tlc{background:var(--card-2)}
+/* Short screens (iPhone SE, 667 pt): the Up next card gives back 8 px so the open check-in scale clears the tab bar. */
+@media (max-height:700px){.tli.next .tlc{gap:12px;padding-top:14px}}
 .tl:not(.focusbox) .tli:not(.next) .tlc{min-height:52px;padding:8px 12px 8px 14px}.tl:not(.focusbox) .tli:not(.next) .t{font-size:15px}.tl:not(.focusbox) .tli:not(.next) .go{padding:0 12px;font-size:14px}
 .bars{margin-top:12px;background:var(--card);border-radius:var(--r-card);padding:14px 16px;display:grid;gap:12px}
 .bxh{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--label-2);white-space:nowrap}.bxh b{color:var(--label);font-weight:600;font-variant-numeric:tabular-nums}
@@ -456,7 +461,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 /* Wrap before truncate: row and card titles and subtitles take two lines before an ellipsis. Pills, tabs, buttons and segments stay on one line. */
 .row .t,.row .s,.tlc .t,.tlc .s,.ready .t,.ready .s,.pti .t,.pti .s{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* A done card is history: its detail and the day note take one line (the note still opens in full). The Up next card keeps two. */
-.tli.done .tlc .s,.tli:not(.next) .tnote2 .nt{-webkit-line-clamp:1}
+.tli.done .tlc .s,.tli.done .tnote2 .nt{-webkit-line-clamp:1}
 /* Today timeline: no rail; each item leads with its activity dot, planned a hollow ring, done a solid dot */
 .tl{padding-left:0}.tl::before,.tdot{display:none}
 .tli .tlc .t::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:8px;vertical-align:1px}
@@ -905,7 +910,7 @@ function dayItems(d){
   const tot=rr=>({miles:sum(rr.map(r=>r.miles)), timeSec:sum(rr.map(r=>r.timeSec))});
   if(p.run&&p.run.miles>0){ const rr=runsOn(d), tt=/time trial/i.test(p.run.label||""), w=warmState(d);
     out.push({k:"warm", when:"Before the run", title:tt?"Warm-up · 15 to 20 min":"Warm-up · 5 min", sub:w.n&&!w.all?`${w.n} of ${w.list.length} done`:tt?"Easy running, drills, 4 strides":"Walk, leg swings, lunges, high knees", done:w.all||rr.length>0});
-    out.push({k:"run", when:p.run.long?"Long run":"Run", title:shortRun(p.run), sub:rr.length?(rr[0].awaitWatch?"Done · waiting for the watch":`${r1(sum(rr.map(r=>r.miles)))} mi · ${paceMi(pace(tot(rr)))}${rr[0].avgHR?" · HR "+rr[0].avgHR:""}`):tt?"All out · even pacing":runTarget(p.run).replace(/^(.*) · (HR .*)$/,(_,a,h)=>a.replace(/ /g,"\u00a0")+" ·\u00a0"+h.replace(/ /g,"\u00a0")), done:rr.length>0, runId:rr.length?rr[0].id:null}); }
+    out.push({k:"run", when:p.run.long?"Long run":"Run", title:shortRun(p.run), sub:rr.length?(rr[0].awaitWatch?"Done · waiting for the watch":`${r1(sum(rr.map(r=>r.miles)))} mi · ${paceMi(pace(tot(rr)))}${rr[0].avgHR?" · HR "+rr[0].avgHR:""}`):tt?"All out · even pacing":runTarget(p.run), subH:!rr.length&&!tt?hlRun(runTarget(p.run)):"", done:rr.length>0, runId:rr.length?rr[0].id:null}); }
   else if(d===prog().race&&!runsOn(d).length) out.push({k:"run", when:"Race", title:"Race day", sub:"All out, even pacing", done:false, race:true});
   else if(runsOn(d).length){ const rr=runsOn(d); out.push({k:"run", when:"Run", title:`Run · ${r1(sum(rr.map(r=>r.miles)))} mi`, sub:`${paceMi(pace(tot(rr)))}${rr[0].avgHR?" · HR "+rr[0].avgHR:""}`, done:true, runId:rr[0].id}); }
   if(p.extra){ const ex=ptFor(d), n=ex.length, got=ptSessDone(d), k=ex.filter(e=>got.has(e.id)).length;
@@ -918,16 +923,18 @@ function dayItems(d){
 /* Soccer takes its line from the day note when the note is about soccer; then the note is not printed again. */
 const soccerNote=p=>!!(p&&p.soccer)&&/^(light|full|no game)/i.test(String(p.note||"").trim());
 function soccerSub(p){ if(soccerNote(p)) return String(p.note).trim(); return unlockText()?"Light only until faster running unlocks":"Full intensity · counts as a hard day"; }
+/* A run target "pace · HR under N" wraps as two clean lines at 320: pace and HR are whole pieces and the dot hangs off the edge when HR wraps (hl()). */
+const hlRun=s=>{ const m=String(s).match(/^(.*) · (HR .*)$/); return m?hl([m[1],m[2]]):""; };
 const KCOL={warm:"var(--run)", run:"var(--run)", lift:"var(--lift)", pt:"var(--pt)", home:"var(--pt)", homeall:"var(--pt)", soc:"var(--soc)"};
-/* One rule for a past day: every item not done shows the day's state as the same static pill (Paused, Skipped or
-   Missed). The only late-logging controls are the run card itself (the whole card opens the run sheet, with a chevron)
+/* One rule for a past day: every item not done shows the day's state as the same quiet label (Paused, Skipped or
+   Missed) on one right edge, and every done item its tick. The only late-logging controls are the run card itself (the whole card opens the run sheet; "Count it late" with a chevron sits in its subtitle)
    and PT's Check off and soccer's Mark played on a missed day; nothing on a paused or skipped day offers a control that counts against him. */
 function itemBtn(x, d){ const t=todayISO();
-  if(d<t&&!x.done&&!x.open&&!x.race&&!((x.k==="soc"||x.k==="pt"&&x.has)&&!dayOff(d))) return x.k==="pt"&&!x.has?"":spill("neutral", pastWord(d));
+  if(d<t&&!x.done&&!x.open&&!x.race&&!((x.k==="soc"||x.k==="pt"&&x.has)&&!dayOff(d))) return x.k==="pt"&&!x.has?"":`<span class="pst">${pastWord(d)}</span>`;
   if(x.k==="soc"){ if(x.done) return `<button class="tl-ok" type="button" style="color:var(--good)" data-act="soccertick" data-d="${d}" aria-label="Soccer played, tap to undo">${CHECK}</button>`; return d<=t?`<button class="go" type="button" data-act="soccertick" data-d="${d}">Mark played</button>`:""; }
   if(x.done&&x.k==="run"&&x.runId) return `<button class="tl-ok" type="button" style="color:var(--good)" data-act="rundetail" data-id="${esc(x.runId)}" aria-label="Run details">${CHECK}</button>`;
   if(x.k==="pt") return d>t?`<button class="go" type="button" data-act="liftsheet" data-view="1" data-day="P" data-d="${d}">View</button>`:x.has?`<button class="go" type="button" data-act="ptsess" data-d="${d}">${x.done?"Edit":"Check off"}</button>`:"";
-  if(x.done&&x.k!=="home"&&x.k!=="homeall") return `<span class="tl-ok" style="color:var(--good)" aria-label="Done">${CHECK}</span>`;
+  if(x.done&&(d<t||x.k!=="home"&&x.k!=="homeall")) return `<span class="tl-ok" style="color:var(--good)" aria-label="Done">${CHECK}</span>`;
   if(x.k==="warm") return d===t?`<button class="go" type="button" data-act="warmup" data-d="${d}">${x.done?"Edit":"Check off"}</button>`:d>t?`<button class="go" type="button" data-act="runsheet" data-d="${d}">View</button>`:"";
   if(x.k==="home") return d===t?`<button class="go" type="button" data-act="ptslot" data-slot="${x.slot}">${x.done?"Edit":"Check off"}</button>`:"";
   if(x.k==="homeall") return d===t?`<button class="go" type="button" data-act="pthome">${x.done?"Edit":"Check off"}</button>`:"";
@@ -1005,7 +1012,7 @@ function readiness(t){
   if(!hrvLow&&trH.st==="watch") why.push("HRV under your usual");
   if(gap>=5) why.push(`Easing back after ${gap} days off`);
   if(why.length) return Object.assign({lvl:"watch", t:"Take it easy today", s:why[0], c:"var(--warn)"}, facts);
-  const ok=[]; if(sleepOld) ok.push("Sleep not synced"); else if(sleep!=null) ok.push(`Slept ${sleep} h`); if(hrv7!=null||rhr7!=null) ok.push("HR and HRV normal"+(t===todayISO()&&syncStale()?" as of "+shortDate(iso(new Date(S.import.lastAt))):""));
+  const ok=[]; if(sleepOld) ok.push("Sleep not synced"); else if(sleep!=null) ok.push(`Slept ${sleep} h`); if(hrv7!=null||rhr7!=null) ok.push("HR and HRV normal"+(t===todayISO()&&syncStale()&&iso(new Date(S.import.lastAt))<t?" as of "+shortDate(iso(new Date(S.import.lastAt))):""));
   return Object.assign({lvl:"good", t:"Go as planned", s:ok.join(" · ")||"Near your usual", c:"var(--good)"}, facts);
 }
 function readySheet(){ const t=todayISO(), r=readiness(t), last=S.daily[t]||{}, y=S.daily[addDays(t,-1)]||{};
@@ -1017,8 +1024,8 @@ function readySheet(){ const t=todayISO(), r=readiness(t), last=S.daily[t]||{}, 
     ${row("Resting HR, 7-day average", r.rhr7!=null?Math.round(r.rhr7)+" bpm":NA, r.rhrUp!=null?`${r.rhrUp>0?"+":""}${Math.round(r.rhrUp)} bpm vs baseline`:"No baseline yet")}
     ${row("Sleep, last night", r.sleepOld?"Not synced yet":r.sleep!=null?r.sleep+" h":NA, r.sleepOld?`Night before: ${r.sleep} h`:r.sleep==null?"":r.sleep>=7?"On track":"Under 7 h")}
     ${row("Check-in", last.energy!=null?`Energy ${last.energy} · Soreness ${last.soreness!=null?last.soreness:NA}`:(y.energy!=null?`Yesterday: energy ${y.energy} · soreness ${y.soreness!=null?y.soreness:NA}`:"None yet"), "")}
-    ${row("Sleep, last 7 nights", r.sleep7!=null?r1(r.sleep7)+" h":NA, r.sleep7==null?"":r.sleep7<6.5?"Below your 6.5 h floor":"On track")}
-    ${row("Sleep, 2-week average", r.trS&&r.trS.avg!=null?r1(r.trS.avg)+" h":NA, !r.trS||!r.trS.st?"No baseline yet":r.trS.st==="watch"?`${dTxt(r.trS," h",1)} · Watch`:dTxt(r.trS," h",1))}
+    ${row("Sleep, last 7 nights", r.sleep7!=null?r1(r.sleep7)+" h":NA, r.sleep7==null?"":r.sleep7<6.5?"Below your 6.5 h floor":"Meets your 6.5 h floor")}
+    ${row("Sleep, 2-week average", r.trS&&r.trS.avg!=null?r1(r.trS.avg)+" h":NA, !r.trS||!r.trS.st?"No baseline yet":(r.trS.diff==null?"No trend yet":`${dTxt(r.trS," h",1)} vs your usual${r.trS.st==="watch"?" · Watch":""}`))}
     ${row("Days since you trained", String(r.gap), r.gap>=5?"Easing back in":"")}
     </div>
     <div class="cap" style="padding-top:18px">How it decides</div><div class="group">
@@ -1064,8 +1071,8 @@ function viewToday(){
   const card=x=>{ const next=d===t&&!x.done&&!nextSet&&x.k!=="soc"&&!isRec(x); if(next){ nextSet=true; x.isNext=true; }
     const state=x.done?"Done":next?"Up next":"";
     const title=x.k==="home"?esc(x.when)+" PT":esc(x.title);
-    if(x.k==="run"&&d<t&&!x.done&&!x.race) return `<button class="tli tnote" type="button" data-act="runsheet" data-d="${d}" style="--c:${KCOL[x.k]}" aria-label="${esc(x.title)}, ${pastWord(d)}. Open the run to count it late"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">${title}</div>${x.sub?`<div class="s">${esc(x.sub)}</div>`:""}</div>${itemBtn(x,d)}${CHEV}</div></button>`;
-    return `<div class="tli${x.done?" done":""}${next?" next":""}" style="--c:${KCOL[x.k]}"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">${state?`<span class="k">${state}</span>`:""}${title}</div>${x.sub?`<div class="s">${esc(x.sub)}</div>`:""}${noteIn(x)}</div>${itemBtn(x,d)}</div></div>`; };
+    if(x.k==="run"&&d<t&&!x.done&&!x.race) return `<button class="tli tnote" type="button" data-act="runsheet" data-d="${d}" style="--c:${KCOL[x.k]}" aria-label="${esc(x.title)}, ${pastWord(d)}. Open the run to count it late"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">${title}</div><div class="s">Count it late${CHEV}</div></div>${itemBtn(x,d)}</div></button>`;
+    return `<div class="tli${x.done?" done":""}${next?" next":""}" style="--c:${KCOL[x.k]}"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">${state?`<span class="k">${state}</span>`:""}${title}</div>${x.subH?`<div class="s">${x.subH}</div>`:x.sub?`<div class="s">${esc(x.sub)}</div>`:""}${noteIn(x)}</div>${itemBtn(x,d)}</div></div>`; };
   /* Home PT is one row (all slots in one sheet), not a card per time of day. */
   const homes=items.filter(x=>x.k==="home"), hx=homes.map(x=>ptSlot(d,x.slot)), hN=sum(hx.map(x=>x.items.length)), hD=sum(hx.map(x=>x.done));
   const homeAll=homes.length?{k:"homeall", title:"PT at home", sub:hD?`${hD} of ${hN} done`:`${hN} ${hN===1?"move":"moves"} across the day`, done:hN>0&&hD>=hN}:null;
@@ -1505,11 +1512,12 @@ const cpyRow=(label,id,val)=>`<div class="row cpy"><div class="main"><div class=
 /* Watch sync hero: one card in every state (same edge and padding); stale uses the Today warning's tint and triangle, so the sheet matches the row tapped. */
 function watchHero(){ const synced=!!(S.import&&S.import.lastAt), stale=syncStale();
   const t=stale?"Watch data is behind":synced?"Synced "+ago(S.import.lastAt):"Not set up yet";
-  const s=stale?"Last arrived "+ago(S.import.lastAt):synced?`${S.import.runsAdded||0} run${S.import.runsAdded===1?"":"s"} added last time`:"Runs and health numbers arrive minutes after a workout once this is on.";
+  const s=stale?"Last arrived "+ago(S.import.lastAt):synced?(+S.import.runsAdded>0?`${S.import.runsAdded} run${+S.import.runsAdded===1?"":"s"} added last time`:"No new runs last time"):"Runs and health numbers arrive minutes after a workout once this is on.";
   return `<div class="row swhero${stale?" syncwarn":""}" id="watchHero" role="status">${stale?'<span class="dot" aria-hidden="true"></span>':""}<div class="main"><div class="t">${esc(t)}</div><div class="s">${esc(s)}</div></div></div>`; }
 /* settings/import changed while Watch sync is open (the usual case: Manual Export, then back): redraw the hero in place; if the first sync just arrived, redraw the sheet in its synced order, keeping the scroll. */
-function watchRefresh(){ if(!dlg.open||!sh.dataset.watch) return; const synced=!!(S.import&&S.import.lastAt);
-  if((sh.dataset.watch==="synced")===synced){ const h=$("#watchHero"); if(h) h.outerHTML=watchHero(); return; }
+function watchRefresh(){ const h=$("#watchHero"); if(!dlg.open||!sh.dataset.watch||!h||!sh.contains(h)) return; const synced=!!(S.import&&S.import.lastAt);
+  /* Same node, new words: VoiceOver announces a change inside a live region, not a freshly inserted one. */
+  if((sh.dataset.watch==="synced")===synced){ const n=document.createElement("div"); n.innerHTML=watchHero(); const f=n.firstElementChild; h.className=f.className; h.innerHTML=f.innerHTML; return; }
   const b=sh.querySelector(".sh-body"), y=b?b.scrollTop:0; watchSheet().then(()=>{ const b2=sh.querySelector(".sh-body"); if(b2) b2.scrollTop=y; }); }
 let haeKeyC=null;
 /* Once a sync has arrived, what to do when data stops comes first; the one-time setup moves under "Set up again". */
@@ -1656,7 +1664,7 @@ const dlg=$("#dlg"), sh=$("#sh");
 sh.addEventListener("change", e=>{ const n=e.target.closest("textarea[data-ptnote]"); if(n){ ptNote(n.dataset.ptnote, n.value); } });
 /* sheetTok changes whenever another sheet opens or the sheet closes (a redraw of the same sheet keeps it), so a save that
    finishes late acts only on the sheet it came from. */
-let sheetTok=0; dlg.addEventListener("close", ()=>{ sheetTok++; });
+let sheetTok=0; dlg.addEventListener("close", ()=>{ sheetTok++; delete sh.dataset.watch; });
 /* full: true for the workout cover, "med" for a medium detent (about 60% tall, scrolls inside) like iOS sheets. */
 function openSheet(html, full){ const was=dlg.open?sh.dataset.key:null; dlg.className = full===true?"full":full==="med"?"sheet med":"sheet"; delete sh.dataset.slot; delete sh.dataset.pdate; delete sh.dataset.warm; delete sh.dataset.ptsess; delete sh.dataset.sync; delete sh.dataset.watch; sh.innerHTML=html; const tt=sh.querySelector(".ttl"); sh.dataset.key=(tt?tt.textContent:"")+"|"+((sh.querySelector("[data-i]")||{}).dataset||{}).i; if(was!==sh.dataset.key) sheetTok++; draftRestore(); if(!dlg.open) dlg.showModal(); try{ sh.focus({preventScroll:true}); }catch(_){} }
 function closeSheet(){ feelFlush(); if(dlg.open){ dlg.querySelectorAll(".toast").forEach(t=>document.body.appendChild(t)); dlg.close(); } }
