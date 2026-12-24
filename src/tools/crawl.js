@@ -24,6 +24,8 @@ async function clickAll(scopeSel, label, depth){
   const sel=`${scopeSel} button:not([disabled]), ${scopeSel} [data-act]:not(button), ${scopeSel} [data-w]:not(button)`;
   const seen=new Set();
   for(let i=0;i<300;i++){
+    /* Rows folded behind a details line (Earlier this week) are reachable by one tap on its summary: open them so they are crawled too. */
+    await pg.evaluate(q=>document.querySelectorAll(q+' details:not([open])').forEach(d=>{d.open=true;}),scopeSel);
     const els=await pg.$$(sel); if(i>=els.length) break; const el=els[i];
     const info=await el.evaluate(e=>({act:e.dataset.act||'',w:e.dataset.w||'',key:(e.dataset.act||e.dataset.w||'')+'|'+(e.dataset.d||e.dataset.k||e.dataset.i||e.dataset.e||e.dataset.slot||e.dataset.id||'')+'|'+(e.getAttribute('aria-label')||e.textContent||'').trim().slice(0,24),vis:!!(e.offsetWidth||e.offsetHeight),cls:e.className,nav:!!(e.closest('.tabs,.tabbar,nav.tabs')||e.matches('.tab,.wd,.wkb,[data-pseg],[data-lday],.lnk.back,.seg button'))}));
     if(!info.vis||seen.has(info.key)) continue; seen.add(info.key);

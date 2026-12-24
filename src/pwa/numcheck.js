@@ -902,13 +902,16 @@ const ROW_WORD = {
 // Feb 3; Level 2 check Feb 7, answer by Feb 21, starts Feb 22 (so unanswered it lapses that day); Level 3 check Mar 14,
 // answer by Mar 21, no later window and no "from": its first added week starts Mar 29, so unanswered it reads waiting
 // until then and not taken from Mar 29. Unwritten build weeks take the table's 30 + 2n mi; the written race week is
-// 6 + 4 + 3 mi plus the 26.2 mi race; the watch rows end Dec 23 with HRV a quarter under its baseline.
+// 6 + 4 + 3 mi plus the 26.2 mi race; the watch rows end Dec 23 with HRV a fifth under its baseline.
 const GOLD_ON =
   !REAL &&
   RB_START === "2026-12-21" &&
   RACE === "2027-05-02" &&
   UPS.length === 2 &&
   String((G0 && G0.decision) || "") === ({ taken: "yes", held: "wait" }[LADDER] || "");
+// The private real-data run can carry its own hand-worked values (never committed): NUMCHECK_GOLD=<file.json>, shaped
+// {"2026-12-23": {"metric.hrv": "65", ...}}, worked out from SELECTs, so that run also has a side that is not the mirror.
+const REAL_GOLD = REAL && process.env.NUMCHECK_GOLD ? JSON.parse(fs.readFileSync(process.env.NUMCHECK_GOLD, "utf8")) : {};
 const gold = (raceDays, stage, weekPlan, next, l2, l3, readiness, fuelLevel, more) => {
   const g = {
     raceDays,
@@ -929,21 +932,29 @@ const UNK = "Readiness unknown",
   REST = "Rest or very easy",
   NOPLAN = "Not written yet";
 // The first rebuild week, worked out by hand from the fixture rows: 3 + 3 + 7 mi planned with one 3 mi run logged (Dec 23);
-// lifts A, B, D, C planned with two done (Dec 21, 22); the last watch day (Dec 23) reads HRV 48 against a baseline median
-// of 64 (a quarter under), resting HR 58 against a mean of about 56, sleep 7.3 h, 9,200 steps; four home PT items, none
-// ticked; the last session is Dec 23, so 0 days on the 23rd and 3 on the 26th. The week of Mar 15 is written Monday to
+// lifts A, B, D, C planned with two done (Dec 21, 22); four home PT items, none ticked; the last session is Dec 23, so
+// 0 days on the 23rd and 3 on the 26th. The watch rows are irregular on purpose (make_fixtures.py, WATCH), so a wrong
+// window, a wrong minimum or a part day counted as full prints another number:
+// Dec 23: HRV readings in Dec 17 to 23 are 50, 44, 52 and 48 (Dec 20 to 22 have none): median 49. The baseline is the 28
+//   days Nov 19 to Dec 16: sorted, the 14th and 15th values are both 61, so 49 is 19.7% under: -20%. (A week too long
+//   takes in seven days of 90 and the median becomes 62: -21%.) Resting HR 59, 60, 56, 58: mean 58.25, prints 58; the
+//   baseline's 28 days add to 1,565, mean 55.9, so +2.4: +2 bpm (a week too long: 53.5, +5). Sleep, nights of Dec 17
+//   to 23 (two missing): 7.7, 6.9, 8.0, 6.1, 7.3, mean 7.2. Steps are full days only, Dec 16 to 22 with Dec 20
+//   missing: 9,200 9,900 8,100 10,300 7,000 12,400, 56,900 over 6 days: 9,483 (with the part day of 1,500: 8,200).
+//   HRV a fifth under the baseline, past its band: take it easy.
+// Dec 26: the week of Dec 20 to 26 holds one heart reading (Dec 23), under the minimum of 3: the latest reading shows
+//   (HRV 48, resting HR 58) and the baseline sentence is "No readings this week". Sleep counts Dec 19 to 25 (no row
+//   today): three nights, under the minimum of 4, so the latest night shows, 7.3. Steps, Dec 19 to 25: 10,300 7,000
+//   12,400 1,500, mean 7,800. No heart value, no sleep for last night or the night before, no check-in: readiness unknown. The week of Mar 15 is written Monday to
 // Wednesday only, so its planned miles stay the table's 42 while Monday's fuel reads its lift (a moderate day).
 const WK1 = {
   weekMiles: "3 of 13 mi",
   weekLifts: "2 of 4 lifts",
-  "metric.hrv": "48",
-  "metric.rhr": "58",
-  "metric.sleep": "7.3",
-  "metric.steps": "9,200",
-  hrvBase: "-25% vs baseline",
-  rhrBase: "+2 bpm vs baseline",
   homePT: "0 of 4 done",
 };
+const NOWK = "No readings this week";
+const WK1_23 = { "metric.hrv": "49", "metric.rhr": "58", "metric.sleep": "7.2", "metric.steps": "9,483", hrvBase: "-20% vs baseline", rhrBase: "+2 bpm vs baseline" },
+  WK1_26 = { "metric.hrv": "48", "metric.rhr": "58", "metric.sleep": "7.3", "metric.steps": "7,800", hrvBase: NOWK, rhrBase: NOWK };
 // Fuel in the first week, by hand. The latest weight is 182.4 lb (82.7 kg). Dec 23 is a 3 mi easy run: a moderate day,
 // 6 g a kg, 496 g, printed to the nearest 10 as 500. Dec 26 is a 7 mi long run: the 5K reference of 24:30 predicts a
 // marathon pace of 537.7 s a mile (1470 s x (26.219 / 3.107)^1.06 / 26.219), the slow end of the long-run range is 105 s
@@ -997,8 +1008,8 @@ const WK2 = {
   },
 };
 const GOLD_MAIN = {
-  "2026-12-23": gold("130", "Rebuild · week 1 of 7", "13 mi", "Checkpoint", "check", "check", EASY, "Moderate day", { ...WK1, trainSince: "0", fuelCarbs: "500" }),
-  "2026-12-26": gold("127", "Rebuild · week 1 of 7", "13 mi", "Checkpoint", "check", "check", EASY, "Hard day", { ...WK1, trainSince: "3", fuelCarbs: "580" }),
+  "2026-12-23": gold("130", "Rebuild · week 1 of 7", "13 mi", "Checkpoint", "check", "check", EASY, "Moderate day", { ...WK1, ...WK1_23, trainSince: "0", fuelCarbs: "500" }),
+  "2026-12-26": gold("127", "Rebuild · week 1 of 7", "13 mi", "Checkpoint", "check", "check", UNK, "Hard day", { ...WK1, ...WK1_26, trainSince: "3", fuelCarbs: "580" }),
   "2027-01-04": gold("118", "Rebuild · week 3 of 7", "14 mi", "Checkpoint", "check", "check", UNK, "Moderate day"),
   "2027-02-07": gold("84", "Rebuild · week 7 of 7", "22 mi", "Level 2 check", "check", "check", UNK, NOPLAN),
   "2027-02-08": gold("83", "Build · week 1 of 10", "32 mi", "Level 2 answer", "answer", "check", UNK, NOPLAN),
@@ -1396,7 +1407,7 @@ async function runDate(b, T) {
   }
   // the build's synthetic data against the hand-worked values
   {
-    const g = GOLD_ON ? GOLD[T] : null,
+    const g = GOLD_ON ? GOLD[T] : REAL_GOLD[T] || null,
       bad = g
         ? Object.keys(g)
             .filter((k) => N[k] !== g[k])
@@ -1407,7 +1418,7 @@ async function runDate(b, T) {
     ok(
       g || !REAL
         ? "the main values equal the ones worked out by hand for this data"
-        : "no hand-worked values for the real copy (n/a)",
+        : "no hand-worked values for the real copy on this date (n/a)",
       g ? !bad.length : !!REAL,
       g
         ? bad.join("; ")

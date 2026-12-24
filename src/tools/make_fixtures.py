@@ -363,6 +363,29 @@ if NUMCHECK:
         d = iso(day(i))
         row("daily", d, {"date": d, "sleep": round(7.4 - (i % 3) * 0.2, 1), "hrv": 68 + i // 8, "rhr": 52 - i // 10, "steps": 9000 + i * 10,
                          "weight": round(182 + i * 0.03, 1), "vo2": round(46 + i * 0.03, 1)})
+    # The watch numbers are irregular on purpose, so a wrong window, a wrong minimum or a part day counted as a full one
+    # changes what a screen prints (numcheck.js GOLD, "WK1", holds each value worked out by hand; flat data hid all three):
+    # - the 28 baseline days before yesterday's week (days -35 to -8) vary day to day, and the 7 days before them
+    #   (days -42 to -36) sit far off (HRV 90, resting HR 44), so a baseline one week too long gives another number;
+    # - days -4, -3 and -2 have no heart readings and days -4 and -3 no sleep, so two days from now the week holds one
+    #   heart reading and three nights (under the minimum: the latest reading shows, with no baseline sentence);
+    # - day -4 has no steps (a missing day inside the window) and yesterday's steps are a part day far below the rest.
+    for i in range(-42, -14):
+        r = next(x for x in rows if x["coll"] == "daily" and x["id"] == iso(day(i)))["data"]
+        r["hrv"], r["rhr"] = (90, 44) if i <= -36 else ([57, 61, 63, 59, 65, 60, 62][(i + 35) % 7], [55, 57, 54, 56, 58, 55, 57][(i + 35) % 7])
+    WATCH = {  # day: (hrv, resting HR, sleep, steps); None is a reading the watch did not send
+        -14: (54, 58, 7.3, 10000), -13: (64, 56, 7.3, 8600), -12: (60, 53, 7.3, 9400), -11: (66, 55, 7.3, 9000),
+        -10: (58, 57, 7.3, 9600), -9: (62, 54, 7.3, 8800), -8: (56, 56, 7.3, 9200),
+        -7: (50, 59, 7.7, 9900), -6: (44, 60, 6.9, 8100), -5: (52, 56, 8.0, 10300),
+        -4: (None, None, None, None), -3: (None, None, None, 7000), -2: (None, None, 6.1, 12400), -1: (48, 58, 7.3, 1500),
+    }
+    for i, vals in WATCH.items():
+        r = next(x for x in rows if x["coll"] == "daily" and x["id"] == iso(day(i)))["data"]
+        for k, v in zip(("hrv", "rhr", "sleep", "steps"), vals):
+            if v is None:
+                r.pop(k, None)
+            else:
+                r[k] = v
 
 # ---- settings and updates
 row("settings", "main", {"maxHR": 188, "easyCap": 143, "ref5k": "24:30"})
