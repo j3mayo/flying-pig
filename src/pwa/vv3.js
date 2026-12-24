@@ -2095,5 +2095,19 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   await shClose(pg);await put('runs/hae-x',null);for(const r of keep)await put('runs/'+r.id,r);for(const r of keepE)await put('runs/'+r.id,r);await W(200);}
  ok('polish loop checks: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // POLISH-LOOP END
+// L6 CLEANUP: one sheet state (kind + date), one PT row, one "Day X · NAME" label (behaviour unchanged).
+{const {ctx,pg,errs}=await openAt(FP_NOW);
+ const open=async(a,ds)=>{await pg.evaluate(([a,ds])=>{const b=document.createElement('button');b.dataset.act=a;Object.assign(b.dataset,ds||{});document.getElementById('view').appendChild(b);b.click();b.remove();},[a,ds]);await W(300);
+  return pg.evaluate(()=>{const s=document.getElementById('sh');return {kind:s.dataset.kind||'',date:s.dataset.date||'',old:['slot','pdate','warm','ptsess','sync'].filter(k=>k in s.dataset)};});};
+ const want={ptsess:['ptsess',{d:TDAY},'ptsess',TDAY],ptslot:['ptslot',{slot:'am'},'pt-am',TDAY],pthome:['pthome',{},'pt-all',TDAY],warmup:['warmup',{d:TDAY},'warm',TDAY],sync:['sync',{},'sync',''],fuel:['fuel',{},'','']};
+ for(const [k,[a,ds,kind,date]] of Object.entries(want)){const r=await open(a,ds);ok(`L6 sheet state: ${k} sheet stores kind "${kind||'none'}" and its day, no old flags`,r.kind===kind&&r.date===date&&r.old.length===0,JSON.stringify(r));}
+ await open('ptslot',{slot:'am'});const before=await pg.$$eval('.sh .pti[aria-pressed="true"]',x=>x.length);await pg.tap('.sh .pti >> nth=0');await W(300);
+ const after=await pg.evaluate(()=>({on:document.querySelectorAll('.sh .pti[aria-pressed="true"]').length,kind:document.getElementById('sh').dataset.kind}));
+ ok('L6 sheet state: a PT tick in the morning sheet redraws that sheet',after.on!==before&&after.kind==='pt-am',JSON.stringify({before,after}));
+ const src=fs.readFileSync(path.join(DIR,'../coach/flying-pig.html'),'utf8');
+ ok('L6 one PT row builder: class="pti" is written once',(src.match(/class="pti"/g)||[]).length===1);
+ ok('L6 one lift day label: dayName() builds every "Day X · NAME"',(src.match(/Day \$\{[^}]*\} · \$\{(esc\()?LIFT_NAMES|"Day "\+[^"]*" · "\+\(?LIFT_NAMES/g)||[]).length===1&&/const dayName=d=>`Day \$\{d\} · /.test(src));
+ ok('L6 sheet state: no sheet flags left in the source',!/sh\.dataset\.(slot|pdate|warm|ptsess|sync)\b/.test(src));
+ ok('L6 cleanup checks: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 ok('no em dashes',!html.includes('\u2014'));
 console.log(R.join('\n'));await b.close();})();

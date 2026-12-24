@@ -642,7 +642,7 @@ function toast(msg, opts){ document.querySelectorAll(".toast").forEach(t=>t.remo
   const d=document.getElementById("dlg"); (d&&d.open?d:document.body).appendChild(t); setTimeout(()=>t.remove(), act?5000:2600); }
 /* One notice when a change first waits in the outbox (no signal); the nav indicator takes over after that. */
 /* syncWaiting starts unknown (-1), so changes already waiting from an earlier session don't toast again at launch. */
-let syncWaiting=-1; window.addEventListener("fp-sync", e=>{ const n=(e.detail&&e.detail.pending)||0; if(n>0&&syncWaiting===0) toast(QUEUED); syncWaiting=n; if(n===0) retryPendingW(); if(typeof updSync==="function") updSync(); if(dlg.open&&sh.dataset.sync) syncSheet(); });
+let syncWaiting=-1; window.addEventListener("fp-sync", e=>{ const n=(e.detail&&e.detail.pending)||0; if(n>0&&syncWaiting===0) toast(QUEUED); syncWaiting=n; if(n===0) retryPendingW(); if(typeof updSync==="function") updSync(); if(dlg.open&&shIs("sync")) syncSheet(); });
 /* Number boxes open the iPhone keyboard on its number side; letters are one tap away but a number-only box can't keep them, so say so. */
 let badT=0; document.addEventListener("input", e=>{ const x=e.target; if(x&&x.type==="number"&&x.validity&&x.validity.badInput&&Date.now()-badT>2500){ badT=Date.now(); toast("Numbers only in this box"); } }, true);
 /* Never redraw under a focused box (it closes the keyboard); redraw once he leaves it. */
@@ -670,6 +670,7 @@ function dayStatus(d){
   return d < todayISO() ? "miss" : "";
 }
 const LIFT_NAMES = {A:"Upper strength", B:"Lower strength", C:"Power", D:"Upper hypertrophy", P:"PT session"};
+const dayName=d=>`Day ${d} · ${LIFT_NAMES[d]||""}`;
 const exFor = day => S.loads.filter(l=>l.day===day).sort((a,b)=>(a.order||0)-(b.order||0));
 /* The PT moves for a date: the plan row's ptGroup picks its group; a move with no ptGroup (or a day with none) shows every PT day. */
 const ptFor = d => { const g=(S.plan[d]||{}).ptGroup, all=exFor("P"); return g?all.filter(e=>!e.ptGroup||e.ptGroup===g):all; };
@@ -832,7 +833,7 @@ function coachNoteCard(t, full){ const n=coachNote(t); if(!n) return ""; const l
 function coachNoteSheet(){ const t=todayISO(), n=coachNote(t); if(!n) return;
   openSheet(navBar(navBtn("close","Close"),`Coach note<small>${esc(fmtDate(n.date))}</small>`,"")+`<div class="sh-body"><div class="cnote full"><div class="tx">${noteHTML(noteLines(n.detail))}</div></div></div>`, "med"); }
 function needsYouRow(){ const r=needsYou()[0]; if(!r) return ""; const txt=String(r.reply||r.text||"").trim();
-  return `<div class="group" style="margin-top:12px"><button class="row nyou" type="button" data-act="thread"><div class="main"><div class="t">Coach needs you</div><div class="s">${esc(txt.length>40?txt.slice(0,40).trim()+"…":txt)}</div></div>${spill("attn","Needs you")}${CHEV}</button></div>`; }
+  return `<div class="group" style="margin-top:12px"><button class="row nyou" type="button" data-act="thread"><div class="main"><div class="t">Coach needs you</div><div class="s">${esc(txt.length>40?txt.slice(0,40).trim()+"…":txt)}</div></div>${reqPill("needs chat")}${CHEV}</button></div>`; }
 
 /* ---------- charts ---------- */
 /* Charts are drawn in the units of their on-screen width, so text at 12 is 12 px at every phone width (the floor for chart text).
@@ -976,8 +977,8 @@ function dayItems(d){
   const home=slot=>{ const x=ptSlot(d,slot); if(!x.items.length) return; out.push({k:"home", slot, when:PT_SLOTS[slot], title:"PT at home", sub:x.all?`${x.done} of ${x.items.length} done`:x.done?`${x.items.length-x.done} left`:x.items.map(i=>i.name).join(", "), done:x.all}); };
   home("am");
   if(p.lift){ const l=sessOn(d,p.lift)||logsOn(d).find(x=>x.day!=="P")||null, n=exFor(p.lift).filter(e=>e.block!=="Prep"&&e.block!=="Finish").length;
-    out.push({k:"lift", day:p.lift, when:"Lift", title:`Day ${p.lift} · ${LIFT_NAMES[p.lift]||""}`, sub:`${n} exercises${p.liftNote?" · "+p.liftNote:""}`, done:!!l&&l.status!=="in_progress", open:!!l&&l.status==="in_progress"}); }
-  else { const l=logsOn(d).find(x=>x.day!=="P"&&x.day); if(l) out.push({k:"lift", day:l.day, when:"Lift", title:`Day ${l.day} · ${LIFT_NAMES[l.day]||""}`, sub:"Not planned", done:l.status!=="in_progress", open:l.status==="in_progress"}); }
+    out.push({k:"lift", day:p.lift, when:"Lift", title:dayName(p.lift), sub:`${n} exercises${p.liftNote?" · "+p.liftNote:""}`, done:!!l&&l.status!=="in_progress", open:!!l&&l.status==="in_progress"}); }
+  else { const l=logsOn(d).find(x=>x.day!=="P"&&x.day); if(l) out.push({k:"lift", day:l.day, when:"Lift", title:dayName(l.day), sub:"Not planned", done:l.status!=="in_progress", open:l.status==="in_progress"}); }
   const tot=rr=>({miles:sum(rr.map(r=>r.miles)), timeSec:sum(rr.map(r=>r.timeSec))});
   if(p.run&&p.run.miles>0){ const rr=runsOn(d), tt=isTT(p.run), w=warmState(d);
     out.push({k:"warm", when:"Before the run", title:tt?"Warm-up · 15 to 20 min":"Warm-up · 5 min", sub:w.n&&!w.all?`${w.n} of ${w.list.length} done`:tt?"Easy running, drills, 4 strides":"Walk, leg swings, lunges, high knees", done:w.all||rr.length>0});
@@ -1182,52 +1183,60 @@ function viewToday(){
 function ptSessDone(d){ const s=sessOn(d,"P"); if(!s) return new Set();
   if(Array.isArray(s.done)) return new Set(s.done.map(x=>x.id));
   return new Set((s.exercises||[]).filter(e=>(e.sets||[]).some(x=>x.done)).map(e=>String(e.id).split("~")[0])); }
+/* One PT check row (session moves and home PT items) and the sheet state helpers. */
+const ptRow=(act,id,name,sub,on)=>{ sub=sub.filter(Boolean).join(" · ");
+  return `<button type="button" class="pti" data-act="${act}" data-id="${esc(id)}" aria-pressed="${on}"><span class="box">${CHECK}</span><span class="main"><span class="t">${esc(name)}</span>${sub?`<span class="s">${esc(sub)}</span>`:""}</span></button>`; };
+const ptItemRow=got=>it=>ptRow("pttick", it.id, it.name, [it.dose, it.freq], (got[it.id]||0)>=(+it.target||1));
+/* Which sheet is open: openSheet(html, full, kind, date) stores the kind ("ptsess", "pt-am", "pt-day", "pt-pm",
+   "pt-all", "warm", "sync") and the day it is for. */
+const shIs=k=>{ const s=sh.dataset.kind||""; return k==="pt"?s==="ptsess"||s.startsWith("pt-"):s===k; };
+const shSlot=()=>{ const s=sh.dataset.kind||""; return s.startsWith("pt-")?s.slice(3):undefined; };
+const shDay=k=>shIs(k)?sh.dataset.date:undefined;
+/* Write, redraw at once, and on failure say so and redraw again (redraw guards itself, defaults to draw). */
+async function saveDraw(p, draw, redraw){ draw(); try{ await p; }catch(err){ failed(err); (redraw||draw)(); } }
 function ptSessSheet(day){ const t=day||todayISO(), keep=(sh.querySelector(".sh-body")||{}).scrollTop||0, ex=ptFor(t), got=ptSessDone(t), k=ex.filter(e=>got.has(e.id)).length, all=ex.length>0&&k>=ex.length;
-  const row=e=>{ const on=got.has(e.id), sub=[e.load&&e.load!=="BW"?e.load:"", e.scheme, e.hold].filter(Boolean).join(" · ");
-    return `<button type="button" class="pti" data-act="ptsesstick" data-id="${esc(e.id)}" aria-pressed="${on}"><span class="box">${CHECK}</span><span class="main"><span class="t">${esc(e.name)}</span>${sub?`<span class="s">${esc(sub)}</span>`:""}</span></button>`; };
+  const row=e=>ptRow("ptsesstick", e.id, e.name, [e.load&&e.load!=="BW"?e.load:"", e.scheme, e.hold], got.has(e.id));
   openSheet(navBar(navBtn("close","Done"),`PT<small>${k} of ${ex.length} done</small>`,navBtn("ptedit","Edit"))+`<div class="sh-body"><div class="group ptl">${ex.map(row).join("")||'<div class="empty">No PT moves yet.</div>'}</div>
     ${ex.length?`<button type="button" class="ptall${all?" undo":""}" data-act="ptsessall">${all?"Clear all":"Mark all done"}</button>`:""}
-    <div class="foot">Weights and reps from your PT plan.</div></div>`);
-  delete sh.dataset.slot; sh.dataset.pdate=t; sh.dataset.ptsess="1"; const b=sh.querySelector(".sh-body"); if(b&&day) b.scrollTop=keep; }
-async function ptSessTick(id, all){ const t=sh.dataset.pdate||todayISO(), ex=ptFor(t), got=ptSessDone(t);
+    <div class="foot">Weights and reps from your PT plan.</div></div>`, false, "ptsess", t);
+  const b=sh.querySelector(".sh-body"); if(b&&day) b.scrollTop=keep; }
+async function ptSessTick(id, all){ const t=shDay("pt")||todayISO(), ex=ptFor(t), got=ptSessDone(t);
   if(all){ const every=ex.every(e=>got.has(e.id)); got.clear(); if(!every) ex.forEach(e=>got.add(e.id)); } else if(got.has(id)) got.delete(id); else got.add(id);
   const ses=sessOn(t,"P"), key=ses?(Object.keys(S.liftlog).find(k=>S.liftlog[k]===ses)||t+"~P"):t+"~P", ref=db.collection("liftlog").doc(key);
   const done=ex.filter(e=>got.has(e.id)).map(e=>({id:e.id, load:e.load||"", scheme:e.scheme||""})), every=ex.length>0&&done.length>=ex.length;
   const p=done.length?ref.set({date:t, day:"P", source:"manual", status:every?"done":"in_progress", done}):ref.delete();
   if(all) toast(every?"PT done":"Cleared");
-  ptSessSheet(t); try{ await p; }catch(err){ failed(err); if(dlg.open&&sh.dataset.ptsess) ptSessSheet(t); } }
+  await saveDraw(p, ()=>ptSessSheet(t), ()=>{ if(dlg.open&&shIs("ptsess")) ptSessSheet(t); }); }
 /* All of today's home PT in one sheet, grouped by time of day; each group header opens that slot with its notes. */
-function ptHomeSheet(day){ const t=day||todayISO(), keep=(dlg.open&&sh.dataset.slot==="all")?(sh.querySelector(".sh-body")||{}).scrollTop||0:0, got=(S.daily[t]&&S.daily[t].pt)||{};
+function ptHomeSheet(day){ const t=day||todayISO(), keep=(dlg.open&&shSlot()==="all")?(sh.querySelector(".sh-body")||{}).scrollTop||0:0, got=(S.daily[t]&&S.daily[t].pt)||{};
   const slots=["am","day","pm"].map(k=>({k, x:ptSlot(t,k)})).filter(o=>o.x.items.length), tot=sum(slots.map(o=>o.x.items.length)), dn=sum(slots.map(o=>o.x.done));
-  const row=it=>{ const tg=+it.target||1, on=(got[it.id]||0)>=tg, sub=[it.dose, it.freq].filter(Boolean).join(" · ");
-    return `<button type="button" class="pti" data-act="pttick" data-id="${esc(it.id)}" aria-pressed="${on}"><span class="box">${CHECK}</span><span class="main"><span class="t">${esc(it.name)}</span>${sub?`<span class="s">${esc(sub)}</span>`:""}</span></button>`; };
-  openSheet(navBar(navBtn("close","Done"),`PT at home<small>${dn} of ${tot} done</small>`,navBtn("ptedit","Edit"))+`<div class="sh-body">${slots.map((o,i)=>`<div class="sec"${i?"":' style="margin-top:0"'}><div class="sec-h"><button class="pth" type="button" data-act="ptslot" data-slot="${o.k}" aria-label="${esc(PT_SLOTS[o.k])} PT, notes">${esc(PT_SLOTS[o.k])}${CHEV}</button><button class="lnk" type="button" data-act="ptall" data-slot="${o.k}">${o.x.all?"Clear":"All done"}</button></div><div class="group ptl">${o.x.items.map(row).join("")}</div></div>`).join("")||'<div class="group"><div class="empty">Nothing here.</div></div>'}</div>`);
-  sh.dataset.slot="all"; sh.dataset.pdate=t; const b=sh.querySelector(".sh-body"); if(b&&keep) b.scrollTop=keep; }
+  const row=ptItemRow(got);
+  openSheet(navBar(navBtn("close","Done"),`PT at home<small>${dn} of ${tot} done</small>`,navBtn("ptedit","Edit"))+`<div class="sh-body">${slots.map((o,i)=>`<div class="sec"${i?"":' style="margin-top:0"'}><div class="sec-h"><button class="pth" type="button" data-act="ptslot" data-slot="${o.k}" aria-label="${esc(PT_SLOTS[o.k])} PT, notes">${esc(PT_SLOTS[o.k])}${CHEV}</button><button class="lnk" type="button" data-act="ptall" data-slot="${o.k}">${o.x.all?"Clear":"All done"}</button></div><div class="group ptl">${o.x.items.map(row).join("")}</div></div>`).join("")||'<div class="group"><div class="empty">Nothing here.</div></div>'}</div>`, false, "pt-all", t);
+  const b=sh.querySelector(".sh-body"); if(b&&keep) b.scrollTop=keep; }
 function ptSlotSheet(slot, day){ if(slot==="all") return ptHomeSheet(day); const t=day||todayISO(), keep=(sh.querySelector(".sh-body")||{}).scrollTop||0, x=ptSlot(t,slot), got=(S.daily[t]&&S.daily[t].pt)||{}, log=(S.daily[t]&&S.daily[t].ptLog)||{};
-  const row=it=>{ const tg=+it.target||1, on=(got[it.id]||0)>=tg, sub=[it.dose, it.freq].filter(Boolean).join(" · ");
-    return `<button type="button" class="pti" data-act="pttick" data-id="${esc(it.id)}" aria-pressed="${on}"><span class="box">${CHECK}</span><span class="main"><span class="t">${esc(it.name)}</span>${sub?`<span class="s">${esc(sub)}</span>`:""}</span></button>`; };
+  const row=ptItemRow(got);
   const note=(log.notes&&log.notes[slot])||"";
   openSheet(navBar(navBtn("close","Done"),`${PT_SLOTS[slot]} PT<small>${x.done} of ${x.items.length} done</small>`,navBtn("ptedit","Edit"))+`<div class="sh-body"><div class="group ptl">${x.items.map(row).join("")||'<div class="empty">Nothing here.</div>'}</div>
     ${x.items.length?`<button type="button" class="ptall${x.all?" undo":""}" data-act="ptall">${x.all?"Clear all":"Mark all done"}</button>`:""}
     <div class="sets" style="margin-top:12px"><div class="frow"><textarea data-ptnote="${esc(slot)}" placeholder="How it felt, anything that pinched" aria-label="Notes">${esc(note)}</textarea></div></div>
-    <div class="foot">${slot==="pm"?"After your cool-down.":"Doses are a guide."}</div></div>`);
-  sh.dataset.slot=slot; sh.dataset.pdate=t; if(day){ const b=sh.querySelector(".sh-body"); if(b) b.scrollTop=keep; } }
-async function ptTick(id){ const t=(dlg.open&&sh.dataset.pdate)||todayISO(), it=((S.ptDaily&&S.ptDaily.items)||[]).find(x=>x.id===id); if(!it) return;
+    <div class="foot">${slot==="pm"?"After your cool-down.":"Doses are a guide."}</div></div>`, false, "pt-"+slot, t);
+  if(day){ const b=sh.querySelector(".sh-body"); if(b) b.scrollTop=keep; } }
+async function ptTick(id){ const t=(dlg.open&&shDay("pt"))||todayISO(), it=((S.ptDaily&&S.ptDaily.items)||[]).find(x=>x.id===id); if(!it) return;
   const cur=Object.assign({}, S.daily[t]||{}), pt=Object.assign({}, cur.pt||{}), tg=+it.target||1; pt[id]=(pt[id]||0)>=tg?0:tg;
-  const p=db.collection("daily").doc(t).update({date:t, pt}); if(dlg.open&&sh.dataset.slot) ptSlotSheet(sh.dataset.slot, t); try{ await p; }catch(err){ failed(err); if(dlg.open&&sh.dataset.slot) ptSlotSheet(sh.dataset.slot, t); } }
-async function ptAll(only){ const t=(dlg.open&&sh.dataset.pdate)||todayISO(), slot=only||sh.dataset.slot; if(!slot||slot==="all") return; const x=ptSlot(t, slot), cur=Object.assign({}, S.daily[t]||{}), pt=Object.assign({}, cur.pt||{});
+  await saveDraw(db.collection("daily").doc(t).update({date:t, pt}), ()=>{ if(dlg.open&&shSlot()) ptSlotSheet(shSlot(), t); }); }
+async function ptAll(only){ const t=(dlg.open&&shDay("pt"))||todayISO(), slot=only||shSlot(); if(!slot||slot==="all") return; const x=ptSlot(t, slot), cur=Object.assign({}, S.daily[t]||{}), pt=Object.assign({}, cur.pt||{});
   x.items.forEach(it=>{ pt[it.id]=x.all?0:(+it.target||1); });
-  const p=db.collection("daily").doc(t).update({date:t, pt}); ptSlotSheet(sh.dataset.slot||slot, t); toast(x.all?"Cleared":`${PT_SLOTS[slot]} PT done`); try{ await p; }catch(err){ failed(err); if(dlg.open&&sh.dataset.slot) ptSlotSheet(sh.dataset.slot, t); } }
-async function ptNote(slot, text){ const t=(dlg.open&&sh.dataset.pdate)||todayISO(), cur=Object.assign({}, S.daily[t]||{}), log=Object.assign({}, cur.ptLog||{}); log.notes=Object.assign({}, log.notes||{}, {[slot]:text.trim()});
+  await saveDraw(db.collection("daily").doc(t).update({date:t, pt}), ()=>{ ptSlotSheet(shSlot()||slot, t); toast(x.all?"Cleared":`${PT_SLOTS[slot]} PT done`); }, ()=>{ if(dlg.open&&shSlot()) ptSlotSheet(shSlot(), t); }); }
+async function ptNote(slot, text){ const t=(dlg.open&&shDay("pt"))||todayISO(), cur=Object.assign({}, S.daily[t]||{}), log=Object.assign({}, cur.ptLog||{}); log.notes=Object.assign({}, log.notes||{}, {[slot]:text.trim()});
   try{ await db.collection("daily").doc(t).update({date:t, ptLog:log}); }catch(err){ failed(err); } }
-function warmSheet(d){ const t=d||todayISO(), w=warmState(t), keep=(dlg.open&&sh.dataset.warm)?(sh.querySelector(".sh-body")||{}).scrollTop||0:0;
+function warmSheet(d){ const t=d||todayISO(), w=warmState(t), keep=(dlg.open&&shIs("warm"))?(sh.querySelector(".sh-body")||{}).scrollTop||0:0;
   const row=([id,name,dose])=>{ const on=!!w.got[id]; return `<div class="row"><div class="main"><div class="t">${esc(name)}</div><div class="s">${esc(dose)}</div></div><button type="button" class="ptc${on?" full":""}" data-act="warmtick" data-id="${esc(id)}" aria-pressed="${on}" aria-label="${esc(name)}">${on?CHECK:""}</button></div>`; };
   openSheet(navBar(navBtn("close","Done"),`Run warm-up<small>${w.n} of ${w.list.length} done</small>`,"")+`<div class="sh-body"><div class="group">${w.list.map(row).join("")}</div>
-    <div class="foot">Moving warm-ups get you ready to run. Save long stretches for after the run: holds of 60 seconds or more right before can briefly cut performance, and stretching alone hasn't been shown to prevent injury (Behm et al., Appl Physiol Nutr Metab, 2016; Lauersen et al., Br J Sports Med, 2014).</div></div>`);
-  sh.dataset.warm=t; const b=sh.querySelector(".sh-body"); if(b&&keep) b.scrollTop=keep; }
-async function warmTick(id){ const t=sh.dataset.warm||todayISO(), cur=Object.assign({}, S.daily[t]||{}), warm=Object.assign({}, cur.warm||{});
+    <div class="foot">Moving warm-ups get you ready to run. Save long stretches for after the run: holds of 60 seconds or more right before can briefly cut performance, and stretching alone hasn't been shown to prevent injury (Behm et al., Appl Physiol Nutr Metab, 2016; Lauersen et al., Br J Sports Med, 2014).</div></div>`, false, "warm", t);
+  const b=sh.querySelector(".sh-body"); if(b&&keep) b.scrollTop=keep; }
+async function warmTick(id){ const t=shDay("warm")||todayISO(), cur=Object.assign({}, S.daily[t]||{}), warm=Object.assign({}, cur.warm||{});
   if(warm[id]) delete warm[id]; else warm[id]=true;
-  try{ await db.collection("daily").doc(t).update({date:t, warm}); }catch(err){ failed(err); } finally{ if(dlg.open&&sh.dataset.warm) warmSheet(t); } }
+  try{ await db.collection("daily").doc(t).update({date:t, warm}); }catch(err){ failed(err); } finally{ if(dlg.open&&shIs("warm")) warmSheet(t); } }
 function checkinSheet(){ const t=todayISO();
   openSheet(navBar(navBtn("close","Done"),"Check in","")+`<div class="sh-body">${feelCard(t)}
     <div class="group" style="margin-top:14px"><button class="row" type="button" data-act="logday"><div class="main"><div class="t">Add notes, sleep or weight</div></div>${CHEV}</button></div></div>`); }
@@ -1541,7 +1550,7 @@ function liftHistory(){
 function liveLiftDays(keep){ const t=todayISO(), ahead=Object.entries(S.plan).filter(([d,p])=>d>=t&&p&&p.lift).map(([,p])=>p.lift);
   return ["A","B","C","D"].filter(d=>d===keep||(ahead.length?ahead.includes(d):exFor(d).length)); }
 function liftDaysSheet(){ const days=liveLiftDays().filter(d=>exFor(d).length).concat(exFor("P").length?["P"]:[]);
-  openSheet(navBar(navBtn("close","Close"),"Lift days","")+`<div class="sh-body"><div class="group">${days.map(d=>`<button class="row" type="button" data-act="liftsheet" data-day="${d}"><div class="main"><div class="t">${d==="P"?"PT session":`Day ${d} · ${esc(LIFT_NAMES[d]||"")}`}</div><div class="s">${exFor(d).length} exercises</div></div>${CHEV}</button>`).join("")||'<div class="empty">No exercises saved.</div>'}</div></div>`); }
+  openSheet(navBar(navBtn("close","Close"),"Lift days","")+`<div class="sh-body"><div class="group">${days.map(d=>`<button class="row" type="button" data-act="liftsheet" data-day="${d}"><div class="main"><div class="t">${d==="P"?"PT session":esc(dayName(d))}</div><div class="s">${exFor(d).length} exercises</div></div>${CHEV}</button>`).join("")||'<div class="empty">No exercises saved.</div>'}</div></div>`); }
 
 const KG=lb=>lb/2.2046;
 function fuelWeight(){ const ds=Object.values(S.daily).filter(d=>d&&d.date&&isFinite(+d.weight)&&+d.weight>60).sort((a,b)=>String(b.date).localeCompare(String(a.date))); if(ds.length) return {lb:+ds[0].weight, src:`weight ${ds[0].weight} lb on ${shortDate(ds[0].date)}`}; const st=settings(); if(isFinite(+st.weightLb)&&+st.weightLb>60) return {lb:+st.weightLb, src:`weight ${st.weightLb} lb from Settings`}; return {lb:null, src:""}; }
@@ -1759,7 +1768,7 @@ function updSync(){ const t=syncState(), h=document.querySelector("#view > h1.la
   if(!t||!h){ if(el) el.remove(); return; }
   if(!el||el.previousElementSibling!==h){ if(el) el.remove(); el=document.createElement("button"); el.type="button"; el.id="syncRow"; el.className="syncrow"; el.dataset.act="sync"; el.innerHTML='<span class="pill"></span>'; h.after(el); }
   el.firstChild.textContent=t; el.setAttribute("aria-label", t+". Sync details"); }
-["online","offline"].forEach(ev=>window.addEventListener(ev, ()=>{ updSync(); if(dlg.open&&sh.dataset.sync) syncSheet(); }));
+["online","offline"].forEach(ev=>window.addEventListener(ev, ()=>{ updSync(); if(dlg.open&&shIs("sync")) syncSheet(); }));
 setInterval(updSync, 30000);
 const SYNC_CL={daily:"Check-in", liftlog:"Workout", runs:"Run", requests:"Coach message", settings:"Settings", plan:"Plan", loads:"Lift targets", goals:"Goals"};
 function syncSheet(){ const y=FP.sync, n=y.pending(), last=y.lastSync;
@@ -1770,12 +1779,11 @@ function syncSheet(){ const y=FP.sync, n=y.pending(), last=y.lastSync;
     ${(y.stuck?y.stuck():[]).map(x=>`<div class="group" style="margin-top:22px"><div class="row"><div class="main"><div class="t">Server keeps refusing this change</div><div class="s">${esc((SYNC_CL[x.coll]||x.coll)+" \u00b7 "+x.id)}</div></div></div>
       <button class="row" type="button" data-act="syncretry" data-k="${esc(x.k)}"><div class="main"><div class="t" style="font-weight:600">Try again</div></div></button>
       <button class="row" type="button" data-act="syncdiscard" data-k="${esc(x.k)}"><div class="main"><div class="t" style="color:var(--bad-ink);font-weight:600">Discard</div></div></button></div>`).join("")}
-    ${y.online?'<button class="btn-big" type="button" data-act="syncnow" style="margin-top:22px">Sync now</button>':'<div class="foot" id="syncOff" style="padding-top:14px">Syncs when you\'re back online</div>'}</div>`);
-  sh.dataset.sync="1"; }
+    ${y.online?'<button class="btn-big" type="button" data-act="syncnow" style="margin-top:22px">Sync now</button>':'<div class="foot" id="syncOff" style="padding-top:14px">Syncs when you\'re back online</div>'}</div>`, false, "sync"); }
 let syncBusy=false;
 async function syncNow(btn){ if(syncBusy) return; syncBusy=true; if(btn){ btn.disabled=true; btn.textContent="Syncing\u2026"; }
   let ok=false; try{ ok=await FP.sync.now(); }catch(_){ ok=false; } syncBusy=false;
-  if(dlg.open&&sh.dataset.sync) syncSheet(); updSync();
+  if(dlg.open&&shIs("sync")) syncSheet(); updSync();
   toast(ok?"Up to date":FP.sync.pending()?"Couldn't sync. Your changes are kept on this phone.":"Couldn't reach the server. Try again when you're back online."); }
 window.addEventListener("scroll",()=>{ $("#nav").classList.toggle("scrolled", window.scrollY>30); },{passive:true});
 
@@ -1786,7 +1794,7 @@ sh.addEventListener("change", e=>{ const n=e.target.closest("textarea[data-ptnot
    finishes late acts only on the sheet it came from. */
 let sheetTok=0; dlg.addEventListener("close", ()=>{ sheetTok++; delete sh.dataset.watch; });
 /* full: true for the workout cover, "med" for a medium detent (about 60% tall, scrolls inside) like iOS sheets. */
-function openSheet(html, full){ const was=dlg.open?sh.dataset.key:null; dlg.className = full===true?"full":full==="med"?"sheet med":"sheet"; delete sh.dataset.slot; delete sh.dataset.pdate; delete sh.dataset.warm; delete sh.dataset.ptsess; delete sh.dataset.sync; delete sh.dataset.watch; sh.innerHTML=html; const tt=sh.querySelector(".ttl"); sh.dataset.key=(tt?tt.textContent:"")+"|"+((sh.querySelector("[data-i]")||{}).dataset||{}).i; if(was!==sh.dataset.key) sheetTok++; draftRestore(); if(!dlg.open) dlg.showModal(); try{ sh.focus({preventScroll:true}); }catch(_){} }
+function openSheet(html, full, kind, date){ const was=dlg.open?sh.dataset.key:null; dlg.className = full===true?"full":full==="med"?"sheet med":"sheet"; delete sh.dataset.watch; if(kind) sh.dataset.kind=kind; else delete sh.dataset.kind; if(date) sh.dataset.date=date; else delete sh.dataset.date; sh.innerHTML=html; const tt=sh.querySelector(".ttl"); sh.dataset.key=(tt?tt.textContent:"")+"|"+((sh.querySelector("[data-i]")||{}).dataset||{}).i; if(was!==sh.dataset.key) sheetTok++; draftRestore(); if(!dlg.open) dlg.showModal(); try{ sh.focus({preventScroll:true}); }catch(_){} }
 function closeSheet(){ feelFlush(); if(dlg.open){ dlg.querySelectorAll(".toast").forEach(t=>document.body.appendChild(t)); dlg.close(); } }
 const navBar=(l,title,r)=>`<div class="sh-nav"><div class="l">${l||""}</div><div class="ttl">${title}</div><div class="r">${r||""}</div></div>`;
 const navBtn=(act,label,extra)=>`<button class="nav-btn${/save$/.test(act)?" pri":""}" type="button" data-act="${act}" ${extra||""}>${label}</button>`;
@@ -2384,7 +2392,7 @@ function addEx(a){ W.exercises.push(buildEx("x-"+newId(), a.name, a.load, a.sche
 /* A day's activities, run and lift first, PT last. */
 function actsFor(d){ const p=S.plan[d]||{}, out=[];
   if(p.run&&p.run.miles>0) out.push({k:"run", c:"var(--run)", t:shortRun(p.run), s:p.run.miles+" mi"});
-  if(p.lift) out.push({k:"lift", c:"var(--lift)", t:"Day "+p.lift+" · "+(LIFT_NAMES[p.lift]||""), s:""});
+  if(p.lift) out.push({k:"lift", c:"var(--lift)", t:dayName(p.lift), s:""});
   if(p.soccer) out.push({k:"soc", c:"var(--soc)", t:"Soccer", s:"Hard day"});
   if(p.extra) out.push({k:"pt", c:"var(--pt)", t:/^PT/.test(p.extra)?p.extra:"PT: "+p.extra, s:""});
   return out; }
@@ -2405,7 +2413,7 @@ function upcoming(t, n, withToday){
   return rows.join("") || '<div class="empty">Next weeks are added two weeks ahead.</div>'; }
 function daySheet(d){ const p=S.plan[d]||{};
   let h=""; if(p.run&&p.run.miles>0) h+=`<div class="sec"><div class="cap">Run</div><div class="group"><div class="row"><span class="ico run">${ICON.run}</span><div class="main"><div class="t">${esc(shortRun(p.run))}</div></div><div class="v">${esc(p.run.miles)} mi</div></div>${p.run.detail?`<p class="para">${esc(p.run.detail)}</p>`:""}</div></div><div class="sec"><div class="cap">Target</div><div class="group">${targetBlock(p.run)}</div></div>`;
-  if(p.lift) h+=`<div class="sec"><div class="cap">Day ${esc(p.lift)} · ${esc(LIFT_NAMES[p.lift]||"")}${p.liftNote?" · "+esc(p.liftNote):""}</div><div class="group">${exFor(p.lift).map(exRow).join("")}</div></div>`;
+  if(p.lift) h+=`<div class="sec"><div class="cap">${esc(dayName(p.lift))}${p.liftNote?" · "+esc(p.liftNote):""}</div><div class="group">${exFor(p.lift).map(exRow).join("")}</div></div>`;
   if(p.extra) h+=`<div class="sec"><div class="cap">PT</div><div class="group"><div class="row"><span class="ico extra">${ICON.extra}</span><div class="main"><div class="t">${esc(String(p.extra).replace(/^PT:\s*/,""))}</div><div class="s">From your PT plan</div></div></div></div></div>`;
   if(p.soccer) h+=`<div class="sec"><div class="cap">Soccer</div><div class="group"><div class="row"><span class="ico soc">${ICON.soc}</span><div class="main"><div class="t">${esc(soccerSub(p))}</div></div></div></div></div>`;
   if(p.note&&!soccerNote(p)) h+=`<div class="sec"><div class="cap">Note</div><div class="group"><p class="para">${esc(p.note)}</p></div></div>`;
@@ -2573,9 +2581,9 @@ document.addEventListener("click", e=>{
     ptslot:()=>ptSlotSheet(a.dataset.slot), updates:updList, checkins:checkinList,
     pttick:()=>ptTick(a.dataset.id), ptall:()=>ptAll(a.dataset.slot), pthome:()=>ptHomeSheet(), ptsess:()=>ptSessSheet(a.dataset.d), ptsesstick:()=>ptSessTick(a.dataset.id), ptsessall:()=>ptSessTick(null,true), soccertick:async()=>{ const d=a.dataset.d, cur=Object.assign({}, S.daily[d]||{}); const on=!cur.soccer; const p=db.collection("daily").doc(d).update({date:d, soccer:on}); toast(on?"Soccer logged":"Soccer unmarked"); try{ await p; }catch(err){ failed(err); } },
     runquick:()=>quickRun(a.dataset.d), rundone:()=>quickRun(a.dataset.d), rundel:()=>runDel(a.dataset.id),    paces:pacesSheet, pacesave:savePaces, sync:syncSheet, syncnow:()=>syncNow(a), syncdismiss:()=>{ FP.sync.clearFailed(); syncSheet(); updSync(); },
-    syncretry:async()=>{ await FP.sync.retry(); if(dlg.open&&sh.dataset.sync) syncSheet(); updSync(); },
+    syncretry:async()=>{ await FP.sync.retry(); if(dlg.open&&shIs("sync")) syncSheet(); updSync(); },
     /* Discard asks once: the first tap turns the row into the confirmation. */
-    syncdiscard:async()=>{ if(a.dataset.armed!=="1"){ a.dataset.armed="1"; const t=a.querySelector(".t"); if(t) t.textContent="Confirm discard"; return; } const ok=await FP.sync.discard(a.dataset.k); if(dlg.open&&sh.dataset.sync){ syncSheet(); if(ok!==true){ const e=document.createElement("div"); e.className="sh-err"; e.setAttribute("role","alert"); e.textContent=ok==="changed"?"This change was edited again. Review it and discard again if needed.":"Couldn't reach the server. Try again."; sh.querySelector(".sh-body").prepend(e); } } updSync(); }, thread:()=>{ threadAll=false; coachThread(); }, threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqSending=true; lockCompose();
+    syncdiscard:async()=>{ if(a.dataset.armed!=="1"){ a.dataset.armed="1"; const t=a.querySelector(".t"); if(t) t.textContent="Confirm discard"; return; } const ok=await FP.sync.discard(a.dataset.k); if(dlg.open&&shIs("sync")){ syncSheet(); if(ok!==true){ const e=document.createElement("div"); e.className="sh-err"; e.setAttribute("role","alert"); e.textContent=ok==="changed"?"This change was edited again. Review it and discard again if needed.":"Couldn't reach the server. Try again."; sh.querySelector(".sh-body").prepend(e); } } updSync(); }, thread:()=>{ threadAll=false; coachThread(); }, threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqSending=true; lockCompose();
       /* The composer is locked while the message saves; after it worked the thread is redrawn (empty) if it is the open sheet. */
       let ok=false; try{ ok=await saveReq(); } finally { reqSending=false; if(dlg.open&&$("#reqText")){ if(ok) coachThread(); else lockCompose(); } } }, ready:readySheet, push:pushToggle, watchsync:watchSheet, copy:()=>{ const el=$("#"+a.dataset.src); const t=el?el.textContent:""; if(!el||(el.id==="haeKey"&&!el.dataset.ok)){ toast("No key yet"); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast("Couldn't copy")); }, pweek:()=>pweekSheet(a.dataset.w), newreq:()=>coachThread(a.dataset.pre||null), reqtpl:()=>{ const t=$("#reqText"); if(!t) return; const cur=t.value.trim(); t.value=cur?cur+"\n"+a.dataset.t:a.dataset.t; reqDraft.text=t.value; if(a.dataset.k){ reqDraft.kind=a.dataset.k; reqDraft.kt=a.dataset.t; } t.focus(); t.setSelectionRange(t.value.length,t.value.length); }, attach:()=>$("#fileIn").click(), attdel:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
     gear:()=>gearSheet(a.dataset.id), gearsave:()=>saveGear(a.dataset.id), gearretire:()=>saveGear(a.dataset.id,true), ms:msSheet, mssave:saveMs, upd:()=>updSheet(a.dataset.id), cnote:coachNoteSheet, exinfo:()=>exSheet(a.dataset.id),
