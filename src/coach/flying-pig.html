@@ -509,7 +509,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .cnote .tx{margin:4px 0 0;font-size:17px;line-height:1.4;white-space:pre-line;overflow-wrap:anywhere}
 button.cnote .tx{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
 h1.large + .cnote.full{margin-bottom:28px}
-.row.trow{flex-wrap:wrap;column-gap:12px}.row.trow .v{max-width:none;white-space:normal;text-align:right;margin-left:auto}.para.tlabel{font-weight:600}
+.row.trow{flex-wrap:wrap;column-gap:12px}.row.trow .main:not(:only-child){flex:1 0 auto;min-width:auto}.row.trow .v{flex:0 1 auto;max-width:100%;white-space:normal;text-align:right;margin-left:auto}.para.tlabel{font-weight:600}
+.dupw{margin-bottom:16px;background:color-mix(in srgb,var(--warn) 12%,var(--card))}.dupw .h{color:var(--label)}.dupw p{font-size:15px;color:var(--label)}.dupw .go{justify-self:start}
+.dupw .tri{width:14px;height:13px;background:var(--warn);flex:none;clip-path:polygon(50% 0,100% 100%,0 100%)}
 .cprev{cursor:pointer}.cprev .bub{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;padding-bottom:0;border-bottom:10px solid transparent}
 .group+.arc{margin-top:12px}.phero+.arc{margin-top:4px}
 /* At 320 the Next line gives its width to the title (the sheet it opens says how far off it is), so a long title takes 2 lines, not 3. */
@@ -813,7 +815,9 @@ function coachNote(t){ const ok=x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||
 function coachNoteCard(t, full){ const n=coachNote(t); if(!n) return ""; if(!full&&n.date<addDays(t,-1)) return "";
   const when=n.date===t?"Today":shortDate(n.date), head=`<div class="h"><span>Coach note</span><span class="w">${esc(when)}</span></div>`;
   return full?`<div class="cnote full" role="note" aria-label="Coach note, ${esc(when)}">${head}<p class="tx">${esc(n.detail)}</p></div>`
-    :`<button class="cnote" type="button" data-act="cnote" aria-label="Coach note, ${esc(when)}">${head}<p class="tx">${esc(n.detail)}</p></button>`; }
+    :`<button class="cnote" type="button" data-act="cnote" aria-label="Coach note, ${esc(when)}">${head}<p class="tx">${esc(noteAhead(n.detail))}</p></button>`; }
+/* On Today the note starts at its "Today" line when it has one (what is left of the day comes first); the whole note opens on tap and shows on Coach. */
+function noteAhead(t){ const ls=String(t).split("\n"), i=ls.findIndex(l=>/^\s*today\b/i.test(l)); return i>0?ls.slice(i).join("\n"):String(t); }
 function coachNoteSheet(){ const t=todayISO(), n=coachNote(t); if(!n) return;
   openSheet(navBar(navBtn("close","Close"),`Coach note<small>${esc(fmtDate(n.date))}</small>`,"")+`<div class="sh-body"><div class="cnote full"><p class="tx">${esc(n.detail)}</p></div></div>`, "med"); }
 function needsYouRow(){ const r=needsYou()[0]; if(!r) return ""; const txt=String(r.reply||r.text||"").trim();
@@ -981,6 +985,7 @@ const KCOL={warm:"var(--run)", run:"var(--run)", lift:"var(--lift)", pt:"var(--p
 function itemBtn(x, d){ const t=todayISO();
   if(d<t&&!x.done&&!x.part&&!x.open&&!x.race&&!((x.k==="soc"||x.k==="pt"&&x.has)&&!dayOff(d))) return x.k==="pt"&&!x.has?"":`<span class="pst">${pastWord(d)}</span>`;
   if(x.k==="soc"){ if(x.done) return `<button class="tl-ok" type="button" style="color:var(--good)" data-act="soccertick" data-d="${d}" aria-label="Soccer played, tap to undo">${CHECK}</button>`; return d<=t?`<button class="go" type="button" data-act="soccertick" data-d="${d}">Mark played</button>`:""; }
+  if(x.done&&x.k==="run"&&x.runId&&effortRunId(d)) return `<button class="go" type="button" data-act="runedit" data-id="${esc(effortRunId(d))}">Add effort</button>`;
   if(x.done&&x.k==="run"&&x.runId) return `<button class="tl-ok" type="button" style="color:var(--good)" data-act="rundetail" data-id="${esc(x.runId)}" aria-label="Run details">${CHECK}</button>`;
   if(x.k==="pt") return d>t?`<button class="go" type="button" data-act="liftsheet" data-view="1" data-day="P" data-d="${d}">View</button>`:x.has?`<button class="go" type="button" data-act="ptsess" data-d="${d}">${x.done?"Edit":"Check off"}</button>`:"";
   if(x.done&&(d<t||x.k!=="home"&&x.k!=="homeall")) return `<span class="tl-ok" style="color:var(--good)" aria-label="Done">${CHECK}</span>`;
@@ -1268,8 +1273,36 @@ function feelCard(t, head, only){
 }
 
 /* ---------- Runs ---------- */
+/* Effort (1 to 10) and the optional workout fields live on the run row: effort, segPaceSec, inclinePct, speedMph, reps.
+   A day's runs count as one run (a split long run arrives as 2 or 3 rows): the highest effort on any of them is the day's. */
+function dayEffort(d){ const e=runsOn(d).map(r=>+r.effort).filter(x=>x>=1&&x<=10); return e.length?Math.max(...e):null; }
+/* "Add effort" once per long run, for the last 7 days only (older runs were logged before the field existed), on the day's longest row. */
+function effortRunId(d){ const rr=runsOn(d), p=S.plan[d]||{}, t=todayISO(); if(!rr.length||d>t||d<addDays(t,-6)) return null;
+  if(!(rr.some(r=>r.long)||(p.run&&p.run.long))||dayEffort(d)!=null) return null; return rr.slice().sort((a,b)=>(+b.miles||0)-(+a.miles||0))[0].id; }
+const EFF_IDS={effort:"rEff", segPaceSec:"rSeg", inclinePct:"rInc", speedMph:"rSpd", reps:"rReps"};
+function effortFields(r){ r=r||{}; const v=k=>r[k]!=null&&r[k]!==""?esc(String(k==="segPaceSec"?fmtPace(r[k]):r[k])):"";
+  return `<div class="sec group">${frow('<span id="lE">Effort, 1 to 10</span>',`<input id="rEff" type="number" min="1" max="10" step="1" aria-labelledby="lE" value="${v("effort")}" required>`)}</div>
+  <div class="cap" style="padding-top:22px">Workout details</div><div class="group">
+    ${frow('<span id="lS">Segment pace</span>',`<input id="rSeg" type="text" inputmode="text" autocomplete="off" placeholder="Optional" aria-labelledby="lS" value="${v("segPaceSec")}">`)}
+    ${frow('<span id="lI">Incline (%)</span>',`<input id="rInc" type="number" step="any" min="0" max="30" placeholder="Optional" aria-labelledby="lI" value="${v("inclinePct")}">`)}
+    ${frow('<span id="lP">Speed (mph)</span>',`<input id="rSpd" type="number" step="any" min="0" max="20" placeholder="Optional" aria-labelledby="lP" value="${v("speedMph")}">`)}
+    ${frow('<span id="lR">Reps</span>',`<input id="rReps" type="number" step="1" min="0" max="50" placeholder="Optional" aria-labelledby="lR" value="${v("reps")}">`)}</div>`; }
+/* Reads and checks the effort fields: {err} with one message, or {v} with the fields to store (empty ones as null). */
+function readEffort(){ const val=id=>String(($("#"+id)||{}).value||"").trim(), e=+val("rEff");
+  if(!val("rEff")||!Number.isInteger(e)||e<1||e>10) return {err:"Add effort from 1 to 10"};
+  const sp=val("rSeg"), seg=sp?toSec(sp):null; if(sp&&(!seg||seg<180||seg>1200)) return {err:"Enter segment pace like 8:45"};
+  const num=(id,lo,hi)=>{ const x=val(id); if(!x) return {v:null}; const n=+x; return Number.isFinite(n)&&n>=lo&&n<=hi?{v:n}:{bad:true}; };
+  const inc=num("rInc",0,30), spd=num("rSpd",1,20), reps=num("rReps",1,50);
+  if(inc.bad) return {err:"Incline is 0 to 30%"}; if(spd.bad) return {err:"Speed is 1 to 20 mph"}; if(reps.bad||reps.v!=null&&!Number.isInteger(reps.v)) return {err:"Reps is a whole number up to 50"};
+  return {v:{effort:e, segPaceSec:seg, inclinePct:inc.v, speedMph:spd.v, reps:reps.v}}; }
+/* Edit a saved run (watch or hand entry) in place: one patch to the same runs row, never a new row, so the watch fields stay. */
+function runEditSheet(id){ const r=S.runs.find(x=>x.id===id); if(!r) return;
+  openSheet(navBar(navBtn("close","Cancel"),`Edit run<small>${esc(fmtDate(r.date))} · ${r1(r.miles)} mi</small>`,`<button class="nav-btn pri" type="submit" form="fRunE">Save</button>`)+`<div class="sh-body"><form id="fRunE">${effortFields(r).replace('<div class="sec group">','<div class="group">')}
+  <div class="sec group"><div class="frow"><textarea id="rNotes" placeholder="How it felt, anything that hurt" aria-label="Notes">${esc(r.notes||"")}</textarea></div></div></form></div>`);
+  $("#fRunE").addEventListener("submit", async e=>{ e.preventDefault(); const x=readEffort(); if(x.err){ toast(x.err); return; }
+    await save(db.collection("runs").doc(id), Object.assign(x.v, {notes:$("#rNotes").value.trim()}), "Run updated", true); }); }
 function runRow(r){ const cap=settings().easyCap;
-  return `<button class="row" type="button" data-act="rundetail" data-id="${esc(r.id)}"><div class="main"><div class="t">${esc(fmtDate(r.date))}${r.long?" · Long":""}</div><div class="s">${r.awaitWatch?`<span class="st tint">Marked done</span> · waiting for the watch`:`${fmtTime(r.timeSec)} · ${paceMi(pace(r))}${r.avgHR?` · HR <span style="color:${r.avgHR>cap+2?"var(--warn)":"inherit"}">${r.avgHR}</span>`:""}`}</div></div><div class="v" style="color:var(--label);font-weight:600">${r1(r.miles)} mi</div>${CHEV}</button>`; }
+  return `<button class="row" type="button" data-act="rundetail" data-id="${esc(r.id)}"><div class="main"><div class="t">${esc(fmtDate(r.date))}${r.long?" · Long":""}${effortRunId(r.date)===r.id?` <span class="st tint">Add effort</span>`:""}</div><div class="s">${r.awaitWatch?`<span class="st tint">Marked done</span> · waiting for the watch`:`${fmtTime(r.timeSec)} · ${paceMi(pace(r))}${r.avgHR?` · HR <span style="color:${r.avgHR>cap+2?"var(--warn)":"inherit"}">${r.avgHR}</span>`:""}`}</div></div><div class="v" style="color:var(--label);font-weight:600">${r1(r.miles)} mi</div>${CHEV}</button>`; }
 /* Progress carries one weekly-miles chart (the Running card), the run list under it and the paces row (they come from your 5K). */
 function runList(){ const runs=[...S.runs].sort((a,b)=>b.date.localeCompare(a.date)), total=r1(sum(S.runs.map(r=>r.miles)));
   return `<div class="sec"><div class="sec-h"><h2>Recent runs</h2><button class="lnk" type="button" data-act="logrun">Add</button></div><div class="group">${
@@ -1779,9 +1812,11 @@ function runSheet(day){
 function runDetail(id){ const r=S.runs.find(x=>x.id===id); if(!r) return; const st=settings(), p=S.plan[r.date]||{}, g=r.shoe?gearItems().find(x=>x.id===r.shoe):gearItems().find(x=>x.default&&(!x.since||x.since<=r.date));
   const row=(k,v,c)=>`<div class="row"><div class="main"><div class="t">${k}</div></div><div class="v"${c?` style="color:${c}"`:""}>${v}</div></div>`;
   const hot=r.avgHR&&!isTT(p.run)&&r.avgHR>st.easyCap+2;
-  openSheet(navBar(navBtn("close","Close"),`${esc(fmtDate(r.date))}<small>${r.long?"Long run":"Run"}${r.source==="watch"?" · Apple Watch":""}</small>`,"")+`<div class="sh-body">
+  const ex=[r.segPaceSec?row("Segment pace",paceMi(+r.segPaceSec)):"", r.inclinePct!=null&&r.inclinePct!==""?row("Incline",esc(String(r.inclinePct))+"%"):"", r.speedMph?row("Speed",esc(String(r.speedMph))+" mph"):"", r.reps?row("Reps",esc(String(r.reps))):""].join("");
+  openSheet(navBar(navBtn("close","Close"),`${esc(fmtDate(r.date))}<small>${r.long?"Long run":"Run"}${r.source==="watch"?" · Apple Watch":""}</small>`,navBtn("runedit","Edit",`data-id="${esc(r.id)}"`))+`<div class="sh-body">
+    ${effortRunId(r.date)?`<button class="btn-big sec2" type="button" data-act="runedit" data-id="${esc(effortRunId(r.date))}" style="margin-bottom:16px">Add effort</button>`:""}
     <div class="hero"><div class="big" style="font-size:24px">${r1(r.miles)}<small style="font-size:15px;color:var(--label-2)"> mi</small></div>${p.run&&p.run.miles?`<div class="pills"><span class="pill ${r.miles>=p.run.miles*.95?"good":"warn"}">Plan ${esc(p.run.miles)} mi</span>${hot?'<span class="pill warn">Above easy HR</span>':r.avgHR?'<span class="pill good">Easy effort</span>':""}</div>`:""}</div>
-    ${r.awaitWatch?`<div class="callout" style="margin-bottom:12px"><div class="h">${ICON.run} Waiting for your watch</div><p>Time, pace and heart rate arrive with the next sync. The planned distance is counted now.</p></div>`:""}<div class="group">${r.awaitWatch?"":row("Time",fmtTime(r.timeSec))+row("Pace",paceMi(pace(r)))}${row("Avg heart rate",r.avgHR?r.avgHR+" bpm":NA,hot?"var(--warn)":"")}${row("Max heart rate",r.maxHR?r.maxHR+" bpm":NA)}${r.elevFt!=null?row("Elevation gain",Math.round(r.elevFt)+" ft"):""}${row("Shoes",g?esc(g.name):NA)}</div>
+    ${r.awaitWatch?`<div class="callout" style="margin-bottom:12px"><div class="h">${ICON.run} Waiting for your watch</div><p>Time, pace and heart rate arrive with the next sync. The planned distance is counted now.</p></div>`:""}<div class="group">${r.awaitWatch?"":row("Time",fmtTime(r.timeSec))+row("Pace",paceMi(pace(r)))}${row("Avg heart rate",r.avgHR?r.avgHR+" bpm":NA,hot?"var(--warn)":"")}${row("Max heart rate",r.maxHR?r.maxHR+" bpm":NA)}${r.elevFt!=null?row("Elevation gain",Math.round(r.elevFt)+" ft"):""}${row("Shoes",g?esc(g.name):NA)}${+r.effort>=1?row("Effort",esc(String(r.effort))+" out of 10"):""}${ex}</div>
     ${r.notes?`<div class="sec"><div class="cap">Notes</div><div class="group"><p class="para">${esc(r.notes)}</p></div></div>`:""}
     ${hot?`<div class="foot">Easy runs stay under ${st.easyCap} bpm. Slow down or walk the hills next time.</div>`:""}
     ${r.awaitWatch?`<div class="sec"><button class="btn-big sec2 dz" type="button" data-act="rundel" data-id="${esc(r.id)}">Remove this entry</button></div>`:""}</div>`); }
@@ -1876,9 +1911,14 @@ async function quickRun(d){ const p=S.plan[d]||{}; if(!canCount(d)){ toast(dayOf
   closeSheet(); const q=r&&r.queued?QUEUED:null;
   if(d===todayISO()) toast(q||"Run logged", {action:{label:"Undo", fn:()=>{ ref.delete().then(()=>toast("Run removed"), failed); }}});
   else toast(q||`${r1(+p.run.miles)} mi counted for ${shortDate(d)}`); }
+/* A hand entry is a new row: the watch importer does not twin a later hand entry, so a second row double-counts the miles.
+   Any run already saved on the date shows this warning; within 0.3 mi it says it looks like the same run. */
+function dupWarn(date, miles){ const rr=date?runsOn(date):[]; if(!rr.length) return "";
+  const r=rr.slice().sort((a,b)=>Math.abs((+a.miles||0)-miles)-Math.abs((+b.miles||0)-miles))[0], same=miles>0&&Math.abs((+r.miles||0)-miles)<=0.3, w=r.source==="watch";
+  return `<div class="callout dupw" role="alert"><div class="h"><span class="tri" aria-hidden="true"></span>${same?"This looks like the same run":"A run is already saved for this day"}</div><p>${w?"Your watch saved":"You saved"} ${r1(+r.miles||0)} mi on ${esc(shortDate(date))}${rr.length>1?` and ${rr.length-1} more`:""}. Saving here adds another run and counts its miles again.</p><button class="go" type="button" data-act="runedit" data-id="${esc(r.id)}">Edit that run</button></div>`; }
 function runForm(day){
   const t=day||todayISO(), p=S.plan[t];
-  openSheet(navBar(navBtn("close","Cancel"),"Add run",`<button class="nav-btn pri" type="submit" form="fRun">Save</button>`)+`<div class="sh-body">${canCount(t)?`<button class="btn-big" type="button" data-act="runquick" data-d="${t}">Ran it, fill in from my watch</button><div class="foot" style="padding:8px 4px 14px">Saves the planned ${esc(String(p.run.miles))} mi now. Time, pace and heart rate arrive with the next watch sync.</div><div class="cap">Or enter it yourself</div>`:""}<form id="fRun"><div class="group">
+  openSheet(navBar(navBtn("close","Cancel"),"Add run",`<button class="nav-btn pri" type="submit" form="fRun">Save</button>`)+`<div class="sh-body">${canCount(t)&&!runsOn(t).length?`<button class="btn-big" type="button" data-act="runquick" data-d="${t}">Ran it, fill in from my watch</button><div class="foot" style="padding:8px 4px 14px">Saves the planned ${esc(String(p.run.miles))} mi now. Time, pace and heart rate arrive with the next watch sync.</div><div class="cap">Or enter it yourself</div>`:""}<div id="rDup" aria-live="polite"></div><form id="fRun"><div class="group">
     ${frow('<span id="l1">Date</span>',`<input id="rDate" type="date" value="${t}" aria-labelledby="l1" required>`)}
     ${frow('<span id="l2">Distance (mi)</span>',`<input id="rMi" type="number" step="any" min="0" placeholder="3.0" aria-labelledby="l2" value="${canCount(t)?p.run.miles:""}" required>`)}
     ${frow('<span id="l3">Time</span>',`<input id="rTime" type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="27:00" aria-labelledby="l3" required>`)}
@@ -1886,11 +1926,14 @@ function runForm(day){
     ${frow('<span id="l5">Max heart rate</span>',`<input id="rMax" type="number" step="any" min="0" placeholder="149" aria-labelledby="l5">`)}
     ${frow('<span id="l6">Long run</span>',`<select id="rLong" aria-labelledby="l6"><option value="0">No</option><option value="1" ${p&&p.run&&p.run.long?"selected":""}>Yes</option></select>`)}
     ${gearItems().filter(g=>!g.retired).length?frow('<span id="l7">Shoes</span>',`<select id="rShoe" aria-labelledby="l7">${gearItems().filter(g=>!g.retired).map(g=>`<option value="${esc(g.id)}" ${g.default?"selected":""}>${esc(g.name)}</option>`).join("")}</select>`):""}
-  </div><div class="sec group"><div class="frow"><textarea id="rNotes" placeholder="How it felt, anything that hurt" aria-label="Notes"></textarea></div></div></form></div>`);
+  </div>${effortFields()}<div class="sec group"><div class="frow"><textarea id="rNotes" placeholder="How it felt, anything that hurt" aria-label="Notes"></textarea></div></div></form></div>`);
+  const dup=()=>{ const el=$("#rDup"); if(el) el.innerHTML=dupWarn($("#rDate").value, +$("#rMi").value); };
+  $("#rDate").addEventListener("input", dup); $("#rMi").addEventListener("input", dup); dup();
   $("#fRun").addEventListener("submit", async e=>{ e.preventDefault();
     const date=$("#rDate").value, miles=+$("#rMi").value, timeSec=toSec($("#rTime").value);
     if(!date||!miles||!timeSec){ toast("Add date, distance and time"); return; }
-    await save(db.collection("runs").doc(date+"-"+Math.random().toString(36).slice(2,6)), {date, miles, timeSec, avgHR:+$("#rHR").value||null, maxHR:+$("#rMax").value||null, long:$("#rLong").value==="1", shoe:($("#rShoe")||{}).value||null, notes:$("#rNotes").value.trim(), source:"manual"}, "Run saved");
+    const x=readEffort(); if(x.err){ toast(x.err); return; }
+    await save(db.collection("runs").doc(date+"-"+Math.random().toString(36).slice(2,6)), Object.assign({date, miles, timeSec, avgHR:+$("#rHR").value||null, maxHR:+$("#rMax").value||null, long:$("#rLong").value==="1", shoe:($("#rShoe")||{}).value||null, notes:$("#rNotes").value.trim(), source:"manual"}, x.v), "Run saved");
   });
 }
 const dayVals=d=>Object.assign({}, S.daily[d]||{}, d===todayISO()?feel():{});
@@ -2488,7 +2531,7 @@ document.addEventListener("click", e=>{
   if(W && sh.contains(a)){ if(act==="exinfo"){ wPeek=true; exSheet(a.dataset.id); dlg.className="full"; } return; }
   if(act==="close"){ draftClear(); return closeSheet(); }
   if(!db){ toast("Saving isn't available here"); return; }
-  ({toprogram:()=>{ selDay=null; tab="plan"; planSeg="program"; try{localStorage.setItem("fp_tab",tab);}catch(_){} history.replaceState(null,"","#program"); render(); window.scrollTo(0,0); }, fuel:fuelSheet, settings:settingsSheet, goals:goalsSheet, sugs:sugsSheet, liftdays:liftDaysSheet, level:()=>levelSheet(+a.dataset.n||1), threadall:()=>{ threadAll=true; coachThread(); }, compose:()=>coachThread(null,true), chipsall:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; chipsAll=true; coachThread(); }, allruns:allRunsSheet, healthwhy:healthWhySheet, fueltime:()=>fuelTimeSheet(+a.dataset.i||0), tailored:myPlanSheet, myplan:myPlanSheet, check:()=>checkSheet(a.dataset.k, a.dataset.i), phase:()=>phaseSheet(a.dataset.p), prefill:()=>coachThread(a.dataset.t||""), alllifts:allLiftsSheet, fuelinfo:()=>fuelInfoSheet(a.dataset.i), logrun:()=>runForm(a.dataset.d), logday:dayForm, loglift:liftForm, feelsave:saveFeel, runsheet:()=>runSheet(a.dataset.d), checkin:checkinSheet, warmup:()=>warmSheet(a.dataset.d), warmtick:()=>warmTick(a.dataset.id), metric:()=>metricSheet(a.dataset.k), mrange:()=>{ mRange=+a.dataset.n||90; metricSheet(a.dataset.k); }, sug:()=>sugSheet(a.dataset.id), rundetail:()=>runDetail(a.dataset.id),  
+  ({toprogram:()=>{ selDay=null; tab="plan"; planSeg="program"; try{localStorage.setItem("fp_tab",tab);}catch(_){} history.replaceState(null,"","#program"); render(); window.scrollTo(0,0); }, fuel:fuelSheet, settings:settingsSheet, goals:goalsSheet, sugs:sugsSheet, liftdays:liftDaysSheet, level:()=>levelSheet(+a.dataset.n||1), threadall:()=>{ threadAll=true; coachThread(); }, compose:()=>coachThread(null,true), chipsall:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; chipsAll=true; coachThread(); }, allruns:allRunsSheet, healthwhy:healthWhySheet, fueltime:()=>fuelTimeSheet(+a.dataset.i||0), tailored:myPlanSheet, myplan:myPlanSheet, check:()=>checkSheet(a.dataset.k, a.dataset.i), phase:()=>phaseSheet(a.dataset.p), prefill:()=>coachThread(a.dataset.t||""), alllifts:allLiftsSheet, fuelinfo:()=>fuelInfoSheet(a.dataset.i), logrun:()=>runForm(a.dataset.d), logday:dayForm, loglift:liftForm, feelsave:saveFeel, runsheet:()=>runSheet(a.dataset.d), checkin:checkinSheet, warmup:()=>warmSheet(a.dataset.d), warmtick:()=>warmTick(a.dataset.id), metric:()=>metricSheet(a.dataset.k), mrange:()=>{ mRange=+a.dataset.n||90; metricSheet(a.dataset.k); }, sug:()=>sugSheet(a.dataset.id), rundetail:()=>runDetail(a.dataset.id), runedit:()=>runEditSheet(a.dataset.id),  
     ptslot:()=>ptSlotSheet(a.dataset.slot), updates:updList, checkins:checkinList,
     pttick:()=>ptTick(a.dataset.id), ptall:()=>ptAll(a.dataset.slot), pthome:()=>ptHomeSheet(), ptsess:()=>ptSessSheet(a.dataset.d), ptsesstick:()=>ptSessTick(a.dataset.id), ptsessall:()=>ptSessTick(null,true), soccertick:async()=>{ const d=a.dataset.d, cur=Object.assign({}, S.daily[d]||{}); const on=!cur.soccer; const p=db.collection("daily").doc(d).update({date:d, soccer:on}); toast(on?"Soccer logged":"Soccer unmarked"); try{ await p; }catch(err){ failed(err); } },
     runquick:()=>quickRun(a.dataset.d), rundone:()=>quickRun(a.dataset.d), rundel:()=>runDel(a.dataset.id),    paces:pacesSheet, pacesave:savePaces, sync:syncSheet, syncnow:()=>syncNow(a), syncdismiss:()=>{ FP.sync.clearFailed(); syncSheet(); updSync(); },
