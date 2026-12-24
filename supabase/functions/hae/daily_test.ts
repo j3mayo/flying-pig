@@ -1,7 +1,7 @@
 // deno test supabase/functions/hae/
 // Synthetic payloads shaped like Health Auto Export's (made-up numbers, no real data).
 import { assertEquals } from "jsr:@std/assert@1";
-import { applySoccer, bestEffort, collectDaily, compose, errText, type Eqable, fillPlaceholder, findTwin, importFailed, isTwin, importKey, mergeDaily, onlyIfVersion, safeEqual, stampImport } from "./daily.ts";
+import { applySoccer, bestEffort, collectDaily, compose, errText, type Eqable, fillPlaceholder, findTwin, importFailed, isTwin, importKey, matchRun, mergeDaily, onlyIfVersion, safeEqual, stampImport } from "./daily.ts";
 
 const metric = (name: string, units: string, data: unknown[]) => ({ name, units, data });
 
@@ -190,16 +190,37 @@ Deno.test("a metric sent with no readings (data: []) is listed in the shape but 
   assertEquals(s.shape, { metrics: ["resting_heart_rate", "heart_rate_variability", "step_count"], workouts: 0 });
 });
 
-// The import as index.ts runs it: each workout is matched against the rows so far, and a new row joins them.
+// The import as index.ts runs it (matchRun): each workout is matched against the rows so far, and a new row joins them.
 function importRuns(existing: { id: string; data: Record<string, unknown> }[], runs: { start: string; miles: number }[]) {
   const rows = existing.map((r) => ({ ...r, data: { ...r.data } }));
   for (const w of runs) {
-    const date = w.start.slice(0, 10);
-    if (findTwin(rows, date, w.miles, w.start)) continue;
-    rows.push({ id: `hae-${date}-${w.start.slice(11, 13)}${w.start.slice(14, 16)}`, data: { date, miles: w.miles, startedAt: w.start, source: "watch" } });
+    const run = { date: w.start.slice(0, 10), start: w.start, miles: w.miles, timeSec: 1200, avgHR: 140, maxHR: 150, elevFt: null };
+    matchRun(rows, run, false);
   }
   return rows;
 }
+
+Deno.test("twins: a filled 'ran it' placeholder is a watch run, so a split run's treadmill segment is still its own row", () => {
+  const ph = [{ id: "2026-03-01-ph", data: { date: "2026-03-01", miles: 4, awaitWatch: true, source: "manual" } }];
+  const rows = importRuns(ph, [{ start: "2026-03-01 07:00:00 -0500", miles: 2.0 }, { start: "2026-03-01 07:25:00 -0500", miles: 1.9 }]);
+  assertEquals(rows.length, 2);
+  assertEquals(rows[0].data.source, "watch");
+  assertEquals(rows[0].data.awaitWatch, false);
+  assertEquals(rows[1].id, "hae-2026-03-01-0725");
+});
+
+Deno.test("matchRun: the placeholder's first write still sees the wait; a twin with nothing new writes nothing", () => {
+  const rows: { id: string; data: Record<string, unknown> }[] = [{ id: "p", data: { date: "2026-03-01", miles: 4, awaitWatch: true } }];
+  const run = { date: "2026-03-01", start: "2026-03-01 07:00:00 -0500", miles: 4.1, timeSec: 2400, avgHR: 140, maxHR: 150, elevFt: 30 };
+  const m = matchRun(rows, run, true)!;
+  assertEquals(m.kind, "filled");
+  assertEquals(m.op(m.first!.data)?.source, "watch");
+  assertEquals(m.op(m.first!.data)?.miles, 4.1);
+  const again = matchRun(rows, run, true)!; // the same workout re-sent: a twin of the filled row, never a new row
+  assertEquals([again.kind, again.id, again.op(m.op(m.first!.data))], ["twin", "p", null]);
+  const added = matchRun([], run, true)!;
+  assertEquals([added.kind, added.op(null)?.long, added.op({ x: 1 })], ["added", true, null]);
+});
 
 Deno.test("twins: a split long run's road and treadmill segments of similar length both become rows", () => {
   const rows = importRuns([], [{ start: "2026-03-01 07:00:00 -0500", miles: 2.0 }, { start: "2026-03-01 07:25:00 -0500", miles: 1.9 }]);

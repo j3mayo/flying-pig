@@ -116,7 +116,11 @@ export function collectDaily(metrics: Rec[]): Collected {
         // a reading whose time can't be read never beats one whose time can
         const t = parseTs(item.date);
         const had = day.latest[field];
-        if (!had || (t != null && (had.t == null || t >= had.t)) || (t == null && had.t == null))
+        if (
+          !had ||
+          (t != null && (had.t == null || t >= had.t)) ||
+          (t == null && had.t == null)
+        )
           day.latest[field] = { v, t };
       } else day.fill[field] = v;
     }
@@ -296,8 +300,14 @@ export function fillTwin(cur: Rec | null, run: WatchRun): Rec | null {
 // within about 2 minutes (a re-sent payload): a split long run's road and treadmill segments can be close in distance
 // and start within 30 minutes, and both must be kept. A hand entry keeps the looser rule (same day, within 0.3 mi,
 // starts within 30 minutes, or no clock time at all).
-export const clockMin = (s: string) => Number(s.slice(11, 13)) * 60 + Number(s.slice(14, 16));
-export function isTwin(rd: Rec, date: string, miles: number, start: string): boolean {
+export const clockMin = (s: string) =>
+  Number(s.slice(11, 13)) * 60 + Number(s.slice(14, 16));
+export function isTwin(
+  rd: Rec,
+  date: string,
+  miles: number,
+  start: string,
+): boolean {
   if (String(rd.date) !== date) return false;
   const rs = String(rd.startedAt || rd.start || "");
   const gap = rs ? Math.abs(clockMin(rs) - clockMin(start)) : null;
@@ -305,8 +315,84 @@ export function isTwin(rd: Rec, date: string, miles: number, start: string): boo
   if (Math.abs(Number(rd.miles || 0) - miles) > 0.3) return false;
   return gap == null || gap <= 30; // a hand-logged run with no clock time on the same day and distance is the same run
 }
-export function findTwin<T extends { data: Rec }>(existing: T[], date: string, miles: number, start: string): T | undefined {
+export function findTwin<T extends { data: Rec }>(
+  existing: T[],
+  date: string,
+  miles: number,
+  start: string,
+): T | undefined {
   return existing.find((r) => isTwin(r.data, date, miles, start));
+}
+
+// One watch workout against the day's runs rows so far: fill a "ran it, fill in from my watch" placeholder, else fill a
+// twin's empty fields, else add a new row. `existing` is updated in place (a filled placeholder becomes the watch run it
+// now is, source included; a new row joins), so the next workout in the same payload is matched against what this one
+// wrote. index.ts runs exactly this and daily_test.ts tests it.
+export type RunRow = { id: string; data: Rec; coll?: string; version?: number };
+export type RunWrite = {
+  id: string;
+  op: (cur: Rec | null) => Rec | null;
+  first: RunRow | null;
+  kind: "filled" | "twin" | "added";
+};
+const hhmm = (s: string) =>
+  String(s || "")
+    .slice(11, 16)
+    .replace(":", "") || "0000";
+export function matchRun(
+  existing: RunRow[],
+  run: WatchRun,
+  long: boolean,
+): RunWrite | null {
+  const { date, start } = run;
+  const placeholder = existing.find(
+    (r) => String(r.data.date) === date && r.data.awaitWatch === true,
+  );
+  if (placeholder) {
+    const first = { ...placeholder, data: { ...placeholder.data } }; // a copy: the line below must not hide the wait from the first write
+    Object.assign(placeholder.data, {
+      miles: run.miles,
+      startedAt: start,
+      awaitWatch: false,
+      source: "watch",
+    });
+    return {
+      id: placeholder.id,
+      op: (cur) => fillPlaceholder(cur, run),
+      first,
+      kind: "filled",
+    };
+  }
+  const twin = findTwin(existing, date, run.miles, start);
+  if (twin)
+    return fillTwin(twin.data, run)
+      ? {
+          id: twin.id,
+          op: (cur) => fillTwin(cur, run),
+          first: twin,
+          kind: "twin",
+        }
+      : null;
+  const id = `hae-${date}-${hhmm(start)}`;
+  if (existing.some((r) => r.id === id)) return null;
+  const row = {
+    date,
+    miles: run.miles,
+    timeSec: run.timeSec,
+    avgHR: run.avgHR,
+    maxHR: run.maxHR,
+    elevFt: run.elevFt,
+    startedAt: start,
+    long,
+    notes: "",
+    source: "watch",
+  };
+  existing.push({
+    coll: "runs",
+    id,
+    data: { date, miles: run.miles, startedAt: start, source: "watch" },
+  });
+  return { id, op: (cur) => (cur ? null : row), first: null, kind: "added" }; // never overwrite a row that appeared meanwhile
 }
 
 // The import key: the x-hae-key header first (request URLs are logged, headers are not), then the old ?k= query
@@ -317,9 +403,11 @@ export function importKey(url: URL, headers: Headers): string {
 
 // Compares two strings in time that does not depend on where they first differ. An empty key never matches.
 export function safeEqual(a: string, b: string): boolean {
-  const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
+  const x = new TextEncoder().encode(a),
+    y = new TextEncoder().encode(b);
   let diff = x.length ^ y.length;
-  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  for (let i = 0; i < Math.max(x.length, y.length); i++)
+    diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
   return diff === 0 && a.length > 0;
 }
 
@@ -340,7 +428,10 @@ export type StampIn = {
 };
 export function stampImport(prev: Rec | null, s: StampIn): Rec {
   const names = s.metrics.map((m) => String(m.name));
-  const has = (n: string) => s.metrics.some((m) => m.name === n && Array.isArray(m.data) && m.data.length > 0);
+  const has = (n: string) =>
+    s.metrics.some(
+      (m) => m.name === n && Array.isArray(m.data) && m.data.length > 0,
+    );
   return {
     ...(prev || {}),
     lastAt: s.now,
@@ -348,7 +439,9 @@ export function stampImport(prev: Rec | null, s: StampIn): Rec {
     runsAdded: s.runsAdded,
     runsUpdated: s.runsUpdated,
     days: s.days,
-    ...(s.sleepShape ? { sleepShape: s.sleepShape, sleepSeen: s.sleepSeen, lastSleepAt: s.now } : {}),
+    ...(s.sleepShape
+      ? { sleepShape: s.sleepShape, sleepSeen: s.sleepSeen, lastSleepAt: s.now }
+      : {}),
     ...(s.workouts > 0 ? { lastWorkoutAt: s.now } : {}),
     ...(has("resting_heart_rate") ? { lastRhrAt: s.now } : {}),
     ...(has("heart_rate_variability") ? { lastHrvAt: s.now } : {}),

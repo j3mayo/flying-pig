@@ -7,7 +7,7 @@
 // nightly coach used to from Drive. Add ?dry=1 to see what would be written without writing.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { applySoccer, bestEffort, collectDaily, type Eqable, importFailed, importKey, onlyIfVersion, compose, fillPlaceholder, fillTwin, findTwin, mergeDaily, safeEqual, stampImport, type WatchRun } from "./daily.ts";
+import { applySoccer, bestEffort, collectDaily, type Eqable, importFailed, importKey, onlyIfVersion, compose, matchRun, mergeDaily, safeEqual, stampImport, type RunWrite, type WatchRun } from "./daily.ts";
 
 type Row = { coll: string; id: string; data: Record<string, unknown>; version?: number };
 
@@ -19,7 +19,6 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 const localDate = (s: string) => String(s || "").slice(0, 10);
-const hhmm = (s: string) => String(s || "").slice(11, 16).replace(":", "") || "0000";
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const toMiles = (qty: number, units: string) => (/km/i.test(units) ? qty / 1.609344 : /^m$|meter/i.test(units) ? qty / 1609.344 : qty);
 const toFeet = (qty: number, units: string) => (/^m$|meter/i.test(units) ? qty * 3.28084 : qty);
@@ -109,7 +108,7 @@ Deno.serve(async (req: Request) => {
   const runDates = [...new Set(runs.map((w) => localDate(String(w.start || ""))))];
   const existingRuns = runDates.length ? (await fetchRows("runs")).filter((r) => runDates.includes(String(r.data.date || ""))) : [];
   const planRows = runDates.length || soccer.length ? await fetchRows("plan", [...runDates, ...soccer.map((w) => localDate(String(w.start || "")))]) : [];
-  const runOps: Array<{ id: string; op: Op; first: Row | null }> = [];
+  const runOps: RunWrite[] = [];
   let runsAdded = 0, runsUpdated = 0;
   for (const w of runs) {
     const start = String(w.start || "");
@@ -128,25 +127,11 @@ Deno.serve(async (req: Request) => {
     };
     const plan = planRows.find((p) => p.id === date);
     const planRun = (plan?.data as Record<string, unknown> | undefined)?.run as Record<string, unknown> | undefined;
-    // a run he marked done by hand ("ran it, fill in from my watch"): take the watch numbers wholesale
-    const placeholder = existingRuns.find((r) => String(r.data.date) === date && r.data.awaitWatch === true);
-    if (placeholder) {
-      runOps.push({ id: placeholder.id, op: (cur) => fillPlaceholder(cur, run), first: { ...placeholder, data: { ...placeholder.data } } }); // a copy: the line below must not hide the wait from the first write
-      Object.assign(placeholder.data, { miles: run.miles, startedAt: start, awaitWatch: false }); // a second run that day is matched against the real numbers
-      runsUpdated++;
-      continue;
-    }
-    const twin = findTwin(existingRuns, date, run.miles, start);
-    if (twin) {
-      if (fillTwin(twin.data, run)) { runOps.push({ id: twin.id, op: (cur) => fillTwin(cur, run), first: twin }); runsUpdated++; }
-      continue;
-    }
-    const id = `hae-${date}-${hhmm(start)}`;
-    if (existingRuns.some((r) => r.id === id)) continue;
-    const row = { date, miles: run.miles, timeSec: run.timeSec, avgHR: run.avgHR, maxHR: run.maxHR, elevFt: run.elevFt, startedAt: start, long: !!(planRun && planRun.long), notes: "", source: "watch" };
-    runOps.push({ id, op: (cur) => (cur ? null : row), first: null }); // never overwrite a row that appeared meanwhile
-    existingRuns.push({ coll: "runs", id, data: { date, miles: run.miles, startedAt: start, source: "watch" } });
-    runsAdded++;
+    const m = matchRun(existingRuns, run, !!(planRun && planRun.long));
+    if (!m) continue;
+    runOps.push(m);
+    if (m.kind === "added") runsAdded++;
+    else runsUpdated++;
   }
   for (const w of soccer) {
     const date = localDate(String(w.start || ""));
@@ -174,7 +159,7 @@ Deno.serve(async (req: Request) => {
     let days = 0;
     for (const d of dayIds) if ((await writeDoc(owner, "daily", d, compose(d, dailyOps[d]), existing.find((r) => r.id === d) || null)) === "written") days++;
     summary.days = days;
-    for (const r of runOps) await writeDoc(owner, "runs", r.id, r.op, r.first);
+    for (const r of runOps) await writeDoc(owner, "runs", r.id, r.op, r.first as Row | null); // first is one of existingRuns (Row) or null
   } catch (e) {
     return json(importFailed(e), 500);
   }
