@@ -79,7 +79,7 @@ for(const scheme of ['light','dark']){
  // Today: timeline with a button per session type
  await pg.screenshot({path:out+'-'+scheme+'-today.png',fullPage:true});
  ok(P+'Today shows the date and the race hero; the arc card stays on Program',/^\w+day, \w{3} \d+$/.test(await pg.textContent('.dt1'))&&!!(await pg.$('#view .race'))&&!(await pg.$('#view .cd, #view .arc')),await pg.textContent('.dt1'));
- ok(P+'no bars card: the week header carries miles and lifts',!(await pg.$('.bars'))&&/^(\d+(\.\d)? of \d+(\.\d)? mi|\d+ of \d+ lifts?|Paused|Nothing planned)( · \d+ of \d+ lifts?)?$/.test(await pg.textContent('.wkh .cap2')),await pg.textContent('.wkh .cap2'));
+ ok(P+'no bars card: the week header carries miles and lifts',!(await pg.$('.bars'))&&/^(\d+(\.\d)? of \d+(\.\d)? mi|\d+ of \d+ lifts?|Paused|Not planned yet)( · \d+ of \d+ lifts?)?$/.test(await pg.textContent('.wkh .cap2')),await pg.textContent('.wkh .cap2'));
  if(soccerOnly) ok(P+'a soccer-only day has no Up next, only the soccer card',await pg.evaluate(()=>!document.querySelector('.tli.next')&&!document.querySelector('.focusbox')&&!!document.querySelector('[data-act="soccertick"]')));
  else ok(P+'Up next sits above the week, with a full-width action',await pg.evaluate(()=>{const f=document.querySelector('.focusbox .tli.next'),b=document.querySelector('.wkc');if(!f||!b)return false;const go=f.querySelector('.go');return !!(f.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING)&&!!go&&go.getBoundingClientRect().width>f.querySelector('.tlc').getBoundingClientRect().width*0.8;}));
  ok(P+'timeline lists the day',(await pg.$$('.tl .tli')).length>=1);
@@ -303,13 +303,13 @@ for(const scheme of ['light','dark']){
   ok(P+'the big button logs the next set as prescribed, 56 px tall',/^Log set 1$/.test(await pg.textContent('.wlog'))&&(await pg.$eval('.wlog',e=>e.getBoundingClientRect().height))>=56);
   await pg.tap('.wlog');await W(300);
   ok(P+'one tap logs set 1 and moves the button to set 2',(await pg.getAttribute('.sg:not(.hd) [data-w="tick"][data-s="0"]','aria-pressed'))==='true'&&/^Log set 2$/.test(await pg.textContent('.wlog')));
-  ok(P+'logging a set starts the rest bar at the bottom with -15, +15 and Skip',await pg.isVisible('#wRest')&&/\d:\d\d/.test(await pg.textContent('#wTm'))&&!!(await pg.$('#wRest [data-w="m15"]'))&&!!(await pg.$('#wRest [data-w="p15"]'))&&(await pg.textContent('#wRest .x'))==='Skip');
+  ok(P+'logging a set starts the rest bar at the bottom with -15, +15 and Skip',await pg.isVisible('#wRest')&&/\d:\d\d/.test(await pg.textContent('#wTm'))&&!!(await pg.$('#wRest [data-w="m15"]'))&&!!(await pg.$('#wRest [data-w="p15"]'))&&(await pg.textContent('#wRest [data-w="skip"]'))==='Skip');
   ok(P+'rest time is 32 px and the bar sits at the bottom of the sheet',await pg.evaluate(()=>{const t=document.getElementById('wTm'),r=document.getElementById('wRest'),d=document.getElementById('dlg').getBoundingClientRect();return parseFloat(getComputedStyle(t).fontSize)===32&&Math.abs(r.getBoundingClientRect().bottom-d.bottom)<40;}));
   const secs=async()=>{const [m,ss]=(await pg.textContent('#wTm')).split(':');return +m*60+ +ss;};
   const a0=await secs();await pg.tap('#wRest [data-w="p15"]');await W(150);const a1=await secs();await pg.tap('#wRest [data-w="m15"]');await pg.tap('#wRest [data-w="m15"]');await W(150);const a2=await secs();
   ok(P+'+15 and -15 change the rest timer',a1-a0>=13&&a1-a0<=16&&a1-a2>=28&&a1-a2<=31,a0+' '+a1+' '+a2);
-  await pg.tap('#wRest .x');await W(200);ok(P+'Skip ends the rest',!(await pg.isVisible('#wRest')));
-  const k0=await pg.evaluate(()=>FPX.wstep());let g=0;while(g++<12&&(await pg.$('.wlog[data-w="tick"]'))){await pg.tap('.wlog');await W(250);const sk=await pg.$('#wRest .x');if(sk&&await sk.isVisible()){await sk.tap();await W(120);}if((await pg.evaluate(()=>FPX.wstep()))!==k0)break;}
+  await pg.tap('#wRest [data-w="skip"]');await W(200);ok(P+'Skip ends the rest',!(await pg.isVisible('#wRest')));
+  const k0=await pg.evaluate(()=>FPX.wstep());let g=0;while(g++<12&&(await pg.$('.wlog[data-w="tick"]'))){await pg.tap('.wlog');await W(250);const sk=await pg.$('#wRest [data-w="skip"]');if(sk&&await sk.isVisible()){await sk.tap();await W(120);}if((await pg.evaluate(()=>FPX.wstep()))!==k0)break;}
   ok(P+'finishing the last set of an exercise moves on to the next unfinished one',(await pg.evaluate(()=>FPX.wstep()))!==k0,String(k0));
   ok(P+'set targets are 56 px: check and weight boxes',await pg.evaluate(()=>{const c=document.querySelector('.sg:not(.hd) .ck'),i=document.querySelector('.sg input[data-f="load"]');return !c||(c.getBoundingClientRect().height>=56&&c.getBoundingClientRect().width>=56&&(!i||i.getBoundingClientRect().height>=56));}));
   await wToLift(pg);}
@@ -489,7 +489,7 @@ for(const scheme of ['light','dark']){
    const low={};for(const k of keys)low[k]={hrv:Math.round(bh*0.75)};await put(low);
    ok(P+'a whole week of HRV under his range reads Take it easy',(await pg.textContent('.ready .t'))==='Take it easy today'&&/HRV/.test(await pg.textContent('.ready .s')),await pg.textContent('.ready .s'));
    const gone={};for(const k of keys)gone[k]={hrv:null,rhr:null};await put(gone);
-   ok(P+'missing HRV and resting HR never count against him: no warning, and with no heart reading this week the verdict is Readiness unknown, not a green check',(await pg.textContent('.ready .t'))==='Readiness unknown'&&/^Watch data last arrived /.test(await pg.textContent('.ready .s')),await pg.textContent('.ready .s'));
+   ok(P+'missing HRV and resting HR never count against him: no warning, and with no heart reading this week the verdict is Readiness unknown, not a green check',(await pg.textContent('.ready .t'))==='Readiness unknown'&&/^Newest HRV and resting HR: /.test(await pg.textContent('.ready .s')),await pg.textContent('.ready .s'));
    await pg.evaluate(([ks,v])=>{JSON.parse(v).forEach((d,i)=>{const k=ks[i];const r=d||{date:k};__store['daily/'+k]=r;__rt({eventType:'UPDATE',new:{coll:'daily',id:k,data:r}});});},[keys,saved]);await W(300); }
  await pg.tap('.ready');await W(250);ok(P+'readiness sheet explains the inputs',(await pg.textContent('.sh-nav .ttl'))==='Readiness'&&(await pg.textContent('.sh-body')).includes('HRV, 7-day median'));await pg.tap('.sh [data-act="close"]');await W(200);
  ok(P+'lifting has its own color, blue stays for interaction',await pg.evaluate(()=>{const cs=getComputedStyle(document.documentElement);return cs.getPropertyValue('--lift').trim()!==cs.getPropertyValue('--tint').trim();}));
@@ -532,7 +532,7 @@ for(const scheme of ['light','dark']){
  ok(P+'the build opens its weeks in a sheet, stated once as "if ready"',(await pg.$$('.sh [data-act="pweek"]')).length===(PG.phase2.weeks||[]).length&&(await pg.textContent('.sh-nav .ttl')).startsWith('Build, if ready'));
  {const lw=(PG.phase2.weeks||[]).slice(-1)[0],v=await pg.$eval(`.sh [data-act="pweek"][data-w="${lw.start}"] .v`,e=>e.textContent).catch(()=>'');const want=wkMi(lw.sessions.reduce((a,x)=>a+x.miles,0));
   ok(P+'race week counts the race in its miles',v===`${want} mi`&&lw.miles<want,v);}
- ok(P+'build weeks say their key session in plain words',await pg.$$eval('.sh [data-act="pweek"] .s',x=>x.some(e=>/^Threshold \d+ · long \d+$/.test(e.textContent))&&x.some(e=>e.textContent==='Race day')&&!x.some(e=>/\bLT\b|\bMP\b|Lactate/.test(e.textContent))));
+ ok(P+'build weeks name their key session in the program\'s own words with miles',await pg.$$eval('.sh [data-act="pweek"] .s',x=>x.some(e=>/^[A-Z][a-z-]+( [a-z-]+)* \d+(\.\d)? mi · long run \d+(\.\d)? mi$/.test(e.textContent))&&x.some(e=>e.textContent==='Race day')&&!x.some(e=>/\bLT\b|\bMP\b|Threshold \d/.test(e.textContent))));
  await shClose(pg);
  await openPhase('before');
  {const sick=(PG.before||[]).find(w=>/^Sick/.test(w.note||''));const r=sick&&await pg.$eval(`.sh [data-w="${sick.start}"]`,e=>({p:(e.querySelector('.pill')||{}).textContent,s:e.querySelector('.s').textContent,v:!!e.querySelector('.v')})).catch(()=>null);
@@ -738,7 +738,7 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
  const ql=q?(await sheetLines(q.start)).find(x=>/threshold/i.test(x))||'':'';
  ok('no 5K: a threshold session shows threshold effort and the HR band from max HR, never easy pace',!!q&&ql.includes(lt)&&!/\/mi|under/.test(ql),ql);
  const rl=rw?(await sheetLines(rw.start)).find(x=>/goal marathon/i.test(x))||'':'';
- ok('the goal marathon reads as race effort, not easy pace',!!rw&&/All out/.test(rl)&&!/\/mi/.test(rl),rl);
+ ok('the goal marathon never says All out and shows no easy pace',!!rw&&!!rl&&!/All out/.test(rl)&&!/\/mi/.test(rl),rl);
  // steps: today's partial count stays out of the average
  await put('daily/'+TDAY,Object.assign({},seed['daily/'+TDAY]||{},await pg.evaluate(t=>__store['daily/'+t]||{},TDAY),{date:TDAY,steps:7}));await W(200);
  const fullAvg=await pg.evaluate(t=>{const v=[];for(let i=1;i<=7;i++){const d=new Date(t+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-i);const r=__store['daily/'+d.toISOString().slice(0,10)];if(r&&r.steps!=null)v.push(+r.steps);}return Math.round(v.reduce((a,b)=>a+b,0)/v.length).toLocaleString('en-US');},TDAY);
@@ -886,7 +886,7 @@ async function openAt(time){const ctx=await b.newContext({...devices['iPhone 13'
  {const imp0=await pg.evaluate(()=>__store['settings/import']||null);
   const exp=await pg.evaluate(t=>{const at=new Date(Date.now()-4*86400e3);const d={lastAt:at.toISOString(),source:'hae',runsAdded:0};__store['settings/import']=d;__rt({eventType:'UPDATE',new:{coll:'settings',id:'import',data:d}});
     const ad=n=>{const x=new Date(t+'T12:00:00Z');x.setUTCDate(x.getUTCDate()-n);return x.toISOString().slice(0,10);};for(let i=0;i<4;i++){const k='daily/'+ad(i),v=Object.assign({},__store[k]);delete v.hrv;delete v.rhr;delete v.sleep;__store[k]=v;__rt({eventType:'UPDATE',new:{coll:'daily',id:ad(i),data:v}});}
-    return 'Watch data last arrived '+new Date(ad(4)+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});},TDAY);await W(300);
+    return 'Newest HRV and resting HR: '+new Date(ad(4)+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});},TDAY);await W(300);
   const h=await pg.evaluate(()=>{const r=FPX.ready();return {t:r.t,s:r.s,lvl:r.lvl,row:!!document.querySelector('#view .ready'),warn:!!document.querySelector('#view .syncwarn')};});
   ok('readiness: while watch data is 4 days behind, no green check: Readiness unknown with the day it last arrived, shown once (the Watch data is behind row, no second readiness row)',h.s===exp&&h.lvl==='none'&&h.t==='Readiness unknown'&&!h.row&&h.warn,JSON.stringify([h,exp]));
   await put('settings/import',imp0);await W(300);}
@@ -1235,8 +1235,8 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   await pg.tap('.tab[data-tab="today"]');await W(300);}
  await startDay(pg,'B');await wToLift(pg);
  ok(P+'the nav bar Finish is plain text; the filled action is the Log button',await pg.evaluate(()=>{const f=document.querySelector('.sh-nav [data-w="finish"]');return !!f&&!f.classList.contains('pri')&&!!document.querySelector('.wlog');}));
- {const r=await pg.evaluate(()=>{const b=document.querySelector('.sg button.pv');if(!b)return null;const s=[...b.querySelectorAll('span')];return {fit:s.every(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().right<=b.getBoundingClientRect().right+1),two:s.length===2&&s[1].getBoundingClientRect().top>s[0].getBoundingClientRect().top,txt:b.innerText};});
-  ok(P+'Previous shows the load over the reps, nothing cut off',!!r&&r.fit&&r.two,JSON.stringify(r));}
+ {const r=await pg.evaluate(()=>{const b=document.querySelector('.sg button.pv');if(!b)return null;const s=[...b.querySelectorAll('span')];return {fit:b.scrollWidth<=b.clientWidth+1&&s.every(e=>e.getBoundingClientRect().right<=b.getBoundingClientRect().right+1),one:s.length===2&&Math.abs(s[1].getBoundingClientRect().top-s[0].getBoundingClientRect().top)<2&&b.getBoundingClientRect().height<=40,txt:b.innerText,w:b.clientWidth};});
+  ok(P+'Previous shows the load and reps on one line, nothing cut off',!!r&&r.fit&&r.one,JSON.stringify(r));}
  await pg.tap('.sg [data-w="tick"] >> nth=0');await W(600);
  {const r=await pg.evaluate(()=>{const l=document.querySelector('.wlog'),rs=document.getElementById('wRest');if(!l||!rs||rs.hidden)return null;return {log:l.getBoundingClientRect().bottom,rest:rs.getBoundingClientRect().top};});
   ok(P+'while resting, the Log button sits 8 px or more above the rest bar',!!r&&r.rest-r.log>=8,JSON.stringify(r));
@@ -1352,7 +1352,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
    const wl=await pg.evaluate(()=>{const c=document.querySelector('.wkh .cap2'),sp=c?[...c.querySelectorAll('.hl>span')]:[],lh=c?parseFloat(getComputedStyle(c).lineHeight):0,cr=c&&c.getBoundingClientRect();
      return {back:!!document.querySelector('.wkh .lnk.back'),txt:c?c.textContent:'',pieces:sp.map(e=>e.textContent.replace(/^ · /,'')),oneLine:sp.every(e=>e.getBoundingClientRect().height<=lh*1.5),inside:sp.every(e=>{const r=e.getBoundingClientRect(),i=e.querySelector('i');const l=i?i.getBoundingClientRect().right:r.left+parseFloat(getComputedStyle(e).paddingLeft);return l>=cr.left-1&&r.right<=cr.right+1;}),cut:c?c.scrollHeight>c.clientHeight+1:true};});
    await pg.setViewportSize(vp);await W(200);
-   ok(`the week label on a past day at ${w} px: whole pieces (miles, lifts), each on one line, none cut`,wl.back&&wl.pieces.length>=2&&wl.pieces.every(x=>/^(\d+(\.\d+)? of \d+(\.\d+)? mi|\d+ of \d+ lifts?|[A-Z][a-z]{2} \d{1,2}|Paused|Nothing planned)$/.test(x))&&wl.oneLine&&wl.inside&&!wl.cut,JSON.stringify(wl));}
+   ok(`the week label on a past day at ${w} px: whole pieces (miles, lifts), each on one line, none cut`,wl.back&&wl.pieces.length>=2&&wl.pieces.every(x=>/^(\d+(\.\d+)? of \d+(\.\d+)? mi|\d+ of \d+ lifts?|[A-Z][a-z]{2} \d{1,2}|Paused|Not planned yet)$/.test(x))&&wl.oneLine&&wl.inside&&!wl.cut,JSON.stringify(wl));}
   ok('a plain missed day: gym PT keeps Check off and soccer keeps Mark played, for that date; Recovery reads 0 of N done',st.pt&&st.pt.go==='Check off'&&st.soc&&st.soc.go==='Mark played'&&st.ptD===st.socD&&st.socD===y&&/^PT at home, 0 of \d+ done$/.test(st.rec),JSON.stringify(st));
   await pg.tap(`#view [data-act="soccertick"][data-d="${y}"]`);await W(400);
   const sc=await pg.evaluate(([y,t])=>({y:!!(__store['daily/'+y]||{}).soccer,t:!!(__store['daily/'+t]||{}).soccer}),[y,TDAY]);
@@ -1691,7 +1691,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
  await pg.goto('https://app.test/');await W(900);
  const d=planDays.find(x=>x>TDAY&&monOf(x)===MON0)||planDays.find(x=>x<TDAY&&monOf(x)===MON0);
  if(d){await pg.tap(`.wd[data-sday="${d}"]`);await W(250);}
- const wk=await pg.evaluate(()=>{const c=document.querySelector('.wkh .cap2'),bk=document.querySelector('.lnk.back'),bs=[...document.querySelectorAll('.wkb')].map(e=>e.getBoundingClientRect());return {cap:!!c&&c.scrollHeight<=c.clientHeight+1&&/\d+ of \d+|Paused|Nothing planned|This week/.test(c.textContent),back:bk?bk.innerText.trim():'',btn:bs.length===2&&bs.every(r=>r.width>=44&&r.height>=44)};});
+ const wk=await pg.evaluate(()=>{const c=document.querySelector('.wkh .cap2'),bk=document.querySelector('.lnk.back'),bs=[...document.querySelectorAll('.wkb')].map(e=>e.getBoundingClientRect());return {cap:!!c&&c.scrollHeight<=c.clientHeight+1&&/\d+ of \d+|Paused|Not planned yet|This week/.test(c.textContent),back:bk?bk.innerText.trim():'',btn:bs.length===2&&bs.every(r=>r.width>=44&&r.height>=44)};});
  ok('320: with another day picked the week caption is whole, Back to today reads Today, arrows are 44 x 44',!!d&&wk.cap&&wk.back==='Today'&&wk.btn,JSON.stringify(wk));
  await pg.tap('.tab[data-tab="plan"]');await W(200);await pg.tap('[data-pseg="program"]');await W(300);
  const pr=await pg.evaluate(()=>{const s=[...document.querySelectorAll('#view .row .s, #view .row .t')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.textContent);const t=document.querySelector('.arc-top .t'),h=document.querySelector('#view .phero b');
@@ -2330,6 +2330,85 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   ok('critic3: Read the evidence opens the coach\'s full text',/A second sentence for the evidence\..*Another sentence with the detail\./s.test(o),o);
   await shClose(pg);await put('settings/program',pr);}
  ok('critic3: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+// CRITIC4-FIX: chooser icon tiles, neutral check-in tile, readiness says what it measures, change in range from 7-day
+// windows, race day from the program, warm-up length on one line, Previous on one line, next set in view, neutral
+// placeholders, key sessions in the program's words, ellipsis on sheet subtitles, paces method behind a disclosure.
+{const {ctx,pg,errs}=await openAt(FP_NOW);
+ const put=(k,v)=>pg.evaluate(([k,v])=>{const [c,...r]=k.split('/'),id=r.join('/');if(v===null){delete __store[k];__rt({eventType:'DELETE',old:{coll:c,id}});}else{__store[k]=v;__rt({eventType:'UPDATE',new:{coll:c,id,data:v}});}},[k,v]);
+ const act=async(a,ds)=>{await pg.evaluate(([a,ds])=>{const b=document.createElement('button');b.dataset.act=a;Object.assign(b.dataset,ds||{});document.getElementById('view').appendChild(b);b.click();b.remove();},[a,ds]);await W(300);};
+ const tab=async t=>{await shClose(pg);await pg.tap(`.tab[data-tab="${t}"]`);await W(250);};
+ const get=k=>pg.evaluate(k=>JSON.parse(JSON.stringify(__store[k]||null)),k);
+ // 1-2. the Log chooser: every icon tile has one size and corner radius; the check-in tile is neutral, not PT pink
+ {await tab('today');await pg.tap('#logBtn');await W(300);
+  const r=await pg.evaluate(()=>{const ic=[...document.querySelectorAll('.sh .row .ico')].map(e=>{const c=getComputedStyle(e),b=e.getBoundingClientRect();return {r:c.borderRadius,w:Math.round(b.width),h:Math.round(b.height),bg:c.backgroundColor,act:e.closest('.row').dataset.act};});
+   const pt=document.createElement('span');pt.className='ico pt';document.body.appendChild(pt);const ptbg=getComputedStyle(pt).backgroundColor;pt.remove();return {ic,ptbg};});
+  const one=new Set(r.ic.map(x=>x.r+'/'+x.w+'/'+x.h)).size===1, ci=r.ic.find(x=>x.act==='logday'), ql=r.ic.find(x=>x.act==='loglift');
+  ok('critic4: the Log chooser icon tiles all share one size and corner radius',r.ic.length===5&&one&&r.ic[0].r!=='0px',JSON.stringify(r.ic));
+  ok('critic4: the Detailed check-in tile is neutral like Quick lift log, never PT pink',!!ci&&!!ql&&ci.bg===ql.bg&&ci.bg!==r.ptbg,JSON.stringify([ci,ql,r.ptbg]));
+  await shClose(pg);}
+ // 3. readiness names what it measures: with the import stamp newer than the newest HRV, it never says "last arrived"
+ {const imp0=await get('settings/import'),keep={};
+  for(let i=0;i<3;i++){const k=addD(TDAY,-i),v=await get('daily/'+k);keep[k]=v;if(v){const w=Object.assign({},v);delete w.hrv;delete w.rhr;await put('daily/'+k,w);}}
+  await put('settings/import',{lastAt:new Date(FP_NOW.getTime()-25*3600e3).toISOString(),source:'hae',runsAdded:0});await W(300);
+  const r=await pg.evaluate(()=>({s:FPX.ready().s,warn:((document.querySelector('#view .syncwarn .s')||{}).textContent||'')}));
+  ok('critic4: readiness says "Newest HRV and resting HR: <date>", while the banner keeps "Last arrived" for the import stamp',r.s==='Newest HRV and resting HR: '+sd(addD(TDAY,-3))&&!/arrived/i.test(r.s)&&/^Last arrived /.test(r.warn),JSON.stringify(r));
+  for(const [k,v] of Object.entries(keep))await put('daily/'+k,v);await put('settings/import',imp0);await W(300);}
+ // 4. change in range compares 7-day windows (median for HRV), not two single noisy days
+ {const pts=[];for(let i=0;i<30;i++)pts.push({x:addD(TDAY,i-30),y:i===0?40:i===29?90:(i%2?60:70)});
+  const med=a=>{const b=[...a].sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2;};
+  const want=med(pts.slice(-7).map(q=>q.y))-med(pts.slice(0,7).map(q=>q.y));
+  const r=await pg.evaluate(p=>({h:FPX.rchange('hrv',p),s:FPX.rchange('steps',p),n:FPX.rchange('hrv',p.slice(0,10))}),pts);
+  const mn=a=>a.reduce((x,y)=>x+y,0)/a.length, wantS=mn(pts.slice(-7).map(q=>q.y))-mn(pts.slice(0,7).map(q=>q.y));
+  ok('critic4: change in range is the 7-day median at the end minus the start (not last minus first), labelled so',r.h.ch===want&&want!==50&&r.h.lab==='Change in 7-day median'&&Math.abs(r.s.ch-wantS)<1e-9&&r.s.lab==='Change in 7-day average'&&r.n.ch===null,JSON.stringify(r));
+  await act('metric',{k:'hrv'});const rows=await pg.evaluate(()=>[...document.querySelectorAll('.sh .row .t')].map(e=>e.textContent));
+  ok('critic4: the HRV sheet labels the change row by its window',rows.includes('Change in 7-day median')&&!rows.includes('Change in range'),rows.join('|'));await shClose(pg);}
+ // 6. the warm-up length stays on one line at 320
+ {const t=TDAY,p0=await get('plan/'+t);await put('plan/'+t,{date:t,run:{miles:3,label:'Easy 3 mi'},lift:'A',liftNote:'lift first'});
+  const rr=await pg.evaluate(t=>Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===t),t);const rs={};for(const k of rr){rs[k]=await get(k);await put(k,null);}
+  await pg.setViewportSize({width:320,height:568});await tab('today');
+  const r=await pg.evaluate(()=>{const d=document.querySelector('#view .twarm .du');if(!d)return null;const rs=d.getClientRects();return {txt:d.textContent,lines:rs.length,ws:getComputedStyle(d).whiteSpace};});
+  ok('critic4: at 320 the warm-up length ("5 min") never splits across lines',!!r&&r.ws==='nowrap'&&r.lines===1&&/^\d/.test(r.txt),JSON.stringify(r));
+  await pg.setViewportSize({width:390,height:844});await put('plan/'+t,p0);for(const [k,v] of Object.entries(rs))await put(k,v);await W(300);}
+ // 7. after each tick the set the rest bar names is in view above the Log button (320)
+ {await pg.setViewportSize({width:320,height:568});await startDay(pg,'B');await wToSS(pg);const seen=[];
+  for(let i=0;i<4;i++){const b=await pg.$('.sg:not(.done) [data-w="tick"]');if(!b)break;await b.tap();await W(500);
+   const r=await pg.evaluate(()=>{const nx=document.getElementById('wNx'),rs=document.getElementById('wRest');if(!nx||!rs||rs.hidden)return null;const m=nx.textContent.match(/^(?:Next: |Superset · now: )(.*), set (\d+)$/);if(!m)return {skip:nx.textContent};
+    const card=[...document.querySelectorAll('#sh .ex')].find(x=>(x.querySelector('h3')||{}).textContent===m[1]);if(!card)return {skip:'other step'};
+    const row=card.querySelectorAll('.sg:not(.hd)')[+m[2]-1],lg=document.querySelector('.wlog'),bd=document.querySelector('#sh .sh-body');if(!row||!lg)return {skip:'no row'};
+    const a=row.getBoundingClientRect(),l=lg.getBoundingClientRect(),c=bd.getBoundingClientRect();return {name:nx.textContent,vis:a.bottom<=l.top+1&&a.top>=c.top-1,a:[a.top,a.bottom],l:l.top};});
+   if(r&&!r.skip)seen.push(r);}
+  ok('critic4: after a tick the next set the rest bar names is scrolled into view above the Log button',seen.length>=2&&seen.every(x=>x.vis),JSON.stringify(seen));
+  await pg.evaluate(()=>{const c=document.querySelector('[data-w="close"]');if(c)c.click();});await W(300);await shClose(pg);await pg.setViewportSize({width:390,height:844});await W(200);}
+ // 8. placeholders are neutral words, never example values
+ {await tab('today');await pg.tap('#logBtn');await W(250);await pg.tap('.sh [data-act="logrun"]');await W(300);
+  const a=await pg.evaluate(()=>['#rMi','#rTime','#rHR','#rMax'].map(s=>(document.querySelector(s)||{}).placeholder));await shClose(pg);
+  await act('paces');const b=await pg.evaluate(()=>({ph:(document.getElementById('ref5k')||{}).placeholder,foot:[...document.querySelectorAll('.sh .foot')].length,how:!!document.querySelector('.sh details.more summary')&&/^How paces work/.test(document.querySelector('.sh details.more summary').textContent),open:(document.querySelector('.sh details.more')||{}).open}));await shClose(pg);
+  ok('critic4: run and paces boxes show neutral placeholders (Required, mm:ss, Optional), never example numbers',JSON.stringify(a)==='["Required","mm:ss","Optional","Optional"]'&&b.ph==='mm:ss',JSON.stringify([a,b]));
+  ok('critic4: the paces sheet keeps one source line; the method sits behind How paces work, closed',b.foot===1&&b.how&&!b.open,JSON.stringify(b));}
+ // 9. key sessions use the program's own type words with total miles, hill weeks included
+ {const k=await pg.evaluate(()=>[FPX.keySession({long:9.7,sessions:[{type:'Easy run + strides',miles:6.5},{type:'Tempo run',miles:7},{type:'Long run with marathon pace',miles:9.7}]}),FPX.keySession({long:8,sessions:[{type:'Hill repeats',miles:5},{type:'Long run',miles:8}]}),FPX.keySession({long:6,sessions:[{type:'Easy run',miles:3}]})]);
+  ok('critic4: week key sessions read "Tempo run 7 mi · long run with marathon pace 9.7 mi", hill weeks show their hills',JSON.stringify(k)==='["Tempo run 7 mi · long run with marathon pace 9.7 mi","Hill repeats 5 mi · long run 8 mi","Long run 6 mi"]',JSON.stringify(k));
+  const q=(PG.phase2&&PG.phase2.weeks||[]).find(w=>(w.sessions||[]).some(x=>/threshold/i.test(x.type))&&!(w.sessions||[]).some(x=>+x.miles>=26));
+  if(q){const ts=q.sessions.find(x=>/threshold/i.test(x.type));await pg.tap('.tab[data-tab="plan"]');await W(200);await act('phase',{p:'build'});
+   const sub=await pg.evaluate(w=>{const e=document.querySelector(`.sh [data-act="pweek"][data-w="${w}"] .s`);return e?e.textContent:'';},q.start);
+   ok('critic4: the Build phase sheet names the seeded threshold session in its own words with its miles',sub.includes(`${ts.type} ${ts.miles} mi`)&&!/Threshold \d/.test(sub),sub);await shClose(pg);}}
+ // 10. the sheet nav subtitle ends in an ellipsis when it is too long at 320
+ {await pg.setViewportSize({width:320,height:568});await act('fuel');
+  const r=await pg.evaluate(()=>{const s=document.querySelector('.sh-nav .ttl small');if(!s)return null;s.textContent='A very long fuel subtitle that cannot fit at this width at all';const c=getComputedStyle(s);return {to:c.textOverflow,ov:c.overflow,cut:s.scrollWidth>s.clientWidth};});
+  ok('critic4: a long sheet subtitle is cut with an ellipsis, not mid-word',!!r&&r.to==='ellipsis'&&r.ov==='hidden'&&r.cut,JSON.stringify(r));
+  await shClose(pg);await pg.setViewportSize({width:390,height:844});await W(200);}
+ // nice: textareas have no resize grip
+ {await tab('today');await pg.tap('#logBtn');await W(250);await pg.tap('.sh [data-act="logrun"]');await W(300);
+  const r=await pg.evaluate(()=>[...document.querySelectorAll('.sh textarea')].map(e=>getComputedStyle(e).resize));await shClose(pg);
+  ok('critic4: textareas show no resize grip',r.length>0&&r.every(x=>x==='none'),JSON.stringify(r));}
+ ok('critic4: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
+// race day with no plan row: the program's race session, its miles, never All out, and Mark done like any run
+if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
+ await pg.evaluate(r=>{for(const k of Object.keys(__store))if(k==='plan/'+r||k.startsWith('runs/')&&__store[k].date===r){const [c,...x]=k.split('/');delete __store[k];__rt({eventType:'DELETE',old:{coll:c,id:x.join('/')}});}},RACE);await W(400);
+ const rs=((PG.phase2||{}).weeks||[]).flatMap(w=>w.sessions||[]).find(x=>+x.miles>=26)||{};
+ const v=await pg.evaluate(()=>{const n=document.querySelector('#view .tli.next');return n?{t:n.querySelector('.t').textContent,s:(n.querySelector('.s')||{}).textContent||'',go:(n.querySelector('.go')||{dataset:{}}).dataset.act}:null;});
+ ok('critic4: race day with no plan row shows the race miles and the program detail, never All out, with Mark done',!!v&&v.t.includes(String(rs.miles||26.2)+' mi')&&!/All out|Race day/.test(v.t+v.s)&&(!rs.detail||v.s.includes(rs.detail))&&v.go==='rundone',JSON.stringify([v,rs]));
+ ok('critic4: race day: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // race eve: Today's fuel row says carb load with the published range
 if(RACE){const {ctx,pg,errs}=await openAt(etAt(addD(RACE,-1),'08:00'));
  const f=await pg.evaluate(()=>(document.querySelector('#view .fuelrow .s')||{}).textContent||'');

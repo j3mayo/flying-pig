@@ -111,6 +111,7 @@ button{font:inherit;color:inherit;touch-action:manipulation;-webkit-user-select:
 .sec-h .lnk,.caprow .lnk,.lnk.back,.crow .lnk,.row.cpy .lnk{position:relative;color:var(--label);font:600 15px var(--font);background:var(--fill-2);border:0;cursor:pointer;height:32px;min-height:32px;margin:0;padding:0 12px;border-radius:var(--r-pill);display:inline-flex;align-items:center;flex:none;white-space:nowrap}
 .sec-h .lnk::after,.caprow .lnk::after,.lnk.back::after,.crow .lnk::after{content:"";position:absolute;inset:-6px -2px}
 .cap{color:var(--label-2);font-size:13px;padding:0 16px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap2l{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .caprow{display:flex;justify-content:space-between;align-items:center;padding-top:20px}
 .foot{color:var(--label-2);font-size:13px;padding:7px 16px 0;line-height:1.4}
 .group{background:var(--card);border-radius:var(--r-card);overflow:hidden}
@@ -131,8 +132,8 @@ button.row:active{background:var(--fill)}
 .hero .pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .steps{margin:0;padding:12px 16px 12px 36px;display:grid;gap:8px;font-size:17px;line-height:1.4}
 .para{padding:12px 16px;font-size:17px;line-height:1.45;margin:0}
-.tradeoff > .para + .para{padding-top:0}.more{border-top:.5px solid var(--sep)}.more summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:var(--hit);padding:0 16px;font-size:17px;color:var(--label);cursor:pointer;list-style:none}.more summary::-webkit-details-marker{display:none}.more[open] summary .chev{transform:rotate(90deg)}.more .para{padding-top:0;color:var(--label-2)}
-.ta{width:100%;min-height:150px;border:0;background:var(--card);border-radius:var(--r-card);padding:14px 16px;font:17px/1.4 var(--font);color:var(--label);resize:vertical}
+.tradeoff > .para + .para{padding-top:0}.more{border-top:.5px solid var(--sep)}.pmore{border-top:0}.more summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:var(--hit);padding:0 16px;font-size:17px;color:var(--label);cursor:pointer;list-style:none}.more summary::-webkit-details-marker{display:none}.more[open] summary .chev{transform:rotate(90deg)}.more .para{padding-top:0;color:var(--label-2)}
+.ta{width:100%;min-height:150px;border:0;background:var(--card);border-radius:var(--r-card);padding:14px 16px;font:17px/1.4 var(--font);color:var(--label);resize:none}
 .row .s{font-size:15px;color:var(--label-2);margin-top:1px}
 .row .v{color:var(--label-2);font-size:17px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .group.reply .para{font-size:17px;line-height:1.45}
@@ -155,7 +156,7 @@ button.row:active{background:var(--fill)}
 .chev{width:8px;height:14px;flex:none;color:var(--label-3)}
 .ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none;color:var(--on-mark)}
 .ico svg{width:18px;height:18px}
-.ico.run{background:var(--run)} .ico.lift{background:var(--lift)} .ico.soc{background:var(--soc)} .ico.extra,.ico.pt{background:var(--pt)} .ico.note{background:var(--tint);color:var(--on-tint)} .ico.rest,.ico.rec,.ico.bod{background:var(--card-2);color:var(--label)}
+.ico.run{background:var(--run)} .ico.lift{background:var(--lift)} .ico.soc{background:var(--soc)} .ico.pt{background:var(--pt)} .ico.note{background:var(--tint);color:var(--on-tint)} .ico.neu{background:var(--card-2);color:var(--label)}
 .btn-big{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;min-height:var(--btn-h);border-radius:var(--r-pill);border:0;background:var(--tint);color:var(--on-tint);font-weight:600;font-size:17px;cursor:pointer}
 .btn-big.sec2{background:var(--fill-2);color:var(--label)}
 .btn-big.dz,.btn-big.sec2.dz{color:var(--bad-ink)}
@@ -271,7 +272,7 @@ dialog.full .sh{height:100%;max-height:none}
 .sh-nav{display:grid;grid-template-columns:minmax(72px,1fr) minmax(0,auto) minmax(72px,1fr);column-gap:8px;align-items:center;min-height:56px;padding:env(safe-area-inset-top,0px) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));background:var(--bar);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-bottom:.5px solid var(--sep);flex:none}
 dialog.sheet .sh-nav{padding-top:0;min-height:50px;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
 .sh-nav .ttl{font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.sh-nav .ttl small{display:block;font-weight:400;font-size:13px;color:var(--label-2);font-variant-numeric:tabular-nums}
+.sh-nav .ttl small{display:block;font-weight:400;font-size:13px;color:var(--label-2);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
 .sh-nav .l{justify-self:start}.sh-nav .r{justify-self:end;font-weight:600}
 .sh-body{overflow-y:auto;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));flex:1;-webkit-overflow-scrolling:touch}
 .frow{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 16px;position:relative}
@@ -282,7 +283,7 @@ dialog.sheet .sh-nav{padding-top:0;min-height:50px;background:transparent;-webki
 .frow select{-webkit-appearance:none;appearance:none;padding-right:20px;text-overflow:ellipsis;text-align-last:right;background:no-repeat right 2px center/10px 6px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238E8E93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 /* Quick lift log: name, load and sets columns; the sets column is wide enough for "3 x 8/side" at 320. */
 .frow.ql label{flex:1;min-width:0}.frow.ql input{font-size:15px}.frow.ql input.ld{flex:0 0 20%}.frow.ql input.sc{flex:0 0 36%}
-.frow textarea{width:100%;border:0;background:none;color:var(--label);font:17px var(--font);padding:8px 0;min-height:70px;resize:vertical}
+.frow textarea{width:100%;border:0;background:none;color:var(--label);font:17px var(--font);padding:8px 0;min-height:70px;resize:none}
 /* workout */
 .wp{height:3px;background:var(--fill);flex:none}.wp div{height:100%;background:var(--good);transition:width .3s}
 .ex{margin-bottom:22px}
@@ -308,10 +309,6 @@ dialog.sheet .sh-nav{padding-top:0;min-height:50px;background:transparent;-webki
 .sg{transition:background-color .2s}
 .addset{width:100%;border:0;background:none;color:var(--label);font-size:15px;font-weight:600;min-height:44px;border-top:.5px solid var(--sep);cursor:pointer}
 .simple{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 16px;gap:12px}
-.rest{position:sticky;top:0;z-index:3;margin:-8px 0 14px;background:color-mix(in srgb,var(--card-2) 94%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:var(--r-card);box-shadow:var(--shadow-float);padding:10px 12px;display:flex;align-items:center;gap:10px}
-.rest .tm{font:700 28px var(--font);font-variant-numeric:tabular-nums;min-width:72px}
-.rest .nx{flex:1;min-width:0;font-size:13px;color:var(--label-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rest button{border:0;background:var(--fill-2);border-radius:var(--r-pill);min-height:var(--hit);padding:0 12px;font-weight:600;font-size:15px;cursor:pointer;color:var(--label)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));background:var(--tint);color:var(--on-tint);box-shadow:var(--shadow-float);padding:12px 20px;border-radius:var(--r-pill);font-size:15px;font-weight:600;z-index:50;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center;margin:0}
 .toast.act{display:flex;align-items:center;gap:6px;padding:0 4px 0 16px;text-align:left}.toast.act span{flex:1;min-width:0;padding:11px 0}
 .toast-act{flex:none;min-height:44px;min-width:44px;padding:0 12px;border:0;background:none;color:var(--on-tint);font:700 15px var(--font);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
@@ -344,7 +341,7 @@ dialog.sheet .sh-nav{padding-top:0;min-height:50px;background:transparent;-webki
 .num .d{font-size:13px;color:var(--label-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .meter{height:8px;border-radius:4px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden;margin-top:6px}.meter div{height:100%;border-radius:4px}
 /* Reset is destructive: red ink, no fill, so it never looks like Pause */
-.sugbtns button,.ex-h .swap,.rest button,.btn-big,.pill,.seg button,.scale button,.del,.lnk,.nav-btn,.chip{white-space:nowrap}
+.sugbtns button,.ex-h .swap,.btn-big,.pill,.seg button,.scale button,.del,.lnk,.nav-btn,.chip{white-space:nowrap}
 .ex.ss{padding-left:0}
 .ex.ss-mid{margin-bottom:10px}
 .ss-cap{color:var(--label-2);font-size:13px;padding:2px 4px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -356,8 +353,6 @@ dialog.sheet .sh-nav{padding-top:0;min-height:50px;background:transparent;-webki
 .sg.deling{grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr) 64px}
 .del{width:64px;height:var(--hit);border-radius:var(--r-ctl);border:0;background:var(--bad);color:var(--on-mark);font-size:13px;font-weight:700;cursor:pointer;animation:delIn .15s ease-out}
 @keyframes delIn{from{transform:translateX(16px);opacity:0}to{transform:none;opacity:1}}
-.rest[hidden]{display:none}
-.rest .x{width:36px;padding:0;font-size:20px;line-height:1;color:var(--label-2)}
 .tagpt{display:inline-block;font-size:12px;font-weight:700;color:var(--pt);background:color-mix(in srgb,var(--pt) calc(var(--pill-a) + 2%),var(--card));border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:1px}
 .sugbtns{display:flex;gap:8px;flex:none}
 .sugbtns button{border:0;border-radius:var(--r-pill);min-height:44px;padding:0 16px;font-weight:600;font-size:15px;cursor:pointer;background:var(--fill-2);color:var(--label)}
@@ -520,7 +515,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .tli.next .tlc .t::before,.tlc .t:has(.k)::before{display:none}
 .tlc .k::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:6px}
 .tli.done .tlc .k::before{background:var(--label-3)}
-@media (prefers-reduced-transparency:reduce){.nav.scrolled,nav.tabs,.rest,.sh-nav{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--card)}}
+@media (prefers-reduced-transparency:reduce){.nav.scrolled,nav.tabs,.sh-nav{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--card)}}
 @media (min-width:400px){.wrap,.nav-in{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}}
 @media (prefers-color-scheme:light){.group,.chart,.hcard,.bars,.wkc,.tlc,.ready,.prog,.nf,.callout,.cbox,.sets,.arc{box-shadow:var(--shadow-card)}.tli.next .tlc{background:var(--card);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 75%,transparent),0 4px 16px rgba(16,18,22,.08)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}
@@ -546,7 +541,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .twarm{display:flex;align-items:center;gap:10px;width:100%;min-height:var(--hit);margin:10px 0 -8px;padding:4px 0 0;border:0;border-top:1px solid var(--sep);background:none;text-align:left;font:15px/20px var(--font);color:var(--label);cursor:pointer}
 .twarm .box{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;color:transparent}.twarm .box svg{width:13px;height:13px}
 .twarm.on .box{background:var(--good);border-color:var(--good);color:var(--on-mark)}.twarm.on .nt{color:var(--label-2)}
-.twarm .nt{flex:1;min-width:0}.twarm .n{color:var(--label-2);font-variant-numeric:tabular-nums;white-space:nowrap}.twarm .chev{color:var(--label-3)}
+/* On a run card that is not Up next, the warm-up line takes its own full row under the title and button. */
+.tlc > .twarm{flex:1 0 100%;margin:0 0 -8px}
+.twarm .nt{flex:1;min-width:0}.twarm .du{white-space:nowrap}.twarm .n{color:var(--label-2);font-variant-numeric:tabular-nums;white-space:nowrap}.twarm .chev{color:var(--label-3)}
 .tnote2{position:relative;display:flex;align-items:flex-start;gap:8px;width:100%;text-align:left;border:0;background:none;padding:8px 0 0;margin:0;font:15px/20px var(--font);color:var(--label-2);cursor:pointer}.tnote2::after{content:"";position:absolute;left:0;right:0;top:-8px;bottom:-8px}.tnote2 .nt{flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.tnote2 .chev{margin-top:3px}
 .dt.now{background:var(--tint)}.dt.now .w,.dt.now .n{color:var(--on-tint)}
 .phero{font:700 22px/28px var(--font);font-variant-numeric:tabular-nums;padding:4px 4px 0}.phero b{display:block;font-weight:700;overflow:hidden}
@@ -593,14 +590,17 @@ dialog.sheet.med .sh{height:62dvh}
 .sg input{height:56px;font-size:20px}
 .ck{width:56px;height:56px}
 .sg .no{min-height:56px}
-.rest{position:static;flex:none;margin:0;border-radius:0;box-shadow:none;background:var(--card);border-top:.5px solid var(--sep);display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:6px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));min-height:0}
-.rest .rt{display:flex;align-items:baseline;gap:12px;min-width:0;min-height:36px}
-.rest .tm{font:700 32px/36px var(--font);font-variant-numeric:tabular-nums;min-width:0}
-.rest .nx{font-size:15px;color:var(--label-2)}
-.rest .rb{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.rest .rb button{min-height:44px;width:auto;font-size:15px;color:var(--label)}
-.rest.cue [data-w="m15"],.rest.cue [data-w="p15"]{visibility:hidden}
-@media (max-width:359px){button.pv{white-space:normal;line-height:18px;overflow:visible}button.pv span{display:block;white-space:nowrap}}
+.sg{scroll-margin:8px 0 96px}
+.wrest[hidden]{display:none}
+.wrest{flex:none;background:var(--card);border-top:.5px solid var(--sep);display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:6px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));min-height:0}
+.wrest .rt{display:flex;align-items:baseline;gap:12px;min-width:0;min-height:36px}
+.wrest .tm{font:700 32px/36px var(--font);font-variant-numeric:tabular-nums}
+.wrest .nx{flex:1;min-width:0;font-size:15px;color:var(--label-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wrest .rb{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.wrest .rb button{border:0;background:var(--fill-2);border-radius:var(--r-pill);min-height:44px;padding:0 12px;font:600 15px var(--font);cursor:pointer;color:var(--label);white-space:nowrap}
+.wrest.cue [data-w="m15"],.wrest.cue [data-w="p15"]{visibility:hidden}
+/* Previous stays on one line ("65 × 8"); at 320 it steps down to 13 px with tighter spaces to fit its column. */
+@media (max-width:359px){button.pv{font-size:13px;word-spacing:-2px}}
 .feel.one{gap:10px}
 .sec-h .pth{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:-8px 0;border:0;background:none;padding:0;color:var(--label);font:600 17px/22px var(--font);cursor:pointer;min-width:0}
 .sec-h .pth .chev{width:7px;height:12px;color:var(--label-3);flex:none}
@@ -1228,16 +1228,25 @@ function weekView(w, alt){ const live=alt?null:planWeekMap()[w.start], mt=monday
 const wkPill=v=>v.status?spill("neutral",v.status):v.state==="now"?spill("neutral","This week"):v.state==="short"?spill("neutral","Short"):v.state==="missed"?spill("miss","Missed"):v.state==="paused"?spill("neutral",v.pause):v.state==="holding"?spill("neutral","Holding"):"";
 function progRow(w, label, sub, alt){ const v=weekView(w, alt), right=v.state==="paused"?"":v.ran!=null?`${wkMi(v.ran)} of ${wkMi(v.miles)} mi`:`${wkMi(v.miles)} mi`;
   return `<button class="row pw" type="button" data-act="pweek" data-w="${esc(v.start)}"${alt?' data-alt="1"':""} data-st="${v.state}"><div class="main"><div class="t">${esc(label)}</div><div class="s">${wkPill(v)}${v.state==="now"?`<span class="ww">${esc(sub)}</span>`:esc(v.state==="paused"&&v.note?v.note.replace(/^(sick|missed)\s*:\s*/i,"").replace(/^./,c=>c.toUpperCase()):sub)}</div></div>${right?`<div class="v">${esc(right)}</div>`:""}${CHEV}</button>`; }
-/* Plain words for the week's key session, short enough for one line at 320: "Threshold 8 · long 13", "Long run 4 mi", "Race day". */
-function keySession(w){ const ss=w.sessions||[], race=ss.find(s=>+s.miles>=26);
-  if(race) return "Race day";
-  const name=s=>{ const x=String(s.type||"").toLowerCase(); return /marathon.pace|dress/.test(x)?"Race pace":/threshold|tempo|lactate|\blt\b/.test(x)?"Threshold":/vo2|interval/.test(x)?"Intervals":/medium.long/.test(x)?"Mid-long":""; };
-  const k=ss.find(s=>name(s)); const long=+w.long||0;
-  return k&&long?`${name(k)} ${r1(+k.miles||0)} · long ${r1(long)}`:k?`${name(k)} ${r1(+k.miles||0)} mi`:long?`Long run ${r1(long)} mi`:"Easy week"; }
+/* The week's quality sessions in the program's own words with their total miles ("Tempo run 7 mi · long run 13 mi"),
+   then the long run when it is not one of them; "Race day" for race week. */
+const QUALITY=/tempo|threshold|lactate|\blt\b|hill|marathon.pace|dress|vo2|interval|time trial|tune-up/i;
+function keySession(w){ const ss=w.sessions||[]; if(ss.some(s=>+s.miles>=26)) return "Race day";
+  const q=ss.filter(s=>QUALITY.test(s.type||"")), long=+w.long||0;
+  const parts=q.map(s=>`${String(s.type).trim()} ${r1(+s.miles||0)} mi`);
+  if(long&&!q.some(s=>+s.miles===long)) parts.push(`long run ${r1(long)} mi`);
+  return parts.length?parts.map((x,i)=>i?x.charAt(0).toLowerCase()+x.slice(1):x.charAt(0).toUpperCase()+x.slice(1)).join(" · "):"Easy week"; }
 /* Every stored week of the program by its Monday. */
 function progWeek(m){ const P=prog(); if(P.shape==="none") return null;
   const all=P.shape==="legacy"?[...((P.p1&&P.p1.weeks)||[]), ...((P.p2&&P.p2.weeks)||[])]:[...P.before, ...P.rebuild.weeks, ...P.build.weeks];
   return all.find(x=>x.start===m)||null; }
+/* The program's sessions for one day (from its week's table). */
+const progSess=d=>{ const w=progWeek(monday(d)); return ((w&&w.sessions)||[]).filter(x=>x.day===DOW[parse(d).getDay()]); };
+/* A day's plan; on race day with no run written yet, the race from the program's own session for that day (miles and
+   the coach's race detail), so it is a run like any other: miles, target, warm-up and Mark done. */
+function dayPlan(d){ const p=S.plan[d]||{}; if(p.run&&+p.run.miles>0||d!==prog().race) return p;
+  const s=progSess(d).find(x=>+x.miles>=26), mi=s?+s.miles:26.2;
+  return Object.assign({}, p, {run:{miles:mi, label:`Marathon ${r1(mi)} mi`, detail:String((s&&s.detail)||"").trim(), long:true}}); }
 /* The arc: one column per week from the first known week to race week, planned as an outline, run miles as a fill. */
 function arcCard(t){ const P=prog(); if(P.shape!=="new"||!P.race) return "";
   const st=stage(t), mt=monday(t), rb=P.rebuild, b=P.build, first=monday((P.before[0]||{}).start||rb.start||t), last=monday(P.race);
@@ -1253,7 +1262,7 @@ function arcCard(t){ const P=prog(); if(P.shape!=="new"||!P.race) return "";
   return `<button class="arc" type="button" data-act="myplan" aria-label="${esc(aria)}${twv?` This week ${esc(twv)}.`:""}"><div class="arc-top"><span class="t">${esc(st.label)}</span>${twv?`<span class="r">${esc(twv)}</span>`:""}${CHEV}</div>
     <div class="arc-cols" aria-hidden="true">${bars}</div><div class="arc-ph" aria-hidden="true">${groups.map(g=>`<span style="flex:${g.n} 1 0"${g.k===cur?' class="on"':""}>${esc(g.l)}</span>`).join("")}</div></button>`; }
 
-window.FPX={load:d=>dayLoad(d), runKind:r=>runKind(r), runTarget:r=>runTarget(r), targetRows:r=>targetRows(r), axis:(lo,hi,o)=>lineAxis(lo,hi,o), chart:(p,o)=>lineChart(p,o), prog, stage, phaseFill, weekView, nextCheck, coachLate:()=>coachLate(), strength:t=>strengthStatus(t||todayISO()), ready:t=>readiness(t||todayISO()), metric:(k,n)=>metricPts(k,n), wsteps:()=>W?wSteps():[], wstep:()=>wStep, wex:()=>W?W.exercises.map(e=>({name:e.name, simple:!!e.simple, block:e.block||"", pt:!!e.pt, sets:e.sets.length})):[]};
+window.FPX={load:d=>dayLoad(d), runKind:r=>runKind(r), runTarget:r=>runTarget(r), targetRows:r=>targetRows(r), axis:(lo,hi,o)=>lineAxis(lo,hi,o), chart:(p,o)=>lineChart(p,o), prog, stage, phaseFill, weekView, nextCheck, coachLate:()=>coachLate(), strength:t=>strengthStatus(t||todayISO()), ready:t=>readiness(t||todayISO()), metric:(k,n)=>metricPts(k,n), rchange:(k,p)=>rangeChange(k,p), keySession, wsteps:()=>W?wSteps():[], wstep:()=>wStep, wex:()=>W?W.exercises.map(e=>({name:e.name, simple:!!e.simple, block:e.block||"", pt:!!e.pt, sets:e.sets.length})):[]};
 
 /* ---------- coach status: settings/coach, written at the start and end of each review ---------- */
 const SENT="Sent. The coach reads it at the next review.";
@@ -1379,7 +1388,7 @@ function warmOf(run){ const k=runKind(run);
   if(k==="race"&&!isTT(run)&&+(run&&run.miles)>=20) return {list:WARMUP_RACE, len:"10 min"};
   return isTT(run)||k==="race"||k==="lt"||k==="vo2"?{list:WARMUP_Q, len:"15 to 20 min"}:{list:WARMUP, len:"5 min"}; }
 const warmList = p => warmOf(p&&p.run).list;
-function warmState(d){ const p=S.plan[d]||{}, list=warmList(p), got=(S.daily[d]&&S.daily[d].warm)||{}; const n=list.filter(([id])=>got[id]).length; return {list, got, n, all:n===list.length}; }
+function warmState(d){ const p=dayPlan(d), list=warmList(p), got=(S.daily[d]&&S.daily[d].warm)||{}; const n=list.filter(([id])=>got[id]).length; return {list, got, n, all:n===list.length}; }
 function ptSlot(d, slot){ const items=((S.ptDaily&&S.ptDaily.items)||[]).filter(x=>(x.slot||"pm")===slot), got=(S.daily[d]&&S.daily[d].pt)||{};
   const done=items.filter(x=>(got[x.id]||0)>=(x.target||1)).length; return {items, done, all:items.length>0&&done===items.length}; }
 function ptWeek(m, t){ const items=(S.ptDaily&&S.ptDaily.items)||[]; let done=0; for(let i=0;i<7;i++){ const d=addDays(m,i); if(d>t) continue; const got=(S.daily[d]&&S.daily[d].pt)||{}; if(items.length&&items.every(x=>(got[x.id]||0)>=(+x.target||1))) done++; } return {n:7, done}; }
@@ -1393,11 +1402,11 @@ const hrBands=max=>({vo2:[Math.round(max*.94),max], lt:[Math.round(max*.86),Math
 /* settings/main.goalMarathon ("h:mm:ss", written by the coach) sets marathon pace when present; a value outside 2 to 7 hours is ignored. */
 function goalMara(){ const g=toSec(settings().goalMarathon); return g&&g>=7200&&g<=25200?g:null; }
 function paces(){ const st=settings(), ref=refRace(), max=+st.maxHR||188, cap=+st.easyCap||143, g=goalMara(), pmGoal=g?g/26.219:null;
-  if(!ref){ const e=easyPaceSec(); return Object.assign({ok:false, easy:[e*0.98,e*1.08], long:[e,e*1.1], rec:[e*1.08,e*1.2], hr:Object.assign(hrBands(max),{easy:[0,cap], long:[0,cap], rec:[0,cap-10]}), note:`Easy pace comes from your recent runs under the heart-rate cap.${g?` Marathon pace comes from your goal of ${fmtTime(g)}.`:""} Add a recent 5K time to unlock ${g?"":"marathon, "}threshold and interval paces.`}, pmGoal?{mp:[pmGoal-5,pmGoal+5], goal:g}:{}); }
+  if(!ref){ const e=easyPaceSec(); return Object.assign({ok:false, easy:[e*0.98,e*1.08], long:[e,e*1.1], rec:[e*1.08,e*1.2], hr:Object.assign(hrBands(max),{easy:[0,cap], long:[0,cap], rec:[0,cap-10]}), note:`Easy pace from your recent runs under heart rate ${cap}${g?`; marathon pace from your goal of ${fmtTime(g)}`:""}.`, how:`A recent 5K time unlocks ${g?"":"marathon, "}threshold and interval paces.`}, pmGoal?{mp:[pmGoal-5,pmGoal+5], goal:g}:{}); }
   const p5=ref.sec/ref.miles, pm=pmGoal||RIEGEL(ref.sec,ref.miles,26.219)/26.219, p15=RIEGEL(ref.sec,ref.miles,9.32)/9.32;
   return {ok:true, ref, goal:g, vo2:[p5-5,p5+5], lt:[p15-5,p15+10], mp:[pm-5,pm+5], easy:[pm+60,pm+105], long:[pm+45,pm+105], rec:[pm+105,pm+150],
     hr:Object.assign(hrBands(max),{easy:[0,cap], long:[0,cap+5], rec:[0,cap-10]}),
-    note:`From ${ref.label}${g?`; marathon pace from your goal of ${fmtTime(g)}`:""}. Easy and long runs stay under heart rate ${cap} whatever the pace says.`}; }
+    note:`From ${ref.label}${g?`; marathon pace from your goal of ${fmtTime(g)}`:""}.`, how:`Easy and long runs stay under heart rate ${cap} whatever the pace says.`}; }
 const PACE_NAMES={rec:"Recovery", easy:"Easy", long:"Long run", mp:"Marathon pace", lt:"Threshold", vo2:"Intervals"};
 /* The plan row's run.target (written by the coach) is the target for that run; the word rules below are only for rows
    without one. "Race pace" and "race fuel" (practice on long runs) are not races. */
@@ -1408,7 +1417,7 @@ const isTT=run=>{ const g=tgt(run); return g?g.kind==="tt":/time trial/i.test((r
 function runKind(run){ const g=tgt(run); if(g) return TKIND[g.kind]; const t=`${(run&&run.label)||""} ${(run&&run.detail)||""}`.toLowerCase(); if(/marathon.pace|\bmp\b|dress rehearsal/.test(t)) return "mp"; if(/time trial|5k race|tune-up|goal marathon|flying pig|\brace\b(?![\s-]*(pace|fuel))/.test(t)||+(run&&run.miles)>=26) return "race"; if(/threshold|\blt\b|tempo/.test(t)) return "lt"; if(/vo2|interval|\d+\s*[x×]\s*\d+\s*m\b/.test(t)) return "vo2"; if(/recovery/.test(t)) return "rec"; if((run&&run.long)||/long/.test(t)) return "long"; return "easy"; }
 const fmtRange=r=>`${fmtPace(Math.round(r[0]))} to ${fmtPace(Math.round(r[1]))}`;
 function hrText(z){ const h=paces().hr[z]; if(!h) return ""; return h[0]?`HR ${h[0]} to ${h[1]}`:`HR under ${h[1]}`; }
-function runTarget(run){ const g=tgt(run); if(g&&String(g.label||"").trim()) return String(g.label).trim(); const k=runKind(run); if(k==="race") return "All out, even pacing, no HR cap"; const P=paces(); if(!P.ok&&P.hr[k]&&!P[k]) return `${PACE_NAMES[k]} effort · ${hrText(k)}`; const r=P[k]||P.easy; return `${fmtRange(r)}/mi · ${hrText(P[k]?k:"easy")}`; }
+function runTarget(run){ const g=tgt(run); if(g&&String(g.label||"").trim()) return String(g.label).trim(); const k=runKind(run); if(k==="race") return +(run&&run.miles)>=26?(String(run.detail||"").trim()||"No target yet"):"All out, even pacing, no HR cap"; const P=paces(); if(!P.ok&&P.hr[k]&&!P[k]) return `${PACE_NAMES[k]} effort · ${hrText(k)}`; const r=P[k]||P.easy; return `${fmtRange(r)}/mi · ${hrText(P[k]?k:"easy")}`; }
 /* The detail rows of a run.target, one per field the coach set; a missing field draws nothing. */
 const nums=a=>Array.isArray(a)&&a.length===2&&a.every(x=>Number.isFinite(+x)&&x!==null);
 const span=(a,f)=>+a[0]===+a[1]?f(+a[0]):`${f(+a[0])} to ${f(+a[1])}`;
@@ -1440,14 +1449,14 @@ const targetHTML=(run, low)=>targetRows(run).filter(([,,c])=>!said(low, c)).map(
 function pacesCard(){ const P=paces();
   return `<div class="group" style="margin-top:12px"><button class="row" type="button" data-act="paces"><div class="main"><div class="t">Your paces</div><div class="s">${P.ok?`Easy · ${esc(P.ref.label)}`:"Easy · add a 5K for the rest"}</div></div><div class="v">${esc(fmtRange(P.easy))}</div>${CHEV}</button></div>`; }
 function pacesSheet(){ const st=settings(), P=paces(), zones=P.ok?["rec","easy","long","mp","lt","vo2"]:["rec","easy","long"].concat(P.mp?["mp"]:[]);
-  openSheet(navBar(navBtn("close","Close"),"Training paces",navBtn("pacesave","Save"))+`<div class="sh-body"><div class="group pzones">${zones.map(z=>`<div class="row"><div class="main"><div class="t">${PACE_NAMES[z]}</div><div class="s">${esc(hrText(z))}</div></div><div class="v">${esc(fmtRange(P[z]))}</div></div>`).join("")}</div><div class="foot">${esc(P.note)}</div><div class="group" style="margin-top:16px"><div class="frow"><label for="ref5k">Recent 5K time</label><input id="ref5k" type="text" inputmode="text" autocomplete="off" placeholder="24:30" value="${esc(st.ref5k||"")}" aria-label="5K time"></div><div class="frow"><label for="maxHR">Max heart rate</label><input id="maxHR" type="number" value="${esc(String(st.maxHR||188))}" aria-label="Max heart rate"></div><div class="frow"><label for="easyCap">Easy run HR cap</label><input id="easyCap" type="number" value="${esc(String(st.easyCap||143))}" aria-label="Easy heart rate cap"></div></div>
-    <div class="foot">Paces are predicted from the 5K with the Riegel formula (Riegel PS, American Scientist, 1981) and Daniels' training zones. The coach fills in the 5K after a time trial or race, or type one here.</div>
+  openSheet(navBar(navBtn("close","Close"),"Training paces",navBtn("pacesave","Save"))+`<div class="sh-body"><div class="group pzones">${zones.map(z=>`<div class="row"><div class="main"><div class="t">${PACE_NAMES[z]}</div><div class="s">${esc(hrText(z))}</div></div><div class="v">${esc(fmtRange(P[z]))}</div></div>`).join("")}</div><div class="foot">${esc(P.note)}</div><div class="group" style="margin-top:16px"><div class="frow"><label for="ref5k">Recent 5K time</label><input id="ref5k" type="text" inputmode="text" autocomplete="off" placeholder="mm:ss" value="${esc(st.ref5k||"")}" aria-label="5K time"></div><div class="frow"><label for="maxHR">Max heart rate</label><input id="maxHR" type="number" value="${esc(String(st.maxHR||188))}" aria-label="Max heart rate"></div><div class="frow"><label for="easyCap">Easy run HR cap</label><input id="easyCap" type="number" value="${esc(String(st.easyCap||143))}" aria-label="Easy heart rate cap"></div></div>
+    <div class="group" style="margin-top:16px"><details class="more pmore"><summary>How paces work${CHEV}</summary><p class="para">${esc(P.how)} Paces are predicted from a 5K with the Riegel formula (Riegel PS, American Scientist, 1981) and Daniels' training zones. The coach fills in the 5K after a time trial or race.</p></details></div>
     </div>`); }
 async function savePaces(){ const ref5k=($("#ref5k")||{}).value||"", maxHR=+($("#maxHR")||{}).value||188, easyCap=+($("#easyCap")||{}).value||143;
   const r5=toSec(ref5k); if(ref5k&&(!r5||r5<12*60||r5>60*60)){ toast("Enter the 5K like 24:30"); return; }
   await save(db.doc("settings/main"), {ref5k, maxHR, easyCap}, "Paces saved", true); }
 function dayItems(d){
-  const p=S.plan[d]||{}, out=[], st=settings();
+  const p=dayPlan(d), out=[], st=settings();
   /* No home PT on race day. */
   const home=slot=>{ const x=ptSlot(d,slot); if(!x.items.length||d===prog().race) return; out.push({k:"home", slot, when:PT_SLOTS[slot], title:"PT at home", sub:x.all?`${x.done} of ${x.items.length} done`:x.done?`${x.items.length-x.done} left`:x.items.map(i=>i.name).join(", "), done:x.all}); };
   home("am");
@@ -1462,7 +1471,6 @@ function dayItems(d){
     /* The warm-up is a check inside the run's card, so the run itself is the day's focus (and Up next). */
     const warm={title:`Warm-up · ${warmOf(p.run).len}`, n:w.n, of:w.list.length, all:w.all};
     runs.push({k:"run", when:p.run.long?"Long run":"Run", title:shortRun(p.run), sub:rr.length?(rr[0].awaitWatch?"Waiting for the watch":`${r1(sum(rr.map(r=>r.miles)))} mi · ${paceMi(pace(tot(rr)))}${rr[0].avgHR?" · HR "+rr[0].avgHR:""}`):tt&&!tgt(p.run)?"All out · even pacing":runTarget(p.run), subH:!rr.length&&!tt&&!tgt(p.run)?hlRun(runTarget(p.run)):"", done:rr.length>0, runId:rr.length?rr[0].id:null, warm:rr.length?null:warm}); }
-  else if(d===prog().race&&!runsOn(d).length) runs.push({k:"run", when:"Race", title:"Race day", sub:"All out, even pacing", done:false, race:true});
   else if(runsOn(d).length){ const rr=runsOn(d); runs.push({k:"run", when:"Run", title:`Run · ${r1(sum(rr.map(r=>r.miles)))} mi`, sub:`${paceMi(pace(tot(rr)))}${rr[0].avgHR?" · HR "+rr[0].avgHR:""}`, done:true, runId:rr[0].id}); }
   out.push(...(/lift first/i.test(p.liftNote||"")?lifts.concat(runs):runs.concat(lifts)));
   if(p.extra){ const ex=ptFor(d), n=ex.length, got=ptSessDone(d), k=ex.filter(e=>got.has(e.id)).length;
@@ -1483,7 +1491,7 @@ const KCOL={run:"var(--run)", lift:"var(--lift)", pt:"var(--pt)", home:"var(--pt
    The only late-logging controls are the run card itself (the whole card opens the run sheet; its subtitle says "Count it late" on a missed day, "Log a run" on a paused or skipped one)
    and PT's Check off and soccer's Mark played on a missed day; nothing on a paused or skipped day offers a control that counts against him. */
 function itemBtn(x, d){ const t=todayISO();
-  if(d<t&&!x.done&&!x.part&&!x.open&&!x.race&&!((x.k==="soc"||x.k==="pt"&&x.has)&&!dayOff(d))) return x.k==="pt"&&!x.has?"":`<span class="pst">${pastWord(d)}</span>`;
+  if(d<t&&!x.done&&!x.part&&!x.open&&!((x.k==="soc"||x.k==="pt"&&x.has)&&!dayOff(d))) return x.k==="pt"&&!x.has?"":`<span class="pst">${pastWord(d)}</span>`;
   if(x.k==="soc"){ if(x.done) return `<button class="tl-ok" type="button" style="color:var(--good)" data-act="soccertick" data-d="${d}" aria-label="Soccer played, tap to undo">${CHECK}</button>`; return d<=t?`<button class="go" type="button" data-act="soccertick" data-d="${d}">Mark played</button>`:""; }
   if(x.done&&x.k==="run"&&x.runId&&effortRunId(d)) return `<button class="go" type="button" data-act="runedit" data-id="${esc(effortRunId(d))}">Add effort</button>`;
   if(x.done&&x.k==="run"&&x.runId) return `<button class="tl-ok" type="button" style="color:var(--good)" data-act="rundetail" data-id="${esc(x.runId)}" aria-label="Run details">${CHECK}</button>`;
@@ -1493,7 +1501,6 @@ function itemBtn(x, d){ const t=todayISO();
   if(x.k==="homeall") return d===t?`<button class="go" type="button" data-act="pthome">${x.done?"Edit":"Check off"}</button>`:"";
   if(d>t){ const v=x.k==="run"?`data-act="runsheet" data-d="${d}"`:`data-act="liftsheet" data-view="1" data-day="${esc(x.day)}"`; return `<button class="go" type="button" ${v}>View</button>`; }
   if(x.k==="pt"&&!x.has) return "";
-  if(x.race) return "";
   if(x.k==="run") return `<button class="go" type="button" data-act="rundone" data-d="${d}">Mark done</button>`;
   if(d<t&&x.open) return `<button class="go" type="button" data-act="workout" data-day="${esc(x.day)}" data-d="${d}">Resume</button>`;
   return `<button class="go" type="button" data-act="workout" data-day="${esc(x.day)}">${x.open?"Resume":"Start"}</button>`; }
@@ -1502,7 +1509,7 @@ const pastWord=d=>(S.plan[d]||{}).skipped?"Skipped":pausedOn(d)?"Paused":"Missed
 /* A past day that does not count: skipped by choice or inside a sick or missed spell. */
 const dayOff=d=>d<todayISO()&&((S.plan[d]||{}).skipped||pausedOn(d));
 /* The one rule for counting the planned miles in one tap (run sheet, Add run form, quickRun): a planned run on a day that counts. On a paused or skipped day he can only log a run he actually did. */
-const canCount=d=>{ const p=S.plan[d]; return !!(p&&p.run&&p.run.miles)&&!dayOff(d); };
+const canCount=d=>{ const p=dayPlan(d); return !!(p&&p.run&&p.run.miles)&&!dayOff(d); };
 /* The strip's third line: what the day holds, or its state in plain words (never colour alone), short enough for a 320 px column (a skipped day reads Skip, never a word that could mean rest). [text, colour, aria word] */
 /* A day inside a sick or missed spell in settings/program is paused, not missed: nothing there counts against him. */
 const pausedOn=d=>{ const ph=phaseAt(d); return !!ph&&PAUSE_IDS.test(ph.id||""); };
@@ -1580,7 +1587,7 @@ function readiness(t){
   if(gap>=5) why.push(`Easing back after ${gap} days off`);
   if(why.length) return Object.assign({lvl:"watch", t:"Take it easy today", s:why[0], c:"var(--warn)"}, facts);
   /* Nothing is off, but the watch numbers are days old: no green verdict on old data. */
-  if(old) return Object.assign({lvl:"none", t:"Readiness unknown", s:`Watch data last arrived ${shortDate(ha.date)}`, c:"var(--label-3)"}, facts);
+  if(old) return Object.assign({lvl:"none", t:"Readiness unknown", s:`Newest HRV and resting HR: ${shortDate(ha.date)}`, c:"var(--label-3)"}, facts);
   const ok=[]; if(sleepOld) ok.push("Sleep not synced"); else if(sleep!=null) ok.push(`Slept ${sleep} h`); if(hrv7!=null||rhr7!=null) ok.push("HR and HRV normal");
   return Object.assign({lvl:"good", t:"Go as planned", s:ok.join(" · ")||"Near your usual", c:"var(--good)"}, facts);
 }
@@ -1628,7 +1635,7 @@ function fuelRow(t){ const c=fuelCtx(), lv=c.L.noPlan?"":c.lv.name, amt=c.kg?`ab
 /* Today: the day's cards (focus, the rest, the empty day, home PT), then the week card. */
 /* Today's run carries its warm-up as one check line (opens the checklist); a later day names it; a past day leaves it to the run sheet. */
 function warmLine(w, d, t){ if(!w||d<t) return ""; const st=w.all?"Done":w.n?`${w.n} of ${w.of}`:"";
-  return d===t?`<button class="twarm${w.all?" on":""}" type="button" data-act="warmup" data-d="${d}" aria-label="${esc(w.title)}${st?", "+esc(st)+(w.all?"":" done"):""}. Open the checklist"><span class="box" aria-hidden="true">${CHECK}</span><span class="nt">${esc(w.title)}</span>${st&&!w.all?`<span class="n">${esc(st)}</span>`:""}${CHEV}</button>`
+  return d===t?`<button class="twarm${w.all?" on":""}" type="button" data-act="warmup" data-d="${d}" aria-label="${esc(w.title)}${st?", "+esc(st)+(w.all?"":" done"):""}. Open the checklist"><span class="box" aria-hidden="true">${CHECK}</span><span class="nt">${esc(w.title).replace(/ · (.+)$/," · <span class=\"du\">$1</span>")}</span>${st&&!w.all?`<span class="n">${esc(st)}</span>`:""}${CHEV}</button>`
     :`<div class="s">${esc(w.title)} first</div>`; }
 /* The coach's day note as its own row: the only thing on the day, or a day whose only card is a past run. */
 const noteRow=(d, txt, sub)=>`<button class="tli tnote" type="button" data-act="daynote" data-d="${d}" style="--c:var(--label-3)"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">${esc(txt)}</div><div class="s">${esc(sub)}</div></div>${CHEV}</div></button>`;
@@ -1644,17 +1651,17 @@ function todayCards(d, t){
   const card=x=>{ const next=d===t&&!x.done&&!nextSet&&x.k!=="soc"&&!isRec(x); if(next){ nextSet=true; x.isNext=true; }
     const state=x.done?"Done":next?"Up next":"";
     const title=x.k==="home"?esc(x.when)+" PT":esc(x.title);
-    if(x.k==="run"&&d<t&&!x.done&&!x.race) return `<button class="tli tnote" type="button" data-act="runsheet" data-d="${d}" style="--c:${KCOL[x.k]}" aria-label="${esc(x.title)}, ${pastWord(d)}. Open the run to ${dayOff(d)?"log one":"count it late"}"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">${title}</div><div class="s">${dayOff(d)?"Log a run":"Count it late"}${CHEV}</div></div>${itemBtn(x,d)}</div></button>`;
-    return `<div class="tli${x.done?" done":""}${next?" next":""}" style="--c:${KCOL[x.k]}"><i class="tdot"></i><div class="tlc"><div class="main">${state?`<span class="k">${state}</span>`:""}<div class="t">${title}</div>${x.subH?`<div class="s">${x.subH}</div>`:x.sub?`<div class="s">${esc(x.sub)}</div>`:""}${warmLine(x.warm, d, t)}${next?noteIn(x):""}</div>${itemBtn(x,d)}${next?"":noteIn(x)}</div></div>`; };
+    if(x.k==="run"&&d<t&&!x.done) return `<button class="tli tnote" type="button" data-act="runsheet" data-d="${d}" style="--c:${KCOL[x.k]}" aria-label="${esc(x.title)}, ${pastWord(d)}. Open the run to ${dayOff(d)?"log one":"count it late"}"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">${title}</div><div class="s">${dayOff(d)?"Log a run":"Count it late"}${CHEV}</div></div>${itemBtn(x,d)}</div></button>`;
+    return `<div class="tli${x.done?" done":""}${next?" next":""}" style="--c:${KCOL[x.k]}"><i class="tdot"></i><div class="tlc"><div class="main">${state?`<span class="k">${state}</span>`:""}<div class="t">${title}</div>${x.subH?`<div class="s">${x.subH}</div>`:x.sub?`<div class="s">${esc(x.sub)}</div>`:""}${next?warmLine(x.warm, d, t)+noteIn(x):""}</div>${itemBtn(x,d)}${next?"":warmLine(x.warm, d, t)+noteIn(x)}</div></div>`; };
   const homes=items.filter(x=>x.k==="home"), hx=homes.map(x=>ptSlot(d,x.slot)), hN=sum(hx.map(x=>x.items.length)), hD=sum(hx.map(x=>x.done));
   const homeAll=homes.length?{k:"homeall", title:"PT at home", sub:hD?`${hD} of ${hN} done`:`${hN} ${hN===1?"move":"moves"} across the day`, done:hN>0&&hD>=hN, part:hD>0&&hD<hN}:null;
-  const tr=items.filter(x=>!isRec(x)); if(!(d===t&&tr.some(x=>!x.done&&x.k!=="soc"))) { const can=tr.filter(x=>!(x.k==="run"&&d<t&&!x.done&&!x.race)); noteHost=can.find(x=>!x.done)||can[0]||null; }
+  const tr=items.filter(x=>!isRec(x)); if(!(d===t&&tr.some(x=>!x.done&&x.k!=="soc"))) { const can=tr.filter(x=>!(x.k==="run"&&d<t&&!x.done)); noteHost=can.find(x=>!x.done)||can[0]||null; }
   const trn=tr.map(card), fi=tr.findIndex(x=>x.isNext), focus=fi>=0?trn.splice(fi,1)[0]:"", loose=showNote&&tr.length&&!tr.some(x=>x.isNext||x===noteHost)?noteRow(d, noteTxt, noteSub):"", tl=trn.join("")+loose, rec=items.filter(x=>isRec(x)&&x.k!=="home").concat(homeAll?[homeAll]:[]), recDone=rec.filter(x=>x.done).length, tlr=rec.map(card).join("");
   const empty=todayEmpty(d, m, row, showNote, noteTxt, noteSub);
   return {focus, tl, empty, rec, recDone, tlr}; }
 /* The day with no cards: no plan yet, not planned yet, only the coach's note, or rest. */
 function todayEmpty(d, m, row, showNote, noteTxt, noteSub){
-  const pw=!row?progWeek(m):null, pss=pw&&(pw.sessions||[]).filter(x=>x.day===DOW[parse(d).getDay()]);
+  const pss=!row?progSess(d):null;
   /* The day with nothing to do: the coach's note when that is all the day holds, then rest, then not planned yet. */
   /* "No plan yet" only when the server has answered with no plan rows; offline or still loading stays neutral. */
   const noRows=!Object.keys(S.plan).length, noPlan=noRows&&!!S.got.plan;
@@ -1671,7 +1678,7 @@ function todayWeek(d, t){
   const plannedWk=wk.filter(x=>x.p&&((x.p.run&&x.p.run.miles>0)||x.p.lift||x.p.extra)), pausedWk=(plannedWk.length?plannedWk:wk).every(x=>pausedOn(x.date));
   const miTxt=planMi>0||actMi>0?`${wkMi(actMi)} of ${wkMi(planMi)} mi`:"", liTxt=liftPlan||liftsDone?`${liftsDone} of ${liftPlan} lift${liftPlan===1?"":"s"}`:"";
   /* The week label is whole pieces (hl()): when the Back to today pill squeezes it, it breaks only between pieces. */
-  const wkTotP=noRows?[]:pausedWk?["Paused"]:[miTxt,liTxt].filter(Boolean), wkTot=wkTotP.join(" · ")||(noRows?"":"Nothing planned");
+  const wkTotP=noRows?[]:pausedWk?["Paused"]:[miTxt,liTxt].filter(Boolean), wkTot=wkTotP.join(" · ")||(noRows?"":"Not planned yet");
   const wkLabP=[m===monday(t)?(wkTot?"":"This week"):shortDate(m)].concat(wkTotP.length?wkTotP:[wkTot]).filter(Boolean), wkLab=wkLabP.join(" · ");
   return `<div class="wkc"><div class="wkh"><span class="cap2" title="${esc(wkLab)}" aria-label="${esc((m===monday(t)?"This week":"Week of "+shortDate(m))+(wkTot?": "+wkTot:""))}">${hl(wkLabP)}</span><span class="wkn">${d!==t?`<button class="lnk back" type="button" data-sday="${t}" aria-label="Back to today"><span class="ww">Back to today</span><span class="nw">Today</span></button>`:""}<button class="wkb" type="button" data-sday="${addDays(d,-7)}" aria-label="Previous week">‹</button><button class="wkb" type="button" data-sday="${addDays(d,7)}" aria-label="Next week">›</button></span></div>${weekStrip(monday(d), d)}</div>`; }
 const syncWarnRow=t=>syncStale()?`<button class="row syncwarn" type="button" data-act="watchsync"><span class="dot" aria-hidden="true"></span><div class="main"><div class="t">Watch data is behind</div><div class="s">Last arrived ${esc(ago(S.import.lastAt))}${S.daily[t]&&S.daily[t].sleep!=null?"":" · no sleep yet for today"}</div></div>${CHEV}</button>`:"";
@@ -1992,7 +1999,7 @@ function levelSheet(n){ const L=ladderInfo(), P=prog(); if(!L) return; const u=n
   /* Starts shows while the level could still start, or once it is on; a start day that passed with the level off is not printed. */
   const when=u?chk+status+vrow("Starts", u.from&&(st.on||t<u.from)?fmtDate(u.from):""):"";
   const body=u?`<div class="group">${when}${nums}</div>`+(due?answerBtns(st.answers):"")+para("What it adds",typeof u.adds==="string"?u.adds:"")+tradeoffSec(typeof u.tradeoff==="string"?u.tradeoff:"")
-    :`<div class="group"><div class="row"><div class="main"><div class="t">${esc(P.build.name||"The plan")}</div></div></div>${nums}</div>`;
+    :`<div class="group">${vrow("Plan", P.build.name||"The plan")}${nums}</div>`;
   openSheet(navBar(navBtn("close","Close"),`Level ${n}${n===L.level?"<small>Where you are</small>":""}`,"")+`<div class="sh-body">${body}${L.rule?`<div class="foot">${esc(L.rule)}</div>`:""}</div>`); }
 /* Week: this week from Monday through today plus 13 (see upcoming()). The arc and the next check live on Program only (layout pass). */
 function viewSchedule(){ const t=todayISO();
@@ -2046,7 +2053,7 @@ function phaseSheet(id){ const P=prog(); if(P.shape!=="new") return;
   if(id==="rebuild"||id==="build"){ const ph=id==="rebuild"?P.rebuild:P.build, title=id==="rebuild"?"Rebuild":(P.build.confirmed?"Build":"Build, if ready");
     return openSheet(navBar(navBtn("close","Close"),esc(title)+(ph.name&&id==="build"?`<small>${esc(ph.name)}</small>`:""),"")+`<div class="sh-body"><div class="group">${(ph.weeks||[]).slice().sort(byStart).map(w=>progRow(w, `Week ${w.n!=null?w.n:""} · ${shortDate(w.start)}`.replace("Week  · ","Week of "), keySession(w))).join("")||'<div class="empty">The coach adds these weeks.</div>'}${id==="rebuild"&&P.gate?`<button class="row" type="button" data-act="check" data-k="gate" data-i="0"><div class="main"><div class="t">${esc(P.gate.title)}</div><div class="s">${esc(fmtDate(P.gate.date))}</div></div>${CHEV}</button>`:""}</div></div>`); }
   if(id==="fallback"){ const fb=P.fallback; if(!fb) return;
-    return openSheet(navBar(navBtn("close","Close"),esc(fb.name||"Gentler plan"),"")+`<div class="sh-body">${fb.plan?`<div class="cap" style="padding-top:0">${esc(fb.plan)}</div>`:""}<div class="group">${(fb.weeks||[]).slice().sort(byStart).map(w=>progRow(w, `Week ${w.n!=null?w.n:""} · ${shortDate(w.start)}`.replace("Week  · ","Week of "), keySession(w), true)).join("")||'<div class="empty">No weeks yet.</div>'}</div>${forYou(fb.you, fb.use)?`<div class="foot">${esc(forYou(fb.you, fb.use))}</div>`:""}</div>`); }
+    return openSheet(navBar(navBtn("close","Close"),esc(fb.name||"Gentler plan"),"")+`<div class="sh-body">${fb.plan?`<div class="cap cap2l" style="padding-top:0">${esc(fb.plan)}</div>`:""}<div class="group">${(fb.weeks||[]).slice().sort(byStart).map(w=>progRow(w, `Week ${w.n!=null?w.n:""} · ${shortDate(w.start)}`.replace("Week  · ","Week of "), keySession(w), true)).join("")||'<div class="empty">No weeks yet.</div>'}</div>${forYou(fb.you, fb.use)?`<div class="foot">${esc(forYou(fb.you, fb.use))}</div>`:""}</div>`); }
   openSheet(navBar(navBtn("close","Close"),"Before the rebuild","")+`<div class="sh-body"><div class="group">${P.before.map(w=>progRow(w, `Week of ${shortDate(w.start)}`, w.long?`Long run ${w.long} mi`:"Easy week")).join("")||'<div class="empty">No weeks yet.</div>'}</div></div>`); }
 /* alt: a week of the backup plan, shown from its own table (the plan rows belong to the running plan). */
 function pweekSheet(m, alt){ const days=Array.from({length:7},(_,i)=>addDays(m,i)), have=!alt&&days.some(d=>S.plan[d]), fbw=alt?((prog().fallback||{}).weeks||[]).find(x=>x.start===m)||null:undefined;
@@ -2054,7 +2061,7 @@ function pweekSheet(m, alt){ const days=Array.from({length:7},(_,i)=>addDays(m,i
   if(have){ body=`<div class="group">${days.map(d=>{ const p=S.plan[d]; if(!p) return `<div class="day" style="cursor:default">${dateBlock(d)}<div class="acts"><div class="act off"><span class="dot" style="background:var(--fill-2)"></span><span class="tx">Not planned yet</span></div></div></div>`; const a=actsFor(d);
       return `<button class="day" type="button" data-act="daysheet" data-d="${d}">${dateBlock(d)}<div class="acts">${a.length?a.map(x=>`<div class="act"><span class="dot" style="background:${x.c}"></span><span class="tx">${esc(x.t)}</span></div>`).join(""):`<div class="act off"><span class="dot" style="background:var(--fill-2)"></span><span class="tx">Rest</span></div>`}</div>${CHEV}</button>`; }).join("")}</div>`; }
   else { const w=alt?fbw:progWeek(m); const ss=(w&&w.sessions)||[];
-    body=ss.length?`<div class="group">${ss.map(s=>`<div class="row"><div class="main"><div class="t">${esc(s.type||"Run")}${s.day?` <span class="st">${esc(s.day)}</span>`:""}</div><div class="s">${esc([s.detail, runTarget({label:s.type, detail:s.detail})].filter(Boolean).join(" · "))}</div></div>${s.miles!=null?`<div class="v">${esc(String(s.miles))} mi</div>`:""}</div>`).join("")}</div><div class="foot">The coach writes these into days about two weeks ahead.</div>`:`<div class="group"><div class="empty">${w?`${w.miles} miles planned, long run ${w.long||"?"} mi. Days are written about two weeks ahead.`:"Nothing planned for this week yet."}</div></div>`; }
+    body=ss.length?`<div class="group">${ss.map(s=>`<div class="row"><div class="main"><div class="t">${esc(s.type||"Run")}${s.day?` <span class="st">${esc(s.day)}</span>`:""}</div><div class="s">${esc([...new Set([s.detail, runTarget({label:s.type, detail:s.detail, miles:s.miles})].filter(Boolean))].join(" · "))}</div></div>${s.miles!=null?`<div class="v">${esc(String(s.miles))} mi</div>`:""}</div>`).join("")}</div><div class="foot">The coach writes these into days about two weeks ahead.</div>`:`<div class="group"><div class="empty">${w?`${w.miles} miles planned, long run ${w.long||"?"} mi. Days are written about two weeks ahead.`:"Nothing planned for this week yet."}</div></div>`; }
   const w=alt?fbw:progWeek(m), v=w?weekView(w, alt):null, P=prog(), cond=P.shape==="new"&&!P.build.confirmed&&m>=P.build.start;
   const top=(cond?`<div class="cap" style="padding-top:0">If ready</div>`:"")+(v&&v.diff?`<div class="group" style="margin-bottom:14px"><div class="row"><div class="main"><div class="t">Original target</div></div><div class="v">${esc(r1(v.table.miles))} mi${v.table.long?`, long ${esc(r1(v.table.long))}`:""}</div></div></div>`:"")
     +(v&&v.note&&v.state!=="paused"?`<div class="group wnote" style="margin-bottom:14px"><p class="para">${esc(v.note)}</p></div>`:"");
@@ -2066,7 +2073,7 @@ function liftHistory(){
   const t=todayISO(), open=s=>s.status==="in_progress"&&s.date>=t;
   /* A session still open today says "Not finished"; one left open on an earlier day shows what was done, with no state. */
   const sessions=Object.values(S.liftlog).filter(s=>open(s)||!s.exercises||s.exercises.some(e=>(e.sets||[]).some(x=>x.done))).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
-  return `<div class="sec"><div class="sec-h"><h2>Lift history</h2><button class="lnk" type="button" data-act="loglift">Quick log</button></div><div class="group">${sessions.length? sessions.map(s=>`<div class="row"><div class="main"><div class="t">${s.day==="P"?"PT":"Day "+esc(s.day)} · ${esc(fmtDate(s.date))}</div>${s.notes?`<div class="s">${esc(s.notes)}</div>`:""}</div>${s.exercises?`<div class="v">${s.exercises.reduce((a,e)=>a+e.sets.filter(x=>x.done).length,0)} sets</div>`:""}${s.exercises&&s.exercises.some(e=>(e.sets||[]).some(x=>x.pr))?spill("good","PR"):""}${open(s)?spill("neutral","Not finished"):""}</div>`).join(""):'<div class="empty">No sessions yet.</div>'}
+  return `<div class="sec"><div class="sec-h"><h2>Lift history</h2><button class="lnk" type="button" data-act="loglift">Quick log</button></div><div class="group">${sessions.length? sessions.map(s=>`<div class="row"><div class="main"><div class="t">${s.day==="P"?"PT":"Day "+esc(s.day)} · ${esc(fmtDate(s.date))}</div>${s.notes?`<div class="s">${esc(s.notes)}</div>`:""}</div>${s.exercises?`<div class="v">${s.exercises.reduce((a,e)=>a+e.sets.filter(x=>x.done).length,0)} sets</div>`:Array.isArray(s.done)?`<div class="v">${s.done.length} ${s.done.length===1?"move":"moves"}</div>`:""}${s.exercises&&s.exercises.some(e=>(e.sets||[]).some(x=>x.pr))?spill("good","PR"):""}${open(s)?spill("neutral","Not finished"):""}</div>`).join(""):'<div class="empty">No sessions yet.</div>'}
     <button class="row" type="button" data-act="liftdays"><div class="main"><div class="t">Lift days</div><div class="s">Exercises and targets</div></div>${CHEV}</button></div></div>`; }
 /* Lift days in use: the letters the plan schedules from today on (a retired day, like Day C, drops out with its last row).
    With no plan ahead yet, every day that has exercises. */
@@ -2343,8 +2350,8 @@ function chooser(){
     <button class="row" type="button" data-act="workout" data-day="${lift}"><span class="ico lift">${ICON.lift}</span><div class="main"><div class="t">Start Day ${lift} workout</div><div class="s">Set by set</div></div>${CHEV}</button>
     <button class="row" type="button" data-act="logrun"><span class="ico run">${ICON.run}</span><div class="main"><div class="t">Add a run</div><div class="s">Only if the watch missed it</div></div>${CHEV}</button>
     <button class="row" type="button" data-act="newreq"><span class="ico note">${ICON.note}</span><div class="main"><div class="t">Request a change</div><div class="s">Or add a PT update</div></div>${CHEV}</button>
-    <button class="row" type="button" data-act="logday"><span class="ico extra">${ICON.extra}</span><div class="main"><div class="t">Detailed check-in</div><div class="s">Notes, sleep, weight</div></div>${CHEV}</button>
-    <button class="row" type="button" data-act="loglift"><span class="ico rest">${ICON.lift}</span><div class="main"><div class="t">Quick lift log</div><div class="s">After the fact</div></div>${CHEV}</button>
+    <button class="row" type="button" data-act="logday"><span class="ico neu">${ICON.extra}</span><div class="main"><div class="t">Detailed check-in</div><div class="s">Notes, sleep, weight</div></div>${CHEV}</button>
+    <button class="row" type="button" data-act="loglift"><span class="ico neu">${ICON.lift}</span><div class="main"><div class="t">Quick lift log</div><div class="s">After the fact</div></div>${CHEV}</button>
   </div></div>`);
 }
 function liftSheet(day, viewOnly, d){
@@ -2375,7 +2382,7 @@ function exSheet(id){
     ${W?"":`<div class="sec"><button class="btn-big sec2" type="button" data-act="newreq" data-pre="${esc(e.name)}: ">Request a change</button></div>`}</div>`);
 }
 function runSheet(day){
-  const t=day||todayISO(), p=S.plan[t]; if(!p||!p.run) return; const st=settings(), late=t<todayISO()&&!runsOn(t).length;
+  const t=day||todayISO(), p=dayPlan(t); if(!p.run) return; const st=settings(), late=t<todayISO()&&!runsOn(t).length;
   /* A past run not done leads with its state and the one thing left to do: count it late. The pre-run warm-up is dropped. */
   openSheet(navBar(navBtn("close","Close"),`${esc(shortRun(p.run))}${late?`<small>${pastWord(t)} · ${esc(fmtDate(t))}</small>`:""}`,"")+`<div class="sh-body">${late?(canCount(t)?`<button class="btn-big sec2" type="button" data-act="runquick" data-d="${t}" style="margin-bottom:22px">Count ${r1(+p.run.miles)} mi as done</button>`:`<button class="btn-big sec2" type="button" data-act="logrun" data-d="${t}">Log a run</button><div class="foot" style="padding:8px 4px 22px">${pastWord(t)==="Skipped"?"You skipped this day":"The coach paused this day"}, so it does not count against you. Log a run only if you went anyway.</div>`):""}<div class="group">
     <div class="row"><div class="main"><div class="t">Distance</div></div><div class="v">${esc(p.run.miles)} mi</div></div>
@@ -2481,7 +2488,7 @@ async function saveGoal(i, del){
 }
 const frow=(label,input)=>`<div class="frow"><label>${label}</label>${input}</div>`;
 /* Today's Mark done is one tap with Undo in the toast; a past run is counted from its sheet. */
-async function quickRun(d){ const p=S.plan[d]||{}; if(!canCount(d)){ toast(dayOff(d)?"That day does not count. Log the run you did":"No planned run that day"); return; } if(S.runs.some(r=>r.date===d&&r.awaitWatch)){ toast("Already marked done"); return; } const def=gearItems().find(g=>g.default&&!g.retired);
+async function quickRun(d){ const p=dayPlan(d); if(!canCount(d)){ toast(dayOff(d)?"That day does not count. Log the run you did":"No planned run that day"); return; } if(S.runs.some(r=>r.date===d&&r.awaitWatch)){ toast("Already marked done"); return; } const def=gearItems().find(g=>g.default&&!g.retired);
   const ref=db.collection("runs").doc(d+"-w"+Math.random().toString(36).slice(2,5)); let r;
   try{ r=await ref.set({date:d, miles:+p.run.miles, timeSec:null, avgHR:null, maxHR:null, long:!!p.run.long, shoe:def?def.id:null, notes:"", source:"manual", awaitWatch:true}); }catch(err){ failed(err); return; }
   closeSheet(); const q=r&&r.queued?QUEUED:null;
@@ -2496,11 +2503,11 @@ function runForm(day){
   const t=day||todayISO(), p=S.plan[t];
   openSheet(navBar(navBtn("close","Cancel"),"Add run",`<button class="nav-btn pri" type="submit" form="fRun">Save</button>`)+`<div class="sh-body">${canCount(t)&&!runsOn(t).length?`<button class="btn-big" type="button" data-act="runquick" data-d="${t}">Ran it, fill in from my watch</button><div class="foot" style="padding:8px 4px 14px">Saves the planned ${esc(String(p.run.miles))} mi now. Time, pace and heart rate arrive with the next watch sync.</div><div class="cap">Or enter it yourself</div>`:""}<div id="rDup" aria-live="polite"></div><form id="fRun"><div class="group">
     ${frow('<span id="l1">Date</span>',`<input id="rDate" type="date" value="${t}" aria-labelledby="l1" required>`)}
-    ${frow('<span id="l2">Distance (mi)</span>',`<input id="rMi" type="number" step="any" min="0" placeholder="3.0" aria-labelledby="l2" value="${canCount(t)?p.run.miles:""}" required>`)}
-    ${frow('<span id="l3">Time</span>',`<input id="rTime" type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="27:00" aria-labelledby="l3" required>`)}
+    ${frow('<span id="l2">Distance (mi)</span>',`<input id="rMi" type="number" step="any" min="0" placeholder="Required" aria-labelledby="l2" value="${canCount(t)?p.run.miles:""}" required>`)}
+    ${frow('<span id="l3">Time</span>',`<input id="rTime" type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="mm:ss" aria-labelledby="l3" required>`)}
   </div>${effortScale(null,true)}<div class="sec group">
-    ${frow('<span id="l4">Avg heart rate</span>',`<input id="rHR" type="number" step="any" min="0" placeholder="138" aria-labelledby="l4">`)}
-    ${frow('<span id="l5">Max heart rate</span>',`<input id="rMax" type="number" step="any" min="0" placeholder="149" aria-labelledby="l5">`)}
+    ${frow('<span id="l4">Avg heart rate</span>',`<input id="rHR" type="number" step="any" min="0" placeholder="Optional" aria-labelledby="l4">`)}
+    ${frow('<span id="l5">Max heart rate</span>',`<input id="rMax" type="number" step="any" min="0" placeholder="Optional" aria-labelledby="l5">`)}
     ${frow('<span id="l6">Long run</span>',`<select id="rLong" aria-labelledby="l6"><option value="0">No</option><option value="1" ${p&&p.run&&p.run.long?"selected":""}>Yes</option></select>`)}
     ${gearItems().filter(g=>!g.retired).length?frow('<span id="l7">Shoes</span>',`<select id="rShoe" aria-labelledby="l7">${gearItems().filter(g=>!g.retired).map(g=>`<option value="${esc(g.id)}" ${g.default?"selected":""}>${esc(g.name)}</option>`).join("")}</select>`):""}
   </div>${workoutFields()}<div class="sec group"><div class="frow"><textarea id="rNotes" placeholder="How it felt, anything that hurt" aria-label="Notes"></textarea></div></div></form></div>`);
@@ -2521,12 +2528,12 @@ const DAYF=[["dEn","energy"],["dSo","soreness"],["dMo","motivation"],["dSl","sle
 const rowAt=d=>({date:d, v:JSON.parse(JSON.stringify(S.daily[d]||{}))});
 function dayForm(){
   const t=todayISO(), c=dayVals(t);
-  const num=(id,lab,v,ph,step)=>frow(`<span id="${id}L">${lab}</span>`,`<input id="${id}" type="number" step="any" placeholder="${ph}" aria-labelledby="${id}L" value="${v??""}">`);
+  const num=(id,lab,v)=>frow(`<span id="${id}L">${lab}</span>`,`<input id="${id}" type="number" step="any" placeholder="Optional" aria-labelledby="${id}L" value="${v??""}">`);
   openSheet(navBar(navBtn("close","Cancel"),"Check-in",`<button class="nav-btn pri" type="submit" form="fDay">Save</button>`)+`<div class="sh-body"><form id="fDay"><input type="hidden" id="dWas" value="${esc(JSON.stringify(rowAt(t)))}"><div class="group">
     ${frow('<span id="dDL">Date</span>',`<input id="dDate" type="date" value="${t}" aria-labelledby="dDL">`)}
-    ${num("dEn","Energy (1–5)",c.energy,"4")}${num("dSo","Leg soreness (0–10)",c.soreness,"2")}${num("dMo","Motivation (1–5)",c.motivation,"4")}
+    ${num("dEn","Energy (1–5)",c.energy)}${num("dSo","Leg soreness (0–10)",c.soreness)}${num("dMo","Motivation (1–5)",c.motivation)}
   </div><div class="cap" style="margin-top:22px">From your watch (optional)</div><div class="group">
-    ${num("dSl","Sleep (h)",c.sleep,"7.5","0.1")}${num("dHrv","HRV (ms)",c.hrv,"45")}${num("dRhr","Resting HR",c.rhr,"60")}${num("dWt","Weight (lb)",c.weight,"175","0.1")}
+    ${num("dSl","Sleep (h)",c.sleep)}${num("dHrv","HRV (ms)",c.hrv)}${num("dRhr","Resting HR",c.rhr)}${num("dWt","Weight (lb)",c.weight)}
   </div><div class="sec group"><div class="frow"><textarea id="dNote" placeholder="Anything sore, sick or stressful" aria-label="Note">${esc(c.note||"")}</textarea></div></div></form></div>`);
   /* Only boxes changed from the row the form was filled from are sent, so a watch import that lands while the form is open
      (or after a draft was saved) is not overwritten by the older number still in its box. A box a restored draft did not
@@ -2743,7 +2750,7 @@ function renderWorkout(){
       ${wList?`<div class="group wlist">${list}</div>`:`${body}<div class="wact">${act}</div>`}
       ${last||wList?wFooter(nx, other):""}
 </div>
-      <div class="rest" id="wRest" ${wEnd?"":"hidden"} role="status"><div class="rt"><span class="tm" id="wTm"></span><span class="nx" id="wNx"></span></div><div class="rb"><button type="button" data-w="m15" aria-label="15 seconds less">-15</button><button type="button" data-w="p15" aria-label="15 seconds more">+15</button><button type="button" class="x" data-w="skip">Skip</button></div></div>`;
+      <div class="wrest" id="wRest" ${wEnd?"":"hidden"} role="status"><div class="rt"><span class="tm" id="wTm"></span><span class="nx" id="wNx"></span></div><div class="rb"><button type="button" data-w="m15" aria-label="15 seconds less">-15</button><button type="button" data-w="p15" aria-label="15 seconds more">+15</button><button type="button" data-w="skip">Skip</button></div></div>`;
   sh.dataset.wstep=String(wStep);
   const nb=sh.querySelector(".sh-body"); if(nb) nb.scrollTop=keep; tickRest();
 }
@@ -2833,7 +2840,9 @@ sh.addEventListener("click", e=>{
     let go=null; if(s.done&&!ex.simple){ go=nextAfter(ei,si); if(!go) stopRest(); else if(go.kind==="ss") cueNext(go.label); else startRest(go.sec, go.label); }
     /* After the last set of this step, move on to the next unfinished one. */
     const steps=wSteps(); if(s.done&&stepDone(steps[wStep]||[])){ const k=steps.findIndex((st,j)=>j>wStep&&!stepDone(st)); if(k>=0){ wStep=k; const bd=sh.querySelector(".sh-body"); if(bd) bd.scrollTop=0; } }
-    persistWorkout(); renderWorkout(); }
+    persistWorkout(); renderWorkout();
+    /* Bring the set the rest bar names into view above the pinned Log button (scroll-margin-bottom on .sg). */
+    if(go){ const n=sh.querySelector(`.sg [data-w="tick"][data-e="${go.e}"][data-s="${go.s}"]`); if(n) n.closest(".sg").scrollIntoView({block:"nearest"}); } }
 });
 document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible"&&!W) queue(); if(document.visibilityState==="hidden"){ if(W){ grabNotes(); persistWorkout(); } else { draftSave(); feelFlush(); } } });
 
@@ -2962,7 +2971,7 @@ function upcoming(t, n){
   const cap=a=>a.length>2?a.slice(0,2).concat([{c:"transparent", t:`+${a.length-2} more`, more:true}]):a;
   const weeks=[]; for(let d=monday(t), end=addDays(t,n||13); d<=end; d=addDays(d,1)){ const p=S.plan[d];
     if(d===monday(d)||!weeks.length) weeks.push({m:monday(d), rows:[]}); const rows=weeks[weeks.length-1].rows;
-    if(!p){ const w=progWeek(monday(d)), dw=DOW[parse(d).getDay()], ss=((w&&w.sessions)||[]).filter(x=>x.day===dw);
+    if(!p){ const ss=progSess(d);
       if(ss.length) rows.push(`<div class="day" style="cursor:default">${dateBlock(d)}<div class="acts">${ss.map(x=>`<div class="act off"><span class="dot" style="background:var(--fill-2)"></span><span class="tx">Not written yet · ${esc(x.type||"Run")}${x.miles?` ${esc(r1(+x.miles))} mi`:""}</span></div>`).join("")}</div></div>`);
       continue; }
     const did=d<=t?new Set(dayItems(d).filter(x=>x.done).map(x=>x.k)):new Set(), a=cap(actsFor(d).map(x=>Object.assign(x,{done:did.has(x.k)}, x.k==="pt"?{t:ptShort(S.plan[d].extra)}:x.k==="lift"?{t:LIFT_NAMES[S.plan[d].lift]||`Day ${S.plan[d].lift}`}:{})));
@@ -3102,6 +3111,13 @@ function metricPts(k, days){ const t=todayISO(), from=addDays(t,-days);
      started part way through the day. */
   const first=PARTIAL[k]?Object.values(S.daily).filter(d=>d[k]!=null&&d[k]!==""&&!isNaN(+d[k])).map(d=>d.date).sort()[0]:null;
   return series(k,PARTIAL[k]?addDays(t,-1):t,days).filter(q=>!PARTIAL[k]||(q.x<t&&q.x!==first)); }
+/* Change in range: the headline's own statistic (HRV median, else mean) over the first 7 days of the range against
+   the last 7, so one noisy day at either end cannot set it. Null until the two windows stop overlapping. */
+function rangeChange(k, pts){ const lab=`Change in 7-day ${k==="hrv"?"median":"average"}`;
+  if(pts.length<2) return {ch:null, lab};
+  const st=a=>k==="hrv"?median(a):mean(a), x0=pts[0].x, x1=pts[pts.length-1].x;
+  if(addDays(x0,6)>=addDays(x1,-6)) return {ch:null, lab};
+  return {ch:st(pts.filter(q=>q.x>addDays(x1,-7)).map(q=>q.y))-st(pts.filter(q=>q.x<addDays(x0,7)).map(q=>q.y)), lab}; }
 function metricSheet(k){ const lift=k.startsWith("lift:"), L=lift?liftE1(k.slice(5)):null, m=lift?{name:(L&&L.name||"Lift")+" est. max",unit:"lb",dp:0,col:"var(--lift)",up:true}:METRIC[k]; if(!m) return;
   const pts=metricPts(k,mRange), f=v=>k==="pace"?fmtPace(v):k==="steps"?Math.round(+v).toLocaleString():(+v).toFixed(m.dp), ys=pts.map(q=>q.y);
   /* Axis labels: as few digits as the step needs (181, not 181.0), steps in thousands as 5k, 10k. */
@@ -3109,7 +3125,7 @@ function metricSheet(k){ const lift=k.startsWith("lift:"), L=lift?liftE1(k.slice
   const t=todayISO(), end=PARTIAL[k]?addDays(t,-1):t, rc=RECENT[k]?recentOf(k,t):null, last7=rc?(rc.v!=null?rc.a:[]):pts.filter(q=>q.x>addDays(end,-7)).map(q=>q.y), cur=rc&&rc.v!=null?rc.v:last7.length?mean(last7):ys.length?ys[ys.length-1]:null;
   /* Nothing in the range: show the last reading there is, with its date. */
   const older=!ys.length&&!lift?metricPts(k,3650):[], lastOld=older.length?older[older.length-1]:null, today=PARTIAL[k]&&S.daily[t]&&S.daily[t][k]!=null?+S.daily[t][k]:null;
-  const hi=ys.length?Math.max(...ys):null, lo=ys.length?Math.min(...ys):null, best=m.up===false?lo:hi, ch=ys.length>1?ys[ys.length-1]-ys[0]:null;
+  const hi=ys.length?Math.max(...ys):null, lo=ys.length?Math.min(...ys):null, best=m.up===false?lo:hi, RC=rangeChange(k,pts), ch=RC.ch;
   const good=ch==null||m.up==null||Math.abs(ch)<1e-9?"":((ch>0)===m.up?"up":"down");
   const row=(a,b,c)=>`<div class="row"><div class="main"><div class="t">${a}</div></div><div class="v ${c||""}">${b}</div></div>`;
   /* Never any reading: one empty state (and for weight, the way to log one) instead of a stack of No data rows. */
@@ -3118,7 +3134,7 @@ function metricSheet(k){ const lift=k.startsWith("lift:"), L=lift?liftE1(k.slice
     <div class="hero"><div class="k" style="font-size:12px;font-weight:700;color:var(--label-2);">${last7.length?(rc?rc.lab:PARTIAL[k]?"7-day average, full days":"7-day average"):lastOld?"Latest, "+esc(shortDate(lastOld.x)):"Latest"}</div><div class="big">${cur!=null?f(cur):lastOld?f(lastOld.y):k==="weight"?"Not logged yet":NA}${cur!=null||lastOld?`<small style="font-size:15px;color:var(--label-2)"> ${esc(m.unit)}</small>`:""}</div></div>
     <div class="seg" role="group" aria-label="Range" style="margin-bottom:12px">${[30,90,180].map(n=>`<button type="button" data-act="mrange" data-n="${n}" data-k="${esc(k)}" aria-pressed="${n===mRange}">${n} days</button>`).join("")}</div>
     <div class="chart">${pts.length>=2?lineChart(pts.map(q=>({x:q.x,y:k==="pace"?q.y:q.y})),{label:m.name,color:m.col,invert:k==="pace",empty:"",sheet:true,fmt:f,axis:ax,pad:k==="pace"?15:Math.pow(10,-m.dp),min:Math.pow(10,-m.dp),steps:k==="pace"?[5,10,15,30,60,120,300]:null}):'<div class="empty" style="padding:8px 0">Not enough data in this range yet.</div>'}</div>
-    <div class="sec group">${row("Change in range",ch==null?NA:(ch>0?"+":"")+(k==="pace"?Math.round(ch)+" s":k==="steps"?f(ch):(+ch).toFixed(m.dp)+(m.unit&&m.unit!=="/day"?" "+m.unit:"")),good)}${row(m.up===false?"Lowest":"Highest",best==null?NA:f(best))}${row("Readings",ys.length)}${today!=null?row("So far today",f(today)):""}</div>
+    <div class="sec group">${row(RC.lab,ch==null?NA:(ch>0?"+":"")+(k==="pace"?Math.round(ch)+" s":k==="steps"?f(ch):(+ch).toFixed(m.dp)+(m.unit&&m.unit!=="/day"?" "+m.unit:"")),good)}${row(m.up===false?"Lowest":"Highest",best==null?NA:f(best))}${row("Readings",ys.length)}${today!=null?row("So far today",f(today)):""}</div>
     <div class="sec"><div class="cap">Recent</div><div class="group">${pts.slice(-8).reverse().map(q=>`<div class="row"><div class="main"><div class="t">${esc(fmtDate(q.x))}</div></div><div class="v">${f(q.y)}</div></div>`).join("")||'<div class="empty">No readings yet.</div>'}</div></div></div>`, "med"); }
 
 /* ---------- goal suggestions ---------- */
@@ -3299,6 +3315,6 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.24.1122";</script>
+<script>window.FP_VERSION="2026.12.24.1245";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>
