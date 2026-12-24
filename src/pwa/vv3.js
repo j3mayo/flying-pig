@@ -2095,7 +2095,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   await shClose(pg);await put('runs/hae-x',null);for(const r of keep)await put('runs/'+r.id,r);for(const r of keepE)await put('runs/'+r.id,r);await W(200);}
  ok('polish loop checks: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // POLISH-LOOP END
-// L6 CLEANUP: one sheet state (kind + date), one PT row, one "Day X · NAME" label (behaviour unchanged).
+// L6 CLEANUP: one sheet state (kind + date), one PT row, one "Day X · NAME" label, split builders, a named click table (behaviour unchanged).
 {const {ctx,pg,errs}=await openAt(FP_NOW);
  const open=async(a,ds)=>{await pg.evaluate(([a,ds])=>{const b=document.createElement('button');b.dataset.act=a;Object.assign(b.dataset,ds||{});document.getElementById('view').appendChild(b);b.click();b.remove();},[a,ds]);await W(300);
   return pg.evaluate(()=>{const s=document.getElementById('sh');return {kind:s.dataset.kind||'',date:s.dataset.date||'',old:['slot','pdate','warm','ptsess','sync'].filter(k=>k in s.dataset)};});};
@@ -2108,6 +2108,15 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
  ok('L6 one PT row builder: class="pti" is written once',(src.match(/class="pti"/g)||[]).length===1);
  ok('L6 one lift day label: dayName() builds every "Day X · NAME"',(src.match(/Day \$\{[^}]*\} · \$\{(esc\()?LIFT_NAMES|"Day "\+[^"]*" · "\+\(?LIFT_NAMES/g)||[]).length===1&&/const dayName=d=>`Day \$\{d\} · /.test(src));
  ok('L6 sheet state: no sheet flags left in the source',!/sh\.dataset\.(slot|pdate|warm|ptsess|sync)\b/.test(src));
+ // S7: long view functions split per section, the click table named with one entry per line.
+ const fnLen=n=>{const i=src.indexOf('\nfunction '+n+'(');if(i<0)return -1;const r=/\n(?:function |async function |const |let |\/\* )/g;r.lastIndex=i+1;const m=r.exec(src);return (m?m.index:src.length)-i-1;};
+ const longFns=['viewToday','viewCoach','viewProgress','renderWorkout','startWorkout','todayCards','healthGroups'].map(n=>[n,fnLen(n)]).filter(([,l])=>l<0||l>3000);
+ ok('L6 split: no view or workout builder runs over 3,000 characters',longFns.length===0,JSON.stringify(longFns));
+ const at=src.indexOf('\nconst ACTS={\n'), end=at<0?-1:src.indexOf('\n};\n',at), tbl=at<0?'':src.slice(at+13,end);
+ const keys=[...tbl.matchAll(/^  ([a-z0-9]+):/gm)].map(x=>x[1]);
+ const used=new Set([...src.matchAll(/data-act="([a-z0-9]+)"/g)].map(x=>x[1]).concat([...src.matchAll(/navBtn\("([a-z0-9]+)"/g)].map(x=>x[1])));
+ const miss=[...used].filter(k=>k!=='close'&&k!=='nfpick'&&!keys.includes(k));
+ ok('L6 click table: one named ACTS table, one entry per line, every data-act in it',at>0&&keys.length>=90&&new Set(keys).size===keys.length&&miss.length===0&&/\(ACTS\[act\]\|\|\(\(\)=>\{\}\)\)\(a\);/.test(src),JSON.stringify({n:keys.length,miss}));
  ok('L6 cleanup checks: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 ok('no em dashes',!html.includes('\u2014'));
 console.log(R.join('\n'));await b.close();})();
