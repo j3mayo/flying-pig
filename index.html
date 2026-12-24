@@ -206,6 +206,7 @@ button.row:active{background:var(--fill)}
 .feel .q span{color:var(--label-2);font-weight:500}
 .scale{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 .scale.s11{grid-template-columns:repeat(6,1fr)}
+.eff .scale{grid-template-columns:repeat(5,1fr)}
 .scale button{min-height:var(--hit);border-radius:var(--r-ctl);border:0;background:var(--fill-2);color:var(--label);font-size:15px;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums}
 .scale button[aria-pressed="true"]{background:var(--tint);color:var(--on-tint)}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--fill);border-radius:var(--r-ctl);padding:4px;gap:4px}
@@ -542,8 +543,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .cnote{display:block;width:100%;margin-top:12px;background:var(--card);border:0;border-radius:var(--r-card);padding:12px 16px 14px;text-align:left;color:inherit;font:inherit;cursor:pointer}
 .cnote:active{background:var(--card-2)}.cnote.full{cursor:auto;margin-top:0}.cnote.full:active{background:var(--card)}.sh-body .cnote.full{padding:14px 16px}
 .cnote .h{display:flex;justify-content:space-between;gap:12px;font-size:13px;line-height:18px;font-weight:600;color:var(--label-2)}.cnote .w{font-weight:400}
-.cnote .tx{margin:4px 0 0;font-size:17px;line-height:1.4;white-space:pre-line;overflow-wrap:anywhere}
-button.cnote .tx{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.cnote .tx{margin:4px 0 0;font-size:17px;line-height:1.4;overflow-wrap:anywhere}.cnote .ln{margin:0}.cnote .ln + .ln{margin-top:6px}.cnote .ln b{font-weight:600}
+#view .cnote.full .tx{font-size:15px;line-height:1.45}
+button.cnote .ln{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
 h1.large + .cnote.full{margin-bottom:28px}
 .row.trow{flex-wrap:wrap;column-gap:12px}.row.trow .main:not(:only-child){flex:1 0 auto;min-width:auto}.row.trow .v{flex:0 1 auto;max-width:100%;white-space:normal;text-align:right;margin-left:auto}.para.tlabel{font-weight:600}
 .dupw{margin-bottom:16px;background:color-mix(in srgb,var(--warn) 12%,var(--card))}.dupw .h{color:var(--label)}.dupw p{font-size:15px;color:var(--label)}.dupw .go{justify-self:start}
@@ -1244,17 +1246,26 @@ const needsYou=()=>S.requests.filter(r=>r.status==="needs chat").sort((a,b)=>Str
    stand in only when no coachnote row is newer, and never show in the updates strip or the coach log. */
 const noteUpd=u=>!!u&&(u.id==="coach-today"||/-coach$/.test(String(u.id)));
 const logUpdates=()=>S.updates.filter(u=>!noteUpd(u));
-function coachNote(t){ const ok=x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||""))&&x.date<=t&&String(x.detail||"").trim();
-  const c=[...S.notes.filter(ok).map(x=>({date:x.date, detail:String(x.detail).trim(), r:1})), ...S.updates.filter(u=>noteUpd(u)&&ok(u)).map(x=>({date:x.date, detail:String(x.detail).trim(), r:0}))];
+const isDayStr=x=>/^\d{4}-\d{2}-\d{2}$/.test(String(x||""));
+function coachNote(t){ const day=x=>x?(isDayStr(x.date)?x.date:isDayStr(x.id)?x.id:""):"", ok=x=>{ const d=day(x); return d&&d<=t&&String(x.detail||"").trim(); };
+  const c=[...S.notes.filter(ok).map(x=>({date:day(x), detail:String(x.detail).trim(), r:1})), ...S.updates.filter(u=>noteUpd(u)&&isDayStr(u.date)&&ok(u)).map(x=>({date:x.date, detail:String(x.detail).trim(), r:0}))];
   c.sort((a,b)=>b.date.localeCompare(a.date)||b.r-a.r); return c[0]||null; }
-function coachNoteCard(t, full){ const n=coachNote(t); if(!n) return ""; if(!full&&n.date<addDays(t,-1)) return "";
-  const when=n.date===t?"Today":shortDate(n.date), head=`<div class="h"><span>Coach note</span><span class="w">${esc(when)}</span></div>`;
-  return full?`<div class="cnote full" role="note" aria-label="Coach note, ${esc(when)}">${head}<p class="tx">${esc(n.detail)}</p></div>`
-    :`<button class="cnote" type="button" data-act="cnote" aria-label="Coach note, ${esc(when)}">${head}<p class="tx">${esc(noteAhead(n.detail))}</p></button>`; }
-/* On Today the note starts at its "Today" line when it has one (what is left of the day comes first); the whole note opens on tap and shows on Coach. */
-function noteAhead(t){ const ls=String(t).split("\n"), i=ls.findIndex(l=>/^\s*today\b/i.test(l)); return i>0?ls.slice(i).join("\n"):String(t); }
+/* A note's lines, each with its leading "Word:" label when it has one (Yesterday, Last night, Today, Progress). */
+const noteLines=t=>String(t).split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{ const m=/^([A-Za-z][A-Za-z ]{0,14}):\s+(.*)$/.exec(l); return m?{k:m[1], x:m[2]}:{k:"", x:l}; });
+const noteHTML=ls=>ls.map(l=>`<p class="ln">${l.k?`<b>${esc(l.k)}:</b> `:""}${esc(l.x)}</p>`).join("");
+/* Today shows only what still holds: today's note from its "Today" line (that line and the next one); before the morning
+   review the newest note is yesterday's, whose Yesterday, Last night and Today lines are a day old, so only its Progress
+   line shows, labelled as yesterday's. Older notes stay on Coach. */
+function noteAhead(n, t){ const ls=noteLines(n.detail);
+  if(n.date===t){ const i=ls.findIndex(l=>/^today$/i.test(l.k)); return i>=0?ls.slice(i,i+2):ls.slice(0,2); }
+  if(n.date===addDays(t,-1)) return ls.filter(l=>/^progress$/i.test(l.k));
+  return []; }
+function coachNoteCard(t, full){ const n=coachNote(t); if(!n) return ""; const ls=full?noteLines(n.detail):noteAhead(n,t); if(!ls.length) return "";
+  const when=n.date===t?"Today":shortDate(n.date), head=`<div class="h"><span>${!full&&n.date!==t?"Yesterday's note":"Coach note"}</span><span class="w">${esc(when)}</span></div>`;
+  return full?`<div class="cnote full" role="note" aria-label="Coach note, ${esc(when)}">${head}<div class="tx">${noteHTML(ls)}</div></div>`
+    :`<button class="cnote" type="button" data-act="cnote" aria-label="Coach note, ${esc(when)}">${head}<div class="tx">${noteHTML(ls)}</div></button>`; }
 function coachNoteSheet(){ const t=todayISO(), n=coachNote(t); if(!n) return;
-  openSheet(navBar(navBtn("close","Close"),`Coach note<small>${esc(fmtDate(n.date))}</small>`,"")+`<div class="sh-body"><div class="cnote full"><p class="tx">${esc(n.detail)}</p></div></div>`, "med"); }
+  openSheet(navBar(navBtn("close","Close"),`Coach note<small>${esc(fmtDate(n.date))}</small>`,"")+`<div class="sh-body"><div class="cnote full"><div class="tx">${noteHTML(noteLines(n.detail))}</div></div></div>`, "med"); }
 function needsYouRow(){ const r=needsYou()[0]; if(!r) return ""; const txt=String(r.reply||r.text||"").trim();
   return `<div class="group" style="margin-top:12px"><button class="row nyou" type="button" data-act="thread"><div class="main"><div class="t">Coach needs you</div><div class="s">${esc(txt.length>40?txt.slice(0,40).trim()+"…":txt)}</div></div>${spill("attn","Needs you")}${CHEV}</button></div>`; }
 
@@ -1366,17 +1377,20 @@ function hrRange(h){ if(!h||typeof h!=="object") return ""; const mn=+h.min||0, 
 function targetRows(run){ const g=tgt(run); if(!g) return []; const out=[], add=(k,v)=>{ if(v) out.push([k,v]); };
   const seg=g.seg&&+g.seg.miles>0?`, ${g.seg.part==="middle"?"middle":"last"} ${+g.seg.miles} mi`:"";
   if(nums(g.paceSec)) add("Pace"+seg, span(g.paceSec.slice().sort((a,b)=>a-b),fmtPace)+"/mi");
-  add("Heart rate"+seg, hrRange(g.hr)||(["race","tt","controlledRace"].includes(g.kind)?"No cap":""));
+  add((seg?"HR":"Heart rate")+seg, hrRange(g.hr)||(["race","tt","controlledRace"].includes(g.kind)?"No cap":"")); // short with a segment, so it fits one line at 320
   if(nums(g.effort)) add("Effort"+seg, span(g.effort,String)+" out of 10");
-  if(g.rest&&g.rest.hr) add("Heart rate, rest of the run", hrRange(g.rest.hr));
+  if(g.rest&&g.rest.hr&&hrRange(g.rest.hr)) add("Rest of the run", "HR "+hrRange(g.rest.hr).replace(/^[UO]/,c=>c.toLowerCase()));
   const rp=g.reps; if(rp&&+rp.n>0&&+rp.sec>0) add("Reps", `${+rp.n} x ${+rp.sec} sec${+rp.recoverySec>0?`, ${secTxt(+rp.recoverySec)} easy between`:""}`);
   const tm=g.treadmill; if(tm&&Number.isFinite(+tm.inclinePct)&&tm.inclinePct!==null) add(g.kind==="hill"?"Treadmill":"On a treadmill", `${+tm.inclinePct}% incline${g.kind==="hill"?(+tm.speedMph>0?` at ${+tm.speedMph} mph`:", speed by feel"):""}`);
   const od=g.outdoor; if(od&&Number.isFinite(+od.gradePct)&&od.gradePct!==null) add("Outdoors", `${+od.gradePct}% grade${od.landmark?", "+String(od.landmark):""}`);
   if(nums(g.firstHalfSec)) add("First half", span(g.firstHalfSec.slice().sort((a,b)=>a-b),fmtPace)+"/mi");
   return out; }
-const targetLog=run=>{ const g=tgt(run); return g&&String(g.log||"").trim()?String(g.log).trim():""; };
-/* Rows for a sheet: label first, then each field; long values wrap under their name. */
-const targetHTML=run=>targetRows(run).map(([k,v])=>`<div class="row trow"><div class="main"><div class="t">${esc(k)}</div></div><div class="v">${esc(v)}</div></div>`).join("")+(targetLog(run)?`<div class="row trow"><div class="main"><div class="t">What to note</div><div class="s">${esc(targetLog(run))}</div></div></div>`:"");
+const targetLog=run=>{ const g=tgt(run), l=g?String(g.log||"").trim():""; return l?l[0].toUpperCase()+l.slice(1):""; };
+/* The target block both the run sheet and the day sheet show: the label in bold, then each field the label does not
+   already say (long values wrap under their name), then what to note. */
+const targetBlock=run=>{ const lab=runTarget(run), low=lab.toLowerCase();
+  return `<p class="para tlabel">${esc(lab)}</p>${tgt(run)?targetHTML(run, low):""}`; };
+const targetHTML=(run, low)=>targetRows(run).filter(([,v])=>!low||!low.includes(v.toLowerCase())).map(([k,v])=>`<div class="row trow"><div class="main"><div class="t">${esc(k)}</div></div><div class="v">${esc(v)}</div></div>`).join("")+(targetLog(run)?`<div class="row trow"><div class="main"><div class="t">What to note</div><div class="s">${esc(targetLog(run))}</div></div></div>`:"");
 /* Progress carries one paces row with today's easy pace; every zone and the 5K that sets them live in its sheet. */
 function pacesCard(){ const P=paces();
   return `<div class="group" style="margin-top:12px"><button class="row" type="button" data-act="paces"><div class="main"><div class="t">Your paces</div><div class="s">${P.ok?`Easy · ${esc(P.ref.label)}`:"Easy · add a 5K for the rest"}</div></div><div class="v">${esc(fmtRange(P.easy))}</div>${CHEV}</button></div>`; }
@@ -1711,33 +1725,44 @@ function feelCard(t, head, only){
 /* Effort (1 to 10) and the optional workout fields live on the run row: effort, segPaceSec, inclinePct, speedMph, reps.
    A day's runs count as one run (a split long run arrives as 2 or 3 rows): the highest effort on any of them is the day's. */
 function dayEffort(d){ const e=runsOn(d).map(r=>+r.effort).filter(x=>x>=1&&x<=10); return e.length?Math.max(...e):null; }
-/* "Add effort" once per long run, for the last 7 days only (older runs were logged before the field existed), on the day's longest row. */
-function effortRunId(d){ const rr=runsOn(d), p=S.plan[d]||{}, t=todayISO(); if(!rr.length||d>t||d<addDays(t,-6)) return null;
-  if(!(rr.some(r=>r.long)||(p.run&&p.run.long))||dayEffort(d)!=null) return null; return rr.slice().sort((a,b)=>(+b.miles||0)-(+a.miles||0))[0].id; }
-const EFF_IDS={effort:"rEff", segPaceSec:"rSeg", inclinePct:"rInc", speedMph:"rSpd", reps:"rReps"};
-function effortFields(r){ r=r||{}; const v=k=>r[k]!=null&&r[k]!==""?esc(String(k==="segPaceSec"?fmtPace(r[k]):r[k])):"";
-  return `<div class="sec group">${frow('<span id="lE">Effort, 1 to 10</span>',`<input id="rEff" type="number" min="1" max="10" step="1" aria-labelledby="lE" value="${v("effort")}" required>`)}</div>
-  <div class="cap" style="padding-top:22px">Workout details</div><div class="group">
+/* "Add effort" once per day with a watch run and no effort yet (tempo, hill and long runs all feed the coach's progression
+   rule), for the last 7 days only (older runs were logged before the field existed), on the day's longest row. */
+function effortRunId(d){ const rr=runsOn(d), t=todayISO(); if(d>t||d<addDays(t,-6)||!rr.some(r=>r.source==="watch")||dayEffort(d)!=null) return null;
+  return rr.slice().sort((a,b)=>(+b.miles||0)-(+a.miles||0))[0].id; }
+/* Effort is a 1 to 10 scale (one tap, like the check-in); the pick rides in a hidden box so the forms read it like any field. */
+function effortScale(r, sec){ const e=r&&+r.effort>=1?+r.effort:null;
+  return `<div class="${sec?"sec ":""}group feel one eff"><div><div class="q" id="lE">Effort <span>easy → all out</span></div><div class="scale" role="group" aria-labelledby="lE">${[1,2,3,4,5,6,7,8,9,10].map(v=>`<button type="button" data-eff="${v}" aria-pressed="${e===v}">${v}</button>`).join("")}</div></div><input id="rEff" type="hidden" value="${e||""}"></div>`; }
+const OPT_EFF=["segPaceSec","inclinePct","speedMph","reps"];
+function workoutFields(r){ r=r||{}; const v=k=>r[k]!=null&&r[k]!==""?esc(String(k==="segPaceSec"?fmtPace(r[k]):r[k])):"";
+  return `<div class="cap" style="padding-top:22px">Workout details</div><div class="group">
     ${frow('<span id="lS">Segment pace</span>',`<input id="rSeg" type="text" inputmode="text" autocomplete="off" placeholder="Optional" aria-labelledby="lS" value="${v("segPaceSec")}">`)}
     ${frow('<span id="lI">Incline (%)</span>',`<input id="rInc" type="number" step="any" min="0" max="30" placeholder="Optional" aria-labelledby="lI" value="${v("inclinePct")}">`)}
     ${frow('<span id="lP">Speed (mph)</span>',`<input id="rSpd" type="number" step="any" min="0" max="20" placeholder="Optional" aria-labelledby="lP" value="${v("speedMph")}">`)}
     ${frow('<span id="lR">Reps</span>',`<input id="rReps" type="number" step="1" min="0" max="50" placeholder="Optional" aria-labelledby="lR" value="${v("reps")}">`)}</div>`; }
-/* Reads and checks the effort fields: {err} with one message, or {v} with the fields to store (empty ones as null). */
+/* Reads and checks the effort fields: {err} with one message, or {v} with effort and the optional fields that have a value. */
 function readEffort(){ const val=id=>String(($("#"+id)||{}).value||"").trim(), e=+val("rEff");
-  if(!val("rEff")||!Number.isInteger(e)||e<1||e>10) return {err:"Add effort from 1 to 10"};
+  if(!val("rEff")||!Number.isInteger(e)||e<1||e>10) return {err:"Pick your effort from 1 to 10"};
   const sp=val("rSeg"), seg=sp?toSec(sp):null; if(sp&&(!seg||seg<180||seg>1200)) return {err:"Enter segment pace like 8:45"};
   const num=(id,lo,hi)=>{ const x=val(id); if(!x) return {v:null}; const n=+x; return Number.isFinite(n)&&n>=lo&&n<=hi?{v:n}:{bad:true}; };
   const inc=num("rInc",0,30), spd=num("rSpd",1,20), reps=num("rReps",1,50);
   if(inc.bad) return {err:"Incline is 0 to 30%"}; if(spd.bad) return {err:"Speed is 1 to 20 mph"}; if(reps.bad||reps.v!=null&&!Number.isInteger(reps.v)) return {err:"Reps is a whole number up to 50"};
-  return {v:{effort:e, segPaceSec:seg, inclinePct:inc.v, speedMph:spd.v, reps:reps.v}}; }
+  const v={effort:e}; for(const [k,x] of [["segPaceSec",seg],["inclinePct",inc.v],["speedMph",spd.v],["reps",reps.v]]) if(x!=null) v[k]=x; return {v}; }
+/* Only what the edit changed: an optional field emptied is cleared (null), one left empty is not written. */
+const blank=x=>x==null||x==="";
+function runPatch(r, v){ const out={}; for(const k of ["effort",...OPT_EFF,"notes"]){ const n=v[k], o=r[k]; if(blank(n)?!blank(o):String(n)!==String(o)) out[k]=blank(n)?(k==="notes"?"":null):n; } return out; }
 /* Edit a saved run (watch or hand entry) in place: one patch to the same runs row, never a new row, so the watch fields stay. */
 function runEditSheet(id){ const r=S.runs.find(x=>x.id===id); if(!r) return;
-  openSheet(navBar(navBtn("close","Cancel"),`Edit run<small>${esc(fmtDate(r.date))} · ${r1(r.miles)} mi</small>`,`<button class="nav-btn pri" type="submit" form="fRunE">Save</button>`)+`<div class="sh-body"><form id="fRunE">${effortFields(r).replace('<div class="sec group">','<div class="group">')}
+  openSheet(navBar(navBtn("close","Cancel"),`Edit run<small>${esc(fmtDate(r.date))} · ${r1(r.miles)} mi</small>`,`<button class="nav-btn pri" type="submit" form="fRunE">Save</button>`)+`<div class="sh-body"><form id="fRunE">${effortScale(r)}${workoutFields(r)}
   <div class="sec group"><div class="frow"><textarea id="rNotes" placeholder="How it felt, anything that hurt" aria-label="Notes">${esc(r.notes||"")}</textarea></div></div></form></div>`);
   $("#fRunE").addEventListener("submit", async e=>{ e.preventDefault(); const x=readEffort(); if(x.err){ toast(x.err); return; }
-    await save(db.collection("runs").doc(id), Object.assign(x.v, {notes:$("#rNotes").value.trim()}), "Run updated", true); }); }
-function runRow(r){ const cap=settings().easyCap;
-  return `<button class="row" type="button" data-act="rundetail" data-id="${esc(r.id)}"><div class="main"><div class="t">${esc(fmtDate(r.date))}${r.long?" · Long":""}${effortRunId(r.date)===r.id?` <span class="st tint">Add effort</span>`:""}</div><div class="s">${r.awaitWatch?`<span class="st tint">Marked done</span> · waiting for the watch`:`${fmtTime(r.timeSec)} · ${paceMi(pace(r))}${r.avgHR?` · HR <span style="color:${r.avgHR>cap+2?"var(--warn)":"inherit"}">${r.avgHR}</span>`:""}`}</div></div><div class="v" style="color:var(--label);font-weight:600">${r1(r.miles)} mi</div>${CHEV}</button>`; }
+    const d=runPatch(r, Object.assign(x.v, {notes:$("#rNotes").value.trim()})); if(!Object.keys(d).length){ closeSheet(); return; }
+    await save(db.collection("runs").doc(id), d, "Run updated", true); }); }
+/* Heart rate against the easy cap, only on an easy day (easy, long, recovery): the cap is the plan target's when it has one.
+   On a tempo, hill, marathon-pace or race day the higher heart rate is the plan, so there is no verdict (null). */
+function easyHR(r){ const p=(S.plan[r.date]||{}).run, g=tgt(p); if(!r.avgHR||p&&!["easy","long","rec"].includes(runKind(p))) return null;
+  const cap=+(g&&g.hr&&g.hr.max)||settings().easyCap; return {cap, hot:r.avgHR>cap+2}; }
+function runRow(r){ const h=easyHR(r);
+  return `<button class="row" type="button" data-act="rundetail" data-id="${esc(r.id)}"><div class="main"><div class="t">${esc(fmtDate(r.date))}${r.long?" · Long":""}${effortRunId(r.date)===r.id?` <span class="st tint">Add effort</span>`:""}</div><div class="s">${r.awaitWatch?`<span class="st tint">Marked done</span> · waiting for the watch`:`${fmtTime(r.timeSec)} · ${paceMi(pace(r))}${r.avgHR?` · HR <span style="color:${h&&h.hot?"var(--warn)":"inherit"}">${r.avgHR}</span>`:""}`}</div></div><div class="v" style="color:var(--label);font-weight:600">${r1(r.miles)} mi</div>${CHEV}</button>`; }
 /* Progress carries one weekly-miles chart (the Running card), the run list under it and the paces row (they come from your 5K). */
 function runList(){ const runs=[...S.runs].sort((a,b)=>b.date.localeCompare(a.date)), total=r1(sum(S.runs.map(r=>r.miles)));
   return `<div class="sec"><div class="sec-h"><h2>Recent runs</h2><button class="lnk" type="button" data-act="logrun">Add</button></div><div class="group">${
@@ -2239,21 +2264,21 @@ function runSheet(day){
     <div class="row"><div class="main"><div class="t">Distance</div></div><div class="v">${esc(p.run.miles)} mi</div></div>
     ${late?"":`${tgt(p.run)?"":`<div class="row"><div class="main"><div class="t">Heart rate</div></div><div class="v">${isTT(p.run)?"No cap":"Under "+st.easyCap}</div></div>`}
     <div class="row"><div class="main"><div class="t">Warm-up</div></div><div class="v">${isTT(p.run)?"15 to 20 min":"5 min"}</div></div>`}</div>
-    ${tgt(p.run)?`<div class="sec"><div class="cap">Target</div><div class="group"><p class="para tlabel">${esc(runTarget(p.run))}</p>${targetHTML(p.run)}</div></div>`:""}
+    ${tgt(p.run)?`<div class="sec"><div class="cap">Target</div><div class="group">${targetBlock(p.run)}</div></div>`:""}
     ${p.run.detail?`<div class="sec"><div class="cap">${late?"The plan":"Details"}</div><div class="group"><p class="para">${esc(p.run.detail)}</p></div></div>`:""}
     ${late?"":`<div class="sec"><div class="cap">Warm-up</div><div class="group"><ol class="steps">${warmList(p).map(([,n,d])=>`<li>${esc(n)}, ${esc(d)}</li>`).join("")}</ol></div></div>
     <div class="sec"><div class="foot" style="padding-top:0">Your watch run syncs in minutes once Watch sync is on. Use + only if it never shows up.</div></div>`}</div>`);
 }
 function runDetail(id){ const r=S.runs.find(x=>x.id===id); if(!r) return; const st=settings(), p=S.plan[r.date]||{}, g=r.shoe?gearItems().find(x=>x.id===r.shoe):gearItems().find(x=>x.default&&(!x.since||x.since<=r.date));
   const row=(k,v,c)=>`<div class="row"><div class="main"><div class="t">${k}</div></div><div class="v"${c?` style="color:${c}"`:""}>${v}</div></div>`;
-  const hot=r.avgHR&&!isTT(p.run)&&r.avgHR>st.easyCap+2;
+  const h=easyHR(r), hot=!!(h&&h.hot);
   const ex=[r.segPaceSec?row("Segment pace",paceMi(+r.segPaceSec)):"", r.inclinePct!=null&&r.inclinePct!==""?row("Incline",esc(String(r.inclinePct))+"%"):"", r.speedMph?row("Speed",esc(String(r.speedMph))+" mph"):"", r.reps?row("Reps",esc(String(r.reps))):""].join("");
   openSheet(navBar(navBtn("close","Close"),`${esc(fmtDate(r.date))}<small>${r.long?"Long run":"Run"}${r.source==="watch"?" · Apple Watch":""}</small>`,navBtn("runedit","Edit",`data-id="${esc(r.id)}"`))+`<div class="sh-body">
     ${effortRunId(r.date)?`<button class="btn-big sec2" type="button" data-act="runedit" data-id="${esc(effortRunId(r.date))}" style="margin-bottom:16px">Add effort</button>`:""}
-    <div class="hero"><div class="big" style="font-size:24px">${r1(r.miles)}<small style="font-size:15px;color:var(--label-2)"> mi</small></div>${p.run&&p.run.miles?`<div class="pills"><span class="pill ${r.miles>=p.run.miles*.95?"good":"warn"}">Plan ${esc(p.run.miles)} mi</span>${hot?'<span class="pill warn">Above easy HR</span>':r.avgHR?'<span class="pill good">Easy effort</span>':""}</div>`:""}</div>
+    <div class="hero"><div class="big" style="font-size:24px">${r1(r.miles)}<small style="font-size:15px;color:var(--label-2)"> mi</small></div>${p.run&&p.run.miles?`<div class="pills"><span class="pill ${r.miles>=p.run.miles*.95?"good":"warn"}">Plan ${esc(p.run.miles)} mi</span>${hot?'<span class="pill warn">Above easy HR</span>':h?'<span class="pill good">Easy heart rate</span>':""}</div>`:""}</div>
     ${r.awaitWatch?`<div class="callout" style="margin-bottom:12px"><div class="h">${ICON.run} Waiting for your watch</div><p>Time, pace and heart rate arrive with the next sync. The planned distance is counted now.</p></div>`:""}<div class="group">${r.awaitWatch?"":row("Time",fmtTime(r.timeSec))+row("Pace",paceMi(pace(r)))}${row("Avg heart rate",r.avgHR?r.avgHR+" bpm":NA,hot?"var(--warn)":"")}${row("Max heart rate",r.maxHR?r.maxHR+" bpm":NA)}${r.elevFt!=null?row("Elevation gain",Math.round(r.elevFt)+" ft"):""}${row("Shoes",g?esc(g.name):NA)}${+r.effort>=1?row("Effort",esc(String(r.effort))+" out of 10"):""}${ex}</div>
     ${r.notes?`<div class="sec"><div class="cap">Notes</div><div class="group"><p class="para">${esc(r.notes)}</p></div></div>`:""}
-    ${hot?`<div class="foot">Easy runs stay under ${st.easyCap} bpm. Slow down or walk the hills next time.</div>`:""}
+    ${hot?`<div class="foot">Easy runs stay under ${h.cap} bpm. Slow down or walk the hills next time.</div>`:""}
     ${r.awaitWatch?`<div class="sec"><button class="btn-big sec2 dz" type="button" data-act="rundel" data-id="${esc(r.id)}">Remove this entry</button></div>`:""}</div>`); }
 async function runDel(id){ closeSheet(); toast("Run removed"); try{ await db.collection("runs").doc(id).delete(); }catch(err){ failed(err); } }
 /* One-tap messages first (the box fills, he taps Send), then templates to edit. A third value sets the request kind. */
@@ -2357,11 +2382,12 @@ function runForm(day){
     ${frow('<span id="l1">Date</span>',`<input id="rDate" type="date" value="${t}" aria-labelledby="l1" required>`)}
     ${frow('<span id="l2">Distance (mi)</span>',`<input id="rMi" type="number" step="any" min="0" placeholder="3.0" aria-labelledby="l2" value="${canCount(t)?p.run.miles:""}" required>`)}
     ${frow('<span id="l3">Time</span>',`<input id="rTime" type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="27:00" aria-labelledby="l3" required>`)}
+  </div>${effortScale(null,true)}<div class="sec group">
     ${frow('<span id="l4">Avg heart rate</span>',`<input id="rHR" type="number" step="any" min="0" placeholder="138" aria-labelledby="l4">`)}
     ${frow('<span id="l5">Max heart rate</span>',`<input id="rMax" type="number" step="any" min="0" placeholder="149" aria-labelledby="l5">`)}
     ${frow('<span id="l6">Long run</span>',`<select id="rLong" aria-labelledby="l6"><option value="0">No</option><option value="1" ${p&&p.run&&p.run.long?"selected":""}>Yes</option></select>`)}
     ${gearItems().filter(g=>!g.retired).length?frow('<span id="l7">Shoes</span>',`<select id="rShoe" aria-labelledby="l7">${gearItems().filter(g=>!g.retired).map(g=>`<option value="${esc(g.id)}" ${g.default?"selected":""}>${esc(g.name)}</option>`).join("")}</select>`):""}
-  </div>${effortFields()}<div class="sec group"><div class="frow"><textarea id="rNotes" placeholder="How it felt, anything that hurt" aria-label="Notes"></textarea></div></div></form></div>`);
+  </div>${workoutFields()}<div class="sec group"><div class="frow"><textarea id="rNotes" placeholder="How it felt, anything that hurt" aria-label="Notes"></textarea></div></div></form></div>`);
   const dup=()=>{ const el=$("#rDup"); if(el) el.innerHTML=dupWarn($("#rDate").value, +$("#rMi").value); };
   $("#rDate").addEventListener("input", dup); $("#rMi").addEventListener("input", dup); dup();
   $("#fRun").addEventListener("submit", async e=>{ e.preventDefault();
@@ -2413,6 +2439,9 @@ function liftForm(){
   </div><div class="cap" style="margin-top:22px">What you did · edit anything that differed</div><div class="group" id="lEx">${rows(d0)}</div>
   <div class="sec group"><div class="frow"><textarea id="lNotes" placeholder="Grinds, form breaks, what felt easy" aria-label="Notes"></textarea></div></div></form></div>`);
   $("#lDay").addEventListener("change",e=>{ $("#lEx").innerHTML=rows(e.target.value); });
+  /* Logging a past day late: that day's planned letter is offered (and picked) even when the plan no longer schedules it. */
+  $("#lDate").addEventListener("change",e=>{ const pd=(S.plan[e.target.value]||{}).lift; if(!pd||!exFor(pd).length) return; const sel=$("#lDay");
+    sel.innerHTML=liveLiftDays(pd).map(d=>`<option ${d===pd?"selected":""}>${d}</option>`).join(""); $("#lEx").innerHTML=rows(pd); });
   $("#fLift").addEventListener("submit", async e=>{ e.preventDefault();
     const date=$("#lDate").value, day=$("#lDay").value;
     const done=[...document.querySelectorAll("#lEx .frow")].map(r=>{ const [a,b]=r.querySelectorAll("input"); return {id:r.dataset.id, load:a.value.trim(), scheme:b.value.trim()}; });
@@ -2803,7 +2832,7 @@ function upcoming(t, n, withToday){
     rows.push(`<button class="day${d===t?" today":""}" type="button" data-act="daysheet" data-d="${d}"${d===t?' aria-current="date"':""}>${dateBlock(d, d===t?"now":"")}<div class="acts">${a.length?a.map(x=>x.more?`<div class="act more"><span class="sm">${esc(x.t)}</span></div>`:`<div class="act${x.done?" did":""}">${x.done?CHECK.replace("<svg",'<svg class="ok" aria-label="Done"'):`<span class="dot" style="background:${x.c}"></span>`}<span class="tx">${esc(x.t)}</span></div>`).join(""):`<div class="act off"><span class="dot" style="background:var(--fill-2)"></span><span class="tx">Rest</span></div>`}${p.note&&a.length<2?`<div class="act"><span class="sm">${esc(p.note)}</span></div>`:""}</div>${CHEV}</button>`); }
   return rows.join("") || '<div class="empty">Next weeks are added two weeks ahead.</div>'; }
 function daySheet(d){ const p=S.plan[d]||{};
-  let h=""; if(p.run&&p.run.miles>0) h+=`<div class="sec"><div class="cap">Run</div><div class="group"><div class="row"><span class="ico run">${ICON.run}</span><div class="main"><div class="t">${esc(shortRun(p.run))}</div></div><div class="v">${esc(p.run.miles)} mi</div></div><p class="para" style="color:var(--label-2)">Target ${esc(runTarget(p.run))}</p>${targetHTML(p.run)}${p.run.detail?`<p class="para">${esc(p.run.detail)}</p>`:""}</div></div>`;
+  let h=""; if(p.run&&p.run.miles>0) h+=`<div class="sec"><div class="cap">Run</div><div class="group"><div class="row"><span class="ico run">${ICON.run}</span><div class="main"><div class="t">${esc(shortRun(p.run))}</div></div><div class="v">${esc(p.run.miles)} mi</div></div>${p.run.detail?`<p class="para">${esc(p.run.detail)}</p>`:""}</div></div><div class="sec"><div class="cap">Target</div><div class="group">${targetBlock(p.run)}</div></div>`;
   if(p.lift) h+=`<div class="sec"><div class="cap">Day ${esc(p.lift)} · ${esc(LIFT_NAMES[p.lift]||"")}${p.liftNote?" · "+esc(p.liftNote):""}</div><div class="group">${exFor(p.lift).map(exRow).join("")}</div></div>`;
   if(p.extra) h+=`<div class="sec"><div class="cap">PT</div><div class="group"><div class="row"><span class="ico extra">${ICON.extra}</span><div class="main"><div class="t">${esc(String(p.extra).replace(/^PT:\s*/,""))}</div><div class="s">From your PT plan</div></div></div></div></div>`;
   if(p.soccer) h+=`<div class="sec"><div class="cap">Soccer</div><div class="group"><div class="row"><span class="ico soc">${ICON.soc}</span><div class="main"><div class="t">${esc(soccerSub(p))}</div></div></div></div></div>`;
@@ -2946,7 +2975,8 @@ function draftSave(){ if(W||!dlg.open) return; const key=sh.dataset.key; if(!key
   sh.querySelectorAll("input[id],textarea[id],select[id]").forEach(el=>{ if(el.type==="file") return; v[el.id]= el.type==="checkbox"? el.checked : el.value; });
   try{ localStorage.setItem(DRAFT, JSON.stringify({key, at:Date.now(), v})); }catch(_){} }
 function draftRestore(){ let d=null; try{ d=JSON.parse(localStorage.getItem(DRAFT)||"null"); }catch(_){} if(!d||d.key!==sh.dataset.key||Date.now()-d.at>3*864e5) return;
-  Object.entries(d.v).forEach(([id,val])=>{ const el=sh.querySelector("#"+CSS.escape(id)); if(!el) return; if(el.type==="checkbox") el.checked=!!val; else el.value=val; }); }
+  Object.entries(d.v).forEach(([id,val])=>{ const el=sh.querySelector("#"+CSS.escape(id)); if(!el) return; if(el.type==="checkbox") el.checked=!!val; else el.value=val; });
+  sh.querySelectorAll(".eff").forEach(g=>{ const v=g.querySelector("#rEff").value; g.querySelectorAll("[data-eff]").forEach(b=>b.setAttribute("aria-pressed", b.dataset.eff===v)); }); }
 /* With a key, clears the draft only when it belongs to that sheet (another sheet may have opened while a save ran). */
 function draftClear(key){ try{ if(key!==undefined){ const d=JSON.parse(localStorage.getItem(DRAFT)||"null"); if(d&&d.key!==key) return; } localStorage.removeItem(DRAFT); }catch(_){} }
 
@@ -2955,6 +2985,7 @@ document.addEventListener("click", e=>{
   const tb=e.target.closest(".tab"); if(tb){ if(tb.dataset.tab==="today") selDay=null; tab=tb.dataset.tab; try{localStorage.setItem("fp_tab",tab);}catch(_){} history.replaceState(null,"","#"+tab); render(); window.scrollTo(0,0); return; }
   const ps=e.target.closest("[data-pseg]"); if(ps){ planSeg=ps.dataset.pseg==="program"?"program":"week"; render(); return; }
   const sd=e.target.closest("[data-sday]"); if(sd){ selDay=sd.dataset.sday===todayISO()?null:sd.dataset.sday; render(); return; }
+  const ef=e.target.closest("[data-eff]"); if(ef){ const g=ef.closest(".eff"), box=g&&g.querySelector("#rEff"); if(box) box.value=ef.dataset.eff; ef.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", x===ef)); draftSave(); return; }
   const fe=e.target.closest("[data-feel]"); if(fe){ feel()[fe.dataset.feel]=+fe.dataset.v; try{ localStorage.setItem("fp-feel", JSON.stringify({date:todayISO(), v:feelDraft})); }catch(_){} const grp=fe.parentElement; grp.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", x===fe));
     /* No Save button: the pick that first completes the check-in saves it (and closes the sheet). Changing a saved
        check-in saves shortly after the last pick and keeps the sheet open, so several values can change in one visit. */
@@ -3024,6 +3055,6 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.24.0342";</script>
+<script>window.FP_VERSION="2026.12.24.0433";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>

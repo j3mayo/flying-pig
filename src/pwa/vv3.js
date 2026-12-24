@@ -1910,18 +1910,29 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
  const put=(k,v)=>pg.evaluate(([k,v])=>{const [c,...r]=k.split('/'),id=r.join('/');if(v===null){delete __store[k];__rt({eventType:'DELETE',old:{coll:c,id}});}else{__store[k]=v;__rt({eventType:'UPDATE',new:{coll:c,id,data:v}});}},[k,v]);
  const tab=async t=>{await shClose(pg);await pg.tap(`.tab[data-tab="${t}"]`);await W(250);};
  // Daily coach note: coachnote/<today> near the top of Today and at the top of Coach, lines kept, hidden when there is none
- {const card=()=>pg.evaluate(()=>{const c=document.querySelector('#view .cnote');return c?{t:c.querySelector('.tx').innerText,ws:getComputedStyle(c.querySelector('.tx')).whiteSpace,h:c.querySelector('.h').innerText,full:c.classList.contains('full'),afterH1:c.previousElementSibling&&c.previousElementSibling.matches('h1')}:null;});
+ {const card=()=>pg.evaluate(()=>{const c=document.querySelector('#view .cnote');return c?{t:[...c.querySelectorAll('.tx .ln')].map(e=>e.innerText).join('\n'),h:c.querySelector('.h').innerText,full:c.classList.contains('full'),afterH1:c.previousElementSibling&&c.previousElementSibling.matches('h1')}:null;});
   for(const k of await pg.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('coachnote/')||/^updates\/(coach-today|.*-coach)$/.test(k))))await put(k,null);
   await tab('today');ok('coach note: no note means no card on Today',!(await card()));
   await tab('coach');ok('coach note: no note means no card on Coach',!(await card()));
   await put('coachnote/'+TDAY,{date:TDAY,title:'Coach note',detail:'Yesterday: rest day.\nToday: easy run, heart rate under the cap.\nProgress: on plan.'});await W(200);
   await tab('today');let c=await card();
-  ok('coach note: today\'s note shows on Today from its Today line, lines kept (pre-line)',!!c&&!c.full&&c.ws==='pre-line'&&c.t.split('\n').length===2&&/^Today: easy run/.test(c.t)&&/Coach note/.test(c.h)&&/Today/.test(c.h),JSON.stringify(c));
+  ok('coach note: today\'s note shows on Today from its Today line, one paragraph per line',!!c&&!c.full&&c.t.split('\n').length===2&&/^Today: easy run/.test(c.t)&&/Coach note/.test(c.h)&&/Today/.test(c.h),JSON.stringify(c));
   const pos=await pg.evaluate(()=>{const c=document.querySelector('#view .cnote'),f=document.querySelector('#view .focusbox, #view .tl');return c&&f?c.getBoundingClientRect().top<f.getBoundingClientRect().top:null;});
   ok('coach note: on Today it sits above the day\'s sessions',pos===true,String(pos));
-  await pg.tap('#view .cnote');await W(300);const sh=await pg.evaluate(()=>{const d=document.querySelector('dialog[open] .sh-body .cnote .tx');return d?d.innerText:'';});
+  await pg.tap('#view .cnote');await W(300);const sh=await pg.evaluate(()=>[...document.querySelectorAll('dialog[open] .sh-body .cnote .ln')].map(e=>e.innerText).join('\n'));
   ok('coach note: tapping it opens the whole note',sh.split('\n').length===3,sh);
-  await tab('coach');c=await card();ok('coach note: shown at the top of Coach, in full',!!c&&c.full&&c.afterH1&&c.ws==='pre-line'&&c.t.split('\n').length===3,JSON.stringify(c));
+  await tab('coach');c=await card();ok('coach note: shown at the top of Coach, in full',!!c&&c.full&&c.afterH1&&c.t.split('\n').length===3,JSON.stringify(c));
+  const lk=await pg.evaluate(()=>{const ps=[...document.querySelectorAll('#view .cnote.full .ln')],b=ps.map(p=>p.querySelector('b'));return {gap:ps.length>1?ps[1].getBoundingClientRect().top-ps[0].getBoundingClientRect().bottom:0,labels:b.map(x=>x?x.innerText:''),w:b.map(x=>x?getComputedStyle(x).fontWeight:'')};});
+  ok('coach note: on Coach each line is its own paragraph with a semibold label',lk.gap>=6&&lk.labels.join()==='Yesterday:,Today:,Progress:'&&lk.w.every(x=>x==='600'),JSON.stringify(lk));
+  // Before the morning review the newest note is yesterday's: Today never shows its Today line, only its Progress line, marked as yesterday's
+  await put('coachnote/'+TDAY,null);await put('coachnote/'+addD(TDAY,-1),{date:addD(TDAY,-1),title:'Coach note',detail:'Yesterday: rest day.\nLast night: slept 7 h.\nToday: easy 3 mi with heart rate under 143.\nProgress: holding at 9 mi.'});await W(200);
+  await tab('today');c=await card();
+  ok('coach note: yesterday\'s note on Today shows only its Progress line, labelled yesterday\'s',!!c&&c.t==='Progress: holding at 9 mi.'&&/Yesterday's note/.test(c.h)&&!/easy 3 mi/.test(c.t),JSON.stringify(c));
+  await put('coachnote/'+addD(TDAY,-1),{date:addD(TDAY,-1),detail:'Yesterday: rest day.\nToday: easy 3 mi.'});await W(200);
+  ok('coach note: yesterday\'s note with no Progress line stays off Today',!(await card()));
+  await put('coachnote/'+addD(TDAY,-1),null);await put('coachnote/'+TDAY,{title:'Coach note',detail:'Today: tempo.\nProgress: on plan.'});await W(200);
+  c=await card();ok('coach note: a note with no date field takes its date from the row id',!!c&&/^Today: tempo\./.test(c.t)&&/Today/.test(c.h),JSON.stringify(c));
+  await tab('coach');
   // Older note: Coach shows it with its date; Today hides a note older than yesterday
   await put('coachnote/'+TDAY,null);await put('coachnote/'+addD(TDAY,-3),{date:addD(TDAY,-3),title:'Coach note',detail:'Old line.'});await W(200);
   c=await card();ok('coach note: with no note today, Coach shows the newest with its date',!!c&&c.t==='Old line.'&&c.h.includes(sd(addD(TDAY,-3))),JSON.stringify(c));
@@ -1944,23 +1955,30 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
    await shClose(pg);return {subs,...sh};};
   const leak=x=>/All out|\/mi · HR|HR under/.test(x.subs.join('|')+'|'+x.label);
   const K=[
-   ['easy',{miles:3,label:'Easy 3 mi',target:{kind:'easy',label:'Easy: heart rate under 143',paceSec:null,hr:{max:143},effort:[2,4],treadmill:{inclinePct:1,speedMph:null},setOn:TDAY}},{'Heart rate':'Under 143','Effort':'2 to 4 out of 10','On a treadmill':'1% incline'}],
-   ['long',{miles:8,long:true,label:'Long run 8 mi',detail:'Easy, race fuel practice',target:{kind:'long',label:'Easy long run: heart rate under 143',paceSec:null,hr:{max:143},effort:[2,4],setOn:TDAY}},{'Heart rate':'Under 143','Effort':'2 to 4 out of 10'}],
-   ['recovery',{miles:2,label:'Recovery 2 mi',target:{kind:'recovery',label:'Recovery: very easy, heart rate under 133',paceSec:null,hr:{max:133},effort:null,setOn:TDAY}},{'Heart rate':'Under 133'}],
-   ['tempo',{miles:6,label:'Tempo 6 mi',target:{kind:'tempo',label:'3 mi at 8:40 to 8:50/mi, effort 6 to 7',paceSec:[520,530],hr:{min:155,max:165},effort:[6,7],seg:{miles:3,part:'middle'},rest:{hr:{max:143}},setOn:TDAY}},{'Pace, middle 3 mi':'8:40 to 8:50/mi','Heart rate, middle 3 mi':'155 to 165','Effort, middle 3 mi':'6 to 7 out of 10','Heart rate, rest of the run':'Under 143'}],
-   ['hill (speed by feel)',{miles:5,label:'Hill repeats',target:{kind:'hill',label:'6 x 60 sec at 5% incline, effort 7 to 8',paceSec:null,hr:null,effort:[7,8],reps:{n:6,sec:60,recoverySec:120},treadmill:{inclinePct:5,speedMph:null},outdoor:{gradePct:5,landmark:null},log:'incline, speed, reps, effort out of 10 on the hardest rep',setOn:TDAY}},{'Effort':'7 to 8 out of 10','Reps':'6 x 60 sec, 2 min easy between','Treadmill':'5% incline, speed by feel','Outdoors':'5% grade','What to note':'incline, speed, reps, effort out of 10 on the hardest rep'}],
+   ['easy',{miles:3,label:'Easy 3 mi',target:{kind:'easy',label:'Easy: heart rate under 143',paceSec:null,hr:{max:143},effort:[2,4],treadmill:{inclinePct:1,speedMph:null},setOn:TDAY}},{'Effort':'2 to 4 out of 10','On a treadmill':'1% incline'}],
+   ['long',{miles:8,long:true,label:'Long run 8 mi',detail:'Easy, race fuel practice',target:{kind:'long',label:'Easy long run: heart rate under 143',paceSec:null,hr:{max:143},effort:[2,4],setOn:TDAY}},{'Effort':'2 to 4 out of 10'}],
+   ['recovery',{miles:2,label:'Recovery 2 mi',target:{kind:'recovery',label:'Recovery: very easy, heart rate under 133',paceSec:null,hr:{max:133},effort:null,setOn:TDAY}},{}],
+   ['tempo',{miles:6,label:'Tempo 6 mi',target:{kind:'tempo',label:'3 mi at 8:40 to 8:50/mi, effort 6 to 7',paceSec:[520,530],hr:{min:155,max:165},effort:[6,7],seg:{miles:3,part:'middle'},rest:{hr:{max:143}},setOn:TDAY}},{'HR, middle 3 mi':'155 to 165','Effort, middle 3 mi':'6 to 7 out of 10','Rest of the run':'HR under 143'}],
+   ['hill (speed by feel)',{miles:5,label:'Hill repeats',target:{kind:'hill',label:'6 x 60 sec at 5% incline, effort 7 to 8',paceSec:null,hr:null,effort:[7,8],reps:{n:6,sec:60,recoverySec:120},treadmill:{inclinePct:5,speedMph:null},outdoor:{gradePct:5,landmark:null},log:'incline, speed, reps, effort out of 10 on the hardest rep',setOn:TDAY}},{'Effort':'7 to 8 out of 10','Reps':'6 x 60 sec, 2 min easy between','Treadmill':'5% incline, speed by feel','Outdoors':'5% grade','What to note':'Incline, speed, reps, effort out of 10 on the hardest rep'}],
    ['hill (speed set)',{miles:5,label:'Hill repeats',target:{kind:'hill',label:'6 x 60 sec at 5% incline, effort 7 to 8',effort:[7,8],reps:{n:6,sec:60,recoverySec:90},treadmill:{inclinePct:5,speedMph:6.5},setOn:TDAY}},{'Effort':'7 to 8 out of 10','Reps':'6 x 60 sec, 90 sec easy between','Treadmill':'5% incline at 6.5 mph'}],
-   ['mp',{miles:12,long:true,label:'Long run with marathon pace',detail:'Last 3 mi at marathon pace',target:{kind:'mp',label:'Easy under 143; last 3 mi at 9:37 to 9:47/mi',paceSec:[577,587],hr:{min:150,max:165},effort:null,seg:{miles:3,part:'last'},rest:{hr:{max:143}},setOn:TDAY}},{'Pace, last 3 mi':'9:37 to 9:47/mi','Heart rate, last 3 mi':'150 to 165','Heart rate, rest of the run':'Under 143'}],
+   ['mp',{miles:12,long:true,label:'Long run with marathon pace',detail:'Last 3 mi at marathon pace',target:{kind:'mp',label:'Easy under 143; last 3 mi at 9:37 to 9:47/mi',paceSec:[577,587],hr:{min:150,max:165},effort:null,seg:{miles:3,part:'last'},rest:{hr:{max:143}},setOn:TDAY}},{'HR, last 3 mi':'150 to 165','Rest of the run':'HR under 143'}],
    ['tt',{miles:5,label:'5K time trial',target:{kind:'tt',label:'5K time trial: all out, even pacing',paceSec:null,hr:null,effort:[9,10],log:'Your 5K time and effort out of 10',setOn:TDAY}},{'Heart rate':'No cap','Effort':'9 to 10 out of 10','What to note':'Your 5K time and effort out of 10'}],
    ['race',{miles:26.2,label:'Race day',target:{kind:'race',label:'Goal 9:42/mi; first half 9:52 to 9:57',paceSec:[577,587],firstHalfSec:[592,597],hr:null,effort:null,setOn:TDAY}},{'Pace':'9:37 to 9:47/mi','Heart rate':'No cap','First half':'9:52 to 9:57/mi'}],
    ['controlledRace',{miles:14.6,label:'Half marathon',target:{kind:'controlledRace',label:'Half at effort 7 or lower; 14.6 mi in all',paceSec:null,hr:null,effort:[6,7],setOn:TDAY}},{'Heart rate':'No cap','Effort':'6 to 7 out of 10'}]];
   for(const [n,run,want] of K){const x=await show(run);const lab=run.target.label;
    ok(`run target ${n}: Today shows the plan's label, nothing from the old guess`,x.subs.includes(lab)&&!leak(x),JSON.stringify(x.subs));
-   ok(`run target ${n}: the run sheet shows the label and exactly the fields set`,x.label===lab&&JSON.stringify(x.rows)===JSON.stringify(want)&&!/All out/.test(x.all),JSON.stringify(x.rows));}
+   ok(`run target ${n}: the run sheet shows the label and exactly the fields set that the label does not already say`,x.label===lab&&JSON.stringify(x.rows)===JSON.stringify(want)&&!/All out/.test(x.all),JSON.stringify(x.rows));}
   {const x=await show({miles:4,label:'Easy 4 mi',target:{kind:'easy',label:'Easy, by feel'}});ok('run target: a target with no optional fields draws no detail rows',x.label==='Easy, by feel'&&!Object.keys(x.rows).length&&x.subs.includes('Easy, by feel'),JSON.stringify(x));}
-  {await pg.setViewportSize({width:320,height:700});await show(K[4][1]);await pg.evaluate(d=>{const b=document.createElement('button');b.dataset.act='runsheet';b.dataset.d=d;document.getElementById('view').appendChild(b);b.click();b.remove();},TDAY);await W(300);
-   const cut=await pg.evaluate(()=>[...document.querySelectorAll('.sh-body .trow .t, .sh-body .trow .v, .sh-body .trow .s')].filter(e=>e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().width<40||e.getBoundingClientRect().right>e.closest('.trow').getBoundingClientRect().right+1).map(e=>e.innerText));
-   await shClose(pg);await pg.setViewportSize({width:390,height:844});ok('run target: at 320 every target row name and value shows in full',!cut.length,cut.join('|'));}
+  {await pg.setViewportSize({width:320,height:700});const cut=[],wrap=[];for(const k of [K[3],K[4],K[6]]){await show(k[1]);await pg.evaluate(d=>{const b=document.createElement('button');b.dataset.act='runsheet';b.dataset.d=d;document.getElementById('view').appendChild(b);b.click();b.remove();},TDAY);await W(300);
+   cut.push(...await pg.evaluate(()=>[...document.querySelectorAll('.sh-body .trow .t, .sh-body .trow .v, .sh-body .trow .s')].filter(e=>e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().width<40||e.getBoundingClientRect().right>e.closest('.trow').getBoundingClientRect().right+1).map(e=>e.innerText)));
+   wrap.push(...await pg.evaluate(()=>[...document.querySelectorAll('.sh-body .trow')].filter(r=>{const t=r.querySelector('.t'),v=r.querySelector('.v');return /Rest of the run|Heart rate|^HR/.test(t.innerText)&&v&&v.getBoundingClientRect().top>=t.getBoundingClientRect().bottom-1;}).map(r=>r.innerText)));
+   await shClose(pg);}
+   await pg.setViewportSize({width:390,height:844});ok('run target: at 320 every target row name and value shows in full',!cut.length,cut.join('|'));
+   ok('run target: at 320 the heart rate rows keep their value on the same line',!wrap.length,wrap.join('|'));}
+  {await show(K[6][1]);const one=async act=>{await pg.evaluate(([a,d])=>{const b=document.createElement('button');b.dataset.act=a;b.dataset.d=d;b.dataset.day=d;document.getElementById('view').appendChild(b);b.click();b.remove();},[act,TDAY]);await W(300);
+    const r=await pg.evaluate(()=>{const l=document.querySelector('.sh-body .tlabel');return l?{l:l.innerText,cap:l.closest('.sec').querySelector('.cap').innerText,rows:[...l.parentElement.querySelectorAll('.trow')].map(e=>e.innerText.replace(/\s+/g,' '))}:null;});await shClose(pg);return r;};
+   const a=await one('runsheet'),d=await one('daysheet');
+   ok('run target: the day sheet and the run sheet share one target block',!!a&&!!d&&JSON.stringify(a)===JSON.stringify(d)&&a.cap==='Target',JSON.stringify([a,d]));}
  // runKind: "race fuel" and "race pace" are not races; with no target the old guess still runs
   const rk=await pg.evaluate(()=>[FPX.runKind({label:'Long run 16 mi',detail:'Easy, race fuel practice',miles:16,long:true}),FPX.runKind({label:'Easy 8 mi',detail:'Strides at race pace'}),FPX.runKind({label:'Easy 6',detail:'race-pace strides'}),FPX.runKind({label:'Half marathon race',miles:13.1}),FPX.runKind({label:'Easy 3 mi',target:{kind:'hill',label:'x'}})].join());
   ok('runKind: race fuel and race pace are not races, a real race still is, target kind wins',rk==='long,easy,easy,race,vo2',rk);
@@ -1986,24 +2004,28 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   await tab('progress');await pg.tap('#view [data-act="liftdays"]');await W(300);const days=await pg.$$eval('.sh [data-act="liftsheet"]',x=>x.map(e=>e.dataset.day).join());
   const shTxt=await pg.evaluate(()=>document.querySelector('.sh-body').innerText);await shClose(pg);
   await pg.evaluate(()=>{const b=document.createElement('button');b.dataset.act='loglift';document.getElementById('view').appendChild(b);b.click();b.remove();});await W(300);
-  const opts=await pg.$$eval('#lDay option',x=>x.map(e=>e.textContent).join());await shClose(pg);
+  const opts=await pg.$$eval('#lDay option',x=>x.map(e=>e.textContent).join());
+  const pastC=addD(TDAY,-3),pc0=await pg.evaluate(d=>__store['plan/'+d]||null,pastC);await put('plan/'+pastC,Object.assign({},pc0||{date:pastC},{lift:'C'}));
+  await pg.fill('#lDate',pastC);await pg.dispatchEvent('#lDate','change');await W(150);const late=await pg.evaluate(()=>({o:[...document.querySelectorAll('#lDay option')].map(e=>e.textContent).join(),v:document.querySelector('#lDay').value}));
+  await shClose(pg);await put('plan/'+pastC,pc0);
+  ok('lift log: logging a past Day C session late offers and picks Day C',late.v==='C'&&late.o.includes('C'),JSON.stringify(late));
   ok('Day C: once the plan no longer schedules it, it is gone from the lift days and the lift log',!days.split(',').includes('C')&&days.includes('B')&&!/Day C/.test(shTxt)&&!opts.split(',').includes('C')&&opts.includes('B'),days+' / '+opts);
   for(const [k,v] of Object.entries(plans))await put(k,v);await tab('today');}
  // Run log: effort 1 to 10 is required, segment pace, incline, speed and reps are optional, all stored on the run row; "Add effort" once per long run
  {const runsAt=d=>pg.evaluate(d=>Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===d).map(k=>Object.assign({id:k.slice(5)},__store[k])),d);
   for(const r of await runsAt(TDAY))await put('runs/'+r.id,null);
   const form=async()=>{await shClose(pg);await pg.evaluate(d=>{const b=document.createElement('button');b.dataset.act='logrun';b.dataset.d=d;document.getElementById('view').appendChild(b);b.click();b.remove();},TDAY);await W(300);};
-  await form();const inp=await pg.$eval('#rEff',e=>({type:e.type,req:e.required,min:e.min,max:e.max})).catch(()=>null);
-  ok('run log: effort is a required number box from 1 to 10',!!inp&&inp.type==='number'&&inp.req&&inp.min==='1'&&inp.max==='10',JSON.stringify(inp));
+  await form();const inp=await pg.evaluate(()=>{const g=document.querySelector('.sh-body .eff'),bs=g?[...g.querySelectorAll('[data-eff]')]:[];return g?{v:bs.map(b=>b.dataset.eff).join(),h:Math.min(...bs.map(b=>b.getBoundingClientRect().height)),rows:new Set(bs.map(b=>Math.round(b.getBoundingClientRect().top))).size,afterTime:!!(g.previousElementSibling&&g.previousElementSibling.querySelector('#rTime'))}:null;});
+  ok('run log: effort is a 1 to 10 scale of 44 pt buttons in two rows, right after Time',!!inp&&inp.v==='1,2,3,4,5,6,7,8,9,10'&&inp.h>=44&&inp.rows===2&&inp.afterTime,JSON.stringify(inp));
   await pg.fill('#rMi','5');await pg.fill('#rTime','45:00');await pg.tap('.sh [type="submit"]');await W(300);
   ok('run log: it cannot save without effort',(await runsAt(TDAY)).length===0);
-  await pg.fill('#rEff','7');await pg.fill('#rSeg','8:7x');await pg.tap('.sh [type="submit"]');await W(300);
+  await pg.tap('.sh [data-eff="7"]');await pg.fill('#rSeg','8:7x');await pg.tap('.sh [type="submit"]');await W(300);
   ok('run log: a segment pace that is not a pace is refused',(await runsAt(TDAY)).length===0);
   await pg.fill('#rSeg','8:45');await pg.fill('#rInc','5');await pg.fill('#rSpd','6.5');await pg.fill('#rReps','6');await pg.tap('.sh [type="submit"]');await W(400);
   let rr=await runsAt(TDAY);
   ok('run log: effort and the workout fields are stored on the run row',rr.length===1&&rr[0].effort===7&&rr[0].segPaceSec===525&&rr[0].inclinePct===5&&rr[0].speedMph===6.5&&rr[0].reps===6&&rr[0].miles===5,JSON.stringify(rr));
-  await put('runs/'+rr[0].id,null);await form();await pg.fill('#rMi','4');await pg.fill('#rTime','38:00');await pg.fill('#rEff','4');await pg.tap('.sh [type="submit"]');await W(400);rr=await runsAt(TDAY);
-  ok('run log: the workout fields are optional (saved empty)',rr.length===1&&rr[0].effort===4&&rr[0].segPaceSec===null&&rr[0].inclinePct===null&&rr[0].reps===null,JSON.stringify(rr));
+  await put('runs/'+rr[0].id,null);await form();await pg.fill('#rMi','4');await pg.fill('#rTime','38:00');await pg.tap('.sh [data-eff="4"]');await pg.tap('.sh [type="submit"]');await W(400);rr=await runsAt(TDAY);
+  ok('run log: the workout fields are optional (empty ones are not written)',rr.length===1&&rr[0].effort===4&&!['segPaceSec','inclinePct','speedMph','reps'].some(k=>k in rr[0]),JSON.stringify(rr));
   await put('runs/'+rr[0].id,null);await shClose(pg);
   // A split long run from the watch: two rows, one Add effort (on the longer one); effort saved there clears it
   const pl0=await pg.evaluate(t=>__store['plan/'+t]||null,TDAY);
@@ -2016,11 +2038,23 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   ok('Add effort: once in the run list too, never on a long run older than a week',tags.includes('w-road')&&!tags.includes('w-tm')&&!tags.includes('old-long')&&tags.every(id=>!/^w-/.test(id)||id==='w-road'),tags.join());
   await tab('today');await pg.tap('#view [data-act="runedit"]');await W(300);
   const ed=await pg.evaluate(()=>({ttl:(document.querySelector('.sh-nav .ttl')||{}).textContent||'',eff:!!document.querySelector('#fRunE #rEff')}));ok('Add effort: opens the run edit',/Edit run/.test(ed.ttl)&&ed.eff,JSON.stringify(ed));
-  await pg.fill('#rEff','6');await pg.fill('#rNotes','Treadmill for the last 4 mi');await pg.tap('.sh [type="submit"]');await W(400);
+  await pg.tap('.sh [data-eff="6"]');await pg.fill('#rNotes','Treadmill for the last 4 mi');await pg.tap('.sh [type="submit"]');await W(400);
   rr=await runsAt(TDAY);const road=rr.find(r=>r.id==='w-road');
   ok('Add effort: the effort is patched onto the same watch row, its watch fields kept, no new row',rr.length===2&&road&&road.effort===6&&road.notes==='Treadmill for the last 4 mi'&&road.timeSec===3720&&road.avgHR===139&&road.source==='watch',JSON.stringify(rr));
   btn=await pg.$$eval('#view [data-act="runedit"]',x=>x.length);ok('Add effort: gone once the day has an effort',btn===0,String(btn));
-  for(const k of ['runs/w-road','runs/w-tm','runs/old-long'])await put(k,null);await put('plan/'+TDAY,pl0);await W(200);}
+  for(const k of ['runs/w-road','runs/w-tm','runs/old-long'])await put(k,null);
+  // A tempo day's watch run (not a long run) asks for effort too: the progression rule reads it
+  await put('plan/'+TDAY,Object.assign({},pl0||{date:TDAY},{run:{miles:6,label:'Tempo 6 mi',target:{kind:'tempo',label:'3 mi at 8:40 to 8:50/mi',paceSec:[520,530],hr:{min:155,max:165},seg:{miles:3,part:'middle'},rest:{hr:{max:143}}}}}));
+  await put('runs/w-tempo',{date:TDAY,miles:6.1,timeSec:3200,avgHR:158,maxHR:171,long:false,source:'watch'});await put('runs/h-easy',{date:addD(TDAY,-1),miles:3,timeSec:1700,avgHR:150,long:false,source:'manual',effort:3});await W(200);
+  await tab('today');btn=await pg.$$eval('#view [data-act="runedit"]',x=>x.map(e=>e.dataset.id));ok('Add effort: a tempo day\'s watch run asks for effort too',btn.join()==='w-tempo',btn.join());
+  // Heart rate verdict: none on a tempo day (158 is the plan), "Above easy HR" over the cap on an easy day, "Easy heart rate" under it
+  const det=async id=>{await pg.evaluate(id=>{const b=document.createElement('button');b.dataset.act='rundetail';b.dataset.id=id;document.getElementById('view').appendChild(b);b.click();b.remove();},id);await W(300);const t=await pg.evaluate(()=>document.querySelector('.sh-body').innerText);await shClose(pg);return t;};
+  let t=await det('w-tempo');ok('run detail: a tempo run at heart rate 158 has no easy heart rate verdict or slow down advice',!/Above easy HR|Easy heart rate|Easy effort|Slow down/.test(t),t.slice(0,160));
+  const py=await pg.evaluate(d=>__store['plan/'+d]||null,addD(TDAY,-1));await put('plan/'+addD(TDAY,-1),Object.assign({},py||{date:addD(TDAY,-1)},{run:{miles:3,label:'Easy 3 mi',target:{kind:'easy',label:'Easy: heart rate under 143',hr:{max:143}}}}));
+  t=await det('h-easy');ok('run detail: an easy run over the cap says Above easy HR and Slow down',/Above easy HR/.test(t)&&/Slow down/.test(t)&&/under 143 bpm/.test(t),t.slice(0,160));
+  await put('runs/h-easy',{date:addD(TDAY,-1),miles:3,timeSec:1700,avgHR:135,long:false,source:'manual',effort:3});await W(150);
+  t=await det('h-easy');ok('run detail: under the cap the pill says Easy heart rate (not effort)',/Easy heart rate/.test(t)&&!/Easy effort|Above easy HR/.test(t),t.slice(0,160));
+  for(const k of ['runs/w-tempo','runs/h-easy'])await put(k,null);await put('plan/'+addD(TDAY,-1),py);await put('plan/'+TDAY,pl0);await W(200);}
  // Watch runs: Log a run warns when a run is already saved that day (same run within 0.3 mi); notes and effort edit the same row
  {const runsAt=d=>pg.evaluate(d=>Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===d).map(k=>Object.assign({id:k.slice(5)},__store[k])),d);
   const keep=await runsAt(TDAY);for(const r of keep)await put('runs/'+r.id,null);
@@ -2035,13 +2069,19 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   await pg.fill('#rDate',empty);await W(100);w=await warn();ok('Log a run: no warning on a day with no run',w==='',w);
   await pg.fill('#rDate',TDAY);await W(100);await pg.tap('#rDup [data-act="runedit"]');await W(300);
   const ttl=await pg.evaluate(()=>(document.querySelector('.sh-nav .ttl')||{}).textContent||'');ok('Log a run: Edit that run opens the watch run\'s edit',/Edit run/.test(ttl)&&/5 mi/.test(ttl),ttl);
-  await pg.fill('#rEff','5');await pg.fill('#rNotes','Felt easy');await pg.tap('.sh [type="submit"]');await W(400);
+  await pg.tap('.sh [data-eff="5"]');await pg.fill('#rNotes','Felt easy');await pg.tap('.sh [type="submit"]');await W(400);
   let rr=await runsAt(TDAY);ok('watch run edit: notes and effort patch the same row, watch fields kept, no new row',rr.length===1&&rr[0].id==='hae-x'&&rr[0].effort===5&&rr[0].notes==='Felt easy'&&rr[0].timeSec===2900&&rr[0].maxHR===151&&rr[0].source==='watch'&&rr[0].startedAt===TDAY+'T07:00:00',JSON.stringify(rr));
   await pg.evaluate(()=>{const b=document.createElement('button');b.dataset.act='rundetail';b.dataset.id='hae-x';document.getElementById('view').appendChild(b);b.click();b.remove();});await W(300);
   const det=await pg.evaluate(()=>({edit:!!document.querySelector('.sh-nav [data-act="runedit"][data-id="hae-x"]'),t:document.querySelector('.sh-body').innerText}));
   ok('watch run detail: has Edit and shows the effort',det.edit&&/Effort\s*5 out of 10/.test(det.t),JSON.stringify(det).slice(0,200));
-  await pg.tap('.sh-nav [data-act="runedit"]');await W(300);ok('watch run edit: opens with the saved effort and notes',(await pg.inputValue('#rEff'))==='5'&&(await pg.inputValue('#rNotes'))==='Felt easy');
-  await pg.fill('#rEff','');await pg.tap('.sh [type="submit"]');await W(300);rr=await runsAt(TDAY);ok('watch run edit: effort stays required',rr[0].effort===5,JSON.stringify(rr[0]));
+  await pg.tap('.sh-nav [data-act="runedit"]');await W(300);ok('watch run edit: opens with the saved effort and notes',(await pg.inputValue('#rEff'))==='5'&&(await pg.$eval('.sh [data-eff="5"]',e=>e.getAttribute('aria-pressed')))==='true'&&(await pg.inputValue('#rNotes'))==='Felt easy');
+  ok('watch run edit: the first edit wrote only effort and notes (no empty workout fields)',!['segPaceSec','inclinePct','speedMph','reps'].some(k=>k in rr[0]),JSON.stringify(rr[0]));
+  await put('runs/hae-x',Object.assign({},rr[0],{inclinePct:2}));await W(150);await shClose(pg);
+  await pg.evaluate(()=>{const b=document.createElement('button');b.dataset.act='runedit';b.dataset.id='hae-x';document.getElementById('view').appendChild(b);b.click();b.remove();});await W(300);
+  await pg.fill('#rNotes','Felt easy, windy');await pg.tap('.sh [type="submit"]');await W(300);rr=await runsAt(TDAY);
+  ok('watch run edit: a notes-only edit changes only the notes and keeps a field set elsewhere',rr[0].notes==='Felt easy, windy'&&rr[0].inclinePct===2&&rr[0].effort===5&&!('reps' in rr[0]),JSON.stringify(rr[0]));
+  await pg.evaluate(()=>{const b=document.createElement('button');b.dataset.act='runedit';b.dataset.id='hae-x';document.getElementById('view').appendChild(b);b.click();b.remove();});await W(300);
+  await pg.fill('#rInc','');await pg.tap('.sh [type="submit"]');await W(300);rr=await runsAt(TDAY);ok('watch run edit: emptying a field clears it',rr[0].inclinePct===null,JSON.stringify(rr[0]));
   await shClose(pg);await put('runs/hae-x',null);for(const r of keep)await put('runs/'+r.id,r);for(const r of keepE)await put('runs/'+r.id,r);await W(200);}
  ok('polish loop checks: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // POLISH-LOOP END
