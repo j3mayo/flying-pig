@@ -16,6 +16,19 @@
 
 - `supabase/functions/hae/index.ts`, `supabase/functions/push/index.ts`: Deno edge functions (watch import, web push). Deploy through the Supabase connector or `supabase functions deploy`; both run with `verify_jwt` off and check their own keys. `supabase/migrations/*.sql`: the database side (Vault keys, secret readers, push trigger); apply in the SQL editor.
 
+## Shared numbers
+Every number or status that shows on more than one screen comes from one function near the top of the script in `src/coach/flying-pig.html` (section "shared numbers" and the helpers it names). A screen never works a shared value out again; it calls the function. When you add a place that shows one of these, call the function and put the value in an element with the matching `data-num`.
+
+- Week: `weekNums(monday)` gives planned miles and long run (the plan rows when the week has any, with the race counted on race day; else the program table), miles run, lifts planned and done. `wkOf(ran, plan)` and `liftsOf(N)` are the only wordings ("5 of 9 mi", "2 of 3 lifts"). `weekView()` builds on it for program rows.
+- Day: `dayPlan(d)` (the plan row, plus the race on race day), `dayRun(d)` (a day's run rows as one run), `longestRun(from)`, `runTotals()`, `runTarget(run)` with `targetBlock(run)` (the one target, on Today, the run sheet and the day sheet), `hrCap(run)` (the cap the target shows and the over-cap mark uses), `ptSess(d)`, `ptTitle(d)`, `ptHome(d)`, `exCount(day)`.
+- Health: `recentOf(k, t)` for HRV, resting HR and sleep; `metricNow(k, t)` is the headline of every metric (its Progress row and its sheet) and `metricTxt(k, v)` its format; `vsBase()` and `slpTrend()` are the trend sentences; `readiness(t)`.
+- Program: `stage(t)`, `raceDays(t)`, `lvText(L)`, `levelState()`, `nextDecision(t)`, `lvNums()`, `goalMara()`.
+- Fuel: `dayLoad(d)` and `fuelCtx(day)` (`name`, `carbs`).
+
+Test hook: `window.FPX.numbers(date)` (today when no date) returns each shared value as the exact text the screens print. Keys: `raceDays`, `stage`, `level`, `weekMiles`, `weekPlan`, `weekLifts`, `readiness`, `metric.<hrv|rhr|sleep|vo2|weight|steps|pace|long>`, `hrvBase`, `rhrBase`, `fuelLevel`, `fuelCarbs`, `runTarget`, `runMiles`, `ptTitle`, `ptDone`, `homePT`, `exCount.<A-D>`, `next` (the next decision's title), `level.<n>` (the level's phase). `FPX.week(monday)`, `FPX.metricNow(k)` and `FPX.nextDecision(t)` return the raw objects.
+
+Attributes: an element that prints one of those values carries `data-num="<key>"` and its text is exactly `FPX.numbers()[key]`. They describe today (today's week, today's sessions), so check them with today selected. The vv3 block "shared numbers" walks every tab and the main sheets and fails on any element whose text differs from the hook, and on a listed key that shows on fewer than two screens.
+
 Setup on a new machine:
 
 ```
