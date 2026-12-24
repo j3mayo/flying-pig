@@ -175,7 +175,7 @@ button.row:active{background:var(--fill)}
 .pst{flex:none;font-size:15px;font-weight:400;color:var(--label-2);white-space:nowrap}
 .tlc .s .chev{display:inline-block;width:6px;height:10px;margin-left:5px;vertical-align:0}
 .pill svg{width:12px;height:12px;flex:none}
-.row>.pill{flex:none;margin-left:8px}.tlc>.pill{flex:none}
+.row>.pill{flex:none;margin-left:8px}.main>.effp{margin-top:6px}.tlc>.pill{flex:none}
 .row .s>.pill{margin-right:6px;padding:1px 8px;font-size:12px;vertical-align:1px}
 .sec-s{font-size:13px;color:var(--label-2);margin:-6px 4px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* The arc: one column per week to race week; outline is planned, fill is run. */
@@ -547,7 +547,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 #view .cnote.full .tx{font-size:15px;line-height:1.45}
 button.cnote .ln{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
 h1.large + .cnote.full{margin-bottom:28px}
-.row.trow{flex-wrap:wrap;column-gap:12px}.row.trow .main:not(:only-child){flex:1 0 auto;min-width:auto}.row.trow .v{flex:0 1 auto;max-width:100%;white-space:normal;text-align:right;margin-left:auto}.para.tlabel{font-weight:600}
+.row.trow{flex-wrap:wrap;column-gap:12px}.row.trow .main:not(:only-child){flex:1 0 auto;min-width:auto}.row.trow .v{flex:0 1 auto;max-width:100%;white-space:normal;text-align:left}.para.tlabel{font-weight:600}
 .dupw{margin-bottom:16px;background:color-mix(in srgb,var(--warn) 12%,var(--card))}.dupw .h{color:var(--label)}.dupw p{font-size:15px;color:var(--label)}.dupw .go{justify-self:start}
 .dupw .tri{width:14px;height:13px;background:var(--warn);flex:none;clip-path:polygon(50% 0,100% 100%,0 100%)}
 .cprev{cursor:pointer}.cprev .bub{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;padding-bottom:0;border-bottom:10px solid transparent}
@@ -1374,11 +1374,13 @@ const nums=a=>Array.isArray(a)&&a.length===2&&a.every(x=>Number.isFinite(+x)&&x!
 const span=(a,f)=>+a[0]===+a[1]?f(+a[0]):`${f(+a[0])} to ${f(+a[1])}`;
 const secTxt=n=>n>=60&&n%60===0?`${n/60} min`:`${n} sec`;
 function hrRange(h){ if(!h||typeof h!=="object") return ""; const mn=+h.min||0, mx=+h.max||0; return mn&&mx?`${mn} to ${mx}`:mx?`Under ${mx}`:mn?`Over ${mn}`:""; }
-function targetRows(run){ const g=tgt(run); if(!g) return []; const out=[], add=(k,v)=>{ if(v) out.push([k,v]); };
-  const seg=g.seg&&+g.seg.miles>0?`, ${g.seg.part==="middle"?"middle":"last"} ${+g.seg.miles} mi`:"";
-  if(nums(g.paceSec)) add("Pace"+seg, span(g.paceSec.slice().sort((a,b)=>a-b),fmtPace)+"/mi");
+/* Each row is [name, value, core]: core is the bare value a label would state ("7 to 8", "8:40 to 8:50"), so the
+   run sheet can drop a row the label already says whatever words surround it. */
+function targetRows(run){ const g=tgt(run); if(!g) return []; const out=[], add=(k,v,c)=>{ if(v) out.push([k,v,c||v]); };
+  const seg=g.seg&&+g.seg.miles>0?`, ${g.seg.part==="middle"?"mid":"last"} ${+g.seg.miles} mi`:""; // short, so a segment row fits one line at 320
+  if(nums(g.paceSec)) { const c=span(g.paceSec.slice().sort((a,b)=>a-b),fmtPace); add("Pace"+seg, c+"/mi", c); }
   add((seg?"HR":"Heart rate")+seg, hrRange(g.hr)||(["race","tt","controlledRace"].includes(g.kind)?"No cap":"")); // short with a segment, so it fits one line at 320
-  if(nums(g.effort)) add("Effort"+seg, span(g.effort,String)+" out of 10");
+  if(nums(g.effort)) add("Effort"+seg, span(g.effort,String)+" out of 10", "effort "+span(g.effort,String));
   if(g.rest&&g.rest.hr&&hrRange(g.rest.hr)) add("Rest of the run", "HR "+hrRange(g.rest.hr).replace(/^[UO]/,c=>c.toLowerCase()));
   const rp=g.reps; if(rp&&+rp.n>0&&+rp.sec>0) add("Reps", `${+rp.n} x ${+rp.sec} sec${+rp.recoverySec>0?`, ${secTxt(+rp.recoverySec)} easy between`:""}`);
   const tm=g.treadmill; if(tm&&Number.isFinite(+tm.inclinePct)&&tm.inclinePct!==null) add(g.kind==="hill"?"Treadmill":"On a treadmill", `${+tm.inclinePct}% incline${g.kind==="hill"?(+tm.speedMph>0?` at ${+tm.speedMph} mph`:", speed by feel"):""}`);
@@ -1390,7 +1392,10 @@ const targetLog=run=>{ const g=tgt(run), l=g?String(g.log||"").trim():""; return
    already say (long values wrap under their name), then what to note. */
 const targetBlock=run=>{ const lab=runTarget(run), low=lab.toLowerCase();
   return `<p class="para tlabel">${esc(lab)}</p>${tgt(run)?targetHTML(run, low):""}`; };
-const targetHTML=(run, low)=>targetRows(run).filter(([,v])=>!low||!low.includes(v.toLowerCase())).map(([k,v])=>`<div class="row trow"><div class="main"><div class="t">${esc(k)}</div></div><div class="v">${esc(v)}</div></div>`).join("")+(targetLog(run)?`<div class="row trow"><div class="main"><div class="t">What to note</div><div class="s">${esc(targetLog(run))}</div></div></div>`:"");
+const said=(low, core)=>{ const c=core.toLowerCase().replace(/[.*+?^$()|[\]\\{}]/g,"\\$&"); return !!low&&new RegExp("(^|[^\\d:.])"+c+"(?![\\d:])").test(low); };
+/* A row whose name and value will not share one line at 320 puts the value under the name, like "What to note";
+   any other value that wraps starts under the name too (CSS), never right-aligned on a ragged second line. */
+const targetHTML=(run, low)=>targetRows(run).filter(([,,c])=>!said(low, c)).map(([k,v])=>k.length+v.length>30?`<div class="row trow"><div class="main"><div class="t">${esc(k)}</div><div class="s">${esc(v)}</div></div></div>`:`<div class="row trow"><div class="main"><div class="t">${esc(k)}</div></div><div class="v">${esc(v)}</div></div>`).join("")+(targetLog(run)?`<div class="row trow"><div class="main"><div class="t">What to note</div><div class="s">${esc(targetLog(run))}</div></div></div>`:"");
 /* Progress carries one paces row with today's easy pace; every zone and the 5K that sets them live in its sheet. */
 function pacesCard(){ const P=paces();
   return `<div class="group" style="margin-top:12px"><button class="row" type="button" data-act="paces"><div class="main"><div class="t">Your paces</div><div class="s">${P.ok?`Easy · ${esc(P.ref.label)}`:"Easy · add a 5K for the rest"}</div></div><div class="v">${esc(fmtRange(P.easy))}</div>${CHEV}</button></div>`; }
@@ -1762,7 +1767,7 @@ function runEditSheet(id){ const r=S.runs.find(x=>x.id===id); if(!r) return;
 function easyHR(r){ const p=(S.plan[r.date]||{}).run, g=tgt(p); if(!r.avgHR||p&&!["easy","long","rec"].includes(runKind(p))) return null;
   const cap=+(g&&g.hr&&g.hr.max)||settings().easyCap; return {cap, hot:r.avgHR>cap+2}; }
 function runRow(r){ const h=easyHR(r);
-  return `<button class="row" type="button" data-act="rundetail" data-id="${esc(r.id)}"><div class="main"><div class="t">${esc(fmtDate(r.date))}${r.long?" · Long":""}${effortRunId(r.date)===r.id?` <span class="st tint">Add effort</span>`:""}</div><div class="s">${r.awaitWatch?`<span class="st tint">Marked done</span> · waiting for the watch`:`${fmtTime(r.timeSec)} · ${paceMi(pace(r))}${r.avgHR?` · HR <span style="color:${h&&h.hot?"var(--warn)":"inherit"}">${r.avgHR}</span>`:""}`}</div></div><div class="v" style="color:var(--label);font-weight:600">${r1(r.miles)} mi</div>${CHEV}</button>`; }
+  return `<button class="row" type="button" data-act="rundetail" data-id="${esc(r.id)}"><div class="main"><div class="t">${esc(fmtDate(r.date))}${r.long?" · Long":""}</div><div class="s">${r.awaitWatch?`<span class="st tint">Marked done</span> · waiting for the watch`:`${fmtTime(r.timeSec)} · ${paceMi(pace(r))}${r.avgHR?` · HR <span style="color:${h&&h.hot?"var(--warn)":"inherit"}">${r.avgHR}</span>`:""}`}</div>${effortRunId(r.date)===r.id?`<span class="pill effp">Add effort</span>`:""}</div><div class="v" style="color:var(--label);font-weight:600">${r1(r.miles)} mi</div>${CHEV}</button>`; }
 /* Progress carries one weekly-miles chart (the Running card), the run list under it and the paces row (they come from your 5K). */
 function runList(){ const runs=[...S.runs].sort((a,b)=>b.date.localeCompare(a.date)), total=r1(sum(S.runs.map(r=>r.miles)));
   return `<div class="sec"><div class="sec-h"><h2>Recent runs</h2><button class="lnk" type="button" data-act="logrun">Add</button></div><div class="group">${
@@ -2394,9 +2399,11 @@ function runForm(day){
     const date=$("#rDate").value, miles=+$("#rMi").value, timeSec=toSec($("#rTime").value);
     if(!date||!miles||!timeSec){ toast("Add date, distance and time"); return; }
     const x=readEffort(); if(x.err){ toast(x.err); return; }
-    await save(db.collection("runs").doc(date+"-"+Math.random().toString(36).slice(2,6)), Object.assign({date, miles, timeSec, avgHR:+$("#rHR").value||null, maxHR:+$("#rMax").value||null, long:$("#rLong").value==="1", shoe:($("#rShoe")||{}).value||null, notes:$("#rNotes").value.trim(), source:"manual"}, x.v), "Run saved");
+    await save(db.collection("runs").doc(date+"-"+Math.random().toString(36).slice(2,6)), Object.assign({date, miles, timeSec, long:$("#rLong").value==="1", notes:$("#rNotes").value.trim(), source:"manual"}, opt({avgHR:+$("#rHR").value, maxHR:+$("#rMax").value, shoe:($("#rShoe")||{}).value}), x.v), "Run saved");
   });
 }
+/* An empty optional field is left out of a new row, never written as null. */
+const opt=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>v));
 const dayVals=d=>Object.assign({}, S.daily[d]||{}, d===todayISO()?feel():{});
 const DAYF=[["dEn","energy"],["dSo","soreness"],["dMo","motivation"],["dSl","sleep"],["dHrv","hrv"],["dRhr","rhr"],["dWt","weight"]];
 /* The saved row a check-in form was filled from. It rides in a hidden box, so a saved draft keeps the row its boxes came from. */
@@ -2440,7 +2447,7 @@ function liftForm(){
   <div class="sec group"><div class="frow"><textarea id="lNotes" placeholder="Grinds, form breaks, what felt easy" aria-label="Notes"></textarea></div></div></form></div>`);
   $("#lDay").addEventListener("change",e=>{ $("#lEx").innerHTML=rows(e.target.value); });
   /* Logging a past day late: that day's planned letter is offered (and picked) even when the plan no longer schedules it. */
-  $("#lDate").addEventListener("change",e=>{ const pd=(S.plan[e.target.value]||{}).lift; if(!pd||!exFor(pd).length) return; const sel=$("#lDay");
+  $("#lDate").addEventListener("change",e=>{ const p1=(S.plan[e.target.value]||{}).lift, pd=p1&&exFor(p1).length?p1:d0; const sel=$("#lDay");
     sel.innerHTML=liveLiftDays(pd).map(d=>`<option ${d===pd?"selected":""}>${d}</option>`).join(""); $("#lEx").innerHTML=rows(pd); });
   $("#fLift").addEventListener("submit", async e=>{ e.preventDefault();
     const date=$("#lDate").value, day=$("#lDay").value;
@@ -3055,6 +3062,6 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.24.0433";</script>
+<script>window.FP_VERSION="2026.12.24.0614";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>
