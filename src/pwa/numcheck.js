@@ -24,8 +24,16 @@ const EXP = REAL
   ? path.join(REAL, "src/export")
   : process.env.NUMCHECK_EXPORT || path.join(DIR, "../export");
 const TZ = "America/New_York";
+// NUMCHECK_LADDER names a second seed (make_fixtures.py --numcheck --ladder taken|held) for the level states the main
+// one never reaches (on, on hold, answer sent, a level above 1). Each runs two dates with its own hand-worked values.
+const LADDER = process.env.NUMCHECK_LADDER || "";
+const LADDER_DATES = {
+  taken: "2027-03-20,2027-04-17",
+  held: "2027-02-22,2027-03-20",
+};
 const DATES = (
   process.env.NUMCHECK_DATES ||
+  LADDER_DATES[LADDER] ||
   "2026-12-23,2026-12-26,2027-01-04,2027-02-07,2027-02-08,2027-02-21,2027-02-22,2027-03-15,2027-03-20,2027-03-22,2027-04-17,2027-05-01,2027-05-02,2027-05-03"
 ).split(",");
 const seed = {};
@@ -227,7 +235,16 @@ function levelPhase(u, t) {
     end = late > by0 ? late : by0,
     by = t > by0 ? end : by0;
   const upd = (s_(LAD.updated) || s_(PG.updated)).slice(0, 10),
-    from = s_(u.from),
+    // the level's start day: its own "from", else the first week it would add
+    from =
+      s_(u.from) ||
+      Object.values(u)
+        .filter((v) => Array.isArray(v))
+        .flat()
+        .map((w) => s_(w && w.start))
+        .filter(Boolean)
+        .sort()[0] ||
+      "",
     on = lvOn(u, SET, g),
     hold = !on && DEC_WAIT.test(dec);
   const answers = answersOf(
@@ -259,7 +276,7 @@ function levelPhase(u, t) {
             : end >= t
               ? "answer"
               : "waiting";
-  return { n: u.n, check, by, gate: g, on, no, decided: on || no, phase };
+  return { n: u.n, check, by, gate: g, on, no, sent, decided: on || no, phase };
 }
 function nextTitle(t) {
   const out = [],
@@ -303,11 +320,14 @@ function stageLabel(t) {
     return `Rebuild · week ${Math.min(wk(RB_START), n)} of ${n}`;
   }
   if (BUILD.confirmed && BUILD.start && t >= BUILD.start) {
-    const n =
-        BUILD.weeks.length ||
-        Math.max(1, Math.ceil((dBetween(BUILD.start, RACE) + 1) / 7)),
-      ph = phaseAt(t);
-    return `${ph && /taper/i.test(ph.id || "") ? "Taper" : "Build"} · week ${Math.min(wk(BUILD.start), n)} of ${n}`;
+    // the week inside the phase the day is in, from the phase row's own dates
+    const ph = phaseAt(t),
+      own =
+        ph && ph.start >= BUILD.start
+          ? ph
+          : { name: "Build", start: BUILD.start, end: RACE },
+      n = Math.max(1, Math.ceil((dBetween(own.start, own.end) + 1) / 7));
+    return `${own.name || "Build"} · week ${Math.min(wk(own.start), n)} of ${n}`;
   }
   const p = plan(t);
   if ((GATE && !GATE.level && GATE.decision === "wait") || (p && p.provisional))
@@ -336,7 +356,15 @@ function weekExp(m) {
   const days = Array.from({ length: 7 }, (_, i) => addD(m, i)),
     rows = days.map(plan).filter((p) => p && Object.keys(p).length),
     w = progWeek(m);
-  const live = rows.length
+  // A partly written week keeps the program table's miles: the rows count only when every day that has a program
+  // session has a row (the race needs none), or when the program has no such week.
+  const whole = days.every(
+    (d) =>
+      plan(d) ||
+      d === RACE ||
+      !((w && w.sessions) || []).some((x) => x.day === DOW[U(d).getUTCDay()]),
+  );
+  const live = rows.length && (whole || !w)
     ? r1(
         sum(
           days.map((d) => {
@@ -402,9 +430,11 @@ function recent(k, t) {
   return { v, base, diff: v != null && base != null ? v - base : null };
 }
 const vsBase = (k, x) =>
-  x.diff == null
+  x.base == null
     ? "No baseline yet"
-    : k === "hrv"
+    : x.v == null
+      ? "No readings this week"
+      : k === "hrv"
       ? `${Math.round((x.diff / x.base) * 100) > 0 ? "+" : ""}${Math.round((x.diff / x.base) * 100)}% vs baseline`
       : `${Math.round(x.diff) > 0 ? "+" : ""}${Math.round(x.diff)} bpm vs baseline`;
 const fmtPace = (p) => {
@@ -469,15 +499,38 @@ function metricExp(k, t) {
         ? String(r1(v))
         : v.toFixed(DP[k]);
 }
-const VERDICTS = [
-  "Rest or very easy",
-  "Take it easy today",
-  "Go as planned",
-  "Readiness unknown",
-];
-function readyCheck(t, got) {
-  const H = recent("hrv", t),
+// Readiness, the whole rule, giving exactly one verdict for the day (CLAUDE.md "Charts and states", and the sources the
+// readiness sheet cites): HRV counts as low when the 7-day median sits under the 4-week baseline by more than half the
+// baseline's spread (never less than 10 percent, in logs), resting HR as high when the week's mean is up by the
+// baseline's spread (never less than 3 bpm); last night's sleep is short under 5 h, or under 6 h when that is an hour
+// under the usual; then soreness, low energy, a short sleep week, a falling sleep or HRV trend, and 5 or more days off.
+// With nothing off, heart readings 2 or more days old give no green verdict.
+const trendWatch = (k, t) => {
+  const rec = dvals(k, addD(t, -13), t),
+    base = dvals(k, addD(t, -60), addD(t, -14));
+  if (rec.length < 4 || base.length < 4) return false;
+  const r = mean(rec),
+    b = mean(base),
+    ch = (r - b) / (b || 1);
+  return !(Math.abs(ch) < 0.02 || Math.abs(r - b) < (k === "sleep" ? 0.5 : 0)) && ch < 0;
+};
+function trainSinceExp(t) {
+  let last = RB_START && RB_START <= t ? addD(RB_START, -1) : "";
+  RUNS.forEach((r) => {
+    if (r.date <= t && r.date > last) last = r.date;
+  });
+  LOGS.forEach((l) => {
+    if (l.date <= t && l.date > last && l.day !== "P" && l.status !== "in_progress")
+      last = l.date;
+  });
+  return last ? dBetween(last, t) : null;
+}
+function readyExp(t) {
+  const pos = (a) => a.filter((v) => v > 0),
+    H = recent("hrv", t),
     RH = recent("rhr", t),
+    hB = pos(dvals("hrv", addD(t, -34), addD(t, -7))),
+    rB = pos(dvals("rhr", addD(t, -34), addD(t, -7))),
     td = seed["daily/" + t] || {},
     y = seed["daily/" + addD(t, -1)] || {};
   const has = (v) => v != null && v !== "" && !isNaN(+v) && +v > 0,
@@ -489,17 +542,52 @@ function readyCheck(t, got) {
     lowE = [td, y].filter(
       (x) => x.energy != null && x.energy !== "" && +x.energy <= 2,
     ).length;
-  if (!VERDICTS.includes(got))
-    return `"${got}" is not one of the four verdicts`;
   if (H.v == null && RH.v == null && sleep == null && !lowE && sore < 0)
-    return got === "Readiness unknown"
-      ? ""
-      : `no watch data or check-in, expected "Readiness unknown", got "${got}"`;
-  if (sore >= 7)
-    return got === "Rest or very easy"
-      ? ""
-      : `soreness ${sore}, expected "Rest or very easy", got "${got}"`;
-  return "";
+    return "Readiness unknown";
+  if (sore >= 7) return "Rest or very easy";
+  // the spreads: HRV in logs (half of 1.4826 x the median absolute deviation), resting HR the sample standard deviation
+  const ln = hB.map(Math.log),
+    lnMed = median(ln),
+    hBand = H.base
+      ? Math.max(0.1, 0.5 * 1.4826 * median(ln.map((x) => Math.abs(x - lnMed))))
+      : null,
+    rBand =
+      RH.base != null
+        ? Math.max(
+            3,
+            Math.sqrt(sum(rB.map((x) => (x - RH.base) ** 2)) / Math.max(1, rB.length - 1)),
+          )
+        : null;
+  const drop = H.v != null && H.base ? Math.log(H.v / H.base) : null,
+    up = RH.v != null && RH.base != null ? RH.v - RH.base : null,
+    hrvLow = drop != null && drop < -hBand,
+    hrvVeryLow = drop != null && drop < -2 * hBand,
+    rhrHigh = up != null && up >= rBand;
+  if (hrvVeryLow && rhrHigh && (lowE || sore >= 5)) return "Rest or very easy";
+  const usual14 = pos(dvals("sleep", addD(t, -14), addD(t, -1))),
+    usual = usual14.length >= 5 ? median(usual14) : null,
+    sleepShort =
+      sleep != null && (sleep < 5 || (sleep < 6 && (usual == null || usual - sleep >= 1))),
+    sleep7 = recent("sleep", t).v,
+    since = trainSinceExp(t),
+    gap = since == null ? 0 : Math.max(0, since - 1);
+  const off =
+    lowE >= 2 ||
+    hrvLow ||
+    rhrHigh ||
+    sleepShort ||
+    sore >= 5 ||
+    (sleep7 != null && sleep7 < 6.5) ||
+    trendWatch("sleep", t) ||
+    trendWatch("hrv", t) ||
+    gap >= 5;
+  if (off) return "Take it easy today";
+  const heart = DAILY.filter((d) => d.date <= t && (+d.hrv > 0 || +d.rhr > 0))
+    .map((d) => d.date)
+    .sort()
+    .pop();
+  if (heart && dBetween(heart, t) >= 2) return "Readiness unknown";
+  return "Go as planned";
 }
 
 // ---------- PT: the session's moves (loads of day P, the plan row's group), what the log ticked, the home list ----------
@@ -574,27 +662,51 @@ const CHO = {
   "Light day": [3, 5],
   "Moderate day": [5, 7],
   "Hard day": [6, 8],
+  "Race day": [6, 8],
   "Carb load": [10, 12],
 };
+// The slow end of the pace range a run of that kind is planned at, in seconds a mile (settings/main: the 5K reference
+// through Riegel's formula, exponent 1.06, or the goal marathon time; with no 5K, the latest easy run's pace).
+const toSec = (x) => {
+  if (x == null || x === "") return null;
+  const p = String(x).trim().split(/\s*[:.\s]\s*/).map(Number);
+  if (p.some(isNaN)) return null;
+  return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p.length === 2 ? p[0] * 60 + p[1] : p[0] * 60;
+};
+function slowPace(k) {
+  const g0 = toSec(ST.goalMarathon),
+    goal = g0 && g0 >= 7200 && g0 <= 25200 ? g0 : null,
+    ref = ST.ref5k ? toSec(ST.ref5k) : null;
+  if (ref) {
+    const pm = goal ? goal / 26.219 : (ref * Math.pow(26.219 / 3.107, 1.06)) / 26.219;
+    return pm + (k === "rec" ? 150 : 105);
+  }
+  const cap = +ST.easyCap || 143,
+    e = RUNS.filter((r) => r.avgHR && r.avgHR <= cap + 2 && r.miles && r.timeSec).sort(byDate).pop(),
+    easy = e ? e.timeSec / e.miles : 570;
+  return easy * (k === "rec" ? 1.2 : k === "long" ? 1.1 : 1.08);
+}
+const UNLOCK = (PG.clearance && PG.clearance.unlock) || null,
+  LOCKED = !!(UNLOCK && UNLOCK.unlocked !== true && (UNLOCK.around || UNLOCK.date));
+// One fuel day per date: a hard day is a run of 75 minutes or more at the slow end of its pace range, a marathon-pace,
+// threshold, interval or race run, or soccer (light when the coach's note says so, or while faster running is locked).
 function fuelExp(t) {
   const p = plan(t) || {},
     r = runOf(t),
     run = r && +r.miles > 0 ? r : null,
     k = run ? kindOf(run) : null,
     mi = run ? +run.miles : 0;
-  const soc = !!p.soccer && !/^no game/i.test(String(p.note || "").trim()),
+  const note = String(p.note || "").trim(),
+    soc = !!p.soccer && !/^no game/i.test(note),
+    socHard = soc && (/^(light|full|no game)/i.test(note) ? !/^light/i.test(note) : !LOCKED),
     load = !!RACE && t < RACE && dBetween(t, RACE) <= 2;
   const has = !!plan(t) || !!run;
   if (load) return { names: ["Carb load"] };
-  if (!has) return { names: ["No plan yet"] };
-  const hardRun = run && ["mp", "lt", "vo2", "race"].includes(k);
-  let names;
-  if (hardRun || (run && mi * 6 >= 75)) names = ["Hard day"];
-  else if (run && mi * 16 >= 75)
-    names = ["Moderate day", "Hard day"]; // 75 minutes or more is hard: that depends on the pace table (6:00 to 16:00 a mile here)
-  else names = run || p.lift || soc ? ["Moderate day"] : ["Light day"];
-  if (soc && !hardRun && !(mi * 6 >= 75)) names = ["Moderate day", "Hard day"]; // a soccer day is hard unless the coach's note says light
-  return { names };
+  if (run && RACE && t === RACE) return { names: ["Race day"] }; // the race is its own fuel day
+  if (!has) return { names: ["Not written yet"] };
+  const minutes = run ? Math.round((mi * slowPace(k)) / 60) : 0,
+    hard = (run && (minutes >= 75 || ["mp", "lt", "vo2", "race"].includes(k))) || socHard;
+  return { names: [hard ? "Hard day" : run || p.lift || soc ? "Moderate day" : "Light day"] };
 }
 function carbsExp(name) {
   const w = DAILY.filter((d) => isFinite(+d.weight) && +d.weight > 60).sort(
@@ -605,7 +717,7 @@ function carbsExp(name) {
       : isFinite(+ST.weightLb) && +ST.weightLb > 60
         ? +ST.weightLb
         : null,
-    cho = CHO[name === "No plan yet" ? "Light day" : name];
+    cho = CHO[name === "Not written yet" ? "Light day" : name];
   return lb
     ? String(Math.round(((lb / 2.2046) * (cho[0] + cho[1])) / 2 / 10) * 10)
     : `${cho[0]} to ${cho[1]}`;
@@ -629,6 +741,12 @@ function expected(t) {
   );
   e.hrvBase = vsBase("hrv", recent("hrv", t));
   e.rhrBase = vsBase("rhr", recent("rhr", t));
+  // days since the last run or lift, counted from the day before the rebuild at the earliest
+  {
+    const n = trainSinceExp(t);
+    if (n != null) e.trainSince = String(n);
+  }
+  e.readiness = readyExp(t);
   const run = runOf(t);
   if (run) {
     e.runMiles = `${run.miles} mi`;
@@ -681,6 +799,7 @@ const KEYS = [
   "metric.long",
   "hrvBase",
   "rhrBase",
+  "trainSince",
   "fuelLevel",
   "fuelCarbs",
   "runTarget",
@@ -722,15 +841,17 @@ function screensExp(t, E) {
   ["hrv", "rhr", "sleep", "vo2", "weight", "steps", "pace", "long"].forEach(
     (k) => {
       if (E["metric." + k] !== NA) add("metric." + k, "progress", "metric-" + k);
-      if (RECENT[k] && recent(k, t).v != null) add("metric." + k, "ready");
+      // the readiness sheet shows the reading whenever one exists: the week's, or the latest with its date when the week is empty
+      if (RECENT[k] && E["metric." + k] !== NA) add("metric." + k, "ready");
     },
   );
   ["hrv", "rhr"].forEach((k) => {
     add(k + "Base", "ready");
     if (recent(k, t).diff != null) add(k + "Base", "progress");
   });
+  if (E.trainSince !== undefined) add("trainSince", "ready");
   add("fuelLevel", "fuel");
-  if (fuelExp(t).names[0] !== "No plan yet") add("fuelLevel", "today");
+  if (fuelExp(t).names[0] !== "Not written yet") add("fuelLevel", "today");
   add("fuelCarbs", "today", "fuel");
   if (E.runMiles) {
     add("runMiles", "runsheet", "daysheet");
@@ -774,15 +895,21 @@ const ROW_WORD = {
     no: "DecidedNot taken",
     hold: "AnswerOn hold",
     waiting: "Waiting",
+    sent: "Answer sentYour coach confirms it at the next review",
   };
 // Hand-worked values for the build's synthetic data (make_fixtures.py --numcheck --today 2026-12-24): rebuild Dec 21 to
 // Feb 7 (7 weeks), build from Feb 8 (12 weeks, confirmed), taper from Apr 19, race May 2; checkpoint Jan 17, time trial
 // Feb 3; Level 2 check Feb 7, answer by Feb 21, starts Feb 22 (so unanswered it lapses that day); Level 3 check Mar 14,
-// answer by Mar 21, no later window. Unwritten build weeks take the table's 30 + 2n mi; the written race week is
+// answer by Mar 21, no later window and no "from": its first added week starts Mar 29, so unanswered it reads waiting
+// until then and not taken from Mar 29. Unwritten build weeks take the table's 30 + 2n mi; the written race week is
 // 6 + 4 + 3 mi plus the 26.2 mi race; the watch rows end Dec 23 with HRV a quarter under its baseline.
 const GOLD_ON =
-  !REAL && RB_START === "2026-12-21" && RACE === "2027-05-02" && UPS.length === 2;
-const gold = (raceDays, stage, weekPlan, next, l2, l3, readiness, fuelLevel) => {
+  !REAL &&
+  RB_START === "2026-12-21" &&
+  RACE === "2027-05-02" &&
+  UPS.length === 2 &&
+  String((G0 && G0.decision) || "") === ({ taken: "yes", held: "wait" }[LADDER] || "");
+const gold = (raceDays, stage, weekPlan, next, l2, l3, readiness, fuelLevel, more) => {
   const g = {
     raceDays,
     stage,
@@ -794,27 +921,119 @@ const gold = (raceDays, stage, weekPlan, next, l2, l3, readiness, fuelLevel) => 
     level: "Level 1 of 3",
   };
   if (fuelLevel) g.fuelLevel = fuelLevel;
-  return g;
+  return Object.assign(g, more || {});
 };
 const UNK = "Readiness unknown",
   EASY = "Take it easy today",
-  NOPLAN = "No plan yet";
-const GOLD = {
-  "2026-12-23": gold("130", "Rebuild · week 1 of 7", "13 mi", "Checkpoint", "check", "check", EASY, "Moderate day"),
-  "2026-12-26": gold("127", "Rebuild · week 1 of 7", "13 mi", "Checkpoint", "check", "check", EASY, ""),
+  GO = "Go as planned",
+  REST = "Rest or very easy",
+  NOPLAN = "Not written yet";
+// The first rebuild week, worked out by hand from the fixture rows: 3 + 3 + 7 mi planned with one 3 mi run logged (Dec 23);
+// lifts A, B, D, C planned with two done (Dec 21, 22); the last watch day (Dec 23) reads HRV 48 against a baseline median
+// of 64 (a quarter under), resting HR 58 against a mean of about 56, sleep 7.3 h, 9,200 steps; four home PT items, none
+// ticked; the last session is Dec 23, so 0 days on the 23rd and 3 on the 26th. The week of Mar 15 is written Monday to
+// Wednesday only, so its planned miles stay the table's 42 while Monday's fuel reads its lift (a moderate day).
+const WK1 = {
+  weekMiles: "3 of 13 mi",
+  weekLifts: "2 of 4 lifts",
+  "metric.hrv": "48",
+  "metric.rhr": "58",
+  "metric.sleep": "7.3",
+  "metric.steps": "9,200",
+  hrvBase: "-25% vs baseline",
+  rhrBase: "+2 bpm vs baseline",
+  homePT: "0 of 4 done",
+};
+// Fuel in the first week, by hand. The latest weight is 182.4 lb (82.7 kg). Dec 23 is a 3 mi easy run: a moderate day,
+// 6 g a kg, 496 g, printed to the nearest 10 as 500. Dec 26 is a 7 mi long run: the 5K reference of 24:30 predicts a
+// marathon pace of 537.7 s a mile (1470 s x (26.219 / 3.107)^1.06 / 26.219), the slow end of the long-run range is 105 s
+// slower, 642.7 s a mile, so 7 mi take 74.98 minutes, which the app rounds to 75: a hard day, 7 g a kg, 579 g, printed 580.
+//
+// The second hand-worked week (WK2, the fixture's block around Mar 15), all readings positive:
+// Mar 15 (Mon): HRV of the last 7 days 60 62 64 66 68 70 90, median 66, against 14 baseline days of 60: +10%. Resting
+//   HR six days of 54 and one of 51, mean 53.6, prints 54; baseline 55, 1.4 lower, prints -1 bpm. Sleep six nights of
+//   7.5 and one of 8.2, mean 7.6. Steps (the 7 days before today) six of 8,000 and one of 9,400, mean 8,200. Runs that
+//   week: 4 mi that Monday and 5 mi on Sunday the 21st (the seed is one fixed set of rows, so the Sunday run is already
+//   there), 9 of the table's 42 mi. Lift rows Monday and Wednesday, none logged. The long run two days before was
+//   17 mi; the latest easy run is the Monday's 4 mi in 40:00, 10:00 a mile. Trained today (0 days), nothing off, watch
+//   fresh: go as planned.
+// Mar 20 (Sat): HRV of Mar 14 to 20 is 70 90 60 60 60 60 60, median 60, baseline median 60: 0%. Resting HR 54 51 and
+//   five of 55, mean 54.3, prints 54; baseline (14 days of 55, 5 of 54) 54.7, 0.4 lower, prints 0 bpm. Sleep 7.5, 8.2 and
+//   five of 7.5, mean 7.6. Steps of Mar 13 to 19: one day of 9,400, mean 8,200. Last trained Mar 15, 5 days. Soreness 8
+//   in that day's check-in: rest or very easy.
+// Mar 22 (Mon): the watch rows end Mar 20, 2 days old. HRV five days of 60; resting HR five days of 55, prints 55.
+//   Ran 5 mi yesterday in 50:50, 10:10 a mile (1 day). Nothing is off, but the heart readings are 2 days old: readiness
+//   unknown by the stale rule (fresh, the same numbers would read go as planned). A new week: 0 of the table's 44 mi.
+const WK2 = {
+  "2027-03-15": {
+    weekMiles: "9 of 42 mi",
+    weekLifts: "0 of 2 lifts",
+    "metric.hrv": "66",
+    hrvBase: "+10% vs baseline",
+    "metric.rhr": "54",
+    rhrBase: "-1 bpm vs baseline",
+    "metric.sleep": "7.6",
+    "metric.steps": "8,200",
+    "metric.long": "17",
+    "metric.pace": "10:00",
+    trainSince: "0",
+  },
+  "2027-03-20": {
+    weekMiles: "9 of 42 mi",
+    "metric.hrv": "60",
+    hrvBase: "0% vs baseline",
+    "metric.rhr": "54",
+    rhrBase: "0 bpm vs baseline",
+    "metric.sleep": "7.6",
+    "metric.steps": "8,200",
+    trainSince: "5",
+  },
+  "2027-03-22": {
+    weekMiles: "0 of 44 mi",
+    "metric.hrv": "60",
+    "metric.rhr": "55",
+    "metric.pace": "10:10",
+    trainSince: "1",
+  },
+};
+const GOLD_MAIN = {
+  "2026-12-23": gold("130", "Rebuild · week 1 of 7", "13 mi", "Checkpoint", "check", "check", EASY, "Moderate day", { ...WK1, trainSince: "0", fuelCarbs: "500" }),
+  "2026-12-26": gold("127", "Rebuild · week 1 of 7", "13 mi", "Checkpoint", "check", "check", EASY, "Hard day", { ...WK1, trainSince: "3", fuelCarbs: "580" }),
   "2027-01-04": gold("118", "Rebuild · week 3 of 7", "14 mi", "Checkpoint", "check", "check", UNK, "Moderate day"),
   "2027-02-07": gold("84", "Rebuild · week 7 of 7", "22 mi", "Level 2 check", "check", "check", UNK, NOPLAN),
-  "2027-02-08": gold("83", "Build · week 1 of 12", "32 mi", "Level 2 answer", "answer", "check", UNK, NOPLAN),
-  "2027-02-21": gold("70", "Build · week 2 of 12", "34 mi", "Level 2 answer", "answer", "check", UNK, NOPLAN),
-  "2027-02-22": gold("69", "Build · week 3 of 12", "36 mi", "Level 3 check", "no", "check", UNK, NOPLAN),
-  "2027-03-15": gold("48", "Build · week 6 of 12", "42 mi", "Level 3 answer", "no", "answer", UNK, NOPLAN),
-  "2027-03-20": gold("43", "Build · week 6 of 12", "42 mi", "Level 3 answer", "no", "answer", UNK, NOPLAN),
-  "2027-03-22": gold("41", "Build · week 7 of 12", "44 mi", "", "no", "waiting", UNK, NOPLAN),
-  "2027-04-17": gold("15", "Build · week 10 of 12", "50 mi", "", "no", "waiting", UNK, NOPLAN),
-  "2027-05-01": gold("1", "Taper · week 12 of 12", "39 mi", "", "no", "waiting", UNK, "Carb load"),
-  "2027-05-02": gold("Race day", "Race day", "39 mi", "", "no", "waiting", UNK, "Hard day"),
-  "2027-05-03": gold("-1", "Raced May 2", "0 mi", "", "no", "waiting", UNK, NOPLAN),
+  "2027-02-08": gold("83", "Build · week 1 of 10", "32 mi", "Level 2 answer", "answer", "check", UNK, NOPLAN),
+  "2027-02-21": gold("70", "Build · week 2 of 10", "34 mi", "Level 2 answer", "answer", "check", UNK, NOPLAN),
+  "2027-02-22": gold("69", "Build · week 3 of 10", "36 mi", "Level 3 check", "no", "check", UNK, NOPLAN),
+  "2027-03-15": gold("48", "Build · week 6 of 10", "42 mi", "Level 3 answer", "no", "answer", GO, "Moderate day", WK2["2027-03-15"]),
+  "2027-03-20": gold("43", "Build · week 6 of 10", "42 mi", "Level 3 answer", "no", "answer", REST, NOPLAN, WK2["2027-03-20"]),
+  "2027-03-22": gold("41", "Build · week 7 of 10", "44 mi", "", "no", "waiting", UNK, NOPLAN, WK2["2027-03-22"]),
+  "2027-04-17": gold("15", "Build · week 10 of 10", "50 mi", "", "no", "no", UNK, NOPLAN),
+  "2027-05-01": gold("1", "Taper · week 2 of 2", "39 mi", "", "no", "no", UNK, "Carb load"),
+  "2027-05-02": gold("Race day", "Race day", "39 mi", "", "no", "no", UNK, "Race day"),
+  "2027-05-03": gold("-1", "Raced May 2", "0 mi", "", "no", "no", UNK, NOPLAN),
 };
+// The two ladder seeds, by hand. "taken": the go / no-go was answered yes, so Level 2 is on and is the level the plan
+// is at; a Level 3 answer in the coach's yes words was sent Mar 16 (after its Mar 14 check) and is still pending, so
+// Level 3 reads sent on Mar 20 and still on Apr 17, long after its window, never not taken; nothing is left to decide.
+// "held": the go / no-go was answered wait, so Level 2 is on hold (the stage runs on: Level 1 needs no answer), and the
+// coach switched Level 3 on by its own field, so the plan is at Level 3 of 3. Neither seed adds week rows, so the stage,
+// days and week plans are the main seed's.
+const L2OF3 = { level: "Level 2 of 3" },
+  L3OF3 = { level: "Level 3 of 3" };
+const GOLD = {
+  "": GOLD_MAIN,
+  taken: {
+    "2027-03-20": gold("43", "Build · week 6 of 10", "42 mi", "", "on", "sent", REST, NOPLAN, L2OF3),
+    "2027-04-17": gold("15", "Build · week 10 of 10", "50 mi", "", "on", "sent", UNK, NOPLAN, L2OF3),
+  },
+  held: {
+    "2027-02-22": gold("69", "Build · week 3 of 10", "36 mi", "", "hold", "on", UNK, NOPLAN, L3OF3),
+    "2027-03-20": gold("43", "Build · week 6 of 10", "42 mi", "", "hold", "on", REST, NOPLAN, L3OF3),
+  },
+}[LADDER];
+// Two dates are read at the edge of the day, not mid-morning: the last evening of the rebuild at 23:30 and the first
+// night of the build at 00:30. A number that follows UTC instead of the local day is wrong on one of them.
+const CLOCK = { "2027-02-07": "23:30", "2027-02-08": "00:30" };
 const offset = (d) =>
   d >= "2027-03-14" && d < "2027-11-07" ? "-04:00" : "-05:00";
 async function runDate(b, T) {
@@ -829,7 +1048,7 @@ async function runDate(b, T) {
       timezoneId: TZ,
     }),
     pg = await ctx.newPage();
-  await pg.clock.install({ time: new Date(T + "T10:00:00" + offset(T)) });
+  await pg.clock.install({ time: new Date(`${T}T${CLOCK[T] || "10:00"}:00${offset(T)}`) });
   const errs = [];
   pg.on("pageerror", (e) => errs.push(e.message));
   await pg.route("**/*", (r) => {
@@ -887,6 +1106,29 @@ async function runDate(b, T) {
     );
     await W(350);
   };
+  // Sheets open from the control the screen itself shows, tapped where it is. A sheet whose control is missing is opened
+  // directly so its numbers are still read, and the missing control is reported below.
+  const noCtl = [];
+  const open = async (name, a, ds, must) => {
+    const sel =
+      `#view [data-act="${a}"]` +
+      Object.entries(ds || {})
+        .map(([k, v]) => `[data-${k}="${v}"]`)
+        .join("");
+    await close();
+    const hit = await pg.evaluate((sel) => {
+      const e = [...document.querySelectorAll(sel)].find((x) => x.getClientRects().length);
+      if (!e) return false;
+      e.scrollIntoView({ block: "center" });
+      e.click();
+      return true;
+    }, sel);
+    if (hit) await W(350);
+    else {
+      if (must !== false) noCtl.push(name);
+      await act(a, ds);
+    }
+  };
   const tab = async (t) => {
     await close();
     await pg.tap(`.tab[data-tab="${t}"]`);
@@ -926,12 +1168,17 @@ async function runDate(b, T) {
   await tab("today");
   const todayR = await read("today");
   const steps = [
-    ["ready", () => act("ready")],
-    ["fuel", () => act("fuel")],
-    ["runsheet", hasRun ? () => act("runsheet", { d: T }) : null],
-    ["daysheet", () => act("daysheet", { d: T })],
-    ["ptsess", hasPT ? () => act("ptsess", { d: T }) : null],
-    ["pthome", () => act("pthome")],
+    ["ready", () => open("ready", "ready")],
+    ["fuel", () => open("fuel", "fuel")],
+    // Today prints today's run on its card; the run sheet (the same builder) is reached from another day's card, so it
+    // has no control here and is opened directly. The PT session has a control only on a day whose plan row has PT, and
+    // race day shows no PT at home.
+    ["runsheet", hasRun ? () => open("runsheet", "runsheet", { d: T }, false) : null],
+    [
+      "ptsess",
+      hasPT ? () => open("ptsess", "ptsess", { d: T }, !!(plan(T) || {}).extra) : null,
+    ],
+    ["pthome", () => open("pthome", "pthome", null, PTDAILY.length > 0 && T !== RACE)],
   ];
   for (const [n, f] of steps) {
     if (!f) {
@@ -946,10 +1193,26 @@ async function runDate(b, T) {
   await pg.tap('[data-pseg="week"]');
   await W(300);
   await read("week");
+  {
+    // the day sheet opens from today's row of the Week list (a day with no plan row has a plain row, no sheet control)
+    await open("daysheet", "daysheet", { d: T }, !!plan(T) || hasRun);
+    const r = await read("daysheet");
+    ok("screen daysheet opens", r.open && r.text.length > 20, r.text.slice(0, 60));
+    await close();
+  }
   await pg.tap('[data-pseg="program"]');
   await W(300);
   const prog = await read("program");
-  await act("myplan");
+  // each level row's right side (its state), read from the row itself
+  const lvSide = await pg.evaluate(() =>
+    Object.fromEntries(
+      [...document.querySelectorAll('#view [data-act="level"][data-n]')].map((e) => [
+        e.dataset.n,
+        [...e.querySelectorAll(".v, .pill")].map((x) => x.textContent.trim()).join("|"),
+      ]),
+    ),
+  );
+  await open("myplan", "myplan");
   await read("myplan");
   await act("phase", { p: "rebuild" });
   const ph1 = await read("phase-rebuild");
@@ -958,7 +1221,7 @@ async function runDate(b, T) {
   const ph2 = await read("phase-build");
   ok("screen phase-build opens", ph2.open);
   for (const u of UPS) {
-    await act("level", { n: String(u.n) });
+    await open("level-" + u.n, "level", { n: String(u.n) });
     const r = await read("level-" + u.n);
     ok(
       `screen level ${u.n} opens`,
@@ -968,7 +1231,7 @@ async function runDate(b, T) {
   }
   await tab("progress");
   await read("progress");
-  await act("liftdays");
+  await open("liftdays", "liftdays");
   await read("liftdays");
   for (const k of [
     "hrv",
@@ -980,11 +1243,16 @@ async function runDate(b, T) {
     "pace",
     "long",
   ]) {
-    await act("metric", { k });
+    await open("metric-" + k, "metric", { k }, E["metric." + k] !== NA);
     const r = await read("metric-" + k);
     ok(`screen metric ${k} opens`, r.open);
   }
   await close();
+  ok(
+    "every sheet opens from a control the screen shows",
+    !noCtl.length,
+    "no control on screen for: " + noCtl.join(", "),
+  );
   if (process.env.NUMCHECK_SHOW)
     out.push(
       "INFO " +
@@ -1026,8 +1294,12 @@ async function runDate(b, T) {
   }
   // readiness verdict against the check-in and watch rows
   {
-    const m = readyCheck(T, N.readiness);
-    ok("readiness verdict agrees with the watch and check-in rows", !m, m);
+    const want = readyExp(T);
+    ok(
+      "readiness verdict agrees with the watch and check-in rows",
+      N.readiness === want,
+      `data says "${want}", hook "${N.readiness}"`,
+    );
   }
   // fuel: the day's load, the carbs for it, and the same text on every screen
   {
@@ -1038,7 +1310,7 @@ async function runDate(b, T) {
       f.names.includes(got),
       `data says ${f.names.join(" or ")}, hook "${got}"`,
     );
-    const lvl = f.names.length === 1 ? f.names[0] : got;
+    const lvl = f.names[0]; // always the data's level, never the app's own answer
     ok(
       "fuel carbs follow the level and the latest weight",
       N.fuelCarbs === carbsExp(lvl),
@@ -1062,14 +1334,18 @@ async function runDate(b, T) {
         from = txt.lastIndexOf("Level " + u.n),
         nextAt = UPS[i + 1] ? txt.lastIndexOf("Level " + UPS[i + 1].n) : -1,
         seg = from < 0 ? "" : txt.slice(from, nextAt > from ? nextAt : undefined);
+      // The row's right side: "Now" on the highest level that is on, the check date while the check is ahead, else the
+      // phase's word. A level with no check date prints no state at all (its phase stays "check" for good).
       const word =
-        ph === "check" ? (st.check >= T ? sd(st.check) : "") : ROW_WORD[ph];
-      if (from < 0) bad.push(`no Level ${u.n} row`);
-      else if (word && !seg.includes(word))
-        bad.push(`Level ${u.n} is "${ph}", its row lacks "${word}": ${seg.slice(0, 60)}`);
+        u.n === LEVEL ? "Now" : ph === "check" ? (st.check ? sd(st.check) : "") : ROW_WORD[ph];
+      const side = lvSide[u.n];
+      if (from < 0 || side === undefined) bad.push(`no Level ${u.n} row`);
+      else if (side !== word)
+        bad.push(`Level ${u.n} is "${ph}", its row should say "${word}", it says "${side}": ${seg.slice(0, 60)}`);
       const sheet = texts["level-" + u.n] || "",
-        sw = SHEET_WORD[ph];
-      if (sw && !sheet.includes(sw))
+        rq = ph === "sent" ? st.sent : null,
+        sw = SHEET_WORD[ph] + (rq ? sd(localISO(rq.created)) : "");
+      if (SHEET_WORD[ph] && !sheet.includes(sw))
         badSheet.push(`Level ${u.n} is "${ph}", its sheet lacks "${sw}"`);
       if (ph === "check" && /Decided|Your answer|Waiting/.test(sheet))
         badSheet.push(`Level ${u.n} is "check", its sheet reads as decided or due`);
@@ -1097,18 +1373,18 @@ async function runDate(b, T) {
       `data says "${lw.weekMiles}", Your plan "${mp.slice(at, at + 30)}"`,
     );
   }
-  // a day with no plan row is "Not planned yet" on Today and on its day sheet, never a rest day
+  // a day with no plan row is "Not written yet" on Today and on its day sheet, never a rest day
   {
     const un = !plan(T) && !E.runMiles,
       ds = texts.daysheet || "",
       td = todayR.text;
     ok(
       un
-        ? "a day with no plan row reads Not planned yet on Today and its day sheet"
+        ? "a day with no plan row reads Not written yet on Today and its day sheet"
         : "the day has a plan row (n/a)",
       !un ||
-        (td.includes("Not planned yet") &&
-          ds.includes("Not planned yet") &&
+        (td.includes("Not written yet") &&
+          ds.includes("Not written yet") &&
           !/Rest day/.test(ds + td)),
       `Today: ${td.slice(0, 70)} | day sheet: ${ds.slice(0, 70)}`,
     );
@@ -1126,12 +1402,16 @@ async function runDate(b, T) {
             .filter((k) => N[k] !== g[k])
             .map((k) => `${k}: worked out "${g[k]}", app "${N[k]}"`)
         : [];
+    // On the build's data a missing GOLD row is a failure, never a pass: when the fixture's program changes, the values
+    // must be worked out again. Only the private real-data run (never a gate) has no hand-worked values.
     ok(
-      g
+      g || !REAL
         ? "the main values equal the ones worked out by hand for this data"
-        : "no hand-worked values for this data (n/a)",
-      !bad.length,
-      bad.join("; "),
+        : "no hand-worked values for the real copy (n/a)",
+      g ? !bad.length : !!REAL,
+      g
+        ? bad.join("; ")
+        : "the fixture's rebuild start, race date or level count no longer match GOLD (or this date has no row): work the values out again",
     );
   }
   ok("no script errors", errs.length === 0, errs.slice(0, 3).join(" | "));
@@ -1163,7 +1443,7 @@ async function runDate(b, T) {
     pass = lines.filter((l) => l.startsWith("PASS")).length;
   console.log(lines.join("\n"));
   console.log(
-    `numcheck: ${pass} pass, ${fails.length} fail, ${DATES.length} dates${REAL ? " (real data copy, not a gate)" : ""}`,
+    `numcheck${LADDER ? " (" + LADDER + " ladder)" : ""}: ${pass} pass, ${fails.length} fail, ${DATES.length} dates${REAL ? " (real data copy, not a gate)" : ""}`,
   );
   if (process.env.NUMCHECK_REPORT) {
     const by = {};

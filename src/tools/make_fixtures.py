@@ -40,6 +40,9 @@ ap.add_argument("--today", type=datetime.date.fromisoformat, default=None)
 ap.add_argument("--numcheck", action="store_true",
                 help="shape for src/pwa/numcheck.js: the program as the real one is laid out (rebuild starts this week, race 18 weeks on), "
                      "coach targets on most runs, 60 days of watch data, a race week written without its race row")
+ap.add_argument("--ladder", choices=["taken", "held"], default="",
+                help="with --numcheck, a second seed for the level states the main one never reaches: "
+                     "taken = Level 2 answered yes (on) and a Level 3 answer sent; held = Level 2 on hold and Level 3 switched on")
 ap.add_argument("rows_json", nargs="?")
 ARGS = ap.parse_args()
 NUMCHECK = ARGS.numcheck
@@ -567,6 +570,10 @@ row("settings", "program", {
     "tailoring": ["Long runs on Saturday", "Sunday soccer counts as a hard day", "Lifting on Days A, B (trimmed) and D", "Key runs before lifting"],
 })
 if NUMCHECK:
+    # Level 3 has no "from": the first week it would add (the Monday 34 days before the race) is its start day, so an
+    # unanswered Level 3 reads "waiting" after its answer window and "not taken" from that Monday on.
+    l3 = next(r for r in rows if r["coll"] == "settings" and r["id"] == "program")["data"]["ladder"]["level3"]
+    l3["weeksL1"] = [{"start": iso(race - datetime.timedelta(days=34 - 7 * k)), "miles": 48 + 2 * k, "long": 19 + k} for k in range(2)]
     # Race week written Monday to Saturday with no row for the race itself, and no later week written at all.
     rw = race - datetime.timedelta(days=6)
     for k, (lift, mi, kind, label) in enumerate([("A", 0, "", ""), ("", 6, "easy", "Easy 6 mi"), ("B", 0, "", ""), ("", 4, "tempo", "Dress rehearsal 4 mi"), ("", 0, "", ""), ("", 3, "easy", "Shakeout 3 mi")]):
@@ -577,6 +584,49 @@ if NUMCHECK:
         if mi:
             p["run"] = {"miles": mi, "label": label, "detail": "", "long": False, "target": {"kind": kind, "label": f"{label}, coach target"}}
         row("plan", iso(d), p)
+    # A build week the coach has written only part of (Monday to Wednesday, 48 days before the race): its planned miles
+    # stay the program table's until every day with a program session has a row.
+    pw = race - datetime.timedelta(days=48)
+    for k, (lift, mi) in enumerate([("A", 0), ("", 8), ("B", 0)]):
+        d = pw + datetime.timedelta(days=k)
+        p = {"date": iso(d), "phase": "Build", "week": 12, "note": ""}
+        if lift:
+            p["lift"] = lift
+        if mi:
+            p["run"] = {"miles": mi, "label": f"Easy {mi} mi", "detail": "", "long": False, "target": {"kind": "easy", "label": f"Easy {mi} mi, coach target"}}
+        row("plan", iso(d), p)
+    # A second hand-worked week inside the build (numcheck.js GOLD, "WK2"), around the partly written week's Monday (pw):
+    # watch rows from 20 days before it to 5 days after, flat (HRV 60, resting HR 55, sleep 7.5 h, 8,000 steps) except the
+    # seven days ending that Monday (HRV 60 62 64 66 68 70 90, resting HR 54 then 51 on the Monday, 8.2 h of sleep on the
+    # Monday, 9,400 steps the day before); a 17 mi long run two days before, an unplanned 4 mi run on the Monday and a
+    # 5 mi run the Sunday after; a check-in with soreness 8 on the Saturday. No weight or VO2 max, so those stay as they were.
+    for k in range(-20, 6):
+        d = iso(pw + datetime.timedelta(days=k))
+        w = {"date": d, "hrv": 60, "rhr": 55, "sleep": 7.5, "steps": 8000}
+        if -6 <= k <= 0:
+            w["hrv"] = [60, 62, 64, 66, 68, 70, 90][k + 6]
+            w["rhr"] = 51 if k == 0 else 54
+        if k == 0:
+            w["sleep"] = 8.2
+        if k == -1:
+            w["steps"] = 9400
+        if k == 5:
+            w.update({"energy": 3, "soreness": 8, "motivation": 3})
+        row("daily", d, w)
+    for k, mi, sec, hr, lg in [(-2, 17, 10370, 140, True), (0, 4, 2400, 136, False), (6, 5, 3050, 137, False)]:
+        d = iso(pw + datetime.timedelta(days=k))
+        row("runs", f"hae-{d}-0700", {"date": d, "miles": mi, "timeSec": sec, "avgHR": hr, "maxHR": hr + 14, "elevFt": 60, "long": lg, "notes": "", "source": "watch"})
+    # The level states the main seed never reaches (numcheck.js runs each as its own short pass).
+    PGM = next(r for r in rows if r["coll"] == "settings" and r["id"] == "program")["data"]
+    if ARGS.ladder == "taken":
+        # Level 2 answered yes at its gate and switched on; a Level 3 answer sent two days after its check, still pending.
+        PGM["gonogo"]["decision"] = "yes"
+        PGM["ladder"]["level"] = 2
+        row("requests", "r2", {"created": f"{iso(race - datetime.timedelta(days=47))}T16:00:00.000Z", "text": l3["answers"]["yes"], "kind": "answer", "status": "pending", "attachments": []})
+    elif ARGS.ladder == "held":
+        # Level 2 held at its gate (wait); Level 3 switched on by the coach on its own fields.
+        PGM["gonogo"]["decision"] = "wait"
+        l3["on"] = True
 row("requests", "r1", {"created": f"{iso(day(-2))}T18:10:00.000Z", "text": "Swap Smith bench for barbell bench going forward. Equipment: full gym.", "kind": "change",
                        "status": "applied", "reply": "Done. Day A now has barbell bench at 135 for 4 x 6; Smith bench history kept.", "resolvedAt": iso(day(-1)), "attachments": []})
 
