@@ -1963,6 +1963,29 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   ok('runKind: race fuel and race pace are not races, a real race still is, target kind wins',rk==='long,easy,easy,race,vo2',rk);
   {const x=await show({miles:16,long:true,label:'Long run 16 mi',detail:'Easy, race fuel practice'});ok('run target: a long run with race fuel practice never shows All out',!x.subs.some(s=>/All out/.test(s))&&!/All out/.test(x.all),JSON.stringify(x.subs));}
   await put('plan/'+TDAY,seed['plan/'+TDAY]||null);await tab('today');}
+ // Marathon pace: settings/main.goalMarathon when set (a value outside 2 to 7 h is ignored), else the 5K prediction; Day C gone once the plan stops scheduling it
+ {const main0=await pg.evaluate(()=>__store['settings/main']||{});
+  const fp=p=>{p=Math.round(p);return Math.floor(p/60)+':'+String(p%60).padStart(2,'0');}, fr=c=>fp(c-5)+' to '+fp(c+5);
+  const mpRow=async m=>{await put('settings/main',Object.assign({},main0,m));await W(150);await pg.evaluate(()=>{const b=document.createElement('button');b.dataset.act='paces';document.getElementById('view').appendChild(b);b.click();b.remove();});await W(300);
+   const r=await pg.evaluate(()=>({mp:([...document.querySelectorAll('.sh-body .pzones .row')].find(e=>/Marathon pace/.test(e.innerText))||{querySelector:()=>({innerText:''})}).querySelector('.v').innerText,note:(document.querySelector('.sh-body .pzones + .foot')||{}).innerText||''}));await shClose(pg);return r;};
+  const riegel=1500*Math.pow(26.219/3.107,1.06)/26.219;
+  let r=await mpRow({ref5k:'25:00',goalMarathon:'4:15:00'});
+  ok('marathon pace: goalMarathon sets it and the note says so',r.mp===fr(15300/26.219)&&/marathon pace from your goal of 4:15:00/.test(r.note),JSON.stringify(r));
+  r=await mpRow({ref5k:'25:00',goalMarathon:null});ok('marathon pace: with no goal it comes from the 5K as before',r.mp===fr(riegel)&&!/goal/.test(r.note),JSON.stringify(r));
+  r=await mpRow({ref5k:'25:00',goalMarathon:'4:15'});ok('marathon pace: a goal outside 2 to 7 hours is ignored',r.mp===fr(riegel),JSON.stringify(r));
+  r=await mpRow({ref5k:null,goalMarathon:'4:15:00'});ok('marathon pace: a goal with no 5K still gives marathon pace',r.mp===fr(15300/26.219)&&/goal of 4:15:00/.test(r.note),JSON.stringify(r));
+  {await put('settings/main',Object.assign({},main0,{ref5k:'25:00',goalMarathon:'4:15:00'}));await W(150);
+   const run={miles:12,long:true,label:'Long run 12 mi',detail:'Last 3 mi at marathon pace'};const x=await pg.evaluate(r=>FPX.runTarget(r),run);
+   ok('marathon pace: a marathon-pace run with no target uses the goal pace',x.startsWith(fr(15300/26.219)+'/mi'),x);}
+  await put('settings/main',main0);
+  const plans=await pg.evaluate(t=>Object.fromEntries(Object.keys(__store).filter(k=>k.startsWith('plan/')&&k.slice(5)>=t&&__store[k].lift==='C').map(k=>[k,__store[k]])),TDAY);
+  for(const [k,v] of Object.entries(plans))await put(k,Object.assign({},v,{lift:'B'}));await W(200);
+  await tab('progress');await pg.tap('#view [data-act="liftdays"]');await W(300);const days=await pg.$$eval('.sh [data-act="liftsheet"]',x=>x.map(e=>e.dataset.day).join());
+  const shTxt=await pg.evaluate(()=>document.querySelector('.sh-body').innerText);await shClose(pg);
+  await pg.evaluate(()=>{const b=document.createElement('button');b.dataset.act='loglift';document.getElementById('view').appendChild(b);b.click();b.remove();});await W(300);
+  const opts=await pg.$$eval('#lDay option',x=>x.map(e=>e.textContent).join());await shClose(pg);
+  ok('Day C: once the plan no longer schedules it, it is gone from the lift days and the lift log',!days.split(',').includes('C')&&days.includes('B')&&!/Day C/.test(shTxt)&&!opts.split(',').includes('C')&&opts.includes('B'),days+' / '+opts);
+  for(const [k,v] of Object.entries(plans))await put(k,v);await tab('today');}
  ok('polish loop checks: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // POLISH-LOOP END
 ok('no em dashes',!html.includes('\u2014'));

@@ -1331,16 +1331,18 @@ function ptToday(d){ const items=(S.ptDaily&&S.ptDaily.items)||[], got=(S.daily[
 /* Easy runs: under the heart-rate cap (+2 for watch noise), oldest first. One rule for paces, Health and the pace chart. */
 function easyRuns(from){ const cap=+settings().easyCap||143; return S.runs.filter(r=>r.avgHR&&r.avgHR<=cap+2&&pace(r)&&(!from||r.date>=from)).sort((a,b)=>a.date.localeCompare(b.date)); }
 function easyPaceSec(){ const e=easyRuns(); return e.length?pace(e[e.length-1]):570; }
-/* The day in the order he does it: morning PT, lift (Day C comes before the run), run, PT session, soccer, home PT through the day and evening. */
+/* The day in the order he does it: morning PT, lift (before the run), run, PT session, soccer, home PT through the day and evening. */
 const RIEGEL=(t,d1,d2)=>t*Math.pow(d2/d1,1.06);
 function refRace(){ const st=settings(); const t=st.ref5k?toSec(st.ref5k):null; return t?{sec:t, miles:3.107, label:`5K in ${fmtTime(t)}`}:null; }
 const hrBands=max=>({vo2:[Math.round(max*.94),max], lt:[Math.round(max*.86),Math.round(max*.92)], mp:[Math.round(max*.80),Math.round(max*.88)]});
-function paces(){ const st=settings(), ref=refRace(), max=+st.maxHR||188, cap=+st.easyCap||143;
-  if(!ref){ const e=easyPaceSec(); return {ok:false, easy:[e*0.98,e*1.08], long:[e,e*1.1], rec:[e*1.08,e*1.2], hr:Object.assign(hrBands(max),{easy:[0,cap], long:[0,cap], rec:[0,cap-10]}), note:"Easy pace comes from your recent runs under the heart-rate cap. Add a recent 5K time to unlock marathon, threshold and interval paces."}; }
-  const p5=ref.sec/ref.miles, pm=RIEGEL(ref.sec,ref.miles,26.219)/26.219, p15=RIEGEL(ref.sec,ref.miles,9.32)/9.32;
-  return {ok:true, ref, vo2:[p5-5,p5+5], lt:[p15-5,p15+10], mp:[pm-5,pm+5], easy:[pm+60,pm+105], long:[pm+45,pm+105], rec:[pm+105,pm+150],
+/* settings/main.goalMarathon ("h:mm:ss", written by the coach) sets marathon pace when present; a value outside 2 to 7 hours is ignored. */
+function goalMara(){ const g=toSec(settings().goalMarathon); return g&&g>=7200&&g<=25200?g:null; }
+function paces(){ const st=settings(), ref=refRace(), max=+st.maxHR||188, cap=+st.easyCap||143, g=goalMara(), pmGoal=g?g/26.219:null;
+  if(!ref){ const e=easyPaceSec(); return Object.assign({ok:false, easy:[e*0.98,e*1.08], long:[e,e*1.1], rec:[e*1.08,e*1.2], hr:Object.assign(hrBands(max),{easy:[0,cap], long:[0,cap], rec:[0,cap-10]}), note:`Easy pace comes from your recent runs under the heart-rate cap.${g?` Marathon pace comes from your goal of ${fmtTime(g)}.`:""} Add a recent 5K time to unlock ${g?"":"marathon, "}threshold and interval paces.`}, pmGoal?{mp:[pmGoal-5,pmGoal+5], goal:g}:{}); }
+  const p5=ref.sec/ref.miles, pm=pmGoal||RIEGEL(ref.sec,ref.miles,26.219)/26.219, p15=RIEGEL(ref.sec,ref.miles,9.32)/9.32;
+  return {ok:true, ref, goal:g, vo2:[p5-5,p5+5], lt:[p15-5,p15+10], mp:[pm-5,pm+5], easy:[pm+60,pm+105], long:[pm+45,pm+105], rec:[pm+105,pm+150],
     hr:Object.assign(hrBands(max),{easy:[0,cap], long:[0,cap+5], rec:[0,cap-10]}),
-    note:`From ${ref.label}. Easy and long runs stay under heart rate ${cap} whatever the pace says.`}; }
+    note:`From ${ref.label}${g?`; marathon pace from your goal of ${fmtTime(g)}`:""}. Easy and long runs stay under heart rate ${cap} whatever the pace says.`}; }
 const PACE_NAMES={rec:"Recovery", easy:"Easy", long:"Long run", mp:"Marathon pace", lt:"Threshold", vo2:"Intervals"};
 /* The plan row's run.target (written by the coach) is the target for that run; the word rules below are only for rows
    without one. "Race pace" and "race fuel" (practice on long runs) are not races. */
@@ -1374,7 +1376,7 @@ const targetHTML=run=>targetRows(run).map(([k,v])=>`<div class="row trow"><div c
 /* Progress carries one paces row with today's easy pace; every zone and the 5K that sets them live in its sheet. */
 function pacesCard(){ const P=paces();
   return `<div class="group" style="margin-top:12px"><button class="row" type="button" data-act="paces"><div class="main"><div class="t">Your paces</div><div class="s">${P.ok?`Easy · ${esc(P.ref.label)}`:"Easy · add a 5K for the rest"}</div></div><div class="v">${esc(fmtRange(P.easy))}</div>${CHEV}</button></div>`; }
-function pacesSheet(){ const st=settings(), P=paces(), zones=P.ok?["rec","easy","long","mp","lt","vo2"]:["rec","easy","long"];
+function pacesSheet(){ const st=settings(), P=paces(), zones=P.ok?["rec","easy","long","mp","lt","vo2"]:["rec","easy","long"].concat(P.mp?["mp"]:[]);
   openSheet(navBar(navBtn("close","Close"),"Training paces",navBtn("pacesave","Save"))+`<div class="sh-body"><div class="group pzones">${zones.map(z=>`<div class="row"><div class="main"><div class="t">${PACE_NAMES[z]}</div><div class="s">${esc(hrText(z))}</div></div><div class="v">${esc(fmtRange(P[z]))}</div></div>`).join("")}</div><div class="foot">${esc(P.note)}</div><div class="group" style="margin-top:16px"><div class="frow"><label for="ref5k">Recent 5K time</label><input id="ref5k" type="text" inputmode="text" autocomplete="off" placeholder="24:30" value="${esc(st.ref5k||"")}" aria-label="5K time"></div><div class="frow"><label for="maxHR">Max heart rate</label><input id="maxHR" type="number" value="${esc(String(st.maxHR||188))}" aria-label="Max heart rate"></div><div class="frow"><label for="easyCap">Easy run HR cap</label><input id="easyCap" type="number" value="${esc(String(st.easyCap||143))}" aria-label="Easy heart rate cap"></div></div>
     <div class="foot">Paces are predicted from the 5K with the Riegel formula (Riegel PS, American Scientist, 1981) and Daniels' training zones. The coach fills in the 5K after a time trial or race, or type one here.</div>
     </div>`); }
@@ -1647,7 +1649,7 @@ function ptEditSheet(){ const items=(S.ptDaily&&S.ptDaily.items)||[], ses=exFor(
     ${["am","day","pm"].map(k=>`<div class="cap" style="padding-top:8px">${PT_SLOTS[k]}</div><div class="group">${grp(k)||'<div class="empty">Nothing here.</div>'}</div>`).join("")}
     <div class="group" style="margin-top:10px"><button class="row" type="button" data-act="ptitem" data-i="new"><div class="main"><div class="t" style="font-weight:600">Add a daily PT item</div></div></button></div>
     <div class="cap" style="padding-top:22px">PT session</div><div class="group">${ses.map(e=>`<button class="row" type="button" data-act="ptex" data-id="${esc(e.id)}"><div class="main"><div class="t">${esc(e.name)}</div><div class="s">${esc([e.load,e.scheme].filter(Boolean).join(" · "))}</div></div>${CHEV}</button>`).join("")}<button class="row" type="button" data-act="ptex" data-id="new"><div class="main"><div class="t" style="color:var(--tint)">Add an exercise</div></div></button></div>
-    <div class="foot">PT moves inside Day A and Day C change through a coach request.</div></div>`); }
+    <div class="foot">PT moves inside your lift days change through a coach request.</div></div>`); }
 /* Items are keyed by id (index only for an item saved without one) so a live update can't shift which one is edited. */
 const ptIdx=(items,k)=>{ const j=items.findIndex(x=>x.id===k); return j>=0?j:(/^\d+$/.test(k)&&items[+k]&&!items[+k].id?+k:-1); };
 let ptDelArm=null;
@@ -1906,7 +1908,11 @@ function liftHistory(){
   const sessions=Object.values(S.liftlog).filter(s=>s.status==="in_progress"||!s.exercises||s.exercises.some(e=>(e.sets||[]).some(x=>x.done))).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
   return `<div class="sec"><div class="sec-h"><h2>Lift history</h2><button class="lnk" type="button" data-act="loglift">Quick log</button></div><div class="group">${sessions.length? sessions.map(s=>`<div class="row"><div class="main"><div class="t">${s.day==="P"?"PT":"Day "+esc(s.day)} · ${esc(fmtDate(s.date))}</div>${s.notes?`<div class="s">${esc(s.notes)}</div>`:""}</div>${s.exercises?`<div class="v">${s.exercises.reduce((a,e)=>a+e.sets.filter(x=>x.done).length,0)} sets</div>`:""}${s.exercises&&s.exercises.some(e=>(e.sets||[]).some(x=>x.pr))?spill("good","PR"):""}${s.status==="in_progress"?spill("neutral","Open"):""}</div>`).join(""):'<div class="empty">No sessions yet.</div>'}
     <button class="row" type="button" data-act="liftdays"><div class="main"><div class="t">Lift days</div><div class="s">Exercises and targets</div></div>${CHEV}</button></div></div>`; }
-function liftDaysSheet(){ const days=["A","B","C","D","P"].filter(d=>exFor(d).length);
+/* Lift days in use: the letters the plan schedules from today on (a retired day, like Day C, drops out with its last row).
+   With no plan ahead yet, every day that has exercises. */
+function liveLiftDays(keep){ const t=todayISO(), ahead=Object.entries(S.plan).filter(([d,p])=>d>=t&&p&&p.lift).map(([,p])=>p.lift);
+  return ["A","B","C","D"].filter(d=>d===keep||(ahead.length?ahead.includes(d):exFor(d).length)); }
+function liftDaysSheet(){ const days=liveLiftDays().filter(d=>exFor(d).length).concat(exFor("P").length?["P"]:[]);
   openSheet(navBar(navBtn("close","Close"),"Lift days","")+`<div class="sh-body"><div class="group">${days.map(d=>`<button class="row" type="button" data-act="liftsheet" data-day="${d}"><div class="main"><div class="t">${d==="P"?"PT session":`Day ${d} · ${esc(LIFT_NAMES[d]||"")}`}</div><div class="s">${exFor(d).length} exercises</div></div>${CHEV}</button>`).join("")||'<div class="empty">No exercises saved.</div>'}</div></div>`); }
 
 const KG=lb=>lb/2.2046;
@@ -2360,7 +2366,7 @@ function liftForm(){
   const rows=day=>exFor(day).filter(e=>e.block!=="Prep"&&e.block!=="Finish").map(l=>`<div class="frow" data-id="${esc(l.id)}"><label style="font-size:15px">${esc(l.name)}</label><input type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="${esc(l.name)} load" value="${esc(l.load)}" style="flex:0 0 22%"><input aria-label="${esc(l.name)} sets and reps" value="${esc(l.scheme)}" style="flex:0 0 28%"></div>`).join("");
   openSheet(navBar(navBtn("close","Cancel"),"Quick lift log",`<button class="nav-btn pri" type="submit" form="fLift">Save</button>`)+`<div class="sh-body"><form id="fLift"><div class="group">
     ${frow('<span id="lDL">Date</span>',`<input id="lDate" type="date" value="${t}" aria-labelledby="lDL">`)}
-    ${frow('<span id="lYL">Day</span>',`<select id="lDay" aria-labelledby="lYL">${["A","B","C","D"].map(d=>`<option ${d===d0?"selected":""}>${d}</option>`).join("")}</select>`)}
+    ${frow('<span id="lYL">Day</span>',`<select id="lDay" aria-labelledby="lYL">${liveLiftDays(d0).map(d=>`<option ${d===d0?"selected":""}>${d}</option>`).join("")}</select>`)}
   </div><div class="cap" style="margin-top:22px">What you did · edit anything that differed</div><div class="group" id="lEx">${rows(d0)}</div>
   <div class="sec group"><div class="frow"><textarea id="lNotes" placeholder="Grinds, form breaks, what felt easy" aria-label="Notes"></textarea></div></div></form></div>`);
   $("#lDay").addEventListener("change",e=>{ $("#lEx").innerHTML=rows(e.target.value); });
@@ -2975,6 +2981,6 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.24.0313";</script>
+<script>window.FP_VERSION="2026.12.24.0325";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>
