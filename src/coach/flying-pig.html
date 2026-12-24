@@ -359,7 +359,7 @@ dialog.sheet .sh-nav{padding-top:0;min-height:50px;background:transparent;-webki
 /* Short forms at iPhone SE width: .ww is the wide text, .nw the narrow one. */
 .nw{display:none}
 @media (max-width:359px){.ww{display:none}.nw{display:inline}.pw .v{font-size:15px}.arc-top{gap:6px}.arc-top .t{font-size:14px}}
-.wkh .cap2{font-size:13px;font-weight:600;color:var(--label-2);min-width:0;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.wkh .cap2{font-size:13px;font-weight:600;color:var(--label-2);min-width:0;line-height:1.25;overflow:hidden}
 .wkn{display:flex;flex:none}
 .wkb{width:44px;height:44px;border:0;background:none;color:var(--label);font:500 26px/1 var(--font);cursor:pointer;padding:0 0 3px;border-radius:var(--r-ctl)}
 .wkb:active{background:var(--fill)}
@@ -379,7 +379,7 @@ dialog.sheet .sh-nav{padding-top:0;min-height:50px;background:transparent;-webki
 .tlc{background:var(--card);border-radius:var(--r-card);padding:13px 12px 13px 14px;display:flex;align-items:center;gap:10px;min-height:66px}
 .tlc .main{flex:1;min-width:0}
 .syncwarn{margin-top:16px;background:color-mix(in srgb,var(--warn) 12%,var(--card));border-radius:var(--r-card)}.swhero{margin:0 0 28px;background:var(--card);border-radius:var(--r-card)}.swhero.syncwarn{background:color-mix(in srgb,var(--warn) 12%,var(--card))}.syncwarn .dot{width:14px;height:13px;background:var(--warn);flex:none;clip-path:polygon(50% 0,100% 100%,0 100%)}
-.tnote{display:block;width:100%;border:0;background:none;padding:0;text-align:left;color:inherit;font:inherit;cursor:pointer}.dnote{margin-top:10px}.dnote .t{font-size:15px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tnote{display:block;width:100%;border:0;background:none;padding:0;text-align:left;color:inherit;font:inherit;cursor:pointer}
 .focusbox{margin-top:14px;padding-left:0}.focusbox::before{display:none}.focusbox .tdot{display:none}
 .tli.next .tlc{flex-direction:column;align-items:stretch;gap:16px;padding:18px 16px 16px}
 .tli.next .t{font-size:22px;font-weight:700;line-height:1.273}.tli.next .s{font-size:15px}.tli.next .go{width:100%;min-height:var(--btn-h);font-size:17px}
@@ -927,10 +927,11 @@ function soccerSub(p){ if(soccerNote(p)) return String(p.note).trim(); return un
 const hlRun=s=>{ const m=String(s).match(/^(.*) · (HR .*)$/); return m?hl([m[1],m[2]]):""; };
 const KCOL={warm:"var(--run)", run:"var(--run)", lift:"var(--lift)", pt:"var(--pt)", home:"var(--pt)", homeall:"var(--pt)", soc:"var(--soc)"};
 /* One rule for a past day: every item not done shows the day's state as the same quiet label (Paused, Skipped or
-   Missed) on one right edge, and every done item its tick. The only late-logging controls are the run card itself (the whole card opens the run sheet; "Count it late" with a chevron sits in its subtitle)
+   Missed) on one right edge, and every done item its tick; home PT that is partly done shows no label (its subtitle says N of M done).
+   The only late-logging controls are the run card itself (the whole card opens the run sheet; its subtitle says "Count it late" on a missed day, "Log a run" on a paused or skipped one)
    and PT's Check off and soccer's Mark played on a missed day; nothing on a paused or skipped day offers a control that counts against him. */
 function itemBtn(x, d){ const t=todayISO();
-  if(d<t&&!x.done&&!x.open&&!x.race&&!((x.k==="soc"||x.k==="pt"&&x.has)&&!dayOff(d))) return x.k==="pt"&&!x.has?"":`<span class="pst">${pastWord(d)}</span>`;
+  if(d<t&&!x.done&&!x.part&&!x.open&&!x.race&&!((x.k==="soc"||x.k==="pt"&&x.has)&&!dayOff(d))) return x.k==="pt"&&!x.has?"":`<span class="pst">${pastWord(d)}</span>`;
   if(x.k==="soc"){ if(x.done) return `<button class="tl-ok" type="button" style="color:var(--good)" data-act="soccertick" data-d="${d}" aria-label="Soccer played, tap to undo">${CHECK}</button>`; return d<=t?`<button class="go" type="button" data-act="soccertick" data-d="${d}">Mark played</button>`:""; }
   if(x.done&&x.k==="run"&&x.runId) return `<button class="tl-ok" type="button" style="color:var(--good)" data-act="rundetail" data-id="${esc(x.runId)}" aria-label="Run details">${CHECK}</button>`;
   if(x.k==="pt") return d>t?`<button class="go" type="button" data-act="liftsheet" data-view="1" data-day="P" data-d="${d}">View</button>`:x.has?`<button class="go" type="button" data-act="ptsess" data-d="${d}">${x.done?"Edit":"Check off"}</button>`:"";
@@ -1025,7 +1026,7 @@ function readySheet(){ const t=todayISO(), r=readiness(t), last=S.daily[t]||{}, 
     ${row("Sleep, last night", r.sleepOld?"Not synced yet":r.sleep!=null?r.sleep+" h":NA, r.sleepOld?`Night before: ${r.sleep} h`:r.sleep==null?"":r.sleep>=7?"On track":"Under 7 h")}
     ${row("Check-in", last.energy!=null?`Energy ${last.energy} · Soreness ${last.soreness!=null?last.soreness:NA}`:(y.energy!=null?`Yesterday: energy ${y.energy} · soreness ${y.soreness!=null?y.soreness:NA}`:"None yet"), "")}
     ${row("Sleep, last 7 nights", r.sleep7!=null?r1(r.sleep7)+" h":NA, r.sleep7==null?"":r.sleep7<6.5?"Below your 6.5 h floor":"Meets your 6.5 h floor")}
-    ${row("Sleep, 2-week average", r.trS&&r.trS.avg!=null?r1(r.trS.avg)+" h":NA, !r.trS||!r.trS.st?"No baseline yet":(r.trS.diff==null?"No trend yet":`${dTxt(r.trS," h",1)} vs your usual${r.trS.st==="watch"?" · Watch":""}`))}
+    ${row("Sleep, 2-week average", r.trS&&r.trS.avg!=null?r1(r.trS.avg)+" h":NA, !r.trS||!r.trS.st?"No baseline yet":`${r.trS.st==="steady"||!+Math.abs(r.trS.diff).toFixed(1)?"Steady":(r.trS.diff>0?"Up ":"Down ")+r1(Math.abs(r.trS.diff))+" h"} vs your usual${r.trS.st==="watch"?" · Watch":""}`)}
     ${row("Days since you trained", String(r.gap), r.gap>=5?"Easing back in":"")}
     </div>
     <div class="cap" style="padding-top:18px">How it decides</div><div class="group">
@@ -1065,17 +1066,17 @@ function viewToday(){
   /* Gym PT is the day's focus when there is no run, lift or soccer (a PT-only day is not a rest day). */
   const ptFocus=!items.some(x=>x.k==="run"||x.k==="lift"||x.k==="soc"), isRec=x=>x.k==="home"||x.k==="homeall"||(x.k==="pt"&&!ptFocus);
   const row=S.plan[d], p=row||{}, noteTxt=String(p.note||"").trim(), showNote=!!noteTxt&&!soccerNote(p), noteSub=dayOff(d)?`${pastWord(d)} · note from your coach`:"Note from your coach";
-  /* The coach's note for the day sits inside the day's session card (the Up next card, else the first card) and opens in full.
-     Only a day whose cards are all buttons (a past missed run) keeps it as its own row. */
+  /* The coach's note for the day sits inside the day's session card (the Up next card, else the first card that is not
+     a past run button; a run always brings its warm-up card, so a day with cards always has a host) and opens in full. */
   let noteHost=null; const noteIn=x=>showNote&&(x.isNext||x===noteHost)?`<button class="tnote2" type="button" data-act="daynote" data-d="${d}" aria-label="${esc(noteSub)}: ${esc(noteTxt)}"><span class="nt">${esc(noteTxt)}</span>${CHEV}</button>`:"";
   const card=x=>{ const next=d===t&&!x.done&&!nextSet&&x.k!=="soc"&&!isRec(x); if(next){ nextSet=true; x.isNext=true; }
     const state=x.done?"Done":next?"Up next":"";
     const title=x.k==="home"?esc(x.when)+" PT":esc(x.title);
-    if(x.k==="run"&&d<t&&!x.done&&!x.race) return `<button class="tli tnote" type="button" data-act="runsheet" data-d="${d}" style="--c:${KCOL[x.k]}" aria-label="${esc(x.title)}, ${pastWord(d)}. Open the run to count it late"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">${title}</div><div class="s">Count it late${CHEV}</div></div>${itemBtn(x,d)}</div></button>`;
+    if(x.k==="run"&&d<t&&!x.done&&!x.race) return `<button class="tli tnote" type="button" data-act="runsheet" data-d="${d}" style="--c:${KCOL[x.k]}" aria-label="${esc(x.title)}, ${pastWord(d)}. Open the run to ${dayOff(d)?"log one":"count it late"}"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">${title}</div><div class="s">${dayOff(d)?"Log a run":"Count it late"}${CHEV}</div></div>${itemBtn(x,d)}</div></button>`;
     return `<div class="tli${x.done?" done":""}${next?" next":""}" style="--c:${KCOL[x.k]}"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">${state?`<span class="k">${state}</span>`:""}${title}</div>${x.subH?`<div class="s">${x.subH}</div>`:x.sub?`<div class="s">${esc(x.sub)}</div>`:""}${noteIn(x)}</div>${itemBtn(x,d)}</div></div>`; };
   /* Home PT is one row (all slots in one sheet), not a card per time of day. */
   const homes=items.filter(x=>x.k==="home"), hx=homes.map(x=>ptSlot(d,x.slot)), hN=sum(hx.map(x=>x.items.length)), hD=sum(hx.map(x=>x.done));
-  const homeAll=homes.length?{k:"homeall", title:"PT at home", sub:hD?`${hD} of ${hN} done`:`${hN} ${hN===1?"move":"moves"} across the day`, done:hN>0&&hD>=hN}:null;
+  const homeAll=homes.length?{k:"homeall", title:"PT at home", sub:hD?`${hD} of ${hN} done`:`${hN} ${hN===1?"move":"moves"} across the day`, done:hN>0&&hD>=hN, part:hD>0&&hD<hN}:null;
   const tr=items.filter(x=>!isRec(x)); if(!(d===t&&tr.some(x=>!x.done&&x.k!=="soc"))) noteHost=tr.find(x=>!(x.k==="run"&&d<t&&!x.done&&!x.race))||null;
   const trn=tr.map(card), fi=tr.findIndex(x=>x.isNext), focus=fi>=0?trn.splice(fi,1)[0]:"", tl=trn.join(""), rec=items.filter(x=>isRec(x)&&x.k!=="home").concat(homeAll?[homeAll]:[]), recDone=rec.filter(x=>x.done).length, tlr=rec.map(card).join("");
   const pw=!row?progWeek(m):null, pss=pw&&(pw.sessions||[]).filter(x=>x.day===DOW[parse(d).getDay()]);
@@ -1086,21 +1087,20 @@ function viewToday(){
     :!row?`<div class="tl"><div class="tli" style="--c:var(--label-3)"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">Not planned yet</div><div class="s">${pss&&pss.length?esc(pss.map(x=>[x.type,x.miles?x.miles+" mi":""].filter(Boolean).join(" ")).join(", ")):"The coach adds days two weeks ahead"}</div></div></div></div></div>`
     :showNote?`<div class="tl focusbox"><button class="tli tnote" type="button" data-act="daynote" data-d="${d}" style="--c:var(--label-3)"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">${esc(noteTxt)}</div><div class="s">${esc(noteSub)}</div></div>${CHEV}</div></button></div>`
     :`<div class="tl"><div class="tli" style="--c:var(--label-3)"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">Rest day</div><div class="s">Recovery is training too</div></div></div></div></div>`;
-  /* A note with no Up next card (a past or future day, or everything done) stays a row under the day. */
-  const noteRow=showNote&&(tl||focus)&&!/class="tnote2"/.test(focus+tl)?`<div class="group dnote"><button class="row" type="button" data-act="daynote" data-d="${d}"><div class="main"><div class="t">${esc(noteTxt)}</div>${dayOff(d)?`<div class="s">${esc(noteSub)}</div>`:""}</div>${CHEV}</button></div>`:"";
   const miTxt=planMi>0||actMi>0?`${wkMi(actMi)} of ${wkMi(planMi)} mi`:"", liTxt=liftPlan||liftsDone?`${liftsDone} of ${liftPlan} lift${liftPlan===1?"":"s"}`:"";
-  const wkTot=noRows?"":pausedWk?"Paused":[miTxt,liTxt].filter(Boolean).join(" · ")||"Nothing planned";
-  const wkLab=[m===monday(t)?(wkTot?"":"This week"):shortDate(m), wkTot].filter(Boolean).join(" · ");
+  /* The week label is whole pieces (hl()): when the Back to today pill squeezes it, it breaks only between pieces. */
+  const wkTotP=noRows?[]:pausedWk?["Paused"]:[miTxt,liTxt].filter(Boolean), wkTot=wkTotP.join(" · ")||(noRows?"":"Nothing planned");
+  const wkLabP=[m===monday(t)?(wkTot?"":"This week"):shortDate(m)].concat(wkTotP.length?wkTotP:[wkTot]).filter(Boolean), wkLab=wkLabP.join(" · ");
   return `<h1 class="large dt1">${esc(longDate(d).replace(/^(\w+), (\w{3})\w* /,"$1, $2 "))}</h1>
   ${d===t?raceStrip(t):""}
   ${d===t&&syncStale()?`<button class="row syncwarn" type="button" data-act="watchsync"><span class="dot" aria-hidden="true"></span><div class="main"><div class="t">Watch data is behind</div><div class="s">Last arrived ${esc(ago(S.import.lastAt))}${S.daily[t]&&S.daily[t].sleep!=null?"":" · no sleep yet for today"}</div></div>${CHEV}</button>`:""}
   ${d===t?(()=>{ const r=readiness(t); return `<button class="ready" type="button" data-act="ready" data-ready="${r.lvl}" aria-label="Readiness: ${esc(r.t)}"><i class="dot"></i><div class="main"><div class="t">${esc(r.t)}</div><div class="s">${esc(r.s)}</div></div>${CHEV}</button>`; })():""}
   ${d===t?needsYouRow():""}
-  ${focus?`<div class="tl focusbox">${focus}</div>${noteRow}`:""}
-  ${tl?`<div class="tl">${tl}</div>${focus?"":noteRow}`:focus?"":empty}
+  ${focus?`<div class="tl focusbox">${focus}</div>`:""}
+  ${tl?`<div class="tl">${tl}</div>`:focus?"":empty}
   ${d===t?ckinInline(t):""}
   ${rec.length?`<div class="tl rec" role="group" aria-label="PT at home, ${dayOff(d)?pastWord(d):`${recDone} of ${rec.length} done`}">${tlr}</div>`:""}
-  <div class="wkc"><div class="wkh"><span class="cap2" title="${esc(wkLab)}" aria-label="${esc((m===monday(t)?"This week":"Week of "+shortDate(m))+(wkTot?": "+wkTot:""))}">${esc(wkLab)}</span><span class="wkn">${d!==t?`<button class="lnk back" type="button" data-sday="${t}" aria-label="Back to today"><span class="ww">Back to today</span><span class="nw">Today</span></button>`:""}<button class="wkb" type="button" data-sday="${addDays(d,-7)}" aria-label="Previous week">‹</button><button class="wkb" type="button" data-sday="${addDays(d,7)}" aria-label="Next week">›</button></span></div>${weekStrip(monday(d), d)}</div>
+  <div class="wkc"><div class="wkh"><span class="cap2" title="${esc(wkLab)}" aria-label="${esc((m===monday(t)?"This week":"Week of "+shortDate(m))+(wkTot?": "+wkTot:""))}">${hl(wkLabP)}</span><span class="wkn">${d!==t?`<button class="lnk back" type="button" data-sday="${t}" aria-label="Back to today"><span class="ww">Back to today</span><span class="nw">Today</span></button>`:""}<button class="wkb" type="button" data-sday="${addDays(d,-7)}" aria-label="Previous week">‹</button><button class="wkb" type="button" data-sday="${addDays(d,7)}" aria-label="Next week">›</button></span></div>${weekStrip(monday(d), d)}</div>
   ${d===t?fuelRow(t):""}`; }
 /* PT gym moves (Day P loads) are one checklist on every PT day, Mon, Wed and Fri alike: one tap per move, saved as a
    manual session row liftlog/{date}~P {day:"P", source:"manual", done:[{id, load, scheme}]}. */
@@ -1512,7 +1512,7 @@ const cpyRow=(label,id,val)=>`<div class="row cpy"><div class="main"><div class=
 /* Watch sync hero: one card in every state (same edge and padding); stale uses the Today warning's tint and triangle, so the sheet matches the row tapped. */
 function watchHero(){ const synced=!!(S.import&&S.import.lastAt), stale=syncStale();
   const t=stale?"Watch data is behind":synced?"Synced "+ago(S.import.lastAt):"Not set up yet";
-  const s=stale?"Last arrived "+ago(S.import.lastAt):synced?(+S.import.runsAdded>0?`${S.import.runsAdded} run${+S.import.runsAdded===1?"":"s"} added last time`:"No new runs last time"):"Runs and health numbers arrive minutes after a workout once this is on.";
+  const s=stale?"Last arrived "+ago(S.import.lastAt):synced?(+S.import.runsAdded>0?`${S.import.runsAdded} run${+S.import.runsAdded===1?"":"s"} added last time`:"No new runs last time"):"Runs and health numbers arrive minutes after each workout.";
   return `<div class="row swhero${stale?" syncwarn":""}" id="watchHero" role="status">${stale?'<span class="dot" aria-hidden="true"></span>':""}<div class="main"><div class="t">${esc(t)}</div><div class="s">${esc(s)}</div></div></div>`; }
 /* settings/import changed while Watch sync is open (the usual case: Manual Export, then back): redraw the hero in place; if the first sync just arrived, redraw the sheet in its synced order, keeping the scroll. */
 function watchRefresh(){ const h=$("#watchHero"); if(!dlg.open||!sh.dataset.watch||!h||!sh.contains(h)) return; const synced=!!(S.import&&S.import.lastAt);
