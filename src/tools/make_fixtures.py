@@ -386,6 +386,10 @@ if NUMCHECK:
                 r.pop(k, None)
             else:
                 r[k] = v
+    # VO2 max: three readings in the week ending yesterday (so the 7-day figure and its change against the 28 days
+    # before show yesterday), two of them in the week ending two days from now (under the minimum of 3: the latest shows).
+    for i, v in ((-6, 46.6), (-4, 47.0), (-1, 47.2)):
+        next(x for x in rows if x["coll"] == "daily" and x["id"] == iso(day(i)))["data"]["vo2"] = v
 
 # ---- settings and updates
 row("settings", "main", {"maxHR": 188, "easyCap": 143, "ref5k": "24:30"})
@@ -542,6 +546,13 @@ def book(n, start):
                                                 {"day": "Thu", "type": "Dress rehearsal", "miles": 5, "detail": "2 mi at marathon pace"},
                                                 {"day": "Sun", "type": "Goal marathon", "miles": 26.2, "detail": "Marathon race day"}])
     lg = 12 + min(n, 8)
+    if NUMCHECK and n == 3:
+        # One build week with a hill session short enough (6 mi, 64 min) that only its type makes it a hard day
+        # (numcheck.js GOLD, FW_HILL): read as an easy run it would be a moderate day.
+        return wk(n, start, 30 + 2 * n, lg, sessions=[{"day": "Tue", "type": "Lactate threshold", "miles": 8, "detail": "4 mi at threshold pace"},
+                                                      {"day": "Wed", "type": "Hill repeats", "miles": 6, "detail": "8 x 60 s uphill"},
+                                                      {"day": "Thu", "type": "Medium-long run", "miles": 11, "detail": "Steady"},
+                                                      {"day": "Sat", "type": "Long run", "miles": lg, "detail": "Easy"}])
     return wk(n, start, 30 + 2 * n, lg, sessions=[{"day": "Tue", "type": "Lactate threshold", "miles": 8, "detail": "4 mi at threshold pace"},
                                                   {"day": "Thu", "type": "Medium-long run", "miles": 11, "detail": "Steady"},
                                                   {"day": "Sat", "type": "Long run", "miles": lg, "detail": "Easy"}])

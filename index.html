@@ -178,7 +178,7 @@ button.row:active{background:var(--fill)}
 .hot{color:var(--warn-ink);font-weight:600;white-space:nowrap}.hot svg{width:12px;height:12px;margin-left:3px;vertical-align:-1px}
 .rrow .rlink{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer}.rrow .rlink::after{content:"";position:absolute;inset:0}
 /* "Add effort" names its action and carries a chevron (the pattern of "Count it late"): label colour, semibold, under the miles at every width, 44 px hit area. A 32 px capsule there would make these rows taller than the others, and run rows keep one height. */
-.rrow .effb{position:relative;z-index:1;display:inline-flex;align-items:center;gap:5px;margin:2px 0 0;padding:0;border:0;background:none;color:var(--label);font:600 13px/18px var(--font);white-space:nowrap;cursor:pointer}.rrow .effb::after{content:"";position:absolute;inset:-13px -8px}.rrow .effb .chev{width:6px;height:11px;color:var(--label-2)}.tlc>.pill{flex:none}
+.effb{position:relative;z-index:1;display:inline-flex;align-items:center;gap:5px;margin:2px 0 0;padding:0;border:0;background:none;color:var(--label);font:600 13px/18px var(--font);white-space:nowrap;cursor:pointer}.effb::after{content:"";position:absolute;inset:-13px -8px}.effb .chev{width:6px;height:11px;color:var(--label-2)}.tlc>.pill{flex:none}
 .row .s>.pill{margin-right:6px;padding-block:1px;font-size:12px;vertical-align:1px}
 .sec-s{font-size:13px;color:var(--label-2);margin:-6px 4px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* The arc: one column per week to race week; outline is planned, fill is run. */
@@ -330,6 +330,8 @@ dialog.sheet .sh-nav{padding-top:0;min-height:50px;background:transparent;-webki
 .act .sm{color:var(--label-2);font-size:13px}
 /* Week list: one line per activity (the day sheet has the detail); a done item dims its title. */
 .day .act .tx,.day .act .sm{display:block;white-space:nowrap;text-overflow:ellipsis}.act.did .tx{color:var(--label-2)}
+/* A program session's name says what kind of run it is, so it takes a second line and is never cut ("9.7 mi long run with marathon pace"). */
+.day .act.w2 .tx{display:-webkit-box;white-space:normal}
 .act.off{color:var(--label-2)}
 .ms-row .ms-when{font-weight:600;color:var(--label)}
 /* health */
@@ -450,7 +452,8 @@ button.hs{background:none;border:0;padding:0;text-align:left;color:inherit;curso
 .wd .dl{display:block;max-width:100%;font-size:12px;font-weight:600;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 /* Under 360 px the strip loses its gaps and side padding and the 12 px words tighten so Missed, Paused, Not set and 12.5 mi fit a column whole. */
 .wd .dl.lead{visibility:hidden}.wd .dl.cont{min-height:14px}.ws>.wd{grid-row:1}.wspan{grid-row:1;align-self:end;margin-bottom:6px;min-width:0;z-index:1;pointer-events:none;display:flex;align-items:center;gap:6px;padding:0 6px;font-size:12px;font-weight:600;line-height:14px;white-space:nowrap}.wspan::before,.wspan::after{content:"";flex:1;height:1px;background:currentColor;opacity:.5}
-@media (max-width:359px){.ws{--wsg:0px}.wkc{padding:6px 2px 8px}.wd .dl,.wspan{font-weight:500;letter-spacing:-.4px}}
+.wd .dl .u{font-style:normal}
+@media (max-width:359px){.ws{--wsg:0px}.wkc{padding:6px 2px 8px}.wd .dl,.wspan{font-weight:500;letter-spacing:-.4px}.wd .dl .u{display:none}}
 .tlc .k{display:inline-flex;align-items:center;height:20px;padding:0 8px;margin-right:8px;border-radius:var(--r-pill);font:600 12px var(--font);vertical-align:2px;background:color-mix(in srgb,var(--c) 24%,transparent);color:var(--label)}
 .tli.done .tlc .k{background:var(--fill);color:var(--label-2)}
 .tli.done .tlc .t{color:var(--label-2)}
@@ -597,8 +600,6 @@ dialog.sheet.med .sh{height:62dvh}
 .wrest .rb{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .wrest .rb button{border:0;background:var(--fill-2);border-radius:var(--r-pill);min-height:44px;padding:0 12px;font:600 15px var(--font);cursor:pointer;color:var(--label);white-space:nowrap}
 .wrest.cue [data-w="m15"],.wrest.cue [data-w="p15"]{visibility:hidden}
-/* Previous stays on one line ("65 × 8"); at 320 it steps down to 13 px with tighter spaces to fit its column. */
-@media (max-width:359px){button.pv{font-size:13px;word-spacing:-2px}}
 .feel.one{gap:10px}
 .sec-h .pth{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:-8px 0;border:0;background:none;padding:0;color:var(--label);font:600 17px/22px var(--font);cursor:pointer;min-width:0}
 .sec-h .pth .chev{width:7px;height:12px;color:var(--label-3);flex:none}
@@ -608,13 +609,18 @@ dialog.sheet.med .sh{height:62dvh}
 /* Round 1 (Dec 24): wrap before truncate wherever the text is the instruction. */
 /* Up next carries the day's key instruction (race pacing, a long run's plan): it is printed whole, never cut. */
 .tli.next .tlc .s{display:block;-webkit-line-clamp:unset;overflow:visible}
+/* The card's second line (the race paragraph, or that the day is not written yet): two lines at most, so the primary button stays on the
+   first screen at 320; the race paragraph is a button that opens the run sheet, where it is printed whole. */
+.tli .tlc .main .s.tmore{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:4px}
+button.tmore{width:100%;border:0;background:none;padding:0;text-align:left;font:inherit;font-size:15px;color:var(--label-2);cursor:pointer;position:relative}button.tmore::after{content:"";position:absolute;inset:-2px 0}
 /* Sheet titles wrap to a second line; they are never cut while there is room below. */
 .sh-nav .ttl{white-space:normal;overflow-wrap:break-word;text-wrap:balance;line-height:1.25;padding:6px 0}
 .sh-nav .ttl small{white-space:normal;line-height:1.3}
 /* The rest bar's next step takes two lines. */
 .wrest .rt{align-items:center}.wrest .nx{white-space:normal;line-height:18px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-/* At 320 the Previous value wraps ("Band x 12" on two lines) and is never cut. */
-@media (max-width:359px){button.pv,.sg .pv{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2;word-spacing:0}}
+/* Previous under 360 px, one rule: 13 px so a weight and its reps read whole on one line ("140 × 6"); a word load may wrap
+   between its two pieces ("Band" / "× 12"), each piece stays whole, and nothing is cut. */
+@media (max-width:359px){.sg .pv{font-size:13px;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2}.sg .pv span{white-space:nowrap}}
 /* A stat tile whose value is words ("No data") prints them whole at headline size; captions take two lines. */
 .hs .v.txt{font-size:17px;line-height:27px}
 .hs .d{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -1123,8 +1129,9 @@ const pace = r => (r.miles && r.timeSec) ? r.timeSec/r.miles : null;
 const NA="No data";
 /* The one name for a day the coach has not written yet (Today, the week strip, the Week list, day sheets, Fuel). */
 const NOT_WRITTEN="Not written yet";
-/* The same state in a week strip's column (Today and Fuel): one short word on one line; the column's spoken label says "not written yet". */
-const NOT_WRITTEN_S="None";
+/* The same state in a week strip's column (Today and Fuel): a neutral dash, never a word that could read as rest or as a missing value
+   (the program lists runs only, so a day without one is not known to be rest); the column's spoken label says "not written yet". */
+const NOT_WRITTEN_S="\u2013";
 /* A count with its noun: "1 set", "2 sets". */
 const plural=(n,w)=>`${n} ${n===1?w:w+"s"}`;
 /* Text that must stay together when a line wraps: a number and its unit ("2 s", "47.5 mi"), and a middle dot and the item before it. */
@@ -1337,11 +1344,14 @@ const progTitle=(type, mi)=>{ const ty=String(type||"Run").trim(), m=ty.match(/^
   return [m[1], n, m[2]].filter(Boolean).join(" "); };
 /* The program's sessions for a day as runs like a plan row's (the one place a session becomes a run: the Week list, Today, the day sheet,
    the week strip and the fuel load all read it). ptype is the session type: runKind() reads only that, never the free-text detail. */
-const progRuns=d=>progSess(d).map(x=>({miles:+x.miles||0, label:progTitle(x.type, x.miles), long:/\blong\b/i.test(x.type||""), ptype:String(x.type||"")}));
+const progRuns=d=>progSess(d).map(x=>({miles:+x.miles||0, label:progTitle(x.type, x.miles), detail:String(x.detail||"").trim(), long:/\blong\b/i.test(x.type||""), ptype:String(x.type||""), prov:true}));
 const progRun=d=>progRuns(d).find(x=>x.miles>0)||null;
 /* A day's plan; on race day with no run written yet, the race from the program's own session for that day (miles and
    the coach's race detail), so it is a run like any other: miles, target, warm-up and Mark done. */
-function dayPlan(d){ const p=S.plan[d]||{}; if(p.run&&+p.run.miles>0||d!==prog().race) return p;
+/* Today or a later day the coach has not written yet takes the program's run for that day (progRun, marked prov), so the day is a day
+   like the others: the same card, Up next, target, warm-up, run sheet and Mark done. A past unwritten day stays as it was (nothing is called missed). */
+function dayPlan(d){ const p=S.plan[d]||{}; if(p.run&&+p.run.miles>0) return p;
+  if(d!==prog().race){ const pr=!S.plan[d]&&d>=todayISO()?progRun(d):null; return pr?{run:pr}:p; }
   const s=progSess(d).find(x=>+x.miles>=26), mi=s?+s.miles:26.2;
   return Object.assign({}, p, {run:{miles:mi, label:`Marathon ${r1(mi)} mi`, detail:String((s&&s.detail)||"").trim(), long:true}}); }
 /* The arc: one column per week from the first known week to race week, planned as an outline, run miles as a fill. */
@@ -1416,8 +1426,10 @@ function coachNoteCard(t, full){ const n=coachNote(t); if(!n) return ""; const n
 function coachNoteSheet(){ const t=todayISO(), n=coachNote(t); if(!n) return;
   openSheet(navBar(navBtn("close","Close"),`Coach note<small>${esc(fmtDate(n.date))}</small>`,"")+`<div class="sh-body"><div class="cnote full"><div class="tx">${noteHTML(noteDated(n,t))}</div></div></div>`, "med"); }
 /* An answer that is due shows on Today too, the very item Program's Next line carries (nextDecision), so the last day to answer is never only inside Plan. */
+/* Text that must stay on one line as one piece (a date like "Sun, Mar 21"). */
+const one=s=>esc(s).replace(/ /g,"\u00a0");
 function answerRow(t){ const nx=nextDecision(t); if(!nx||!nx.ans) return "";
-  return `<div class="group ansdue" style="margin-top:12px"><button class="row" type="button" data-act="${nx.act}" ${nx.attrs}><div class="main"><div class="t">${esc(nx.title)} due ${nb(fmtDate(nx.date))}</div></div><div class="v">${esc(inDays(nx.date))}</div>${CHEV}</button></div>`; }
+  return `<div class="group ansdue" style="margin-top:12px"><button class="row" type="button" data-act="${nx.act}" ${nx.attrs}><div class="main"><div class="t">${esc(nx.title)} due ${one(fmtDate(nx.date))}</div></div><div class="v">${esc(inDays(nx.date))}</div>${CHEV}</button></div>`; }
 /* "Coach review is late" is one row from one rule (coachLate): the Coach tab, the thread and Today all print lateRow(). */
 const lateToday=()=>{ const l=lateRow(); return l?`<div class="group" style="margin-top:12px">${l}</div>`:""; };
 function needsYouRow(){ const r=needsYou()[0]; if(!r) return ""; const txt=String(r.reply||r.text||"").trim();
@@ -1528,7 +1540,7 @@ const TNAME={hill:"hill repeats", tempo:"tempo", controlledRace:"controlled race
 const tgt=run=>run&&run.target&&typeof run.target==="object"&&TKIND[run.target.kind]?run.target:null;
 const GOAL_UNSET="Goal pace not set";
 const isTT=run=>{ const g=tgt(run); return g?g.kind==="tt":/time trial/i.test((run&&run.label)||""); };
-function runKind(run){ const g=tgt(run); if(g) return TKIND[g.kind]; const t=(run&&run.ptype!=null?run.ptype:`${(run&&run.label)||""} ${(run&&run.detail)||""}`).toLowerCase(); if(/marathon.pace|\bmp\b|dress rehearsal/.test(t)) return "mp"; if(/time trial|5k race|tune-up|goal marathon|flying pig|\brace\b(?![\s-]*(pace|fuel))/.test(t)||+(run&&run.miles)>=26) return "race"; if(/threshold|\blt\b|tempo/.test(t)) return "lt"; if(/vo2|interval|\d+\s*[x×]\s*\d+\s*m\b/.test(t)) return "vo2"; if(/recovery/.test(t)) return "rec"; if((run&&run.long)||/long/.test(t)) return "long"; return "easy"; }
+function runKind(run){ const g=tgt(run); if(g) return TKIND[g.kind]; const t=(run&&run.ptype!=null?run.ptype:`${(run&&run.label)||""} ${(run&&run.detail)||""}`).toLowerCase(); if(/marathon.pace|\bmp\b|dress rehearsal/.test(t)) return "mp"; if(/time trial|5k race|tune-up|goal marathon|flying pig|\brace\b(?![\s-]*(pace|fuel))/.test(t)||+(run&&run.miles)>=26) return "race"; if(/threshold|\blt\b|tempo/.test(t)) return "lt"; if(/vo2|interval|\bhill (repeat|rep|sprint)s?\b|\d+\s*[x×]\s*\d+\s*m\b/.test(t)) return "vo2"; if(/recovery/.test(t)) return "rec"; if((run&&run.long)||/long/.test(t)) return "long"; return "easy"; }
 /* The heart-rate cap of an easy day: the plan target's, else the zone's from paces() (the number the target line prints). */
 const hrCap=run=>{ const g=tgt(run); return +(g&&g.hr&&g.hr.max)||paces().hr[run?runKind(run):"easy"][1]; };
 const fmtRange=r=>`${fmtPace(Math.round(r[0]))} to ${fmtPace(Math.round(r[1]))}`;
@@ -1591,8 +1603,8 @@ function dayItems(d){
   if(p.run&&p.run.miles>0){ const w=warmState(d);
     /* The warm-up is a check inside the run's card, so the run itself is the day's focus (and Up next). */
     const warm={title:`Warm-up · ${warmOf(p.run).len}`, n:w.n, of:w.list.length, all:w.all};
-    runs.push({k:"run", when:p.run.long?"Long run":"Run", title:shortRun(p.run), more:!R&&!tgt(p.run)&&runKind(p.run)==="race"?runNotes(p.run):"", sub:R?(R.wait?"Marked done · waiting for the watch":`${R.mi} mi · ${runDid(R)}`):runTarget(p.run), subH:R?"":hlRun(runTarget(p.run)), num:R?"":"runTarget", done:!!R, runId:R?R.id:null, warm:R?null:warm}); }
-  else if(R) runs.push({k:"run", when:"Run", title:`Run · ${R.mi} mi`, sub:runDid(R), done:true, runId:R.id});
+    runs.push({k:"run", when:p.run.long?"Long run":"Run", title:shortRun(p.run), more:R?"":p.run.prov?unwritten(d).s:!tgt(p.run)&&runKind(p.run)==="race"?runNotes(p.run):"", moreAct:!p.run.prov, eff:R?effortRunId(d):"", sub:R?(R.wait?"Marked done · waiting for the watch":`${R.mi} mi · ${runDid(R)}`):runTarget(p.run), subH:R?"":hlRun(runTarget(p.run)), num:R?"":"runTarget", done:!!R, runId:R?R.id:null, warm:R?null:warm}); }
+  else if(R) runs.push({k:"run", when:"Run", title:`Run · ${R.mi} mi`, sub:runDid(R), done:true, runId:R.id, eff:effortRunId(d)});
   out.push(...(/lift first/i.test(p.liftNote||"")?lifts.concat(runs):runs.concat(lifts)));
   if(p.extra){ const ps=ptSess(d), n=ps.n, k=ps.done;
     out.push({k:"pt", day:"P", when:p.run&&p.run.miles>0?"After the run":p.lift?"After the lift":"PT", title:ptTitle(d), numT:n?"ptTitle":"", sub:ps.all?"All done":k?`${k} of ${n} done`:ps.ex.map(e=>e.name).join(", ")||String(p.extra).replace(/^PT:\s*/,""), num:k&&!ps.all?"ptDone":"", done:ps.all, has:n>0}); }
@@ -1614,7 +1626,6 @@ const KCOL={run:"var(--run)", lift:"var(--lift)", pt:"var(--pt)", home:"var(--pt
 function itemBtn(x, d){ const t=todayISO();
   if(d<t&&!x.done&&!x.part&&!x.open&&!((x.k==="soc"||x.k==="pt"&&x.has)&&!dayOff(d))) return x.k==="pt"&&!x.has?"":`<span class="pst">${pastWord(d)}</span>`;
   if(x.k==="soc"){ if(x.done) return `<button class="tl-ok" type="button" style="color:var(--good)" data-act="soccertick" data-d="${d}" aria-label="Soccer played, tap to undo">${CHECK}</button>`; return d<=t?`<button class="go" type="button" data-act="soccertick" data-d="${d}">Mark played</button>`:""; }
-  if(x.done&&x.k==="run"&&x.runId&&effortRunId(d)) return `<button class="go" type="button" data-act="runedit" data-id="${esc(effortRunId(d))}">Add effort</button>`;
   if(x.done&&x.k==="run"&&x.runId) return `<button class="tl-ok" type="button" style="color:var(--good)" data-act="rundetail" data-id="${esc(x.runId)}" aria-label="Run details">${CHECK}</button>`;
   if(x.k==="pt") return d>t?`<button class="go" type="button" data-act="liftsheet" data-view="1" data-day="P" data-d="${d}">View</button>`:x.has?`<button class="go" type="button" data-act="ptsess" data-d="${d}">${x.done?"Edit":"Check off"}</button>`:"";
   if(x.done&&(d<t||x.k!=="home"&&x.k!=="homeall")) return `<span class="tl-ok" style="color:var(--good)" aria-label="Done">${CHECK}</span>`;
@@ -1634,15 +1645,17 @@ const canCount=d=>{ const p=dayPlan(d); return !!(p&&p.run&&p.run.miles)&&!dayOf
 /* The strip's third line: what the day holds, or its state in plain words (never colour alone), short enough for a 320 px column (a skipped day reads Skip, never a word that could mean rest). [text, colour, aria word] */
 /* A day inside a sick or missed spell in settings/program is paused, not missed: nothing there counts against him. */
 const pausedOn=d=>{ const ph=phaseAt(d); return !!ph&&PAUSE_IDS.test(ph.id||""); };
+/* Miles in a strip column: the unit is its own piece, so under 360 px it gives way and "11.6" is never cut. */
+const stripMi=mi=>`${r1(mi)}<i class="u"> mi</i>`;
 function dayWord(d){ const t=todayISO(), p=S.plan[d], st=dayStatus(d), R=dayRun(d);
-  if(!p){ if(R) return [`${R.mi} mi`,"var(--run)","run"]; if(liftDone(d)) return ["Lift","var(--lift)","lift"]; if(d===prog().race) return ["Race","var(--run)","race day"];
+  if(!p){ if(R) return [stripMi(R.mi),"var(--run)","run"]; if(liftDone(d)) return ["Lift","var(--lift)","lift"]; if(d===prog().race) return ["Race","var(--run)","race day"];
     /* Not written yet: the program's run for the day in the quiet colour (as the Today card and the fuel strip read it), else the short word. */
-    const pr=progRun(d); return pr?[`${r1(pr.miles)} mi`,"var(--label-3)",`${r1(pr.miles)} miles, not written yet`]:[NOT_WRITTEN_S,"var(--label-3)","not written yet"]; }
+    const pr=progRun(d); return pr?[stripMi(pr.miles),"var(--label-3)",`${r1(pr.miles)} miles, not written yet`]:[NOT_WRITTEN_S,"var(--label-3)","not written yet"]; }
   if(d<t&&st!=="done"&&st!=="part"&&p.skipped) return ["Skip","var(--label-2)","skipped"];
   if(d<t&&st==="miss"&&pausedOn(d)) return ["Paused","var(--label-2)","paused"];
-  if(!(p.run&&p.run.miles>0)&&!p.lift&&!p.soccer&&!p.extra){ if(R) return [`${R.mi} mi`,"var(--run)","run"]; if(liftDone(d)) return ["Lift","var(--lift)","lift"]; }
+  if(!(p.run&&p.run.miles>0)&&!p.lift&&!p.soccer&&!p.extra){ if(R) return [stripMi(R.mi),"var(--run)","run"]; if(liftDone(d)) return ["Lift","var(--lift)","lift"]; }
   if(d<t&&st==="miss") return ["Missed","var(--label-2)","missed"];
-  if(p.run&&p.run.miles>0) return [`${r1(p.run.miles)} mi`,"var(--run)",`${r1(p.run.miles)} miles`];
+  if(p.run&&p.run.miles>0) return [stripMi(p.run.miles),"var(--run)",`${r1(p.run.miles)} miles`];
   if(p.soccer) return ["Soccer","var(--soc)","soccer"]; if(p.lift) return ["Lift","var(--lift)","lift"]; if(p.extra) return ["PT","var(--pt)","PT"];
   return ["Rest","var(--label-2)","rest"]; }
 /* Days in a row that share a state (Paused, Missed) get one label across their columns instead of the same word
@@ -1780,13 +1793,13 @@ const noteRow=(d, txt, sub)=>`<button class="tli tnote nrow" type="button" data-
 function todayCards(d, t){
   const m=monday(d), items=dayItems(d); let nextSet=false;
   const ptFocus=!items.some(x=>x.k==="run"||x.k==="lift"||x.k==="soc"), isRec=x=>x.k==="home"||x.k==="homeall"||(x.k==="pt"&&!ptFocus);
-  const row=S.plan[d], p=row||{}, noteTxt=String(p.note||"").trim(), showNote=!!noteTxt&&!soccerNote(p)&&!dayOff(d), noteSub="Note from your coach";
+  const row=S.plan[d], p=row||{}, noteTxt=String(p.note||"").trim(), showNote=!!noteTxt&&!soccerNote(p)&&!dayOff(d), noteSub="Day note";
   const card=x=>{ const next=d===t&&!x.done&&!nextSet&&x.k!=="soc"&&!isRec(x); if(next){ nextSet=true; x.isNext=true; }
     /* A done card says so once, with its check; only Up next carries a state pill. */
     const state=next?"Up next":"";
     const title=x.k==="home"?esc(x.when)+" PT":esc(x.title);
     if(x.k==="run"&&d<t&&!x.done) return `<button class="tli tnote" type="button" data-act="runsheet" data-d="${d}" style="--c:${KCOL[x.k]}" aria-label="${esc(x.title)}, ${pastWord(d)}. Open the run to ${dayOff(d)?"log one":"count it late"}"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">${title}</div><div class="s">${dayOff(d)?"Log a run":"Count it late"}${CHEV}</div></div>${itemBtn(x,d)}</div></button>`;
-    return `<div class="tli${x.done?" done":""}${next?" next":""}" style="--c:${KCOL[x.k]}"><i class="tdot"></i><div class="tlc"><div class="main">${state?`<span class="k">${state}</span>`:""}<div class="t"${x.numT?` data-num="${x.numT}"`:""}>${title}</div>${x.subH?`<div class="s"${x.num?` data-num="${x.num}"`:""}>${x.subH}</div>`:x.sub?`<div class="s${x.tail||x.k==="pt"?" whole":""}">${x.num?nm(x.num,x.sub):esc(x.sub)}${esc(x.tail||"")}</div>`:""}${x.more?`<div class="s whole more">${esc(x.more)}</div>`:""}</div>${itemBtn(x,d)}${warmLine(x.warm, d, t)}</div></div>`; };
+    return `<div class="tli${x.done?" done":""}${next?" next":""}" style="--c:${KCOL[x.k]}"><i class="tdot"></i><div class="tlc"><div class="main">${state?`<span class="k">${state}</span>`:""}<div class="t"${x.numT?` data-num="${x.numT}"`:""}>${title}</div>${x.subH?`<div class="s"${x.num?` data-num="${x.num}"`:""}>${x.subH}</div>`:x.sub?`<div class="s${x.tail||x.k==="pt"?" whole":""}">${x.num?nm(x.num,x.sub):esc(x.sub)}${esc(x.tail||"")}</div>`:""}${x.more?(x.moreAct?`<button class="s tmore" type="button" data-act="runsheet" data-d="${d}" aria-label="Race details: ${esc(x.more)}">${esc(x.more)}</button>`:`<div class="s tmore">${esc(x.more)}</div>`):""}${x.eff?`<button class="effb" type="button" data-act="runedit" data-id="${esc(x.eff)}">Add effort${CHEV}</button>`:""}</div>${itemBtn(x,d)}${warmLine(x.warm, d, t)}</div></div>`; };
   const homes=items.filter(x=>x.k==="home"), H=ptHome(d), hN=H.n, hD=H.done;
   const homeAll=homes.length?{k:"homeall", title:"PT at home", sub:hD?`${hD} of ${hN} done`:`${hN} ${hN===1?"move":"moves"} across the day`, num:hD?"homePT":"", done:H.all, part:H.part}:null;
   const tr=items.filter(x=>!isRec(x));
@@ -1838,9 +1851,9 @@ function viewToday(){
   ${d===t?raceStrip(t):""}
   ${r?syncWarnRow(t, r):""}
   ${r?readyRow(t, r):""}
-  ${d===t?needsYouRow()+answerRow(t)+lateToday():""}
   <div class="tfoc">${d===t?coachNoteCard(t):""}${focus?`<div class="tl focusbox">${focus}</div>`:""}</div>
   ${focus?note:""}
+  ${d===t?needsYouRow()+answerRow(t)+lateToday():""}
   ${tl?`<div class="tl">${tl}</div>`:focus?"":empty}
   ${d===t?ckinInline(t):""}
   ${focus?"":note}
@@ -2342,7 +2355,7 @@ async function pushToggle(){ const st=FP.pushState?await FP.pushState():"unsuppo
   try{ if(st==="on"){ await FP.pushUnsubscribe(); toast("Notifications off"); } else { const r=await FP.pushSubscribe(); toast(r==="on"?"Notifications on":"Notifications not allowed"); } }catch(err){ toast("Couldn't turn on notifications"); }
   refreshPush(); }
 function noteSheet(d){ const n=String((S.plan[d]||{}).note||"").trim(); if(!n) return;
-  openSheet(navBar(navBtn("close","Close"),`Note<small>${esc(longDate(d))}</small>`,"")+`<div class="sh-body"><div class="group"><p class="para">${esc(n)}</p></div><div class="foot">From your coach</div></div>`); }
+  openSheet(navBar(navBtn("close","Close"),`Day note<small>${esc(longDate(d))}</small>`,"")+`<div class="sh-body"><div class="group"><p class="para">${esc(n)}</p></div><div class="foot">From your coach</div></div>`); }
 /* Change password: typed here, never in chat. The hidden username box lets iCloud Keychain save the new one. */
 function passwordSheet(){ const u=(FP.email&&FP.email())||"";
   openSheet(navBar(navBtn("close","Cancel"),"Change password",`<button class="nav-btn pri" type="submit" form="fPw" disabled>Save</button>`)+`<div class="sh-body"><form id="fPw" autocomplete="on" novalidate><input type="text" name="username" autocomplete="username" value="${esc(u)}" hidden aria-hidden="true" tabindex="-1"><div class="group stack">
@@ -3171,8 +3184,10 @@ function upcoming(t, n){
     /* A day the coach has not written yet leads with what the program holds for it ("Easy run 4 mi"); the state is said once, in the
        week's header when the whole week is unwritten, else as a quiet second line. Today always has a row, and race day shows the race (dayPlan). */
     if(!p&&d!==prog().race){ const ss=progSess(d); if(!ss.length&&d!==t) continue;
-      const off=x=>`<div class="act off"><span class="dot" style="background:var(--fill-2)"></span><span class="tx">${x}</span></div>`, lines=progRuns(d).map(x=>off(esc(x.label))).join("");
-      rows.push({un:true, f:mixed=>`<div class="day${d===t?" today":""}" style="cursor:default"${d===t?' aria-current="date"':""}>${dateBlock(d, d===t?"now":"")}<div class="acts">${lines||off(NOT_WRITTEN)}${lines&&mixed?`<div class="act"><span class="sm">${NOT_WRITTEN}</span></div>`:""}</div></div>`});
+      const off=x=>`<div class="act off"><span class="dot" style="background:var(--fill-2)"></span><span class="tx">${x}</span></div>`, lines=progRuns(d).map(x=>off(esc(x.label)).replace("act off","act off w2")).join("");
+      /* A day from today on with a program run opens its day sheet like a written day (the run, its target, that it is not written yet). */
+      const tag=d>=t&&progRun(d)?[`button type="button" data-act="daysheet" data-d="${d}"`,"button",CHEV]:['div style="cursor:default"',"div",""];
+      rows.push({un:true, f:mixed=>`<${tag[0]} class="day${d===t?" today":""}"${d===t?' aria-current="date"':""}>${dateBlock(d, d===t?"now":"")}<div class="acts">${lines||off(NOT_WRITTEN)}${lines&&mixed?`<div class="act"><span class="sm">${NOT_WRITTEN}</span></div>`:""}</div>${tag[2]}</${tag[1]}>`});
       continue; }
     const p0=p||dayPlan(d);
     const did=d<=t?new Set(dayItems(d).filter(x=>x.done).map(x=>x.k)):new Set(), a=cap(actsFor(d).map(x=>Object.assign(x,{done:did.has(x.k)}, x.k==="pt"?{t:ptShort(d), num:d===t&&ptFor(d).length?"ptTitle":""}:x.k==="lift"?{t:LIFT_NAMES[p0.lift]||`Day ${p0.lift}`}:{})));
@@ -3184,11 +3199,11 @@ function upcoming(t, n){
     || '<div class="group"><div class="empty">Next weeks are added two weeks ahead.</div></div>'; }
 function daySheet(d){ const p=dayPlan(d);
   /* The same order as the run sheet: the run, its target, then the details (dropped when they only repeat the target). */
-  let h=""; if(p.run&&p.run.miles>0) h+=`<div class="sec"><div class="cap">Run</div><div class="group"><div class="row"><span class="ico run">${ICON.run}</span><div class="main"><div class="t">${esc(shortRun(p.run))}</div></div><div class="v" data-num="runMiles">${esc(p.run.miles)} mi</div></div></div></div><div class="sec"><div class="cap">Target</div><div class="group">${targetBlock(p.run)}</div></div>${runNotes(p.run)?`<div class="sec"><div class="cap">Details</div><div class="group"><p class="para">${esc(runNotes(p.run))}</p></div></div>`:""}`;
+  let h=""; if(p.run&&p.run.miles>0) h+=`<div class="sec"><div class="cap">Run</div><div class="group"><div class="row"><span class="ico run">${ICON.run}</span><div class="main"><div class="t">${esc(shortRun(p.run))}</div></div><div class="v" data-num="runMiles">${esc(p.run.miles)} mi</div></div></div></div><div class="sec"><div class="cap">Target</div><div class="group">${targetBlock(p.run)}</div></div>${runNotes(p.run)?`<div class="sec"><div class="cap">Details</div><div class="group"><p class="para">${esc(runNotes(p.run))}</p></div></div>`:""}${p.run.prov?`<div class="foot">${esc(unwritten(d).s)}</div>`:""}`;
   if(p.lift) h+=`<div class="sec"><div class="cap">${esc(dayName(p.lift))}${p.liftNote?" · "+esc(p.liftNote):""}</div><div class="group">${exFor(p.lift).map(exRow).join("")}</div></div>`;
   if(p.extra){ const pe=ptFor(d); h+=`<div class="sec"><div class="cap"${pe.length?' data-num="ptTitle"':""}>${esc(ptTitle(d))}</div><div class="group">${pe.length?pe.map(exRow).join(""):`<div class="row"><span class="ico pt">${ICON.pt}</span><div class="main"><div class="t">${esc(String(p.extra).replace(/^PT:\s*/,""))}</div><div class="s">From your PT plan</div></div></div>`}</div></div>`; }
   if(p.soccer) h+=`<div class="sec"><div class="cap">Soccer</div><div class="group"><div class="row"><span class="ico soc">${ICON.soc}</span><div class="main"><div class="t">${esc(soccerSub(p))}</div></div></div></div></div>`;
-  if(p.note&&!soccerNote(p)) h+=`<div class="sec"><div class="cap">Note</div><div class="group"><p class="para">${esc(p.note)}</p></div></div>`;
+  if(p.note&&!soccerNote(p)) h+=`<div class="sec"><div class="cap">Day note</div><div class="group"><p class="para">${esc(p.note)}</p></div></div>`;
   openSheet(navBar(navBtn("close","Close"), esc(longDate(d))+(p.week!=null?`<small>Week ${esc(p.week)}</small>`:""), "")+`<div class="sh-body">${h||(S.plan[d]?'<div class="group"><div class="empty">Rest day. Recovery is training too.</div></div>':`<div class="group"><div class="row">${unwrittenRow(d)}</div></div>`)}</div>`); }
 
 /* ---------- Health ---------- */
@@ -3284,10 +3299,11 @@ const mgrp=(title,status,rows)=>`<div class="sec"><div class="sec-h"><h2>${title
    thing on every row. null with a latest-reading headline or under 7 baseline days. Under 2% of the baseline reads Steady. */
 function baseDiff(k, t){ const M=metricNow(k,t); if(M.v==null||M.date) return null; const end=PARTIAL[k]?addDays(t,-1):t, b=dvals(k,addDays(end,-34),addDays(end,-7)).filter(v=>v>0);
   return b.length>=7?{v:M.v, base:mean(b), diff:M.v-mean(b)}:null; }
+const BASE_KEYS=["vo2","weight","steps"];
 const baseTxt=(k, t)=>{ const B=baseDiff(k,t), m=METRIC[k]; if(!B) return "No baseline yet"; const v=+Math.abs(B.diff).toFixed(m.dp), u=k==="weight"?" lb":"";
   return v===0||Math.abs(B.diff)<Math.abs(B.base)*.02?"Steady":`${B.diff>0?"Up":"Down"} ${v.toLocaleString("en-US")}${u} vs baseline`; };
 /* The subtitle of such a row, and the metric sheet's baseline row: a dated latest reading says so; else the 7-day average and its change. */
-const avgSub=(k, t)=>{ const M=metricNow(k,t); return M.v==null?"From your watch":M.date?M.lab:"7-day avg · "+(k==="steps"?nm("stepsBase",baseTxt(k,t)):esc(baseTxt(k,t))); };
+const avgSub=(k, t)=>{ const M=metricNow(k,t); return M.v==null?"From your watch":M.date?M.lab:"7-day avg · "+nm(k+"Base",baseTxt(k,t)); };
 /* Fitness: VO2 max, resting HR, easy pace and the long run. */
 function fitnessGroup(t, st, rhr, rhrV, rhrS){
   const vo2=trendOf("vo2",true,t);
@@ -3350,7 +3366,7 @@ function rangeChange(k, pts){ const lab=`Change in 7-day ${k==="hrv"?"median":"a
   if(addDays(x0,6)>=addDays(x1,-6)) return {ch:null, lab};
   return {ch:st(pts.filter(q=>q.x>addDays(x1,-7)).map(q=>q.y))-st(pts.filter(q=>q.x<addDays(x0,7)).map(q=>q.y)), lab, from:x0}; }
 /* The metric sheet repeats its Progress row's baseline line (the same function, the same data-num), above the change over the chosen range. */
-const baseRow=(k, t)=>{ const M=metricNow(k,t); if(M.v==null||M.date) return ""; const v=k==="hrv"||k==="rhr"?nm(k+"Base",vsBase(k,M.x)):k==="steps"?nm("stepsBase",baseTxt(k,t)):k==="vo2"||k==="weight"?esc(baseTxt(k,t)):"";
+const baseRow=(k, t)=>{ const M=metricNow(k,t); if(M.v==null||M.date) return ""; const v=k==="hrv"||k==="rhr"?nm(k+"Base",vsBase(k,M.x)):BASE_KEYS.includes(k)?nm(k+"Base",baseTxt(k,t)):"";
   return v?`<div class="row"><div class="main"><div class="t">${esc(M.lab)}</div></div><div class="v">${v}</div></div>`:""; };
 function metricSheet(k){ const lift=k.startsWith("lift:"), L=lift?liftE1(k.slice(5)):null, m=lift?{name:(L&&L.name||"Lift")+" est. max",unit:"lb",dp:0,col:"var(--lift)",up:true}:METRIC[k]; if(!m) return;
   const pts=metricPts(k,mRange), f=v=>metricTxt(k,v), ys=pts.map(q=>q.y);
@@ -3378,7 +3394,7 @@ function numbers(day){ const t=day||todayISO(), P=prog(), N=weekNums(monday(t)),
   o.readiness=readiness(t).t;
   ["hrv","rhr","sleep","vo2","weight","steps","pace","long"].forEach(k=>{ const M=metricNow(k,t); o["metric."+k]=M.v!=null?metricTxt(k,M.v):NA; });
   o.hrvBase=vsBase("hrv",recentOf("hrv",t)); o.rhrBase=vsBase("rhr",recentOf("rhr",t));
-  { const M=metricNow("steps",t); if(M.v!=null&&!M.date) o.stepsBase=baseTxt("steps",t); }
+  BASE_KEYS.forEach(k=>{ const M=metricNow(k,t); if(M.v!=null&&!M.date) o[k+"Base"]=baseTxt(k,t); });
   { const n=trainSince(t); if(n!=null) o.trainSince=String(n); }
   o.fuelLevel=c.name||NOT_WRITTEN; o.fuelCarbs=c.carbs; o.fuelWeek=fuelWeek(t).map(x=>x.w).join(" ");
   if(run){ o.runTarget=runTarget(run); o.runMiles=`${run.miles} mi`; }
@@ -3569,6 +3585,6 @@ window.addEventListener("hashchange",()=>{ const h=routeTab(location.hash.slice(
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.25.1029";</script>
+<script>window.FP_VERSION="2026.12.25.1406";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>
