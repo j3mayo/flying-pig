@@ -2516,9 +2516,9 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
  {const hv=await pg.evaluate(d=>{const v=document.getElementById('view'),rows=[...v.querySelectorAll('.tl.rec .tli')].filter(x=>/PT at home/.test(x.textContent));return [rows.length,rows.filter(x=>x.querySelectorAll('button.go').length===1&&x.querySelector(`button.go[data-act="pthomeview"][data-d="${d}"]`)&&x.querySelector('button.go').textContent==='View').length];},T1);
   await pg.evaluate(()=>document.querySelector('#view [data-act="pthomeview"]').click()).catch(()=>{});await W(300);
   const hs=await pg.evaluate(()=>{const d=document.getElementById('dlg'),b=document.querySelector('.sh-body');return d&&d.open&&b?[document.querySelector('.sh-nav .ttl').textContent,b.querySelectorAll('.row').length,b.querySelectorAll('button,input').length]:[];});await shClose(pg);
-  ok('round1: PT at home on a future day has one View control that opens the moves read only (nothing to tick ahead)',hv[0]===1&&hv[1]===1&&/^PT at home\d+ moves?$/.test(hs[0]||'')&&hs[1]>0&&hs[2]===0,JSON.stringify([hv,hs]));}
+  ok('round1: PT at home on a future day has one View control that opens the moves read only (nothing to tick ahead; race day has no home PT)',T1===RACE?hv[0]===0:hv[0]===1&&hv[1]===1&&/^PT at home\d+ moves?$/.test(hs[0]||'')&&hs[1]>0&&hs[2]===0,JSON.stringify([hv,hs]));}
  // a PT card names its moves whole (never cut): a long list wraps past two lines instead of ending in an ellipsis
- {await put('plan/'+T2,{date:T2,run:{miles:3,label:'Easy 3 mi'},extra:'PT: shoulder and neck moves'});await W(300);
+ {await put('plan/'+T2,{date:T2,run:{miles:3,label:'Easy 3 mi'},extra:'PT: T/Y, row, shrug',ptGroup:'MWF'});await W(300);
   await pg.evaluate(d=>{const w=document.createElement('button');w.dataset.sday=d;document.getElementById('view').appendChild(w);w.click();w.remove();},T2);await W(300);
   const pc=await pg.evaluate(()=>[...document.querySelectorAll('#view .tli')].filter(x=>/^PT \u00b7 \d+ move/.test((x.querySelector('.t')||{}).textContent||'')&&x.querySelector('.s')).map(x=>{const s=x.querySelector('.s'),cs=getComputedStyle(s);return cs.webkitLineClamp==='none'&&cs.overflowX==='visible'&&cs.whiteSpace==='normal';}));
   ok('round1: a PT card prints its list of moves whole',pc.length>0&&pc.every(Boolean),JSON.stringify(pc));
