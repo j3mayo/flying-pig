@@ -141,7 +141,8 @@ button.row:active{background:var(--fill)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .hot{color:var(--warn-ink);font-weight:600;white-space:nowrap}.hot svg{width:12px;height:12px;margin-left:3px;vertical-align:-1px}
 .rrow .rlink{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer}.rrow .rlink::after{content:"";position:absolute;inset:0}
-.rrow .effb{position:relative;z-index:1;display:inline-flex;align-items:center;height:32px;margin-top:6px;padding:0 12px;border:0;border-radius:var(--r-pill);background:var(--fill-2);color:var(--label);font:600 15px var(--font);white-space:nowrap;cursor:pointer}.rrow .effb::after{content:"";position:absolute;inset:-6px -2px}.tlc>.pill{flex:none}
+/* "Add effort" names its action and carries a chevron (the pattern of "Count it late"): label colour, semibold, under the miles at every width, 44 px hit area. A 32 px capsule there would make these rows taller than the others, and run rows keep one height. */
+.rrow .effb{position:relative;z-index:1;display:inline-flex;align-items:center;gap:5px;margin:2px 0 0;padding:0;border:0;background:none;color:var(--label);font:600 13px/18px var(--font);white-space:nowrap;cursor:pointer}.rrow .effb::after{content:"";position:absolute;inset:-13px -8px}.rrow .effb .chev{width:6px;height:11px;color:var(--label-2)}.tlc>.pill{flex:none}
 .row .s>.pill{margin-right:6px;padding-block:1px;font-size:12px;vertical-align:1px}
 .sec-s{font-size:13px;color:var(--label-2);margin:-6px 4px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* The arc: one column per week to race week; outline is planned, fill is run. */
@@ -584,18 +585,16 @@ dialog.sheet.med .sh{height:62dvh}
 /* Exercise rows: name and target on the first line, the cue under them at the row's full width, up to 3 lines. */
 .row .tv{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 10px}.row .tv .t{flex:1 1 auto;min-width:0}.row .tv .v{max-width:100%;margin-left:auto;overflow:visible}
 .row.exr .s{-webkit-line-clamp:3}
-/* The lone "Not written yet" day in a week strip wraps inside its column. */
-.wd .dl.wrap{white-space:normal;text-align:center;overflow:visible}
+/* The Fuel sheet's week: a day letter (from data-d) over one word, one line in every column at 320. */
+.fwk .wd{cursor:default;min-height:52px}.fwk .wd::before{content:attr(data-d);font-size:12px;font-weight:600;color:var(--label-3)}
+.fwk .wd b{width:auto;height:auto;border-radius:0;font-size:12px;white-space:nowrap}
 /* The arc's last phase label (Taper) hangs left over the phase before it, so a 2-week phase still reads whole. */
 .arc-ph span:last-child:not(:only-child){overflow:visible;display:flex;justify-content:flex-end}
 /* Program header keeps the page margin at 320: its parts wrap whole. */
 .phero{padding-right:8px}
-/* "Add effort" is the row's subtitle (a text action with a chevron), so every run row is the same height. */
-.rrow .effb{display:block;height:auto;margin:0;padding:0;background:none;border-radius:0;color:var(--label);line-height:20px}.rrow .effb::after{inset:-12px -8px}
 /* Run rows keep one height: the miles and, when the run still needs it, Add effort stack on the trailing side. */
 .rrow .v{display:flex;flex-direction:column;align-items:flex-end;max-width:none;overflow:visible}.rrow .v .mi{color:var(--label);font-weight:600}
-/* Add effort is a quiet text action in one place at every width: under the miles, regular weight, with a 44 px hit area. Under 360 px the run time gives way (it is in the run sheet) so the facts stay on one line beside it. */
-.rrow .effb{font:400 13px/18px var(--font);color:var(--label-2);margin-top:2px}.rrow .effb::after{inset:-13px -8px}
+/* Under 360 px the run time gives way (it is in the run sheet) so the facts stay on one line beside the miles and Add effort. */
 .fsave{margin-top:24px}
 /* Form fields show a box (Add run, Edit run, Quick lift log, Change password, PT editor); .stack puts the label above its box. */
 .frow input,.frow select{background-color:var(--card-2);border-radius:10px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--line) 55%,transparent);padding:8px 10px;min-height:36px}
@@ -689,6 +688,8 @@ const pace = r => (r.miles && r.timeSec) ? r.timeSec/r.miles : null;
 const NA="No data";
 /* The one name for a day the coach has not written yet (Today, the week strip, the Week list, day sheets, Fuel). */
 const NOT_WRITTEN="Not written yet";
+/* The same state in a week strip's column (Today and Fuel): one short word on one line; the column's spoken label says "not written yet". */
+const NOT_WRITTEN_S="None";
 /* A count with its noun: "1 set", "2 sets". */
 const plural=(n,w)=>`${n} ${n===1?w:w+"s"}`;
 /* Text that must stay together when a line wraps: a number and its unit ("2 s", "47.5 mi"), and a middle dot and the item before it. */
@@ -760,6 +761,9 @@ const exFor = day => S.loads.filter(l=>l.day===day).sort((a,b)=>(a.order||0)-(b.
 /* One count of a lift day everywhere (Today, Lift days, the day sheet): its exercises, not the warm-up or cool-down blocks. */
 const mainEx = day => exFor(day).filter(e=>e.block!=="Prep"&&e.block!=="Finish");
 const exCount = day => mainEx(day).length;
+/* What a lift day holds, in the one wording every screen prints: its exercises, then the warm-up and cool-down moves that count leaves out ("7 exercises + 2 cool-down"). */
+const sideN=(day, b)=>exFor(day).filter(e=>e.block===b).reduce((n,e)=>n+splitSimple(e).length,0);
+const exText=day=>{ const w=sideN(day,"Prep"), c=sideN(day,"Finish"); return `${exCount(day)} exercises${w?` + ${w} warm-up`:""}${c?` + ${c} cool-down`:""}`; };
 /* The PT moves for a date: the plan row's ptGroup picks its group; a move with no ptGroup (or a day with none) shows every PT day. */
 const ptFor = d => { const g=(S.plan[d]||{}).ptGroup, all=exFor("P"); return g?all.filter(e=>!e.ptGroup||e.ptGroup===g):all; };
 
@@ -889,6 +893,17 @@ function progWeek(m){ const P=prog(); if(P.shape==="none") return null;
   return all.find(x=>x.start===m)||null; }
 /* The program's sessions for one day (from its week's table). */
 const progSess=d=>{ const w=progWeek(monday(d)); return ((w&&w.sessions)||[]).filter(x=>x.day===DOW[parse(d).getDay()]); };
+/* A program session named the way the coach names a plan row: the effort word, the miles, then the rest ("Easy run + strides" 4.4 is
+   "Easy 4.4 mi + strides", "Long run" 5.2 is "Easy 5.2 mi long run", "Hill repeats" 6.5 is "Hill repeats 6.5 mi"), so a week reads the
+   same before and after the coach writes it and the miles are never the part an ellipsis cuts. */
+const progTitle=(type, mi)=>{ const ty=String(type||"Run").trim(), m=ty.match(/^(.*?)\s+run\b\s*(.*)$/i), n=+mi>0?`${r1(+mi)} mi`:"";
+  if(!m) return [ty, n].filter(Boolean).join(" ");
+  if(/^long$/i.test(m[1])) return [m[2]?"":"Easy", n, "long run", m[2]].filter(Boolean).join(" ");
+  return [m[1], n, m[2]].filter(Boolean).join(" "); };
+/* The program's sessions for a day as runs like a plan row's (the one place a session becomes a run: the Week list, Today, the day sheet,
+   the week strip and the fuel load all read it). ptype is the session type: runKind() reads only that, never the free-text detail. */
+const progRuns=d=>progSess(d).map(x=>({miles:+x.miles||0, label:progTitle(x.type, x.miles), long:/\blong\b/i.test(x.type||""), ptype:String(x.type||"")}));
+const progRun=d=>progRuns(d).find(x=>x.miles>0)||null;
 /* A day's plan; on race day with no run written yet, the race from the program's own session for that day (miles and
    the coach's race detail), so it is a run like any other: miles, target, warm-up and Mark done. */
 function dayPlan(d){ const p=S.plan[d]||{}; if(p.run&&+p.run.miles>0||d!==prog().race) return p;
@@ -911,7 +926,7 @@ function arcCard(t){ const P=prog(); if(P.shape!=="new"||!P.race) return "";
   return `<button class="arc" type="button" data-act="myplan" aria-label="${esc(aria)}${twv?` This week ${esc(twv)}.`:""}"><div class="arc-top"><span class="t" data-num="stage">${esc(st.label)}</span>${twv?`<span class="r" data-num="weekMiles">${esc(twv)}</span>`:""}${CHEV}</div>
     <div class="arc-cols" aria-hidden="true">${bars}</div><div class="arc-ph" aria-hidden="true">${groups.map(g=>`<span style="flex:${g.n} 1 0"${g.k===cur?' class="on"':""}>${esc(g.l)}</span>`).join("")}</div></button>`; }
 
-window.FPX={load:d=>dayLoad(d), runKind:r=>runKind(r), runTarget:r=>runTarget(r), targetRows:r=>targetRows(r), axis:(lo,hi,o)=>lineAxis(lo,hi,o), chart:(p,o)=>lineChart(p,o), prog, stage, phaseFill, weekView, nextDecision:t=>nextDecision(t||todayISO()), numbers:d=>numbers(d), week:m=>weekNums(m), metricNow:(k,t)=>metricNow(k,t||todayISO()), coachLate:()=>coachLate(), strength:t=>strengthStatus(t||todayISO()), ready:t=>readiness(t||todayISO()), metric:(k,n)=>metricPts(k,n), rchange:(k,p)=>rangeChange(k,p), pillar:l=>pillarStatus(l), unwritten:d=>unwritten(d), keySession, wsteps:()=>W?wSteps():[], wstep:()=>wStep, wex:()=>W?W.exercises.map(e=>({name:e.name, simple:!!e.simple, block:e.block||"", pt:!!e.pt, sets:e.sets.length})):[]};
+window.FPX={load:d=>dayLoad(d), prev:(id,d)=>prevFor(id,d), runKind:r=>runKind(r), runTarget:r=>runTarget(r), targetRows:r=>targetRows(r), axis:(lo,hi,o)=>lineAxis(lo,hi,o), chart:(p,o)=>lineChart(p,o), prog, stage, phaseFill, weekView, nextDecision:t=>nextDecision(t||todayISO()), numbers:d=>numbers(d), week:m=>weekNums(m), metricNow:(k,t)=>metricNow(k,t||todayISO()), coachLate:()=>coachLate(), strength:t=>strengthStatus(t||todayISO()), ready:t=>readiness(t||todayISO()), metric:(k,n)=>metricPts(k,n), rchange:(k,p)=>rangeChange(k,p), pillar:l=>pillarStatus(l), unwritten:d=>unwritten(d), keySession, wsteps:()=>W?wSteps():[], wstep:()=>wStep, wex:()=>W?W.exercises.map(e=>({name:e.name, simple:!!e.simple, block:e.block||"", pt:!!e.pt, sets:e.sets.length})):[]};
 
 /* ---------- coach status: settings/coach, written at the start and end of each review ---------- */
 const SENT="Sent. The coach reads it at the next review.";
@@ -965,6 +980,11 @@ function coachNoteCard(t, full){ const n=coachNote(t); if(!n) return ""; const n
     :`<button class="cnote${full?" full":""}" type="button" data-act="cnote" aria-label="Coach note, ${esc(when)}">${head}<div class="tx">${noteHTML(ls)}</div></button>`; }
 function coachNoteSheet(){ const t=todayISO(), n=coachNote(t); if(!n) return;
   openSheet(navBar(navBtn("close","Close"),`Coach note<small>${esc(fmtDate(n.date))}</small>`,"")+`<div class="sh-body"><div class="cnote full"><div class="tx">${noteHTML(noteDated(n,t))}</div></div></div>`, "med"); }
+/* An answer that is due shows on Today too, the very item Program's Next line carries (nextDecision), so the last day to answer is never only inside Plan. */
+function answerRow(t){ const nx=nextDecision(t); if(!nx||!nx.ans) return "";
+  return `<div class="group ansdue" style="margin-top:12px"><button class="row" type="button" data-act="${nx.act}" ${nx.attrs}><div class="main"><div class="t">${esc(nx.title)} due ${nb(fmtDate(nx.date))}</div></div><div class="v">${esc(inDays(nx.date))}</div>${CHEV}</button></div>`; }
+/* "Coach review is late" is one row from one rule (coachLate): the Coach tab, the thread and Today all print lateRow(). */
+const lateToday=()=>{ const l=lateRow(); return l?`<div class="group" style="margin-top:12px">${l}</div>`:""; };
 function needsYouRow(){ const r=needsYou()[0]; if(!r) return ""; const txt=String(r.reply||r.text||"").trim();
   return `<div class="group" style="margin-top:12px"><button class="row nyou" type="button" data-act="thread"><div class="main"><div class="t">Coach needs you</div><div class="s">${esc(txt.length>40?txt.slice(0,40).trim()+"…":txt)}</div></div>${reqPill("needs chat")}${CHEV}</button></div>`; }
 
@@ -1050,7 +1070,7 @@ function ptHome(d){ const slots=["am","day","pm"].map(k=>({k, x:ptSlot(d,k)})).f
   return {slots, n, done, all:n>0&&done>=n, part:done>0&&done<n}; }
 /* A day's PT session (the gym moves): its moves, how many are ticked, and its title with the move count. */
 function ptSess(d){ const ex=ptFor(d), got=ptSessDone(d), done=ex.filter(e=>got.has(e.id)).length; return {ex, got, n:ex.length, done, all:ex.length>0&&done>=ex.length}; }
-const ptTitle=d=>{ const n=ptFor(d).length; return n?`PT · ${n} ${n===1?"move":"moves"}`:"PT"; };
+const ptTitle=d=>{ const n=ptFor(d).length; return n?`PT session · ${n} ${n===1?"move":"moves"}`:"PT session"; };
 /* Easy runs: under the heart-rate cap (+2 for watch noise), oldest first. One rule for paces, Health and the pace chart. */
 function easyRuns(from){ const cap=+settings().easyCap||143; return S.runs.filter(r=>r.avgHR&&r.avgHR<=cap+2&&pace(r)&&(!from||r.date>=from)).sort((a,b)=>a.date.localeCompare(b.date)); }
 function easyPaceSec(){ const e=easyRuns(); return e.length?pace(e[e.length-1]):570; }
@@ -1071,13 +1091,16 @@ const PACE_NAMES={rec:"Recovery", easy:"Easy", long:"Long run", mp:"Marathon pac
 const TKIND={easy:"easy", long:"long", recovery:"rec", tempo:"lt", hill:"vo2", mp:"mp", tt:"race", race:"race", controlledRace:"lt"};
 const TNAME={hill:"hill repeats", tempo:"tempo", controlledRace:"controlled race", tt:"time trial", race:"race"};
 const tgt=run=>run&&run.target&&typeof run.target==="object"&&TKIND[run.target.kind]?run.target:null;
+const GOAL_UNSET="Goal pace not set";
 const isTT=run=>{ const g=tgt(run); return g?g.kind==="tt":/time trial/i.test((run&&run.label)||""); };
-function runKind(run){ const g=tgt(run); if(g) return TKIND[g.kind]; const t=`${(run&&run.label)||""} ${(run&&run.detail)||""}`.toLowerCase(); if(/marathon.pace|\bmp\b|dress rehearsal/.test(t)) return "mp"; if(/time trial|5k race|tune-up|goal marathon|flying pig|\brace\b(?![\s-]*(pace|fuel))/.test(t)||+(run&&run.miles)>=26) return "race"; if(/threshold|\blt\b|tempo/.test(t)) return "lt"; if(/vo2|interval|\d+\s*[x×]\s*\d+\s*m\b/.test(t)) return "vo2"; if(/recovery/.test(t)) return "rec"; if((run&&run.long)||/long/.test(t)) return "long"; return "easy"; }
+function runKind(run){ const g=tgt(run); if(g) return TKIND[g.kind]; const t=(run&&run.ptype!=null?run.ptype:`${(run&&run.label)||""} ${(run&&run.detail)||""}`).toLowerCase(); if(/marathon.pace|\bmp\b|dress rehearsal/.test(t)) return "mp"; if(/time trial|5k race|tune-up|goal marathon|flying pig|\brace\b(?![\s-]*(pace|fuel))/.test(t)||+(run&&run.miles)>=26) return "race"; if(/threshold|\blt\b|tempo/.test(t)) return "lt"; if(/vo2|interval|\d+\s*[x×]\s*\d+\s*m\b/.test(t)) return "vo2"; if(/recovery/.test(t)) return "rec"; if((run&&run.long)||/long/.test(t)) return "long"; return "easy"; }
 /* The heart-rate cap of an easy day: the plan target's, else the zone's from paces() (the number the target line prints). */
 const hrCap=run=>{ const g=tgt(run); return +(g&&g.hr&&g.hr.max)||paces().hr[run?runKind(run):"easy"][1]; };
 const fmtRange=r=>`${fmtPace(Math.round(r[0]))} to ${fmtPace(Math.round(r[1]))}`;
 function hrText(z){ const h=paces().hr[z]; if(!h) return ""; return h[0]?`HR ${h[0]} to ${h[1]}`:`HR under ${h[1]}`; }
-function runTarget(run){ const g=tgt(run); if(g&&String(g.label||"").trim()) return String(g.label).trim(); const k=runKind(run); if(k==="race") return +(run&&run.miles)>=26?(String(run.detail||"").trim()||"No target yet"):"All out, even pacing, no HR cap"; const P=paces(); if(!P.ok&&P.hr[k]&&!P[k]) return `${PACE_NAMES[k]} effort · ${hrText(k)}`; const r=P[k]||P.easy; return `${fmtRange(r)}/mi · ${hrText(P[k]?k:"easy")}`; }
+function runTarget(run){ const g=tgt(run); if(g&&String(g.label||"").trim()) return String(g.label).trim(); const k=runKind(run); const P=paces(); /* The marathon with no coach target: the goal pace from the paces table, or that it is not set (the block then opens Paces); the program's paragraph is the run's details. */
+  if(k==="race") return !(+(run&&run.miles)>=26)?"All out, even pacing, no HR cap":P.mp?`Goal pace ${fmtPace((P.mp[0]+P.mp[1])/2)}/mi`:GOAL_UNSET;
+  if(!P.ok&&P.hr[k]&&!P[k]) return `${PACE_NAMES[k]} effort · ${hrText(k)}`; const r=P[k]||P.easy; return `${fmtRange(r)}/mi · ${hrText(P[k]?k:"easy")}`; }
 /* The detail rows of a run.target, one per field the coach set; a missing field draws nothing. */
 const nums=a=>Array.isArray(a)&&a.length===2&&a.every(x=>Number.isFinite(+x)&&x!==null);
 const span=(a,f)=>+a[0]===+a[1]?f(+a[0]):`${f(+a[0])} to ${f(+a[1])}`;
@@ -1102,6 +1125,7 @@ const targetLog=run=>{ const g=tgt(run), l=g?String(g.log||"").trim():""; return
 /* A run's details, for the day sheet and the run sheet: nothing when they only repeat the target line above them. */
 const runNotes=run=>{ const d=String((run&&run.detail)||"").trim(); return d&&d!==runTarget(run)?d:""; };
 const targetBlock=run=>{ const lab=runTarget(run), low=lab.toLowerCase();
+  if(lab===GOAL_UNSET) return `<button class="row" type="button" data-act="paces"><div class="main"><div class="t" data-num="runTarget">${lab}</div><div class="s">Your paces</div></div>${CHEV}</button>`;
   return `<p class="para tlabel" data-num="runTarget">${esc(lab)}</p>${tgt(run)?targetHTML(run, low):""}`; };
 const said=(low, core)=>{ const c=core.toLowerCase().replace(/[.*+?^$()|[\]\\{}]/g,"\\$&"); return !!low&&new RegExp("(^|[^\\d:.])"+c+"(?![\\d:])").test(low); };
 /* A row whose name and value will not share one line at 320 puts the value under the name, like "What to note";
@@ -1126,13 +1150,13 @@ function dayItems(d){
   const lifts=[], runs=[];
   const noteTxt=String(p.note||"").toLowerCase(), lnote=p.liftNote&&!noteTxt.includes(String(p.liftNote).toLowerCase())?" · "+p.liftNote:"";
   if(p.lift){ const l=sessOn(d,p.lift)||logsOn(d).find(x=>x.day!=="P")||null;
-    lifts.push({k:"lift", day:p.lift, when:"Lift", title:dayName(p.lift), sub:`${exCount(p.lift)} exercises`, tail:lnote, num:"exCount."+p.lift, done:!!l&&l.status!=="in_progress", open:!!l&&l.status==="in_progress"}); }
+    lifts.push({k:"lift", day:p.lift, when:"Lift", title:dayName(p.lift), sub:exText(p.lift), tail:lnote, num:"exCount."+p.lift, done:!!l&&l.status!=="in_progress", open:!!l&&l.status==="in_progress"}); }
   else { const l=logsOn(d).find(x=>x.day!=="P"&&x.day); if(l) lifts.push({k:"lift", day:l.day, when:"Lift", title:dayName(l.day), sub:"Not planned", done:l.status!=="in_progress", open:l.status==="in_progress"}); }
   const R=dayRun(d);
   if(p.run&&p.run.miles>0){ const w=warmState(d);
     /* The warm-up is a check inside the run's card, so the run itself is the day's focus (and Up next). */
     const warm={title:`Warm-up · ${warmOf(p.run).len}`, n:w.n, of:w.list.length, all:w.all};
-    runs.push({k:"run", when:p.run.long?"Long run":"Run", title:shortRun(p.run), sub:R?(R.wait?"Marked done · waiting for the watch":`${R.mi} mi · ${runDid(R)}`):runTarget(p.run), subH:R?"":hlRun(runTarget(p.run)), num:R?"":"runTarget", done:!!R, runId:R?R.id:null, warm:R?null:warm}); }
+    runs.push({k:"run", when:p.run.long?"Long run":"Run", title:shortRun(p.run), more:!R&&!tgt(p.run)&&runKind(p.run)==="race"?runNotes(p.run):"", sub:R?(R.wait?"Marked done · waiting for the watch":`${R.mi} mi · ${runDid(R)}`):runTarget(p.run), subH:R?"":hlRun(runTarget(p.run)), num:R?"":"runTarget", done:!!R, runId:R?R.id:null, warm:R?null:warm}); }
   else if(R) runs.push({k:"run", when:"Run", title:`Run · ${R.mi} mi`, sub:runDid(R), done:true, runId:R.id});
   out.push(...(/lift first/i.test(p.liftNote||"")?lifts.concat(runs):runs.concat(lifts)));
   if(p.extra){ const ps=ptSess(d), n=ps.n, k=ps.done;
@@ -1176,7 +1200,9 @@ const canCount=d=>{ const p=dayPlan(d); return !!(p&&p.run&&p.run.miles)&&!dayOf
 /* A day inside a sick or missed spell in settings/program is paused, not missed: nothing there counts against him. */
 const pausedOn=d=>{ const ph=phaseAt(d); return !!ph&&PAUSE_IDS.test(ph.id||""); };
 function dayWord(d){ const t=todayISO(), p=S.plan[d], st=dayStatus(d), R=dayRun(d);
-  if(!p){ if(R) return [`${R.mi} mi`,"var(--run)","run"]; if(liftDone(d)) return ["Lift","var(--lift)","lift"]; if(d===prog().race) return ["Race","var(--run)","race day"]; return [NOT_WRITTEN,"var(--label-3)","not written yet"]; }
+  if(!p){ if(R) return [`${R.mi} mi`,"var(--run)","run"]; if(liftDone(d)) return ["Lift","var(--lift)","lift"]; if(d===prog().race) return ["Race","var(--run)","race day"];
+    /* Not written yet: the program's run for the day in the quiet colour (as the Today card and the fuel strip read it), else the short word. */
+    const pr=progRun(d); return pr?[`${r1(pr.miles)} mi`,"var(--label-3)",`${r1(pr.miles)} miles, not written yet`]:[NOT_WRITTEN_S,"var(--label-3)","not written yet"]; }
   if(d<t&&st!=="done"&&st!=="part"&&p.skipped) return ["Skip","var(--label-2)","skipped"];
   if(d<t&&st==="miss"&&pausedOn(d)) return ["Paused","var(--label-2)","paused"];
   if(!(p.run&&p.run.miles>0)&&!p.lift&&!p.soccer&&!p.extra){ if(R) return [`${R.mi} mi`,"var(--run)","run"]; if(liftDone(d)) return ["Lift","var(--lift)","lift"]; }
@@ -1184,16 +1210,15 @@ function dayWord(d){ const t=todayISO(), p=S.plan[d], st=dayStatus(d), R=dayRun(
   if(p.run&&p.run.miles>0) return [`${r1(p.run.miles)} mi`,"var(--run)",`${r1(p.run.miles)} miles`];
   if(p.soccer) return ["Soccer","var(--soc)","soccer"]; if(p.lift) return ["Lift","var(--lift)","lift"]; if(p.extra) return ["PT","var(--pt)","PT"];
   return ["Rest","var(--label-2)","rest"]; }
-/* Days in a row that share a state (Paused, Missed, Not written yet) get one label across their columns instead of the same word
+/* Days in a row that share a state (Paused, Missed) get one label across their columns instead of the same word
    repeated, so the columns never run together at 320 px. Each day keeps its own state in its label. The shared label is
    its own grid item (grid-column: start / span n) laid over the buttons, so nothing overflows out of a button. */
-const RUN_WORDS=new Set(["Paused","Missed",NOT_WRITTEN]);
+const RUN_WORDS=new Set(["Paused","Missed"]);
 function weekStrip(m, sel){ const t=todayISO(), days=Array.from({length:7},(_,i)=>addDays(m,i)), words=days.map(dayWord);
   const spans=[], runLen=i=>{ let n=1; if(!RUN_WORDS.has(words[i][0])) return 1; while(i+n<7&&words[i+n][0]===words[i][0]) n++; return n; };
   return `<div class="ws" role="group" aria-label="This week">${days.map((d,i)=>{ const x=parse(d), dl=words[i];
     const cont=i>0&&RUN_WORDS.has(dl[0])&&words[i-1][0]===dl[0], n=cont?1:runLen(i);
-    /* A lone day that is not written yet keeps the same three words, one per line, in its own column. */
-    const lab=cont?`<span class="dl cont" aria-hidden="true"></span>`:`<span class="dl${n>1?" lead":dl[0]===NOT_WRITTEN?" wrap":""}" style="color:${dl[1]}"${n>1?' aria-hidden="true"':""}>${dl[0]}</span>`;
+    const lab=cont?`<span class="dl cont" aria-hidden="true"></span>`:`<span class="dl${n>1?" lead":""}" style="color:${dl[1]}"${n>1?' aria-hidden="true"':""}>${dl[0]}</span>`;
     if(n>1&&!cont) spans.push(`<span class="wspan" aria-hidden="true" style="grid-column:${i+1} / span ${n};color:${dl[1]}">${dl[0]}</span>`);
     return `<button type="button" class="wd${d===sel?" on":""}${d<t&&dayStatus(d)==="done"?" past":""}" style="grid-column:${i+1}" data-sday="${d}" aria-pressed="${d===sel}" aria-label="${esc(longDate(d))}, ${dl[2]}"><small>${DOW[x.getDay()][0]}</small><b>${x.getDate()}</b>${lab}</button>`; }).join("")}${spans.join("")}</div>`; }
 // Readiness compares the last week with his own baseline (the four weeks before it), inside a tolerance band.
@@ -1326,7 +1351,7 @@ function todayCards(d, t){
     const state=next?"Up next":"";
     const title=x.k==="home"?esc(x.when)+" PT":esc(x.title);
     if(x.k==="run"&&d<t&&!x.done) return `<button class="tli tnote" type="button" data-act="runsheet" data-d="${d}" style="--c:${KCOL[x.k]}" aria-label="${esc(x.title)}, ${pastWord(d)}. Open the run to ${dayOff(d)?"log one":"count it late"}"><i class="tdot"></i><div class="tlc"><div class="main"><div class="t">${title}</div><div class="s">${dayOff(d)?"Log a run":"Count it late"}${CHEV}</div></div>${itemBtn(x,d)}</div></button>`;
-    return `<div class="tli${x.done?" done":""}${next?" next":""}" style="--c:${KCOL[x.k]}"><i class="tdot"></i><div class="tlc"><div class="main">${state?`<span class="k">${state}</span>`:""}<div class="t"${x.numT?` data-num="${x.numT}"`:""}>${title}</div>${x.subH?`<div class="s"${x.num?` data-num="${x.num}"`:""}>${x.subH}</div>`:x.sub?`<div class="s${x.tail||x.k==="pt"?" whole":""}">${x.num?nm(x.num,x.sub):esc(x.sub)}${esc(x.tail||"")}</div>`:""}</div>${itemBtn(x,d)}${warmLine(x.warm, d, t)}</div></div>`; };
+    return `<div class="tli${x.done?" done":""}${next?" next":""}" style="--c:${KCOL[x.k]}"><i class="tdot"></i><div class="tlc"><div class="main">${state?`<span class="k">${state}</span>`:""}<div class="t"${x.numT?` data-num="${x.numT}"`:""}>${title}</div>${x.subH?`<div class="s"${x.num?` data-num="${x.num}"`:""}>${x.subH}</div>`:x.sub?`<div class="s${x.tail||x.k==="pt"?" whole":""}">${x.num?nm(x.num,x.sub):esc(x.sub)}${esc(x.tail||"")}</div>`:""}${x.more?`<div class="s whole more">${esc(x.more)}</div>`:""}</div>${itemBtn(x,d)}${warmLine(x.warm, d, t)}</div></div>`; };
   const homes=items.filter(x=>x.k==="home"), H=ptHome(d), hN=H.n, hD=H.done;
   const homeAll=homes.length?{k:"homeall", title:"PT at home", sub:hD?`${hD} of ${hN} done`:`${hN} ${hN===1?"move":"moves"} across the day`, num:hD?"homePT":"", done:H.all, part:H.part}:null;
   const tr=items.filter(x=>!isRec(x));
@@ -1339,7 +1364,7 @@ function todayCards(d, t){
 const unwritten=d=>{ const pss=progSess(d), race=prog().race, t=todayISO(), by=addDays(d,-14);
   if(race&&d>race&&!pss.length) return {t:NOT_WRITTEN, s:"Recover first. Your coach writes what comes next"};
   const when=d<t?"":by>t?`Your coach writes it by ${shortDate(by)}`:"Your coach writes it at the next review";
-  const names=pss.map(x=>[x.type,x.miles?x.miles+" mi":""].filter(Boolean).join(" ")).join(", ");
+  const names=progRuns(d).map(x=>x.label).join(", ");
   return names?{t:names, s:[NOT_WRITTEN, when.replace(/^Y/,"y")].filter(Boolean).join(", ")}:{t:NOT_WRITTEN, s:when}; };
 const unwrittenRow=d=>{ const u=unwritten(d); return `<div class="main"><div class="t">${esc(u.t)}</div>${u.s?`<div class="s">${esc(u.s)}</div>`:""}</div>`; };
 function todayEmpty(d, m, row, showNote, noteTxt, noteSub){
@@ -1378,14 +1403,14 @@ function viewToday(){
   ${d===t?raceStrip(t):""}
   ${r?syncWarnRow(t, r):""}
   ${r?readyRow(t, r):""}
-  ${d===t?needsYouRow():""}
+  ${d===t?needsYouRow()+answerRow(t)+lateToday():""}
   <div class="tfoc">${d===t?coachNoteCard(t):""}${focus?`<div class="tl focusbox">${focus}</div>`:""}</div>
   ${focus?note:""}
   ${tl?`<div class="tl">${tl}</div>`:focus?"":empty}
   ${d===t?ckinInline(t):""}
   ${focus?"":note}
+  ${rec.length?`<div class="tl rec" role="group" aria-label="PT, ${dayOff(d)?pastWord(d):`${recDone} of ${rec.length} done`}">${tlr}</div>`:""}
   ${todayWeek(d, t)}
-  ${rec.length?`<div class="tl rec" role="group" aria-label="PT at home, ${dayOff(d)?pastWord(d):`${recDone} of ${rec.length} done`}">${tlr}</div>`:""}
   ${d===t?fuelRow(t):""}`; }
 /* PT gym moves (Day P loads) are one checklist on every PT day, Mon, Wed and Fri alike: one tap per move, saved as a
    manual session row liftlog/{date}~P {day:"P", source:"manual", done:[{id, load, scheme}]}. */
@@ -1564,7 +1589,7 @@ function easyHR(r){ const p=dayPlan(r.date).run; if(!r.avgHR||p&&!["easy","long"
    An average HR over the easy cap carries the triangle and "over cap" in its name, never colour alone. */
 function runRow(r){ const h=easyHR(r), eff=effortRunId(r.date)===r.id;
   const hr=r.avgHR?` · HR\u00a0${h&&h.hot?`<span class="hot">${r.avgHR}${GLY.attn}<span class="vh"> over cap</span></span>`:r.avgHR}`:"";
-  return `<div class="row rrow"><div class="main"><div class="t"><button class="rlink" type="button" data-act="rundetail" data-id="${esc(r.id)}">${esc(fmtDate(r.date))}${r.long?" · Long":""}</button></div><div class="s">${r.awaitWatch?`<span class="st tint">Marked done</span> · waiting for the watch`:`<span class="ww">${durTxt(r.timeSec)} · </span>${paceMi(pace(r))}${hr}`}</div></div><div class="v"><span class="mi">${r1(r.miles)} mi</span>${eff?`<button class="effb" type="button" data-act="runedit" data-id="${esc(r.id)}">Add effort</button>`:""}</div>${CHEV}</div>`; }
+  return `<div class="row rrow"><div class="main"><div class="t"><button class="rlink" type="button" data-act="rundetail" data-id="${esc(r.id)}">${esc(fmtDate(r.date))}${r.long?" · Long":""}</button></div><div class="s">${r.awaitWatch?`<span class="st tint">Marked done</span> · waiting for the watch`:`<span class="ww">${durTxt(r.timeSec)} · </span>${paceMi(pace(r))}${hr}`}</div></div><div class="v"><span class="mi">${r1(r.miles)} mi</span>${eff?`<button class="effb" type="button" data-act="runedit" data-id="${esc(r.id)}">Add effort${CHEV}</button>`:""}</div>${CHEV}</div>`; }
 /* Progress carries one weekly-miles chart (the Running card), the run list under it and the paces row (they come from your 5K). */
 function runList(){ const runs=[...S.runs].sort((a,b)=>b.date.localeCompare(a.date)), T=runTotals();
   return `<div class="sec"><div class="sec-h"><h2>Recent runs</h2><button class="lnk" type="button" data-act="logrun">Add</button></div><div class="group">${
@@ -1659,7 +1684,10 @@ const lvWord=(s, cur)=>cur?"Now":!s?"On":s.on?"On":s.no?"Not taken":s.hold?"On h
 const DEC_YES=/^(yes|go)$/i, DEC_NO=/^no$/i, DEC_WAIT=/^wait$/i;
 /* The answers to offer: yes first, then the others, each the coach's own words. */
 const answersOf=a=>{ const e=Object.entries(a&&typeof a==="object"?a:{}).filter(([,v])=>typeof v==="string"&&v.trim()); return [...e.filter(([k])=>k==="yes"), ...e.filter(([k])=>k!=="yes")].map(([,v])=>v.trim()); };
-const answerBtns=ans=>ans.length?`<div class="sec"><div class="cap">Your answer</div>${ans.map((x,i)=>`<button class="btn-big${i?" sec2":""}" type="button" data-act="prefill" data-t="${esc(x)}"${i?' style="margin-top:10px"':""}>${esc(x.replace(/\.$/,""))}</button>`).join("")}</div>`:"";
+/* The answer block says where the result it depends on stands, right at the buttons (res: "All met", "2 of 3 met", "Not in yet"; "" when the result is printed just below). */
+const RES_WAIT="Not in yet";
+const ansRes=st=>{ const g=st.gate; if(g) return g.result?verdict(g.result):RES_WAIT; const c=(prog().checks||[]).find(x=>x.date===st.check); return c&&checkResult(c)?"":RES_WAIT; };
+const answerBtns=(ans, res)=>ans.length?`<div class="sec"><div class="cap">Your answer</div>${res?`<div class="group ansres" style="margin-bottom:10px"><div class="row"><div class="main"><div class="t">Check result</div></div><div class="v">${esc(res)}</div></div></div>`:""}${ans.map((x,i)=>`<button class="btn-big${i?" sec2":""}" type="button" data-act="prefill" data-t="${esc(x)}"${i?' style="margin-top:10px"':""}>${esc(x.replace(/\.$/,""))}</button>`).join("")}</div>`:"";
 const decOf=(u, g)=>(typeof u.decision==="string"&&u.decision)||(g&&typeof g.decision==="string"?g.decision:"");
 /* Taken, from the level's own fields only: on:true, a yes (its own or its gate's), or ladder.level naming this very level with no no. */
 const lvOn=(u, set, g)=>{ const dec=decOf(u, g); return u.on===true||DEC_YES.test(dec)||(set===u.n&&!DEC_NO.test(dec)); };
@@ -1706,7 +1734,7 @@ function levelSheet(n){ const L=ladderInfo(), P=prog(); if(!L) return; const u=n
   const by=st&&(st.phase==="check"||due)&&st.by>=t&&(due||st.by!==u.decide)?vrow("Answer by", fmtDate(st.by)):"";
   /* Starts shows while the level could still start, or once it is on (its own start day, else its first week); a start day that passed with the level off is not printed. */
   const when=u?status+chk+by+vrow("Starts", st.from&&(st.on||t<st.from)?fmtDate(st.from):""):"";
-  const body=u?`<div class="group">${when}${nums}</div>`+(due?answerBtns(st.answers):"")+para("What it adds",typeof u.adds==="string"?u.adds:"")+tradeoffSec(typeof u.tradeoff==="string"?u.tradeoff:"")
+  const body=u?`<div class="group">${when}${nums}</div>`+(due?answerBtns(st.answers, ansRes(st)):"")+para("What it adds",typeof u.adds==="string"?u.adds:"")+tradeoffSec(typeof u.tradeoff==="string"?u.tradeoff:"")
     :`<div class="group">${status}${vrow("Plan", P.build.name||"The plan")}${nums}</div>`;
   openSheet(navBar(navBtn("close","Close"),`Level ${n}`,"")+`<div class="sh-body">${body}${L.rule?`<div class="foot">${esc(L.rule)}</div>`:""}</div>`); }
 /* Week: this week from Monday through today plus 13 (see upcoming()). The arc and the next check live on Program only (layout pass). */
@@ -1745,7 +1773,7 @@ function checkNote(c, st, gate){ const t=todayISO(), r=gate?gate.result:null, s=
 const checkResult=c=>{ const r=c&&c.result; return typeof r==="string"?forYou(null, r):r&&typeof r==="object"?forYou(typeof r.you==="string"?r.you:null, typeof r.text==="string"?r.text:""):""; };
 function checkSheet(kind, i){ const P=prog(); if(kind==="gate") return gateSheet(); const c0=(P.checks||[])[+i||0]; if(!c0) return; const c=checkYou(c0), st=levelOn(c0.date);
   const res=checkResult(c0);
-  openSheet(navBar(navBtn("close","Close"),esc(c0.title),"")+`<div class="sh-body">${dateRow(c0.date, checkNote(c0, st))}${st&&st.phase==="answer"?answerBtns(st.answers):st&&st.sent?sentCard(st.sent):""}${res?`<div class="sec"><div class="cap">Result</div><div class="group"><p class="para">${esc(res)}</p></div></div>`:""}
+  openSheet(navBar(navBtn("close","Close"),esc(c0.title),"")+`<div class="sh-body">${dateRow(c0.date, checkNote(c0, st))}${st&&st.phase==="answer"?answerBtns(st.answers, ansRes(st)):st&&st.sent?sentCard(st.sent):""}${res?`<div class="sec"><div class="cap">Result</div><div class="group"><p class="para">${esc(res)}</p></div></div>`:""}
     ${c.pass?`<div class="sec"><div class="cap">To pass</div><div class="group"><p class="para">${esc(c.pass)}</p></div></div>`:""}${c.ifNot?`<div class="sec"><div class="cap">If not</div><div class="group"><p class="para">${esc(c.ifNot)}</p></div></div>`:""}</div>`); }
 /* The state of the ladder level whose check falls on day d, if any (the check sheet and the go / no-go sheet answer for it). */
 const levelOn=d=>{ const L=ladderInfo(), u=L&&d&&L.ups.find(x=>x.decide===d); return u?levelState(u, L, todayISO()):null; };
@@ -1757,11 +1785,11 @@ function gateSheet(){ const P=prog(), g=P.gate; if(!g) return; const t=todayISO(
   const st=u?levelState(u, L, t):null, open=r&&!g.decision&&(g.answerBy||g.date)>=t, pa=answersOf(g.answers);
   /* A plain gate with its result in and no answer words to offer says where it stands in one line. */
   const ps=!st&&open&&pa.length?sentAnswer(pa, g.date):null;
-  const acts=st?(st.phase==="answer"?answerBtns(st.answers):st.sent?sentCard(st.sent):""):ps?sentCard(ps):open&&pa.length?answerBtns(pa):open?`<div class="group" style="margin-top:12px"><div class="row"><div class="main"><div class="t">${r.pass?"Ready":"Keep rebuilding for now"}</div><div class="s">Your coach confirms it at the next review</div></div></div></div>`:"";
-  /* While an answer is due it comes straight after the date, above the criteria. */
-  openSheet(navBar(navBtn("close","Close"),esc(g.title),"")+`<div class="sh-body">${dateRow(g.date, checkNote({date:g.date}, st, g))}${acts}
+  const acts=st?(st.phase==="answer"?answerBtns(st.answers, ansRes(st)):st.sent?sentCard(st.sent):""):ps?sentCard(ps):open&&pa.length?answerBtns(pa, verdict(r)):open?`<div class="group" style="margin-top:12px"><div class="row"><div class="main"><div class="t">${r.pass?"Ready":"Keep rebuilding for now"}</div><div class="s">Your coach confirms it at the next review</div></div></div></div>`:"";
+  /* While an answer is due it comes straight after the date, above the criteria, and the result (each criterion met or not) follows it at once. */
+  openSheet(navBar(navBtn("close","Close"),esc(g.title),"")+`<div class="sh-body">${dateRow(g.date, checkNote({date:g.date}, st, g))}${acts}${res}
     ${y.criteria.length?`<div class="sec"><div class="cap">What it checks</div><div class="group"><ul class="steps">${y.criteria.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div></div>`:""}
-    ${y.pass?`<div class="sec"><div class="cap">If ready</div><div class="group"><p class="para">${esc(y.pass)}</p></div></div>`:""}${fail?`<div class="sec"><div class="cap">If not</div><div class="group">${fail}</div></div>`:""}${res}</div>`); }
+    ${y.pass?`<div class="sec"><div class="cap">If ready</div><div class="group"><p class="para">${esc(y.pass)}</p></div></div>`:""}${fail?`<div class="sec"><div class="cap">If not</div><div class="group">${fail}</div></div>`:""}</div>`); }
 function phaseSheet(id){ const P=prog(); if(P.shape!=="new") return;
   if(id==="rebuild"||id==="build"){ const ph=id==="rebuild"?P.rebuild:P.build, title=id==="rebuild"?"Rebuild":(P.build.confirmed?"Build":"Build, if ready");
     return openSheet(navBar(navBtn("close","Close"),esc(title)+(ph.name&&id==="build"?`<small>${esc(ph.name)}</small>`:""),"")+`<div class="sh-body"><div class="group">${(ph.weeks||[]).slice().sort(byStart).map(w=>progRow(w, `Week ${w.n!=null?w.n:""} · ${shortDate(w.start)}`.replace("Week  · ","Week of "), keySession(w))).join("")||'<div class="empty">The coach adds these weeks.</div>'}${id==="rebuild"&&P.gate?`<button class="row" type="button" data-act="check" data-k="gate" data-i="0"><div class="main"><div class="t">${esc(P.gate.title)}</div><div class="s">${esc(fmtDate(P.gate.date))}</div></div>${CHEV}</button>`:""}</div></div>`); }
@@ -1793,7 +1821,7 @@ function liftHistory(){
 function liveLiftDays(keep){ const t=todayISO(), ahead=Object.entries(S.plan).filter(([d,p])=>d>=t&&p&&p.lift).map(([,p])=>p.lift);
   return ["A","B","C","D"].filter(d=>d===keep||(ahead.length?ahead.includes(d):exFor(d).length)); }
 function liftDaysSheet(){ const days=liveLiftDays().filter(d=>exFor(d).length).concat(exFor("P").length?["P"]:[]);
-  openSheet(navBar(navBtn("close","Close"),"Lift days","")+`<div class="sh-body"><div class="group">${days.map(d=>`<button class="row" type="button" data-act="liftsheet" data-day="${d}"><div class="main"><div class="t">${d==="P"?"PT session":esc(dayName(d))}</div><div class="s"${d==="P"?"":` data-num="exCount.${d}"`}>${d==="P"?`${exFor(d).length} moves`:`${exCount(d)} exercises`}</div></div>${CHEV}</button>`).join("")||'<div class="empty">No exercises saved.</div>'}</div></div>`); }
+  openSheet(navBar(navBtn("close","Close"),"Lift days","")+`<div class="sh-body"><div class="group">${days.map(d=>`<button class="row" type="button" data-act="liftsheet" data-day="${d}"><div class="main"><div class="t">${d==="P"?"PT session":esc(dayName(d))}</div><div class="s"${d==="P"?"":` data-num="exCount.${d}"`}>${d==="P"?`${exFor(d).length} moves`:exText(d)}</div></div>${CHEV}</button>`).join("")||'<div class="empty">No exercises saved.</div>'}</div></div>`); }
 
 const KG=lb=>lb/2.2046;
 function fuelWeight(){ const ds=Object.values(S.daily).filter(d=>d&&d.date&&isFinite(+d.weight)&&+d.weight>60).sort((a,b)=>String(b.date).localeCompare(String(a.date))); if(ds.length) return {lb:+ds[0].weight, src:`weight ${ds[0].weight} lb on ${shortDate(ds[0].date)}`}; const st=settings(); if(isFinite(+st.weightLb)&&+st.weightLb>60) return {lb:+st.weightLb, src:`weight ${st.weightLb} lb from Settings`}; return {lb:null, src:""}; }
@@ -1804,7 +1832,7 @@ const socHard=p=>socOn(p)&&(soccerNote(p)?!/^light/i.test(String(p.note).trim())
 const carbLoad=d=>{ const r=prog().race; return !!r&&d<r&&daysBetween(d,r)<=2; };
 /* A day the coach has not written yet takes the program's session for it as its run (the same rule as a written day), so the long run the
    Today card names is never fuelled as a light day. With nothing in the program either the day has no level and no carb amount (noPlan). */
-function dayLoad(d){ const p0=dayPlan(d), ps=!S.plan[d]&&!(p0.run&&p0.run.miles>0)?progSess(d).find(x=>+x.miles>0):null, p=ps?Object.assign({}, p0, {run:{miles:+ps.miles, label:ps.type, detail:ps.detail}}):p0;
+function dayLoad(d){ const p0=dayPlan(d), ps=!S.plan[d]&&!(p0.run&&p0.run.miles>0)?progRun(d):null, p=ps?Object.assign({}, p0, {run:ps}):p0;
   const run=p.run&&p.run.miles>0?p.run:null, k=run?runKind(run):null, mi=run?+run.miles:0, soc=socOn(p);
   const minutes=run?Math.round(mi*((paces()[k]||paces().easy)[1])/60):0;
   const hard=(!!run&&(minutes>=75||k==="mp"||k==="lt"||k==="vo2"||k==="race"))||socHard(p);
@@ -1822,6 +1850,8 @@ const FUEL_DAYS=[{name:"Light (rest or PT)", g:300, meals:"Eggs and 2 toast, app
 /* With no weight logged the amounts are given per kilogram (never an assumed weight). */
 /* The day's fuel numbers, once: the level name ("" with no plan), and the carbs figure both the Today row and the sheet print
    (grams to the nearest 10 at the middle of the range with a weight, else the per-kg range). */
+/* The week's fuel words, Monday to Sunday, one per day. */
+const fuelWeek=t=>weekDays(monday(t)).map(x=>{ const L=dayLoad(x.date); return {L, w:L.noPlan?NOT_WRITTEN_S:FUEL_LEVELS[L.level].short}; });
 function fuelCtx(day){ const t=day||todayISO(), w=fuelWeight(), kg=w.lb?KG(w.lb):null, L=dayLoad(t), lv=L.noPlan?FUEL_LEVELS.light:FUEL_LEVELS[L.level];
   const mid=(a,b)=>Math.round(kg*(a+b)/2/10)*10, name=L.noPlan?"":lv.name, carbs=L.noPlan?"":kg?String(mid(lv.cho[0],lv.cho[1])):`${lv.cho[0]} to ${lv.cho[1]}`;
   const g=(a,b,u)=>kg?`${Math.round(kg*a)} to ${Math.round(kg*b)} ${u||"g"}`:`${a} to ${b} ${u||"g"} per kg`, one=(a,u)=>kg?`${Math.round(kg*a)} ${u||"g"}`:`${a} ${u||"g"} per kg`, meal=g(0.3,0.4);
@@ -1844,17 +1874,15 @@ const FUEL_INFO={
 /* Fuel opens from its row on Today (layout pass): today's targets, around training, the week and the guides. */
 function fuelSheet(){ const c=fuelCtx(); openSheet(navBar(navBtn("close","Close"),`Fuel${c.L.noPlan?"":`<small>${esc(c.L.label.charAt(0).toUpperCase()+c.L.label.slice(1))}</small>`}`,"")+`<div class="sh-body">${fuelBody()}</div>`); }
 function fuelBody(){ const c=fuelCtx(), fuel=(S.fuel&&S.fuel.notes)||"", pf=(S.plan[c.t]||{}).fuel||"";
-  /* Days in a row with no plan row share one "Not written yet" across their columns (as the Today strip does); a lone one keeps its three short lines. */
-  const ls=weekDays(monday(c.t)).map(x=>dayLoad(x.date)), run=i=>{ let n=1; while(i+n<7&&ls[i+n].noPlan) n++; return n; }, spans=[];
-  const wk=ls.map((l,i)=>{ const cont=l.noPlan&&i>0&&ls[i-1].noPlan, n=l.noPlan&&!cont?run(i):1; if(n>1) spans.push(`<span class="wspan" style="grid-column:${i+1} / span ${n};color:var(--label-3);justify-content:center">${NOT_WRITTEN}</span>`);
-    return `<div class="wd" style="cursor:default;min-height:52px;grid-column:${i+1}"><small>${DOW[parse(addDays(monday(c.t),i)).getDay()][0]}</small><b style="width:auto;height:auto;border-radius:0;font-size:12px;font-weight:600;color:${l.noPlan?"var(--label-3)":l.level==="light"?"var(--label-2)":"var(--label)"};font-weight:${l.level==="high"||l.level==="load"||l.level==="race"?700:600}${l.noPlan?";white-space:normal;text-align:center;line-height:14px":""}${cont||n>1?";visibility:hidden":""}">${cont||n>1?"No":l.noPlan?NOT_WRITTEN:FUEL_LEVELS[l.level].short}</b></div>`; }).join("")+spans.join("");
+  /* One word per day, one line per column at every width: the level's short name, or the short not-written word (fuelWeek(), also the hook's value). The day letter is drawn from data-d so the strip's text is exactly the seven words. */
+  const wk=fuelWeek(c.t).map((x,i)=>{ const l=x.L; return `<div class="wd" data-d="${DOW[parse(addDays(monday(c.t),i)).getDay()][0]}"><b style="color:${l.noPlan?"var(--label-3)":l.level==="light"?"var(--label-2)":"var(--label)"};font-weight:${!l.noPlan&&(l.level==="high"||l.level==="load"||l.level==="race")?700:600}">${x.w}</b></div>`; }).join(" ");
   return `${fuel||pf?`<div class="callout" style="margin-bottom:12px"><div class="h">${ICON.note} From your coach</div><p>${esc(pf||fuel)}</p></div>`:""}
   <section class="hcard" style="margin-top:0"><div class="hh"><h2 data-num="fuelLevel">${esc(c.name||NOT_WRITTEN)}</h2><span>Today</span></div>
     ${c.kg?`<div class="hs2">${c.carbs?stat("Carbs",`~${nm("fuelCarbs",c.carbs)} g`,"",c.g(c.lv.cho[0],c.lv.cho[1])):""}${stat("Protein",`~${c.mid(1.4,1.8)} g`,"",`${c.meal} a meal`)}</div>`
       :`<div class="hs2">${c.carbs?stat("Carbs",`${nm("fuelCarbs",c.carbs)} g`,"","Per kg a day"):""}${stat("Protein","1.4 to 1.8 g","","Per kg a day")}</div><button class="btn-big sec2" type="button" data-act="logday">Add your weight</button>`}
     <div class="hcap">${c.kg?`Based on ${esc(c.w.src)}. `:""}Drink to thirst. Targets from Thomas, Erdman and Burke, J Acad Nutr Diet, 2016${c.L.level==="load"?", Burke et al., J Sports Sci, 2011":""} and Jäger et al., JISSN, 2017.</div></section>
   <div class="sec"><div class="sec-h"><h2>Around training</h2></div><div class="group">${["Before","During","After"].map((k,i)=>`<button class="row" type="button" data-act="fueltime" data-i="${i}"><div class="main"><div class="t">${k}</div><div class="s">${esc(c.sum3[i])}</div></div>${CHEV}</button>`).join("")}</div></div>
-  <div class="sec"><div class="sec-h"><h2>This week</h2><span class="ms-when">Carbs by day</span></div><div class="wkc" style="margin-top:0"><div class="ws">${wk}</div></div></div>
+  <div class="sec"><div class="sec-h"><h2>This week</h2><span class="ms-when">Carbs by day</span></div><div class="wkc" style="margin-top:0"><div class="ws fwk" data-num="fuelWeek">${wk}</div></div></div>
   <div class="sec"><div class="sec-h"><h2>Guides</h2></div><div class="group">${Object.entries(FUEL_INFO).map(([k,x])=>`<button class="row" type="button" data-act="fuelinfo" data-i="${k}"><div class="main"><div class="t">${x.t}</div><div class="s">${x.s}</div></div>${CHEV}</button>`).join("")}</div><div class="foot">General guidance from sports nutrition position stands, not medical advice.</div></div>`; }
 function fuelTimeSheet(i){ const c=fuelCtx();
   openSheet(navBar(navBtn("fuel","Back"),`Around training<small>${esc(c.name||NOT_WRITTEN)}</small>`,"")+`<div class="sh-body"><div class="group"><div class="cap" id="ft0" style="padding-top:12px">Before</div><p class="para">${c.before}</p><div class="cap" id="ft1">During</div><p class="para">${c.during}</p><div class="cap" id="ft2">After</div><p class="para">${c.after}</p></div>
@@ -2349,7 +2377,7 @@ function parseScheme(s){ s=String(s||"").trim(); const m=s.match(/^(\d+)\s*x\s*(
 function prevFor(id, date){
   const base=String(id).split("~")[0];
   const past=Object.values(S.liftlog).filter(l=>l.date<date&&l.exercises).sort((a,b)=>b.date.localeCompare(a.date));
-  for(const l of past){ const e=l.exercises.find(x=>x.id===id)||(id===base?l.exercises.find(x=>x.id===base):null); if(e) return e.sets.filter(s=>s.done); }
+  for(const l of past){ const e=l.exercises.find(x=>x.id===id)||(id===base?l.exercises.find(x=>x.id===base):null); const done=e?e.sets.filter(s=>s.done):[]; if(done.length) return done; }
   if(id!==base) return [];
   const ld=S.loads.find(x=>x.id===id); const h=ld&&ld.history&&[...ld.history].sort((a,b)=>b.date.localeCompare(a.date))[0];
   return h? [{load:String(h.load), reps:String(h.reps)}] : [];
@@ -2460,7 +2488,7 @@ function wStepList(steps){
   const stepName=st=>{ const e0=W.exercises[st[0]]; return e0.simple?(e0.block==="Finish"?"Cool-down":e0.block==="Prep"?"Warm-up":e0.name):st.length>1?`Superset ${grpOf(e0)}`:e0.name; };
   return steps.map((st,k)=>{ const n=sum(st.map(i=>W.exercises[i].sets.length)), d=sum(st.map(i=>W.exercises[i].sets.filter(x=>x.done).length));
     return `<button class="row" type="button" data-w="goto" data-k="${k}"${k===wStep?' aria-current="step"':""}><div class="main"><div class="t">${esc(stepName(st))}</div><div class="s">${st.length>1?esc(st.map(i=>W.exercises[i].name).join(", ")):`${d} of ${n} ${W.exercises[st[0]].simple?"done":"sets"}`}</div></div>${d>=n&&n?spill("good","Done"):`<div class="v">${d} of ${n}</div>`}</button>`; }).join(""); }
-const wHeader=c=>navBar(`<button class="nav-btn" type="button" data-w="close">Close</button>`, `${W.day==="P"?"PT session":`Day ${esc(W.day)}`}<small><span id="wEl">${elapsed()}</span> · ${c.d}/${c.n} done</small>`, `<button class="nav-btn" type="button" data-w="finish">Finish</button>`);
+const wHeader=c=>navBar(`<button class="nav-btn" type="button" data-w="close">Close</button>`, `${W.day==="P"?"PT session":`Day ${esc(W.day)}`}<small><span id="wEl">${elapsed()}</span> · ${c.d} of ${c.n} sets</small>`, `<button class="nav-btn" type="button" data-w="finish">Finish</button>`);
 const wFooter=(nx, other)=>`<button type="button" class="btn-big sec2" data-w="addex" style="margin:22px 0">+ Add Exercise</button>
       <div class="cap">Session notes</div><div class="group"><div class="frow"><textarea id="wNotes" placeholder="Grinds, form breaks, what felt easy" aria-label="Session notes">${esc(W.notes||"")}</textarea></div></div>
       ${nx||other>=0?`<div style="margin-top:16px"><button class="btn-big sec2" type="button" data-w="finish">Finish workout</button></div>`:""}
@@ -2708,7 +2736,7 @@ function upcoming(t, n){
     /* A day the coach has not written yet leads with what the program holds for it ("Easy run 4 mi"); the state is said once, in the
        week's header when the whole week is unwritten, else as a quiet second line. Today always has a row, and race day shows the race (dayPlan). */
     if(!p&&d!==prog().race){ const ss=progSess(d); if(!ss.length&&d!==t) continue;
-      const off=x=>`<div class="act off"><span class="dot" style="background:var(--fill-2)"></span><span class="tx">${x}</span></div>`, lines=ss.map(x=>off(`${esc(x.type||"Run")}${x.miles?` ${esc(r1(+x.miles))} mi`:""}`)).join("");
+      const off=x=>`<div class="act off"><span class="dot" style="background:var(--fill-2)"></span><span class="tx">${x}</span></div>`, lines=progRuns(d).map(x=>off(esc(x.label))).join("");
       rows.push({un:true, f:mixed=>`<div class="day${d===t?" today":""}" style="cursor:default"${d===t?' aria-current="date"':""}>${dateBlock(d, d===t?"now":"")}<div class="acts">${lines||off(NOT_WRITTEN)}${lines&&mixed?`<div class="act"><span class="sm">${NOT_WRITTEN}</span></div>`:""}</div></div>`});
       continue; }
     const p0=p||dayPlan(d);
@@ -2743,7 +2771,6 @@ function series(key,t,days){ return Object.values(S.daily).filter(d=>d.date>=add
 function pillarStatus(list){ const s=list.map(x=>x&&x.st).filter(Boolean); if(!s.length) return null; if(s.includes("watch")) return "watch"; if(s.includes("improving")&&list[0]&&list[0].st) return "improving"; return "steady"; }
 const stPill = s => s==="paused"?'<span class="pill">Paused</span>':s==="rebuilding"?'<span class="pill">Rebuilding</span>':s? `<span class="pill ${s==="improving"?"good":s==="watch"?"warn":"tint"}">${s==="improving"?"Improving":s==="watch"?"Watch":"Steady"}</span>` : '<span class="pill">Building baseline</span>';
 const fmtN=(v,dp)=>v==null||isNaN(v)?NA:(+v).toFixed(dp||0);
-const dTxt=(x,unit,dp,none)=>{ if(!x||x.cur==null) return none||"From your watch"; if(x.diff==null) return "7-day average"; if(x.st==="steady") return "Steady"; const v=+Math.abs(x.diff).toFixed(dp||0); return v===0?"Steady":`${x.diff>0?"Up":"Down"} ${v.toLocaleString("en-US")}${unit} vs your usual`; };
 function liftE1(id){ const l=S.loads.find(x=>x.id===id); if(!l||!l.history) return null; const pts=l.history.map(h=>({x:h.date,y:e1rm(+h.load,+h.reps)})).filter(q=>q.y).sort((a,b)=>a.x.localeCompare(b.x)); return pts.length?{id, name:l.name, pts, last:pts[pts.length-1].y, first:pts[0].y}:null; }
 function weekStarts(t, n){ const m=monday(t), out=[]; for(let i=n-1;i>=0;i--) out.push(addDays(m,-7*i)); return out; }
 function barChart(bars, o){ const W=chartW(), H=150, padL=2, R=30, padB=22, n=bars.length||1, gap=6, bw=(W-padL-R-gap*(n-1))/n, dw=bw*.58;
@@ -2782,14 +2809,14 @@ function healthRun(t){
   return `<section class="hcard" data-h="running"><div class="hh"><h2>Running</h2><span>Last 12 weeks</span></div>
     <div class="hs3">${thisW.N.plan>0?stat("This week",thisW.v,`of ${thisW.p} mi`,"","","weekMiles"):stat("This week",thisW.v,"mi",NOT_WRITTEN,"",thisW.N.ran>0?"weekMiles":"")}${stat("4-week avg",avg4,"mi","Full weeks")}${stat("Longest",r1(longest),"mi","Last 30 days")}</div>
     ${barChart(bars,{label:"Miles per week, run and planned", color:"var(--run)"})}${LEGEND("var(--run)","Run")}</section>`; }
+/* A lift's change, one text for the Strength card and All lifts (the lift's own name on both): its last 2 weeks against the card's baseline
+   ("-18% vs pre-break"), else when it was last lifted, else that it has no baseline. */
+const liftGain=(ss, l, t)=>{ const x=ss.per.find(q=>q.id===l.id), d=l.h[l.h.length-1].d; return x?`${pctTxt(x.ch)} ${ss.brk?"vs pre-break":"vs before"}`:d<addDays(t,-13)?`Last ${shortDate(d)}`:"No baseline"; };
 function healthStrength(t){
   const ss=strengthStatus(t), si=ss.si, w=ss.weeks, strSt=ss.st, vsTxt=ss.brk?"vs pre-break":"vs before";
-  const top=si.lifts.map(l=>({id:l.id, name:l.name, last:l.h[l.h.length-1].v, lastD:l.h[l.h.length-1].d})).sort((a,b)=>b.last-a.last).slice(0,2);
-  /* No change shown for a lift either because it has no lift in the last 2 weeks (say when it was) or no baseline. */
-  const gain=l=>{ const x=ss.per.find(q=>q.id===l.id); return x?pctTxt(x.ch)+" change":l.lastD<addDays(t,-13)?`Last ${shortDate(l.lastD)}`:"No baseline"; };
-  const cap1=n=>n.charAt(0).toUpperCase()+n.slice(1);
+  const top=si.lifts.map(l=>({l, id:l.id, name:l.name, last:l.h[l.h.length-1].v})).sort((a,b)=>b.last-a.last).slice(0,2);
   return `<section class="hcard" data-h="strength"><div class="hh"><h2>Strength</h2>${stPill(strSt)}</div>
-    <div class="hs3">${stat("Change",ss.ch!=null?pctTxt(ss.ch):NA,"",ss.ch!=null?vsTxt:ss.st==="paused"?`${ss.sess} lift${ss.sess===1?"":"s"} in 2 weeks`:"Not enough recent lifts")}${top.map(l=>stat(esc(cap1(l.name.replace(/^Smith /,""))),metricTxt("lift:"+l.id,metricNow("lift:"+l.id,t).v),"lb",gain(l),"lift:"+l.id)).join("")}</div>
+    <div class="hs3">${stat("Change",ss.ch!=null?pctTxt(ss.ch):NA,"",ss.ch!=null?vsTxt:ss.st==="paused"?`${ss.sess} lift${ss.sess===1?"":"s"} in 2 weeks`:"Not enough recent lifts")}${top.map(l=>stat(esc(l.name),metricTxt("lift:"+l.id,metricNow("lift:"+l.id,t).v),"lb",esc(liftGain(ss,l.l,t)),"lift:"+l.id)).join("")}</div>
     ${w.filter(x=>x.pct!=null).length>=2?lineChart(w.map(x=>({x:x.m,y:x.pct})),{label:"Change in estimated max by week, percent", color:"var(--lift)", empty:"", min:1, fmt:v=>pctTxt(v/100)}):'<div class="empty" style="padding:10px 0 0">Log two weeks of lifts to see the trend.</div>'}<div class="hcap">Estimated max, 2-week average, against the same baseline as Change.</div><button class="row hrow" type="button" data-act="alllifts"><div class="main"><div class="t">All lifts</div></div><div class="v">${si.lifts.length}</div>${CHEV}</button></section>`; }
 /* HRV, resting HR and sleep on Progress: the same reading and baseline sentence as Readiness (recentOf); sleep's trend is
    the 2-week line Readiness also shows. The group pills keep the 2-week against 6-week status in the footnote. */
@@ -2817,7 +2844,15 @@ const metricTxt=(k,v)=>k==="pace"?fmtPace(v):k==="steps"?Math.round(+v).toLocale
 /* Progress metric rows: one row per metric, one titled group per pillar. */
 const mrow=(key,label,v,u,sub)=>`<button class="row" type="button" data-act="metric" data-k="${key}"><div class="main"><div class="t">${label}</div><div class="s">${sub}</div></div>${v===""||v==null?"":`<div class="v"><span data-num="metric.${key}">${v}</span>${u&&v!==NA?" "+u:""}</div>`}${CHEV}</button>`;
 const mgrp=(title,status,rows)=>`<div class="sec"><div class="sec-h"><h2>${title}</h2>${stPill(status)}</div><div class="group">${rows}</div></div>`;
-const avgTxt=(x,...a)=>{ const d=dTxt(x,...a); return x&&x.cur!=null?"7-day avg · "+(d==="7-day average"?"No trend yet":d):d; };
+/* The change a row prints beside a 7-day headline (VO2 max, weight, steps): that same 7-day value against the mean of the 4 weeks before it,
+   the windows recentOf() uses for HRV, resting HR and sleep, so the change belongs to the number it sits beside and "baseline" means one
+   thing on every row. null with a latest-reading headline or under 7 baseline days. Under 2% of the baseline reads Steady. */
+function baseDiff(k, t){ const M=metricNow(k,t); if(M.v==null||M.date) return null; const end=PARTIAL[k]?addDays(t,-1):t, b=dvals(k,addDays(end,-34),addDays(end,-7)).filter(v=>v>0);
+  return b.length>=7?{v:M.v, base:mean(b), diff:M.v-mean(b)}:null; }
+const baseTxt=(k, t)=>{ const B=baseDiff(k,t), m=METRIC[k]; if(!B) return "No baseline yet"; const v=+Math.abs(B.diff).toFixed(m.dp), u=k==="weight"?" lb":"";
+  return v===0||Math.abs(B.diff)<Math.abs(B.base)*.02?"Steady":`${B.diff>0?"Up":"Down"} ${v.toLocaleString("en-US")}${u} vs baseline`; };
+/* The subtitle of such a row, and the metric sheet's baseline row: a dated latest reading says so; else the 7-day average and its change. */
+const avgSub=(k, t)=>{ const M=metricNow(k,t); return M.v==null?"From your watch":M.date?M.lab:"7-day avg · "+(k==="steps"?nm("stepsBase",baseTxt(k,t)):esc(baseTxt(k,t))); };
 /* Fitness: VO2 max, resting HR, easy pace and the long run. */
 function fitnessGroup(t, st, rhr, rhrV, rhrS){
   const vo2=trendOf("vo2",true,t);
@@ -2827,7 +2862,7 @@ function fitnessGroup(t, st, rhr, rhrV, rhrS){
   const nextLong=Object.values(S.plan).filter(x=>x.date>=t&&x.run&&x.run.long&&x.run.miles).sort((a,b)=>a.date.localeCompare(b.date))[0];
   let paceTake=`At heart rate under ${st.easyCap}`; if(easy.length>=2){ const n=Math.min(3,Math.floor(easy.length/2)), dl=Math.round(mean(easy.slice(0,n).map(pace))-mean(easy.slice(-n).map(pace))); /* the "since" date is dropped under 360 px so the line fits one row */ paceTake=dl>0?`${dl} s/mi faster<span class="ww"> since ${shortDate(easy[0].date)}</span>`:dl<0?`${-dl} s/mi slower<span class="ww"> since ${shortDate(easy[0].date)}</span>`:`Steady at HR under ${st.easyCap}`; }
   /* VO2 max arrives every few days: under 3 readings in the week it shows the latest one with its date, not a 7-day average. */
-  const vo2R=MV.v==null?[NA,"","From your watch"]:[metricTxt("vo2",MV.v),"",MV.date?MV.lab:avgTxt(vo2,"",1)];
+  const vo2R=MV.v==null?[NA,"","From your watch"]:[metricTxt("vo2",MV.v),"",avgSub("vo2",t)];
   return mgrp("Fitness",pillarStatus([vo2,rhr,epSt]), mrow("vo2","VO2 max",...vo2R)+mrow("rhr","Resting heart rate",rhrV,"bpm",rhrS)+mrow("pace","Easy pace",MP.v!=null?metricTxt("pace",MP.v):NA,"/mi",paceTake)+mrow("long","Long run",ML.v!=null?metricTxt("long",ML.v):NA,"mi",[ML.date?`Last ${shortDate(ML.date)}`:"", nextLong?`Next ${r1(nextLong.run.miles)} mi ${shortDate(nextLong.date)}`:""].filter(Boolean).join(" · ")||"Saturday long runs build week by week")); }
 function healthGroups(t){
   const st=settings();
@@ -2835,7 +2870,7 @@ function healthGroups(t){
   const [rhrV,rhrS]=rec7("rhr",t), [hrvV,hrvS]=rec7("hrv",t), [slpV,slpS]=rec7("sleep",t,slp);
   const fit=fitnessGroup(t, st, rhr, rhrV, rhrS);
   const rec=mgrp("Recovery",pillarStatus([hrv,slp]), mrow("hrv","HRV",hrvV,"ms",hrvS)+mrow("sleep","Sleep",slpV,"h",slpS));
-  const body=mgrp("Body",pillarStatus([wt,stp]), (M=>mrow("weight","Weight",M.v!=null?metricTxt("weight",M.v):"","lb",M.v==null?"Not logged yet":M.date?M.lab:avgTxt(wt," lb",1)))(metricNow("weight",t))+mrow("steps","Steps",(M=>M.v==null?NA:metricTxt("steps",M.v))(metricNow("steps",t)),'<span class="ww">a day</span>',avgTxt(stp,"",0)));
+  const body=mgrp("Body",pillarStatus([wt,stp]), (M=>mrow("weight","Weight",M.v!=null?metricTxt("weight",M.v):"","lb",M.v==null?"Not logged yet":avgSub("weight",t)))(metricNow("weight",t))+mrow("steps","Steps",(M=>M.v==null?NA:metricTxt("steps",M.v))(metricNow("steps",t)),'<span class="ww">a day</span>',avgSub("steps",t)));
   return fit+rec+body; }
 function viewProgress(){
   const t=todayISO(), runCard=healthRun(t), strCard=healthStrength(t), groups=healthGroups(t);
@@ -2848,8 +2883,8 @@ const HEALTH_WHY=[["Fitness","Higher cardiorespiratory fitness is linked to long
   ["Recovery","HRV is read as a 7-day median, not day to day (Plews et al., Sports Med, 2013). Adults need 7 or more hours of sleep (Watson et al., Sleep, 2015)."],
   ["Strength","Greater muscle strength is linked to lower mortality in a 17-country cohort (Leong et al., Lancet, 2015). Estimated max uses the Epley formula from your best set."],
   ["Body","Daily steps are linked to lower mortality, leveling off around 8,000 to 10,000 a day for adults under 60 (Paluch et al., Lancet Public Health, 2022)."]];
-function allLiftsSheet(){ const si=strengthIndex(todayISO()), L=si.lifts.map(l=>({id:l.id, name:l.name, last:l.h[l.h.length-1].v, first:l.h[0].v})).sort((a,b)=>a.name.localeCompare(b.name));
-  openSheet(navBar(navBtn("close","Close"),`All lifts<small>Estimated max from your best set</small>`,"")+`<div class="sh-body"><div class="group">${L.map(l=>{ const d=Math.round(l.last-l.first); return `<button class="row" type="button" data-act="metric" data-k="lift:${esc(l.id)}"><div class="main"><div class="t">${esc(l.name)}</div><div class="s">${d>0?`<span class="up">+${d} lb since start</span>`:d<0?`<span class="down">${d} lb since start</span>`:"No change yet"}</div></div><div class="v">${Math.round(l.last)} lb</div>${CHEV}</button>`; }).join("")||'<div class="empty">Shows once main lifts are logged.</div>'}</div><div class="foot">Epley formula from your best set each session.</div></div>`); }
+function allLiftsSheet(){ const t=todayISO(), ss=strengthStatus(t), si=ss.si, L=si.lifts.map(l=>({l, id:l.id, name:l.name, last:l.h[l.h.length-1].v})).sort((a,b)=>a.name.localeCompare(b.name));
+  openSheet(navBar(navBtn("close","Close"),`All lifts<small>Estimated max from your best set</small>`,"")+`<div class="sh-body"><div class="group">${L.map(l=>`<button class="row" type="button" data-act="metric" data-k="lift:${esc(l.id)}"><div class="main"><div class="t">${esc(l.name)}</div><div class="s">${esc(liftGain(ss,l.l,t))}</div></div><div class="v">${Math.round(l.last)} lb</div>${CHEV}</button>`).join("")||'<div class="empty">Shows once main lifts are logged.</div>'}</div><div class="foot">Epley formula from your best set each session.</div></div>`); }
 function healthWhySheet(){ openSheet(navBar(navBtn("close","Close"),"Why these matter","")+`<div class="sh-body">${HEALTH_WHY.map(([h,p])=>`<div class="cap" style="padding-top:12px">${h}</div><div class="group"><p class="para why">${p}</p></div>`).join("")}<div class="cap" style="padding-top:12px">How status is worked out</div><div class="group"><p class="para why">Status compares the last 2 weeks with the 6 weeks before. Trends, not a diagnosis.</p></div></div>`); }
 
 function sugSheet(id){ const x=((S.goalSug&&S.goalSug.items)||[]).find(i=>i.id===id); if(!x) return;
@@ -2879,6 +2914,9 @@ function rangeChange(k, pts){ const lab=`Change in 7-day ${k==="hrv"?"median":"a
   const st=a=>k==="hrv"?median(a):mean(a), x0=pts[0].x, x1=pts[pts.length-1].x;
   if(addDays(x0,6)>=addDays(x1,-6)) return {ch:null, lab};
   return {ch:st(pts.filter(q=>q.x>addDays(x1,-7)).map(q=>q.y))-st(pts.filter(q=>q.x<addDays(x0,7)).map(q=>q.y)), lab, from:x0}; }
+/* The metric sheet repeats its Progress row's baseline line (the same function, the same data-num), above the change over the chosen range. */
+const baseRow=(k, t)=>{ const M=metricNow(k,t); if(M.v==null||M.date) return ""; const v=k==="hrv"||k==="rhr"?nm(k+"Base",vsBase(k,M.x)):k==="steps"?nm("stepsBase",baseTxt(k,t)):k==="vo2"||k==="weight"?esc(baseTxt(k,t)):"";
+  return v?`<div class="row"><div class="main"><div class="t">${esc(M.lab)}</div></div><div class="v">${v}</div></div>`:""; };
 function metricSheet(k){ const lift=k.startsWith("lift:"), L=lift?liftE1(k.slice(5)):null, m=lift?{name:(L&&L.name||"Lift")+" est. max",unit:"lb",dp:0,col:"var(--lift)",up:true}:METRIC[k]; if(!m) return;
   const pts=metricPts(k,mRange), f=v=>metricTxt(k,v), ys=pts.map(q=>q.y);
   /* Axis labels: as few digits as the step needs (181, not 181.0), steps in thousands as 5k, 10k. */
@@ -2894,7 +2932,7 @@ function metricSheet(k){ const lift=k.startsWith("lift:"), L=lift?liftE1(k.slice
     <div class="hero"><div class="k" style="font-size:12px;font-weight:700;color:var(--label-2);">${esc(M.lab||"Latest")}</div><div class="big">${M.v!=null?`<span data-num="metric.${esc(k)}">${f(M.v)}</span>`:k==="weight"?"Not logged yet":NA}${M.v!=null?`<small style="font-size:15px;color:var(--label-2)"> ${esc(m.unit)}</small>`:""}</div></div>
     <div class="seg" role="group" aria-label="Range" style="margin-bottom:12px">${[30,90,180].map(n=>`<button type="button" data-act="mrange" data-n="${n}" data-k="${esc(k)}" aria-pressed="${n===mRange}">${n} days</button>`).join("")}</div>
     <div class="chart">${pts.length>=2?lineChart(pts.map(q=>({x:q.x,y:k==="pace"?q.y:q.y})),{label:m.name,color:m.col,invert:k==="pace",empty:"",sheet:true,fmt:f,axis:ax,pad:k==="pace"?15:Math.pow(10,-m.dp),min:Math.pow(10,-m.dp),steps:k==="pace"?[5,10,15,30,60,120,300]:null}):'<div class="empty" style="padding:8px 0">Not enough data in this range yet.</div>'}</div>
-    <div class="sec group">${row(RC.lab,ch==null?NA:k==="pace"?(Math.round(ch)?`${Math.abs(Math.round(ch))} s/mi ${ch<0?"faster":"slower"}`:"No change"):(ch>0?"+":"")+(k==="pace"?Math.round(ch)+" s":k==="steps"?f(ch):(+ch).toFixed(m.dp)+(m.unit&&m.unit!=="/day"?" "+m.unit:"")),good,ch!=null&&RC.from?`Since ${shortDate(RC.from)}`:"")}${row(m.up===false?"Lowest":"Highest",best==null?NA:f(best))}${row("Readings",ys.length)}${today!=null?row("So far today",f(today)):""}</div>
+    <div class="sec group">${baseRow(k,t)}${row(RC.lab,ch==null?NA:k==="pace"?(Math.round(ch)?`${Math.abs(Math.round(ch))} s/mi ${ch<0?"faster":"slower"}`:"No change"):(ch>0?"+":"")+(k==="pace"?Math.round(ch)+" s":k==="steps"?f(ch):(+ch).toFixed(m.dp)+(m.unit&&m.unit!=="/day"?" "+m.unit:"")),good,ch!=null&&RC.from?`Since ${shortDate(RC.from)}`:"")}${row(m.up===false?"Lowest":"Highest",best==null?NA:f(best))}${row("Readings",ys.length)}${today!=null?row("So far today",f(today)):""}</div>
     <div class="sec"><div class="cap">Recent</div><div class="group">${pts.slice(-8).reverse().map(q=>`<div class="row"><div class="main"><div class="t">${esc(fmtDate(q.x))}</div></div><div class="v">${f(q.y)}</div></div>`).join("")||'<div class="empty">No readings yet.</div>'}</div></div></div>`, "med"); }
 
 /* ---------- FPX.numbers(date): every shared value as the text the screens print, keyed like the data-num attributes ---------- */
@@ -2905,12 +2943,13 @@ function numbers(day){ const t=day||todayISO(), P=prog(), N=weekNums(monday(t)),
   o.readiness=readiness(t).t;
   ["hrv","rhr","sleep","vo2","weight","steps","pace","long"].forEach(k=>{ const M=metricNow(k,t); o["metric."+k]=M.v!=null?metricTxt(k,M.v):NA; });
   o.hrvBase=vsBase("hrv",recentOf("hrv",t)); o.rhrBase=vsBase("rhr",recentOf("rhr",t));
+  { const M=metricNow("steps",t); if(M.v!=null&&!M.date) o.stepsBase=baseTxt("steps",t); }
   { const n=trainSince(t); if(n!=null) o.trainSince=String(n); }
-  o.fuelLevel=c.name||NOT_WRITTEN; o.fuelCarbs=c.carbs;
+  o.fuelLevel=c.name||NOT_WRITTEN; o.fuelCarbs=c.carbs; o.fuelWeek=fuelWeek(t).map(x=>x.w).join(" ");
   if(run){ o.runTarget=runTarget(run); o.runMiles=`${run.miles} mi`; }
   if(ps.n){ o.ptTitle=ptTitle(t); o.ptDone=`${ps.done} of ${ps.n} done`; }
   o.homePT=`${ph.done} of ${ph.n} done`;
-  ["A","B","C","D"].forEach(x=>{ if(exFor(x).length) o["exCount."+x]=`${exCount(x)} exercises`; });
+  ["A","B","C","D"].forEach(x=>{ if(exFor(x).length) o["exCount."+x]=exText(x); });
   o.next=nx?nx.title:"";
   if(L) L.ups.forEach(u=>{ o["level."+u.n]=levelState(u,L,t).phase; });
   return o; }

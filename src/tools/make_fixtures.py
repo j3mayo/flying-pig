@@ -527,7 +527,7 @@ for n in range(1, 8):
         mi, lg = mi + 4, lg + 1
     rb_weeks.append(wk(n, m, mi, lg, note="Restart: easy runs" if n == 1 else f"{n + 2} easy runs", sessions=[
         {"day": "Wed", "type": "Easy run", "miles": 3, "detail": "Easy"},
-        {"day": "Fri", "type": "Easy run", "miles": 3, "detail": "Easy"},
+        {"day": "Fri", "type": "Easy run", "miles": 3, "detail": "Easy; yesterday was the time trial"},
         {"day": "Sat", "type": "Long run", "miles": lg, "detail": "Easy"}]))
 before = []
 for k, note in [(3, None), (2, "Sick: virus"), (1, None)]:

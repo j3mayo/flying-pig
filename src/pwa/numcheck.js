@@ -350,12 +350,14 @@ const runOf = (d) => {
     long: true,
   };
 };
-// A day with no plan row takes the program's session for that day (the first with miles) as its run.
+// A day with no plan row takes the program's session for that day (the first with miles) as its run. Only the session's
+// type names it: the free-text detail never decides the kind (round 3: a time trial named in an easy day's
+// detail made it a race day for fuel). The fuel week strip and its hand-worked GOLD rows are the independent judge.
 const progRun = (d) => {
   const s = ((progWeek(monOf(d)) || {}).sessions || [])
     .filter((x) => x.day === DOW[U(d).getUTCDay()])
     .find((x) => +x.miles > 0);
-  return s ? { miles: +s.miles, label: s.type, detail: s.detail } : null;
+  return s ? { miles: +s.miles, label: String(s.type || "") } : null;
 };
 const liftDone = (d) =>
   LOGS.some((l) => l.date === d && l.day !== "P" && l.status !== "in_progress");
@@ -621,7 +623,7 @@ function ptExp(t) {
     home = PTDAILY.filter((x) => (got[x.id] || 0) >= (x.target || 1)).length;
   const e = { moves: moves.length };
   if (moves.length) {
-    e.ptTitle = `PT · ${moves.length} ${moves.length === 1 ? "move" : "moves"}`;
+    e.ptTitle = `PT session · ${moves.length} ${moves.length === 1 ? "move" : "moves"}`;
     e.ptDone = `${moves.filter((m) => ticked.has(m.id)).length} of ${moves.length} done`;
   }
   e.homePT = `${home} of ${PTDAILY.length} done`;
@@ -715,6 +717,47 @@ function fuelExp(t) {
     hard = (run && (minutes >= 75 || ["mp", "lt", "vo2", "race"].includes(k))) || socHard;
   return { names: [hard ? "Hard day" : run || p.lift || soc ? "Moderate day" : "Light day"] };
 }
+// The Fuel sheet's week strip: one short word per day, Monday to Sunday.
+const FSHORT = {
+  "Light day": "Light",
+  "Moderate day": "Mod",
+  "Hard day": "Hard",
+  "Race day": "Race",
+  "Carb load": "Load",
+  "Not written yet": "None",
+};
+const fuelWeekExp = (t) =>
+  Array.from({ length: 7 }, (_, i) => FSHORT[fuelExp(addD(monOf(t), i)).names[0]]).join(" ");
+// The steps row's change: the 7 full days before today against the 28 days before those (the first day ever synced is
+// a part day and never counts), at least 7 baseline days, under 2% reads Steady. No line when the headline is a dated
+// latest reading.
+function stepsBaseExp(t) {
+  const end = addD(t, -1),
+    has = (d) => d.steps != null && d.steps !== "" && !isNaN(+d.steps),
+    first = DAILY.filter(has)
+      .map((d) => d.date)
+      .sort()[0],
+    days = DAILY.filter((d) => has(d) && d.date <= end && d.date !== first),
+    wk = days.filter((d) => d.date > addD(end, -7)).map((d) => +d.steps),
+    base = days
+      .filter((d) => d.date >= addD(end, -34) && d.date <= addD(end, -7) && +d.steps > 0)
+      .map((d) => +d.steps);
+  if (!wk.length) return undefined;
+  if (base.length < 7) return "No baseline yet";
+  const diff = mean(wk) - mean(base),
+    v = Math.round(Math.abs(diff));
+  return v === 0 || Math.abs(diff) < mean(base) * 0.02
+    ? "Steady"
+    : `${diff > 0 ? "Up" : "Down"} ${v.toLocaleString("en-US")} vs baseline`;
+}
+// The marathon with no coach target: the goal pace (the goal time, else the 5K reference through Riegel), or not set.
+function goalPaceExp() {
+  const g0 = toSec(ST.goalMarathon),
+    goal = g0 && g0 >= 7200 && g0 <= 25200 ? g0 : null,
+    ref = ST.ref5k ? toSec(ST.ref5k) : null,
+    pm = goal ? goal / 26.219 : ref ? (ref * Math.pow(26.219 / 3.107, 1.06)) / 26.219 : null;
+  return pm ? `Goal pace ${fmtPace(pm)}/mi` : "Goal pace not set";
+}
 function carbsExp(name) {
   if (name === "Not written yet") return ""; // no level, so no amount
   const w = DAILY.filter((d) => isFinite(+d.weight) && +d.weight > 60).sort(
@@ -749,6 +792,11 @@ function expected(t) {
   );
   e.hrvBase = vsBase("hrv", recent("hrv", t));
   e.rhrBase = vsBase("rhr", recent("rhr", t));
+  {
+    const s = stepsBaseExp(t);
+    if (s !== undefined) e.stepsBase = s;
+  }
+  e.fuelWeek = fuelWeekExp(t);
   // days since the last run or lift, counted from the day before the rebuild at the earliest
   {
     const n = trainSinceExp(t);
@@ -767,14 +815,20 @@ function expected(t) {
     else if (kindOf(run) === "race")
       e.runTarget =
         +run.miles >= 26
-          ? String(run.detail || "").trim() || "No target yet"
+          ? goalPaceExp()
           : "All out, even pacing, no HR cap";
   }
   ["A", "B", "C", "D"].forEach((x) => {
-    const n = LOADS.filter(
-      (l) => l.day === x && l.block !== "Prep" && l.block !== "Finish",
-    ).length;
-    if (LOADS.some((l) => l.day === x)) e["exCount." + x] = `${n} exercises`;
+    const of = (b) =>
+        LOADS.filter((l) => l.day === x && l.block === b).reduce(
+          (n, l) => n + String(l.name).split(",").filter((s) => s.trim()).length,
+          0,
+        ),
+      n = LOADS.filter((l) => l.day === x && l.block !== "Prep" && l.block !== "Finish").length,
+      w = of("Prep"),
+      c = of("Finish");
+    if (LOADS.some((l) => l.day === x))
+      e["exCount." + x] = `${n} exercises${w ? ` + ${w} warm-up` : ""}${c ? ` + ${c} cool-down` : ""}`;
   });
   const pt = ptExp(t);
   ["ptTitle", "ptDone", "homePT"].forEach((k) => {
@@ -807,9 +861,11 @@ const KEYS = [
   "metric.long",
   "hrvBase",
   "rhrBase",
+  "stepsBase",
   "trainSince",
   "fuelLevel",
   "fuelCarbs",
+  "fuelWeek",
   "runTarget",
   "runMiles",
   "ptTitle",
@@ -859,6 +915,8 @@ function screensExp(t, E) {
   });
   if (E.trainSince !== undefined) add("trainSince", "ready");
   add("fuelLevel", "today", "fuel");
+  add("fuelWeek", "fuel");
+  if (E.stepsBase !== undefined) add("stepsBase", "progress", "metric-steps");
   if (fuelExp(t).names[0] !== "Not written yet") add("fuelCarbs", "today", "fuel");
   if (E.runMiles) {
     add("runMiles", "runsheet", "daysheet");
@@ -1039,21 +1097,45 @@ const WK2 = {
     trainSince: "1",
   },
 };
+// The Fuel sheet's week strip, by hand (one word a day, Monday to Sunday). A run is a hard day from 75 minutes at the slow
+// end of its range (642.7 s a mile for easy and long runs: 7 mi and up) or when it is a threshold, marathon-pace or race
+// run; a lift, a shorter run or light soccer (faster running is still locked in this seed) is a moderate day; a day
+// with no row and nothing in the program has no level ("None").
+// FW_FIRST, the weeks of Dec 21 and Jan 4 (written): lifts Mon, Tue, Thu; a 3 mi run Wed; a lift and 3 mi Fri; the long
+//   run Sat (7 mi is 74.98 min, rounded to 75; 8 mi more); soccer Sun, light while locked.
+// FW_RB7, the week of Feb 1 (no rows; the program has 3 mi Wed, 3 mi Fri, 11 mi Sat): the Friday session's detail names
+//   a time trial, and it is still a 3 mi easy run: Mod. (Read from the detail it was a race: Hard.)
+// FW_BUILD, an unwritten build week (threshold 8 mi Tue, medium-long 11 mi Thu at 118 min, long run Sat).
+// FW_MAR15: Mon and Wed are lift rows, Tue a written 8 mi easy run (85.7 min: Hard), Thu to Sun from the program.
+// FW_RACE, race week: lift, 6 mi easy (64 min), lift, a 4 mi run with a tempo target (Hard), then the two carb-load days
+//   and the race.
+const FW_FIRST = "Mod Mod Mod Mod Mod Hard Mod",
+  FW_RB7 = "None None Mod None Mod Hard None",
+  FW_BUILD = "None Hard None Hard None Hard None",
+  FW_MAR15 = "Mod Hard Mod Hard None Hard None",
+  FW_RACE = "Mod Mod Mod Hard Load Load Race",
+  FW_NONE = "None None None None None None None";
+// The steps change, by hand. Dec 23: the 7-day figure is 9,483.3 (above). The 28 days before, Nov 18 to Dec 15: Nov 18
+// to Dec 9 rise by 10 a day from 8,640 to 8,850 (22 days, 192,390), then 10,000 8,600 9,400 9,000 9,600 8,800 (55,400):
+// 247,790 over 28 days, 8,849.6. Up 633.7: 634. Dec 26: the week's four days average 7,800; the baseline is Nov 21 to
+// Dec 18: 8,670 to 8,850 (19 days, 166,440), the six days above and 9,200 9,900 8,100 (82,600): 249,040 over 28, 8,894.3.
+// Down 1,094.3: 1,094.
+// Race day has no coach target in this seed: the goal pace is the 5K reference's marathon pace, 537.7 s a mile, 8:58.
 const GOLD_MAIN = {
-  "2026-12-23": gold("130", "Rebuild · week 1 of 7", "13 mi", "Checkpoint", "check", "check", EASY, "Moderate day", { ...WK1, ...WK1_23, trainSince: "0", fuelCarbs: "500" }),
-  "2026-12-26": gold("127", "Rebuild · week 1 of 7", "13 mi", "Checkpoint", "check", "check", UNK, "Hard day", { ...WK1, ...WK1_26, trainSince: "3", fuelCarbs: "580" }),
-  "2027-01-04": gold("118", "Rebuild · week 3 of 7", "14 mi", "Checkpoint", "check", "check", UNK, "Moderate day"),
-  "2027-02-07": gold("84", "Rebuild · week 7 of 7", "22 mi", "Level 2 check", "check", "check", UNK, NOPLAN),
-  "2027-02-08": gold("83", "Build · week 1 of 10", "32 mi", "Level 2 answer", "answer", "check", UNK, NOPLAN),
-  "2027-02-21": gold("70", "Build · week 2 of 10", "34 mi", "Level 2 answer", "answer", "check", UNK, NOPLAN),
-  "2027-02-22": gold("69", "Build · week 3 of 10", "36 mi", "Level 3 check", "no", "check", UNK, NOPLAN),
-  "2027-03-15": gold("48", "Build · week 6 of 10", "42 mi", "Level 3 answer", "no", "answer", GO, "Moderate day", WK2["2027-03-15"]),
-  "2027-03-20": gold("43", "Build · week 6 of 10", "42 mi", "Level 3 answer", "no", "answer", REST, "Hard day", { ...WK2["2027-03-20"], fuelCarbs: "580" }),
-  "2027-03-22": gold("41", "Build · week 7 of 10", "44 mi", "", "no", "waiting", UNK, NOPLAN, { ...WK2["2027-03-22"], fuelCarbs: "" }),
-  "2027-04-17": gold("15", "Build · week 10 of 10", "50 mi", "", "no", "no", UNK, "Hard day", { fuelCarbs: "580" }),
-  "2027-05-01": gold("1", "Taper · week 2 of 2", "39 mi", "", "no", "no", UNK, "Carb load"),
-  "2027-05-02": gold("Race day", "Race day", "39 mi", "", "no", "no", UNK, "Race day"),
-  "2027-05-03": gold("-1", "Raced May 2", "0 mi", "", "no", "no", UNK, NOPLAN, { fuelCarbs: "" }),
+  "2026-12-23": gold("130", "Rebuild · week 1 of 7", "13 mi", "Checkpoint", "check", "check", EASY, "Moderate day", { ...WK1, ...WK1_23, trainSince: "0", fuelCarbs: "500", fuelWeek: FW_FIRST, stepsBase: "Up 634 vs baseline" }),
+  "2026-12-26": gold("127", "Rebuild · week 1 of 7", "13 mi", "Checkpoint", "check", "check", UNK, "Hard day", { ...WK1, ...WK1_26, trainSince: "3", fuelCarbs: "580", fuelWeek: FW_FIRST, stepsBase: "Down 1,094 vs baseline" }),
+  "2027-01-04": gold("118", "Rebuild · week 3 of 7", "14 mi", "Checkpoint", "check", "check", UNK, "Moderate day", { fuelWeek: FW_FIRST }),
+  "2027-02-07": gold("84", "Rebuild · week 7 of 7", "22 mi", "Level 2 check", "check", "check", UNK, NOPLAN, { fuelWeek: FW_RB7 }),
+  "2027-02-08": gold("83", "Build · week 1 of 10", "32 mi", "Level 2 answer", "answer", "check", UNK, NOPLAN, { fuelWeek: FW_BUILD }),
+  "2027-02-21": gold("70", "Build · week 2 of 10", "34 mi", "Level 2 answer", "answer", "check", UNK, NOPLAN, { fuelWeek: FW_BUILD }),
+  "2027-02-22": gold("69", "Build · week 3 of 10", "36 mi", "Level 3 check", "no", "check", UNK, NOPLAN, { fuelWeek: FW_BUILD }),
+  "2027-03-15": gold("48", "Build · week 6 of 10", "42 mi", "Level 3 answer", "no", "answer", GO, "Moderate day", { ...WK2["2027-03-15"], fuelWeek: FW_MAR15 }),
+  "2027-03-20": gold("43", "Build · week 6 of 10", "42 mi", "Level 3 answer", "no", "answer", REST, "Hard day", { ...WK2["2027-03-20"], fuelCarbs: "580", fuelWeek: FW_MAR15 }),
+  "2027-03-22": gold("41", "Build · week 7 of 10", "44 mi", "", "no", "waiting", UNK, NOPLAN, { ...WK2["2027-03-22"], fuelCarbs: "", fuelWeek: FW_BUILD }),
+  "2027-04-17": gold("15", "Build · week 10 of 10", "50 mi", "", "no", "no", UNK, "Hard day", { fuelCarbs: "580", fuelWeek: FW_BUILD }),
+  "2027-05-01": gold("1", "Taper · week 2 of 2", "39 mi", "", "no", "no", UNK, "Carb load", { fuelWeek: FW_RACE }),
+  "2027-05-02": gold("Race day", "Race day", "39 mi", "", "no", "no", UNK, "Race day", { fuelWeek: FW_RACE, runTarget: "Goal pace 8:58/mi" }),
+  "2027-05-03": gold("-1", "Raced May 2", "0 mi", "", "no", "no", UNK, NOPLAN, { fuelCarbs: "", fuelWeek: FW_NONE }),
 };
 // The two ladder seeds, by hand. "taken": the go / no-go was answered yes, so Level 2 is on and is the level the plan
 // is at; a Level 3 answer in the coach's yes words was sent Mar 16 (after its Mar 14 check) and is still pending, so
@@ -1443,7 +1525,9 @@ async function runDate(b, T) {
   }
   // the build's synthetic data against the hand-worked values
   {
-    const g = GOLD_ON ? GOLD[T] : REAL_GOLD[T] || null,
+    const g = GOLD_ON ? GOLD[T] : REAL_GOLD[T] || null;
+    if (g) out.push(`GOLD ${T} ${Object.keys(g).length}`);
+    const
       bad = g
         ? Object.keys(g)
             .filter((k) => N[k] !== g[k])
@@ -1485,12 +1569,15 @@ async function runDate(b, T) {
     }),
   );
   await b.close();
-  const lines = DATES.flatMap((d) => res[d]),
+  // How much of the run had hand-worked values behind it: the rest is the app against this file's own mirror.
+  const gl = DATES.flatMap((d) => res[d]).filter((l) => l.startsWith("GOLD ")),
+    goldN = gl.reduce((n, l) => n + +l.split(" ")[2], 0);
+  const lines = DATES.flatMap((d) => res[d]).filter((l) => !l.startsWith("GOLD ")),
     fails = lines.filter((l) => l.startsWith("FAIL")),
     pass = lines.filter((l) => l.startsWith("PASS")).length;
   console.log(lines.join("\n"));
   console.log(
-    `numcheck${LADDER ? " (" + LADDER + " ladder)" : ""}: ${pass} pass, ${fails.length} fail, ${DATES.length} dates${REAL ? " (real data copy, not a gate)" : ""}`,
+    `numcheck${LADDER ? " (" + LADDER + " ladder)" : ""}: ${pass} pass, ${fails.length} fail, ${DATES.length} dates${REAL ? " (real data copy, not a gate)" : ""}; hand-worked gold: ${goldN} values on ${gl.length} of ${DATES.length} dates, the rest is app against mirror`,
   );
   if (process.env.NUMCHECK_REPORT) {
     const by = {};
