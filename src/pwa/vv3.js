@@ -569,7 +569,7 @@ for(const scheme of ['light','dark']){
   {const vp=pg.viewportSize(),pos=[];for(const [w,h] of [[390,844],[320,568]]){await shClose(pg);await pg.setViewportSize({width:w,height:h});await W(200);await openGate();pos.push(await pg.evaluate(()=>{const b=document.querySelector('.sh [data-act="prefill"]').getBoundingClientRect();return {w:innerWidth,bottom:Math.round(b.bottom),h:innerHeight};}));}
    await shClose(pg);await pg.setViewportSize(vp);await W(200);await openGate();
    ok(P+'the go / no-go puts the answer right under the date: the first answer button is on the first screen at 390 and 320',pos.every(x=>x.bottom<=x.h),JSON.stringify(pos));}
-  ok(P+'after the check day the go / no-go top row prints its date once, then the verdict',g.top==='All met'&&g.body.split(sd(addD(TDAY,-1))).length===2,g.top);
+  ok(P+'after the check day the go / no-go top row prints its date once, then the verdict',g.top==='All met'&&g.body.split(new RegExp(sd(addD(TDAY,-1))+'(?!\\d)')).length===2,g.top);/* (?!\d): "May 1" is not "May 15", the answer-by day on race day */
   await pg.tap('.sh [data-act="prefill"] >> nth=0');await W(300);
   ok(P+'an answer fills the coach thread and sends nothing',(await pg.textContent('.sh-nav .ttl'))==='Coach'&&(await pg.inputValue('#reqText'))===PG.gonogo.answers.yes&&(await pg.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('requests/')).length))===nReq);
   await shClose(pg);
