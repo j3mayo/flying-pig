@@ -233,7 +233,7 @@ function levelPhase(u, t) {
     by0 = s_(u.answerBy) || (g && s_(g.answerBy)) || check,
     late = s_(u.answerByLate),
     end = late > by0 ? late : by0,
-    by = t > by0 ? end : by0;
+    by = end; // one deadline: the last day the coach takes the answer
   const upd = (s_(LAD.updated) || s_(PG.updated)).slice(0, 10),
     // the level's start day: its own "from", else the first week it would add
     from =
@@ -724,7 +724,7 @@ const FSHORT = {
   "Hard day": "Hard",
   "Race day": "Race",
   "Carb load": "Load",
-  "Not written yet": "\u2013",
+  "Not written yet": "None",
 };
 const fuelWeekExp = (t) =>
   Array.from({ length: 7 }, (_, i) => FSHORT[fuelExp(addD(monOf(t), i)).names[0]]).join(" ");
@@ -956,7 +956,7 @@ const raceLine = (t) => {
         : "Raced " + sd(RACE);
 };
 const ROW_WORD = {
-    answer: "Answer",
+    answer: "Answer due",
     on: "On",
     no: "Not taken",
     hold: "On hold",
@@ -1122,12 +1122,12 @@ const WK2 = {
 // FW_RACE, race week: lift, 6 mi easy (64 min), lift, a 4 mi run with a tempo target (Hard), then the two carb-load days
 //   and the race.
 const FW_FIRST = "Mod Mod Mod Mod Mod Hard Mod",
-  FW_RB7 = "\u2013 \u2013 Mod \u2013 Mod Hard \u2013",
-  FW_BUILD = "\u2013 Hard \u2013 Hard \u2013 Hard \u2013",
-  FW_HILL = "\u2013 Hard Hard Hard \u2013 Hard \u2013",
-  FW_MAR15 = "Mod Hard Mod Hard \u2013 Hard \u2013",
+  FW_RB7 = "None None Mod None Mod Hard None",
+  FW_BUILD = "None Hard None Hard None Hard None",
+  FW_HILL = "None Hard Hard Hard None Hard None",
+  FW_MAR15 = "Mod Hard Mod Hard None Hard None",
   FW_RACE = "Mod Mod Mod Hard Load Load Race",
-  FW_NONE = "\u2013 \u2013 \u2013 \u2013 \u2013 \u2013 \u2013";
+  FW_NONE = "None None None None None None None";
 // The steps change, by hand. Dec 23: the 7-day figure is 9,483.3 (above). The 28 days before, Nov 18 to Dec 15: Nov 18
 // to Dec 9 rise by 10 a day from 8,640 to 8,850 (22 days, 192,390), then 10,000 8,600 9,400 9,000 9,600 8,800 (55,400):
 // 247,790 over 28 days, 8,849.6. Up 633.7: 634. Dec 26: the week's four days average 7,800; the baseline is Nov 21 to
@@ -1528,11 +1528,11 @@ async function runDate(b, T) {
       td = todayR.text;
     ok(
       un
-        ? "a day with no plan row reads Not written yet on Today and its day sheet"
+        ? "a day with no plan row reads Not written yet (or From the program, with a program run) on Today and its day sheet"
         : "the day has a plan row (n/a)",
       !un ||
-        (td.includes("Not written yet") &&
-          ds.includes("Not written yet") &&
+        (/Not written yet|From the program/.test(td) &&
+          /Not written yet|From the program/.test(ds) &&
           !/Rest day/.test(ds + td)),
       `Today: ${td.slice(0, 70)} | day sheet: ${ds.slice(0, 70)}`,
     );
