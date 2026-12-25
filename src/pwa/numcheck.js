@@ -350,6 +350,13 @@ const runOf = (d) => {
     long: true,
   };
 };
+// A day with no plan row takes the program's session for that day (the first with miles) as its run.
+const progRun = (d) => {
+  const s = ((progWeek(monOf(d)) || {}).sessions || [])
+    .filter((x) => x.day === DOW[U(d).getUTCDay()])
+    .find((x) => +x.miles > 0);
+  return s ? { miles: +s.miles, label: s.type, detail: s.detail } : null;
+};
 const liftDone = (d) =>
   LOGS.some((l) => l.date === d && l.day !== "P" && l.status !== "in_progress");
 function weekExp(m) {
@@ -692,7 +699,7 @@ const UNLOCK = (PG.clearance && PG.clearance.unlock) || null,
 // threshold, interval or race run, or soccer (light when the coach's note says so, or while faster running is locked).
 function fuelExp(t) {
   const p = plan(t) || {},
-    r = runOf(t),
+    r = runOf(t) || (plan(t) ? null : progRun(t)),
     run = r && +r.miles > 0 ? r : null,
     k = run ? kindOf(run) : null,
     mi = run ? +run.miles : 0;
@@ -709,6 +716,7 @@ function fuelExp(t) {
   return { names: [hard ? "Hard day" : run || p.lift || soc ? "Moderate day" : "Light day"] };
 }
 function carbsExp(name) {
+  if (name === "Not written yet") return ""; // no level, so no amount
   const w = DAILY.filter((d) => isFinite(+d.weight) && +d.weight > 60).sort(
     (a, b) => String(b.date).localeCompare(String(a.date)),
   )[0];
@@ -717,7 +725,7 @@ function carbsExp(name) {
       : isFinite(+ST.weightLb) && +ST.weightLb > 60
         ? +ST.weightLb
         : null,
-    cho = CHO[name === "Not written yet" ? "Light day" : name];
+    cho = CHO[name];
   return lb
     ? String(Math.round(((lb / 2.2046) * (cho[0] + cho[1])) / 2 / 10) * 10)
     : `${cho[0]} to ${cho[1]}`;
@@ -850,9 +858,8 @@ function screensExp(t, E) {
     if (recent(k, t).diff != null) add(k + "Base", "progress");
   });
   if (E.trainSince !== undefined) add("trainSince", "ready");
-  add("fuelLevel", "fuel");
-  if (fuelExp(t).names[0] !== "Not written yet") add("fuelLevel", "today");
-  add("fuelCarbs", "today", "fuel");
+  add("fuelLevel", "today", "fuel");
+  if (fuelExp(t).names[0] !== "Not written yet") add("fuelCarbs", "today", "fuel");
   if (E.runMiles) {
     add("runMiles", "runsheet", "daysheet");
     add("runTarget", "runsheet", "daysheet");
@@ -889,13 +896,15 @@ const ROW_WORD = {
     sent: "Answer sent",
     waiting: "Waiting",
   },
+  // The level sheet's Status row, as its text reads: "Status", the line under it (only while his answer is with the
+  // coach), then the state word. The top level that is on says Now, as its Program row does.
   SHEET_WORD = {
-    answer: "Your answer",
-    on: "DecidedOn",
-    no: "DecidedNot taken",
-    hold: "AnswerOn hold",
-    waiting: "Waiting",
-    sent: "Answer sentYour coach confirms it at the next review",
+    check: "StatusNot decided yet",
+    answer: "StatusAnswer due",
+    on: "StatusOn",
+    no: "StatusNot taken",
+    hold: "StatusOn hold",
+    waiting: "StatusYour coach confirms it at the next reviewWaiting",
   };
 // Hand-worked values for the build's synthetic data (make_fixtures.py --numcheck --today 2026-12-24): rebuild Dec 21 to
 // Feb 7 (7 weeks), build from Feb 8 (12 weeks, confirmed), taper from Apr 19, race May 2; checkpoint Jan 17, time trial
@@ -911,7 +920,30 @@ const GOLD_ON =
   String((G0 && G0.decision) || "") === ({ taken: "yes", held: "wait" }[LADDER] || "");
 // The private real-data run can carry its own hand-worked values (never committed): NUMCHECK_GOLD=<file.json>, shaped
 // {"2026-12-23": {"metric.hrv": "65", ...}}, worked out from SELECTs, so that run also has a side that is not the mirror.
+// A gold file belongs to one copy of the rows: its "_copy" entry is that copy's fingerprint (newest daily date and the
+// daily, runs and plan row counts). The run stops when it is missing or differs, so values worked out for one copy
+// can never fail (or pass) against another.
 const REAL_GOLD = REAL && process.env.NUMCHECK_GOLD ? JSON.parse(fs.readFileSync(process.env.NUMCHECK_GOLD, "utf8")) : {};
+const COPY_PRINT = {
+  newestDaily: DAILY.map((d) => d.date).sort().pop() || "",
+  daily: DAILY.length,
+  runs: RUNS.length,
+  plan: Object.keys(seed).filter((k) => k.startsWith("plan/")).length,
+};
+if (process.env.NUMCHECK_PRINT) {
+  console.log(JSON.stringify({ _copy: COPY_PRINT }));
+  process.exit(0);
+}
+if (REAL && process.env.NUMCHECK_GOLD) {
+  const want = JSON.stringify(REAL_GOLD._copy || null),
+    have = JSON.stringify(COPY_PRINT);
+  if (want !== have) {
+    console.log(`FAIL gold is for another copy: the gold file says ${want}, this copy is ${have}`);
+    console.log("numcheck: stopped before any date ran (work the gold values out again for this copy, or point NUMCHECK_REAL at the copy they were made for)");
+    process.exit(1);
+  }
+  delete REAL_GOLD._copy;
+}
 const gold = (raceDays, stage, weekPlan, next, l2, l3, readiness, fuelLevel, more) => {
   const g = {
     raceDays,
@@ -1016,12 +1048,12 @@ const GOLD_MAIN = {
   "2027-02-21": gold("70", "Build · week 2 of 10", "34 mi", "Level 2 answer", "answer", "check", UNK, NOPLAN),
   "2027-02-22": gold("69", "Build · week 3 of 10", "36 mi", "Level 3 check", "no", "check", UNK, NOPLAN),
   "2027-03-15": gold("48", "Build · week 6 of 10", "42 mi", "Level 3 answer", "no", "answer", GO, "Moderate day", WK2["2027-03-15"]),
-  "2027-03-20": gold("43", "Build · week 6 of 10", "42 mi", "Level 3 answer", "no", "answer", REST, NOPLAN, WK2["2027-03-20"]),
-  "2027-03-22": gold("41", "Build · week 7 of 10", "44 mi", "", "no", "waiting", UNK, NOPLAN, WK2["2027-03-22"]),
-  "2027-04-17": gold("15", "Build · week 10 of 10", "50 mi", "", "no", "no", UNK, NOPLAN),
+  "2027-03-20": gold("43", "Build · week 6 of 10", "42 mi", "Level 3 answer", "no", "answer", REST, "Hard day", { ...WK2["2027-03-20"], fuelCarbs: "580" }),
+  "2027-03-22": gold("41", "Build · week 7 of 10", "44 mi", "", "no", "waiting", UNK, NOPLAN, { ...WK2["2027-03-22"], fuelCarbs: "" }),
+  "2027-04-17": gold("15", "Build · week 10 of 10", "50 mi", "", "no", "no", UNK, "Hard day", { fuelCarbs: "580" }),
   "2027-05-01": gold("1", "Taper · week 2 of 2", "39 mi", "", "no", "no", UNK, "Carb load"),
   "2027-05-02": gold("Race day", "Race day", "39 mi", "", "no", "no", UNK, "Race day"),
-  "2027-05-03": gold("-1", "Raced May 2", "0 mi", "", "no", "no", UNK, NOPLAN),
+  "2027-05-03": gold("-1", "Raced May 2", "0 mi", "", "no", "no", UNK, NOPLAN, { fuelCarbs: "" }),
 };
 // The two ladder seeds, by hand. "taken": the go / no-go was answered yes, so Level 2 is on and is the level the plan
 // is at; a Level 3 answer in the coach's yes words was sent Mar 16 (after its Mar 14 check) and is still pending, so
@@ -1034,12 +1066,12 @@ const L2OF3 = { level: "Level 2 of 3" },
 const GOLD = {
   "": GOLD_MAIN,
   taken: {
-    "2027-03-20": gold("43", "Build · week 6 of 10", "42 mi", "", "on", "sent", REST, NOPLAN, L2OF3),
-    "2027-04-17": gold("15", "Build · week 10 of 10", "50 mi", "", "on", "sent", UNK, NOPLAN, L2OF3),
+    "2027-03-20": gold("43", "Build · week 6 of 10", "42 mi", "", "on", "sent", REST, "Hard day", L2OF3),
+    "2027-04-17": gold("15", "Build · week 10 of 10", "50 mi", "", "on", "sent", UNK, "Hard day", L2OF3),
   },
   held: {
     "2027-02-22": gold("69", "Build · week 3 of 10", "36 mi", "", "hold", "on", UNK, NOPLAN, L3OF3),
-    "2027-03-20": gold("43", "Build · week 6 of 10", "42 mi", "", "hold", "on", REST, NOPLAN, L3OF3),
+    "2027-03-20": gold("43", "Build · week 6 of 10", "42 mi", "", "hold", "on", REST, "Hard day", L3OF3),
   },
 }[LADDER];
 // Two dates are read at the edge of the day, not mid-morning: the last evening of the rebuild at 23:30 and the first
@@ -1355,11 +1387,15 @@ async function runDate(b, T) {
         bad.push(`Level ${u.n} is "${ph}", its row should say "${word}", it says "${side}": ${seg.slice(0, 60)}`);
       const sheet = texts["level-" + u.n] || "",
         rq = ph === "sent" ? st.sent : null,
-        sw = SHEET_WORD[ph] + (rq ? sd(localISO(rq.created)) : "");
-      if (SHEET_WORD[ph] && !sheet.includes(sw))
+        sw = rq
+          ? `StatusSent ${sd(localISO(rq.created))}. Your coach confirms it at the next reviewAnswer sent`
+          : u.n === LEVEL
+            ? "StatusNow"
+            : SHEET_WORD[ph];
+      if (!sw || !sheet.includes(sw))
         badSheet.push(`Level ${u.n} is "${ph}", its sheet lacks "${sw}"`);
-      if (ph === "check" && /Decided|Your answer|Waiting/.test(sheet))
-        badSheet.push(`Level ${u.n} is "check", its sheet reads as decided or due`);
+      if ((ph === "answer") !== sheet.includes("Your answer"))
+        badSheet.push(`Level ${u.n} is "${ph}", its sheet ${ph === "answer" ? "lacks" : "shows"} the answer buttons`);
     });
     ok("Program shows every level row in its state", !bad.length, bad.join("; "));
     ok("each level sheet shows the level's state", !badSheet.length, badSheet.join("; "));
