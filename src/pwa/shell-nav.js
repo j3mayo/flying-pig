@@ -1,7 +1,7 @@
 // Navigation helpers for the suites and the crawler (vv2.js, vv3.js, numcheck.js, src/tools/crawl.js).
 // The shell: four tabs (today, run, lift, pt) and a + button in the bottom bar; Plan and Coach are pages pushed from
 // Today's header (#planBtn, #coachBtn) with Back (#backBtn); Settings is the gear in Today's header (#setBtn).
-// The names the suites used before the shell still work in go(): plan, coach, and progress (the Run tab).
+// The names the suites used before the shell still work in go(): plan, coach, and progress (now the Health and trends page).
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
 // A page slide leaves a picture of the old screen (.wrap.ghost) until it ends: wait for it to go.
 const settled = (pg) =>
@@ -23,7 +23,37 @@ async function home(pg) {
 // Show a tab or a page, from wherever the app is. Like the old tab tap, going to a screen that is already showing
 // returns it to its top (and Today to today).
 async function go(pg, name) {
-  const t = { progress: "run" }[name] || name;
+  // Pushed pages that have no header button: "health" (Health and trends, where the old Progress content lives; the old
+  // name "progress" lands there too), "runs" (Run history) and "day" (today as a full day page, the cards and week strip).
+  if (["progress", "health", "runs", "day"].includes(name)) {
+    const want = name === "progress" ? "health" : name,
+      st = await state(pg);
+    // "day" always starts again from Today, so it shows today (a day page left on another day does not count).
+    if (want !== "day" && st.pages[st.pages.length - 1] === want) {
+      await pg.evaluate(() => window.scrollTo(0, 0));
+      return;
+    }
+    await home(pg);
+    if (want === "day") {
+      if ((await state(pg)).tab !== "today")
+        await pg.tap('.tab[data-tab="today"]');
+      await pg.evaluate(() => {
+        const b = document.createElement("button");
+        b.dataset.act = "dayopen";
+        document.getElementById("view").appendChild(b);
+        b.click();
+        b.remove();
+      });
+    } else {
+      await pg.tap('.tab[data-tab="run"]');
+      await pg.tap(
+        want === "health" ? '#view [data-act="tohealth"]' : '#view [data-act="allruns"]',
+      );
+    }
+    await settled(pg);
+    return;
+  }
+  const t = name;
   if (t === "plan" || t === "coach") {
     const st = await state(pg);
     if (st.pages[st.pages.length - 1] === t) {

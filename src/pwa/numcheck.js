@@ -846,7 +846,48 @@ function expected(t) {
     UPS.forEach((u) => {
       e["level." + u.n] = levelPhase(u, t).phase;
     });
+  Object.assign(e, runPeriodsExp(t));
   return e;
+}
+// The Run tab's week, month and year (rebuild slice 4), worked out here from the stored run rows: miles and the count over
+// every row dated inside the period (week Monday to Sunday, calendar month, calendar year); time and pace only over rows
+// that carry a time. Whole miles from 10 up, one decimal under; a time under 10 hours as h:mm:ss, else hours and minutes.
+function runPeriodsExp(t) {
+  const out = {},
+    yr = t.slice(0, 4),
+    mo = t.slice(0, 7);
+  const span = { w: [monOf(t), addD(monOf(t), 6)], m: [mo + "-01", mo + "-31"], y: [yr + "-01-01", yr + "-12-31"] };
+  for (const k of ["w", "m", "y"]) {
+    let tenths = 0,
+      n = 0,
+      sec = 0,
+      timedMi = 0;
+    for (const r of RUNS) {
+      if (!r || !r.date || r.date < span[k][0] || r.date > span[k][1]) continue;
+      n++;
+      tenths += (+r.miles || 0) * 10;
+      if (+r.timeSec > 0 && +r.miles > 0) {
+        sec += +r.timeSec;
+        timedMi += +r.miles;
+      }
+    }
+    const mi = Math.round(tenths) / 10,
+      h = Math.floor(sec / 3600),
+      m = Math.floor((sec % 3600) / 60),
+      p2 = (x) => String(x).padStart(2, "0");
+    out[`run.${k}.miles`] = String(mi >= 10 ? Math.round(mi) : mi);
+    out[`run.${k}.n`] = String(n);
+    out[`run.${k}.pace`] = timedMi > 0 ? fmtPace(sec / timedMi) : NA;
+    const s0 = Math.round(sec);
+    out[`run.${k}.time`] = !sec
+      ? NA
+      : sec < 36000
+        ? h
+          ? `${h}:${p2(m)}:${p2(s0 % 60)}`
+          : `${m}:${p2(s0 % 60)}`
+        : `${h} h ${p2(Math.round((sec % 3600) / 60) % 60)} min`;
+  }
+  return out;
 }
 
 // ---------- the browser walk ----------
@@ -886,6 +927,7 @@ const KEYS = [
   "exCount.D",
   "next",
   ...UPS.map((u) => "level." + u.n),
+  ...["w", "m", "y"].flatMap((k) => ["miles", "n", "pace", "time"].map((x) => `run.${k}.${x}`)),
 ];
 // Where each number must show on a date, from the data alone (the inventory's "Shown on" column, as far as the walked
 // screens go). A number that is missing from one of these screens fails, as does one that shows there with another text.
@@ -896,9 +938,8 @@ function screensExp(t, E) {
     inProg = SHAPE_OK && !!RACE && !!RB_START && t >= RB_START && t <= RACE;
   if (inProg) add("raceDays", "today", "program");
   if (SHAPE_OK) add("stage", "program", "myplan");
-  if (SHAPE_OK && RACE && t < RACE) add("stage", "today");
+  // Today no longer prints the stage or the level (rebuild slice 3: the race hero left Today); Program still does.
   if (LAD && UPS.length) add("level", "program");
-  if (LAD && UPS.length && inProg) add("level", "today");
   if (inProg && E.planMi > 0) {
     add(
       "weekMiles",
@@ -923,19 +964,27 @@ function screensExp(t, E) {
     if (recent(k, t).diff != null) add(k + "Base", "progress");
   });
   if (E.trainSince !== undefined) add("trainSince", "ready");
-  add("fuelLevel", "today", "fuel");
+  // Fuel's row moved from Today to Health and trends (the "progress" screen here).
+  add("fuelLevel", "progress", "fuel");
   add("fuelWeek", "fuel");
   ["vo2", "weight", "steps"].forEach((k) => {
     if (E[k + "Base"] !== undefined) add(k + "Base", "progress", "metric-" + k);
   });
-  if (fuelExp(t).names[0] !== "Not written yet") add("fuelCarbs", "today", "fuel");
+  if (fuelExp(t).names[0] !== "Not written yet") add("fuelCarbs", "progress", "fuel");
   if (E.runMiles) {
     add("runMiles", "runsheet", "daysheet");
     add("runTarget", "runsheet", "daysheet");
   }
-  if (E.ptTitle && p.extra) add("ptTitle", "today", "daysheet");
+  // Today's Also card says "PT session" with the done count; the title with its move count is on the PT tab and the day sheet.
+  if (E.ptTitle && p.extra) add("ptTitle", "pt", "daysheet");
   if (E.ptDone) add("ptDone", "ptsess");
+  if (E.ptDone && p.extra) add("ptDone", "today");
   if (PTDAILY.length) add("homePT", "pthome");
+  if (PTDAILY.length && t !== RACE) add("homePT", "today");
+  // Today's scores row: sleep, HRV and resting heart rate (a reading or "No data").
+  ["sleep", "hrv", "rhr"].forEach((k) => add("metric." + k, "today"));
+  // The Run tab's three periods: each shows its four numbers.
+  ["w", "m", "y"].forEach((k) => ["miles", "n", "pace", "time"].forEach((x) => add(`run.${k}.${x}`, "run-" + k)));
   const ahead = Object.keys(seed)
     .filter((k) => k.startsWith("plan/") && k.slice(5) >= t && seed[k].lift)
     .map((k) => seed[k].lift);
@@ -1315,16 +1364,35 @@ async function runDate(b, T) {
   const todayR = await read("today");
   const steps = [
     ["ready", () => open("ready", "ready")],
-    ["fuel", () => open("fuel", "fuel")],
+    // Fuel opens from its row on Health and trends (the old Progress content), no longer from Today.
+    [
+      "fuel",
+      async () => {
+        await tab("progress");
+        await open("fuel", "fuel");
+      },
+    ],
     // Today prints today's run on its card; the run sheet (the same builder) is reached from another day's card, so it
     // has no control here and is opened directly. The PT session has a control only on a day whose plan row has PT, and
     // race day shows no PT at home.
     ["runsheet", hasRun ? () => open("runsheet", "runsheet", { d: T }, false) : null],
     [
       "ptsess",
-      hasPT ? () => open("ptsess", "ptsess", { d: T }, !!(plan(T) || {}).extra) : null,
+      // The PT sheets open from the PT tab's rows (Today's Also card ticks them in one tap and links to that tab).
+      hasPT
+        ? async () => {
+            await tab("pt");
+            await open("ptsess", "ptsess", { d: T }, !!(plan(T) || {}).extra);
+          }
+        : null,
     ],
-    ["pthome", () => open("pthome", "pthome", null, PTDAILY.length > 0 && T !== RACE)],
+    [
+      "pthome",
+      async () => {
+        await tab("pt");
+        await open("pthome", "pthome", null, PTDAILY.length > 0 && T !== RACE);
+      },
+    ],
   ];
   for (const [n, f] of steps) {
     if (!f) {
@@ -1395,6 +1463,14 @@ async function runDate(b, T) {
   }
   await close();
   // The Lift and PT tabs (shell): every number they print is read like any other screen's.
+  // The Run tab: each period (week, month, year) is one screen.
+  await tab("run");
+  for (const k of ["w", "m", "y"]) {
+    await pg.evaluate((k) => document.querySelector(`#view [data-rseg="${k}"]`).click(), k);
+    await W(300);
+    const r = await read("run-" + k);
+    ok(`screen run ${k} shows its period`, r.text.includes("Miles") && r.nums.some((x) => x.k === `run.${k}.miles`), r.text.slice(0, 60));
+  }
   await tab("lift");
   await read("lift");
   await tab("pt");

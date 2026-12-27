@@ -57,7 +57,7 @@ for(const scheme of ['light','dark']){
  {await pg.evaluate(()=>{localStorage.removeItem('fp-cache');const v=__store['settings/main']||{};__rt({eventType:'UPDATE',new:{coll:'settings',id:'main',data:v}});});const t0=Date.now();let got=false;while(!got&&Date.now()-t0<2000){await pg.waitForTimeout(100);got=await pg.evaluate(()=>!!localStorage.getItem('fp-cache'));}
   ok(scheme+': timers still fire under the pinned clock (cache saved within 2 s)',got,(Date.now()-t0)+' ms');}
  const planN=Object.keys(seed).filter(k=>k.startsWith('plan/')).length;const st=await pg.evaluate(()=>({plan:Object.keys(__store).filter(k=>k.startsWith('plan/')).length}));
- ok(scheme+': plan days all in store ('+planN+')',st.plan===planN&&(await pg.$$('#view .tli')).length>=1,String(st.plan));
+ ok(scheme+': plan days all in store ('+planN+')',st.plan===planN&&(await pg.$$('#view .scard, #view .t2')).length>=1,String(st.plan));
  ok(scheme+': home-screen tags present',await pg.evaluate(()=>!!document.querySelector('link[rel=apple-touch-icon]')&&document.querySelector('meta[name=apple-mobile-web-app-capable]').content==='yes'));
  await pg.tap('#logBtn');await pg.waitForTimeout(200);
  ok(scheme+': sheet opens with no button focused',await pg.evaluate(()=>document.activeElement&&document.activeElement.id)==='sh');
@@ -98,8 +98,9 @@ for(const scheme of ['light','dark']){
  await pg.tap('[data-w="tick"] >> nth=1');await pg.waitForTimeout(150);await pg.tap('[data-w="finish"] >> nth=0');await pg.waitForTimeout(500);
  ok(scheme+': workout logged set by set and saved',await pg.evaluate(()=>Object.values(__store).some(v=>v&&v.status==='done'&&v.exercises)));
  await go(pg,'today');await pg.waitForTimeout(200);await pg.tap('#logBtn');await pg.waitForTimeout(200);await pg.tap('.sh [data-act="logrun"]');await pg.waitForTimeout(250);
- ok(scheme+': run time box has a keyboard with a colon',await pg.$eval('#rTime',e=>e.type==='text'&&e.inputMode==='text'));
- await pg.fill('#rMi','3.1');await pg.fill('#rTime','28.44');await pg.tap('.sh [data-eff="5"]');await pg.tap('.sh [type="submit"]');await pg.waitForTimeout(400);
+ await pg.tap('.sh [data-act="rftime"]');await pg.waitForTimeout(150);
+ ok(scheme+': run time box has a keyboard with a colon',await pg.$eval('.sh .rftime',e=>e.type==='text'&&e.inputMode==='text'));
+ await pg.fill('.sh .rfmi','3.1');await pg.fill('.sh .rftime','28.44');await pg.tap('.sh [data-act="rfeffopen"]');await pg.tap('.sh [data-act="rfeff"][data-v="5"]');await pg.tap('.sh [data-act="rfsave"]');await pg.waitForTimeout(400);
  ok(scheme+': 28.44 is read as 28:44',await pg.evaluate(()=>Object.values(__store).some(v=>v&&v.miles===3.1&&v.timeSec===1724&&v.effort===5)));
  for(const t of ['today','plan']){await go(pg,t);await pg.waitForTimeout(200);await pg.screenshot({path:out+'-'+scheme+'-'+t+'.png'});}
  ok(scheme+': no sideways scroll',!(await pg.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth)));
@@ -120,7 +121,7 @@ for(const scheme of ['light','dark']){
  ok('expired sign-in queues the write (no rollback), refreshes the token, then sends it',!/Couldn't save/.test(r.toast)&&r.ref>=1&&r.store===!was&&!r.ob,JSON.stringify(r));
  const rows=await pg.evaluate(()=>JSON.parse(localStorage.getItem('fp-cache')).rows.length);
  await pg.evaluate(()=>localStorage.setItem('mock-empty','1'));await pg.reload();await pg.waitForTimeout(1000);
- const after=await pg.evaluate(()=>({rows:JSON.parse(localStorage.getItem('fp-cache')).rows.length,tli:document.querySelectorAll('#view .tli').length}));
+ const after=await pg.evaluate(()=>({rows:JSON.parse(localStorage.getItem('fp-cache')).rows.length,tli:document.querySelectorAll('#view .scard, #view .t2').length}));
  ok('an empty read does not wipe the cached plan',after.rows===rows&&after.tli>=1,JSON.stringify([rows,after]));
  // CDN libraries load pinned and integrity-checked (Subresource Integrity); the route aborts the request itself
  {const good=await pg.evaluate(()=>FP.libs.pdf.integrity);
@@ -142,7 +143,7 @@ for(const scheme of ['light','dark']){
  // expired token, no signal: the saved user draws the cached plan at once, never the sign-in screen
  await pg.evaluate(()=>{localStorage.removeItem('mock-sess');localStorage.setItem('fp-auth',JSON.stringify({access_token:'x',expires_at:1,user:{id:'u1'}}));localStorage.setItem('fp-last-sync',String(Date.now()-3*3600e3));sessionStorage.setItem('mode','expired');});
  await pg.reload();await pg.waitForTimeout(800);
- const ex=await pg.evaluate(()=>({auth:!!document.querySelector('.auth'),tli:document.querySelectorAll('#view .tli').length,pill:(document.querySelector('#syncRow')||{}).textContent||'',v:document.querySelector('#view').textContent.slice(0,200)}));
+ const ex=await pg.evaluate(()=>({auth:!!document.querySelector('.auth'),tli:document.querySelectorAll('#view .scard, #view .t2').length,pill:(document.querySelector('#syncRow')||{}).textContent||'',v:document.querySelector('#view').textContent.slice(0,200)}));
  ok('expired sign-in with no signal: cached plan shows within 1 s, no sign-in screen',!ex.auth&&ex.tli>=1,JSON.stringify(ex));
  ok('a failed load with an old sync shows "Updated 3 h ago"',ex.pill==='Updated 3 h ago',ex.pill);
  await pg.evaluate(()=>{sessionStorage.removeItem('mode');localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));});await pg.reload();await pg.waitForTimeout(900);
@@ -199,9 +200,9 @@ for(const scheme of ['light','dark']){
  const keys=await pg.evaluate(async()=>{const out=[];for(const n of await caches.keys()){const c=await caches.open(n);(await c.keys()).forEach(r=>out.push(new URL(r.url).pathname));}return out;});
  ok('the offline shell stores supabase-js and the page',keys.some(k=>/vendor\/supabase-js-[\d.]+\.js$/.test(k))&&keys.includes('/'),JSON.stringify(keys));
  mode='down';await pg.evaluate(()=>sessionStorage.setItem('off','1'));await pg.reload();await pg.waitForTimeout(1200);
- const off=await pg.evaluate(()=>({ready:!!(window.FP&&FP.ready),tli:document.querySelectorAll('#view .tli').length,txt:document.querySelector('#view').textContent.slice(0,120)}));
+ const off=await pg.evaluate(()=>({ready:!!(window.FP&&FP.ready),tli:document.querySelectorAll('#view .scard, #view .t2').length,txt:document.querySelector('#view').textContent.slice(0,120)}));
  ok('with no network at all the app opens from the shell and shows the cached plan',off.ready&&off.tli>=1&&!/Couldn't load/.test(off.txt),JSON.stringify(off));
- mode='slow';const t0=Date.now();await pg.reload({waitUntil:'commit',timeout:12000}).catch(()=>{});let shown=false;while(!shown&&Date.now()-t0<9000){await pg.waitForTimeout(200);shown=await pg.evaluate(()=>document.querySelectorAll('#view .tli').length>0).catch(()=>false);}
+ mode='slow';const t0=Date.now();await pg.reload({waitUntil:'commit',timeout:12000}).catch(()=>{});let shown=false;while(!shown&&Date.now()-t0<9000){await pg.waitForTimeout(200);shown=await pg.evaluate(()=>document.querySelectorAll('#view .scard, #view .t2').length>0).catch(()=>false);}
  ok('on a signal that never answers, the shell opens within about 3 s',shown&&Date.now()-t0<6000,(Date.now()-t0)+' ms');
  ok('service worker: no script errors',errs.length===0,errs.join('|'));
  await ctx.close();srv.closeAllConnections();srv.close();}
