@@ -975,11 +975,11 @@ function screensExp(t, E) {
     add("runMiles", "runsheet", "daysheet");
     add("runTarget", "runsheet", "daysheet");
   }
-  // Today's Also card says "PT session" with the done count; the title with its move count is on the PT tab and the day sheet.
-  if (E.ptTitle && p.extra) add("ptTitle", "pt", "daysheet");
-  if (E.ptDone) add("ptDone", "ptsess");
-  if (E.ptDone && p.extra) add("ptDone", "today");
-  if (PTDAILY.length) add("homePT", "pthome");
+  // Today's Also card says "PT session" with the done count; the title with its move count is on the day sheet. The PT tab
+  // (rebuild slice 5) shows the session's done count and the PT at home count on its cards (no PT at home on race day).
+  if (E.ptTitle && p.extra) add("ptTitle", "daysheet");
+  if (E.ptDone && p.extra) add("ptDone", "today", "pt");
+  if (PTDAILY.length && t !== RACE) add("homePT", "pt");
   if (PTDAILY.length && t !== RACE) add("homePT", "today");
   // Today's scores row: sleep, HRV and resting heart rate (a reading or "No data").
   ["sleep", "hrv", "rhr"].forEach((k) => add("metric." + k, "today"));
@@ -1344,13 +1344,14 @@ async function runDate(b, T) {
         nums: [...root.querySelectorAll("[data-num]")].map((e) => ({
           k: e.dataset.num,
           t: e.textContent.trim(),
+          f: e.dataset.fmt || "",
         })),
       };
     });
     texts[name] = r.text;
     r.nums.forEach((x) => {
       (seen[x.k] = seen[x.k] || new Set()).add(name);
-      (vals[x.k] = vals[x.k] || []).push({ s: name, t: x.t });
+      (vals[x.k] = vals[x.k] || []).push({ s: name, t: x.t, f: x.f });
     });
     return r;
   };
@@ -1358,7 +1359,6 @@ async function runDate(b, T) {
   const E = expected(T);
   // screens
   const hasRun = !!E.runMiles,
-    hasPT = !!E.ptDone,
     NEED = screensExp(T, E);
   await tab("today");
   const todayR = await read("today");
@@ -1373,26 +1373,8 @@ async function runDate(b, T) {
       },
     ],
     // Today prints today's run on its card; the run sheet (the same builder) is reached from another day's card, so it
-    // has no control here and is opened directly. The PT session has a control only on a day whose plan row has PT, and
-    // race day shows no PT at home.
+    // has no control here and is opened directly. The PT sheets left the PT tab (slice 5: its cards tick in place).
     ["runsheet", hasRun ? () => open("runsheet", "runsheet", { d: T }, false) : null],
-    [
-      "ptsess",
-      // The PT sheets open from the PT tab's rows (Today's Also card ticks them in one tap and links to that tab).
-      hasPT
-        ? async () => {
-            await tab("pt");
-            await open("ptsess", "ptsess", { d: T }, !!(plan(T) || {}).extra);
-          }
-        : null,
-    ],
-    [
-      "pthome",
-      async () => {
-        await tab("pt");
-        await open("pthome", "pthome", null, PTDAILY.length > 0 && T !== RACE);
-      },
-    ],
   ];
   for (const [n, f] of steps) {
     if (!f) {
@@ -1504,7 +1486,11 @@ async function runDate(b, T) {
       v = vals[k] || [],
       bad = [];
     v.forEach((x) => {
-      if (x.t !== hook) bad.push(`${x.s} shows "${x.t}", hook "${hook}"`);
+      // An element with a display format (data-fmt) shows the hook's text in that form, worked out here on its own:
+      // "1dp" is one decimal (the Run tab's big miles number); a text that is not a number stays as it is.
+      const want = x.f === "1dp" && hook !== undefined && /^\d+(\.\d+)?$/.test(hook) ? Number(hook).toFixed(1) : hook;
+      if (x.f && x.f !== "1dp") bad.push(`${x.s} has an unknown display format "${x.f}"`);
+      if (x.t !== want) bad.push(`${x.s} shows "${x.t}", hook "${hook}"${x.f ? ` (format ${x.f}: "${want}")` : ""}`);
     });
     if (exp !== undefined && hook !== exp)
       bad.push(`data says "${exp}", hook "${hook}"`);

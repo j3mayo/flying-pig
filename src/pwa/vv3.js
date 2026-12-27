@@ -2449,7 +2449,7 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
  for(const k of await pg.evaluate(t=>Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===t),TDAY))await put(k,null);
  await put('plan/'+TDAY,{date:TDAY,run:{miles:16,label:'Long run 16 mi',long:true},lift:liftDay,extra:'PT: all of it'});await W(400);
  const seen={},bad=[];
- const chk=async name=>{const r=await pg.evaluate(()=>{const n=FPX.numbers(),root=document.getElementById('dlg').open?document.getElementById('sh'):document.getElementById('view');return [...root.querySelectorAll('[data-num]')].map(e=>({k:e.dataset.num,t:e.textContent.trim(),w:n[e.dataset.num]}));});r.forEach(x=>{(seen[x.k]=seen[x.k]||new Set()).add(name);if(x.t!==x.w)bad.push([name,x.k,x.t,x.w]);});};
+ const chk=async name=>{const r=await pg.evaluate(()=>{const n=FPX.numbers(),root=document.getElementById('dlg').open?document.getElementById('sh'):document.getElementById('view');return [...root.querySelectorAll('[data-num]')].map(e=>({k:e.dataset.num,t:e.textContent.trim(),w:e.dataset.fmt?FPX.fmt(e.dataset.fmt,n[e.dataset.num]):n[e.dataset.num]}));});r.forEach(x=>{(seen[x.k]=seen[x.k]||new Set()).add(name);if(x.t!==x.w)bad.push([name,x.k,x.t,x.w]);});};
  await tab('today');await chk('today');await shClose(pg);await goHome(pg);await W(250);await chk('home');await tab('run');await chk('run');
  for(const [a,ds] of [['ready'],['fuel'],['runsheet',{d:TDAY}],['daysheet',{d:TDAY}],['ptsess',{d:TDAY}],['pthome']]){await act(a,ds);await chk(a);}
  await tab('plan');await pg.tap('[data-pseg="week"]');await W(250);await chk('week');await pg.tap('[data-pseg="program"]');await W(250);await chk('program');
@@ -3051,18 +3051,17 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
   const L2=await pg.evaluate(()=>{const v=document.getElementById('view'),row=v.querySelector('[data-act="liftsheet"]');return {day:row?row.dataset.day:'',d:row?row.dataset.d||'':'',view:row?row.dataset.view||'':'',start:v.querySelectorAll('[data-act="workout"]').length,sub:row?row.querySelector('.s').textContent:''};});
   ok('Lift tab: once today\'s lift is done, the next lift is the next planned day, named by its date, to view and not to start',!!nxt&&L2.day===seed['plan/'+nxt].lift&&L2.d===nxt&&L2.view==='1'&&L2.start===0&&L2.sub.startsWith(fd(nxt)),JSON.stringify([nxt,L2]));
   await put('liftlog/'+TDAY,null);await W(300);}
- // PT tab
+ // PT tab (rebuild slice 5): the day's session and PT at home as tickable cards; numbers from the shared numbers
  await go0(pg,'pt');await W(300);
- {const N=await pg.evaluate(()=>FPX.numbers());const T=()=>pg.evaluate(()=>{const v=document.getElementById('view'),g=k=>{const e=v.querySelector(`[data-num="${k}"]`);return e?e.textContent:null;},s=v.querySelector('[data-act="ptsess"]'),h=v.querySelector('[data-act="pthome"]');return {h1:v.querySelector('h1.large').textContent,sd:s?s.dataset.d:'',home:!!h,title:g('ptTitle'),done:g('ptDone'),homePT:g('homePT'),rows:v.querySelectorAll('.group > .row').length,text:v.innerText};});
+ {const N=await pg.evaluate(()=>FPX.numbers());const T=()=>pg.evaluate(()=>{const v=document.getElementById('view'),g=k=>{const e=v.querySelector(`[data-num="${k}"]`);return e?e.textContent:null;};const cards=[...v.querySelectorAll('.ptcard')];return {h1:v.querySelector('h1.large').textContent,cards:cards.map(c=>c.querySelector('h3').textContent),mv:v.querySelectorAll('[data-act="ptmove"]').length,hm:v.querySelectorAll('[data-act="pthomet"]').length,done:g('ptDone'),homePT:g('homePT'),text:v.innerText};});
   const a=await T();
-  ok('PT tab: today\'s PT session and PT at home, each with the number every other screen shows',a.h1==='PT'&&a.sd===TDAY&&a.home&&a.rows===2&&!!N.ptTitle&&a.title===N.ptTitle&&a.done===N.ptDone&&a.homePT===N.homePT,JSON.stringify([a,N.ptTitle,N.ptDone,N.homePT]));
-  await pg.tap('#view [data-act="pthome"]');await W(500);const ticks=await pg.$$('.sh [data-act="pttick"]');if(ticks[0]){await ticks[0].tap();await W(400);}await shClose(pg);await W(300);
+  ok('PT tab: the session card and PT at home card show the same counts every other screen shows',a.h1==='PT'&&a.cards.includes('PT session')&&a.cards.includes('PT at home')&&a.mv>0&&a.hm>0&&a.done===N.ptDone&&a.homePT===N.homePT,JSON.stringify([a,N.ptDone,N.homePT]));
+  await pg.tap('#view [data-act="pthomet"] >> nth=0');await W(500);
   const N2=await pg.evaluate(()=>FPX.numbers()),b2=await T();
-  ok('PT tab: a tick in the PT at home sheet shows on the row at once',ticks.length>0&&/^1 of \d+ done$/.test(N2.homePT)&&b2.homePT===N2.homePT,JSON.stringify([N2.homePT,b2.homePT]));
-  await pg.tap('#view [data-act="ptsess"]');await W(500);const pt=await pg.evaluate(()=>({open:document.getElementById('dlg').open,ticks:document.querySelectorAll('.sh [data-act="ptsesstick"]').length}));await shClose(pg);
-  ok('PT tab: the PT session row opens its checklist',pt.open&&pt.ticks>0,JSON.stringify(pt));
+  ok('PT tab: a tick on a PT at home row shows on the card at once',/^1 of \d+ done$/.test(N2.homePT)&&b2.homePT===N2.homePT,JSON.stringify([N2.homePT,b2.homePT]));
+  await pg.tap('#view [data-act="pthomet"] >> nth=0');await W(500);
   const p0=await pg.evaluate(t=>__store['plan/'+t],TDAY);await put('plan/'+TDAY,Object.assign({},p0,{extra:''}));await W(400);const c=await T();
-  ok('PT tab: a day with no PT session says so and offers no checklist',c.sd===''&&/No PT session today/.test(c.text)&&c.title===null&&c.rows===2,JSON.stringify(c));
+  ok('PT tab: a day with no PT session says so and offers no ticks for it',/No session this day/.test(c.text)&&c.mv===0&&c.done===null&&c.hm>0,JSON.stringify(c));
   await put('plan/'+TDAY,p0);await W(300);}
  // Text sizes in the shell: nothing under 12 px but the tab labels
  {const sm=await pg.evaluate(()=>{const out=[];for(const e of document.querySelectorAll('#nav *, nav.tabs *')){const own=[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());if(!own)continue;const f=parseFloat(getComputedStyle(e).fontSize);if(e.closest('.tab')?f<10:f<12)out.push(e.textContent.trim()+':'+f);}return out;});
@@ -3529,6 +3528,7 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
       (k) => ({
         on: document.querySelector(`#view [data-rseg="${k}"]`).getAttribute("aria-pressed"),
         v: Object.fromEntries(["miles", "n", "pace", "time"].map((x) => [x, (document.querySelector(`#view [data-num="run.${k}.${x}"]`) || {}).textContent])),
+        fmt: (document.querySelector(`#view [data-num="run.${k}.miles"]`) || { dataset: {} }).dataset.fmt || "",
         bars: document.querySelectorAll("#view .rchart i").length,
         big: (() => {
           const c = getComputedStyle(document.querySelector("#view .rbig"));
@@ -3547,7 +3547,9 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
       N = await nums(),
       got = {};
     for (const k of ["w", "m", "y"]) got[k] = await readSeg(k);
-    const bad = ["w", "m", "y"].filter((k) => !(got[k].on === "true" && ["miles", "n", "pace", "time"].every((x) => got[k].v[x] === N[`run.${k}.${x}`]) && got[k].v.miles === want[k].miles && got[k].v.n === want[k].n && got[k].v.pace === want[k].pace));
+    // The big miles number prints the shared number with one decimal (data-fmt "1dp", as in the prototype: "5.0").
+    const d1 = (x) => Number(x).toFixed(1);
+    const bad = ["w", "m", "y"].filter((k) => !(got[k].on === "true" && got[k].fmt === "1dp" && ["n", "pace", "time"].every((x) => got[k].v[x] === N[`run.${k}.${x}`]) && got[k].v.miles === d1(N[`run.${k}.miles`]) && got[k].v.miles === d1(want[k].miles) && got[k].v.n === want[k].n && got[k].v.pace === want[k].pace));
     ok("run: W, M and Y each show miles, runs, pace and time as the shared numbers, and they match the stored runs counted here", bad.length === 0, JSON.stringify([bad, got, want]));
     ok("run: the chart has one bar per day of the week, per week of the month and per month of the year", got.w.bars === 7 && got.m.bars >= 4 && got.m.bars <= 6 && got.y.bars === 12, [got.w.bars, got.m.bars, got.y.bars].join());
     ok("run: the big number is the one heavy italic on the tab", got.w.big === "italic 800", got.w.big);
@@ -3560,7 +3562,7 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
     for (const k of ["w", "m", "y"]) got2[k] = await readSeg(k);
     ok(
       "run: a stored run dated in the year but outside this week moves the year's numbers, and each period still matches the stored rows",
-      +want2.y.n === +y0.n + 1 && ["w", "m", "y"].every((k) => got2[k].v.miles === want2[k].miles && got2[k].v.n === want2[k].n && got2[k].v.pace === want2[k].pace),
+      +want2.y.n === +y0.n + 1 && ["w", "m", "y"].every((k) => got2[k].v.miles === d1(want2[k].miles) && got2[k].v.n === want2[k].n && got2[k].v.pace === want2[k].pace),
       JSON.stringify([got2, want2]),
     );
     await put("runs/s4-jan", null);
@@ -3868,9 +3870,138 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
     await W(300);
     const b2 = await scan();
     ok("today and run at 320: no row wraps, nothing scrolls sideways and no text is under 12 px", !a.small.length && !a.wrap.length && !a.wide && !b2.small.length && !b2.wrap.length && !b2.wide, JSON.stringify([a, b2]));
+    // Slice 4 flaws seen at 320, fixed in slice 5: a hand-entered run with no time was cut ("by ha...") beside "No time";
+    // the run form's minus and plus sat past the sheet's side margin; the big week number printed "7" for "7.0".
+    await put("runs/s4-c", { date: TDAY, miles: 4, timeSec: null, long: false, source: "manual", notes: "", treadmill: true });
+    await put("runs/s4-d", { date: TDAY, miles: 2, timeSec: null, long: false, source: "manual", notes: "" });
+    await W(400);
+    const rows = await pg.evaluate(() =>
+      [...document.querySelectorAll("#view .rlist .rr")].map((r) => ({
+        id: r.dataset.id,
+        cut: [...r.querySelectorAll(".m b, .m small, .r")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent),
+        r: r.querySelector(".r").innerText.replace(/\s+/g, " "),
+        sub: r.querySelector(".m small").textContent,
+      })),
+    );
+    const hc = rows.find((x) => x.id === "s4-c"),
+      hd = rows.find((x) => x.id === "s4-d");
+    ok(
+      "run at 320: hand-entered runs with no time print their whole date line beside No time, with Treadmill or By hand under it",
+      !!hc && !!hd && rows.every((x) => !x.cut.length) && hc.r === "No time Treadmill" && hd.r === "No time By hand" && /^\w{3}, \w{3} \d+ · 4 mi$/.test(hc.sub),
+      JSON.stringify(rows),
+    );
+    const big = await pg.evaluate(() => {
+      const e = document.querySelector('#view .rbig [data-num="run.w.miles"]');
+      return e ? { t: e.textContent, f: e.dataset.fmt, n: FPX.numbers()["run.w.miles"] } : null;
+    });
+    ok("run: the big week number prints one decimal, like the prototype, from the shared number", !!big && big.f === "1dp" && /^\d+\.\d$/.test(big.t) && big.t === Number(big.n).toFixed(1), JSON.stringify(big));
+    await pg.tap('[data-act="logrun"]');
+    await W(500);
+    const stp = await pg.evaluate(() => {
+      const b = document.querySelector(".sh-body.pf"),
+        cs = b && getComputedStyle(b),
+        r = b && b.getBoundingClientRect(),
+        L = r && r.left + parseFloat(cs.paddingLeft),
+        Rr = r && r.right - parseFloat(cs.paddingRight);
+      return b ? { pad: [L, Rr], btn: [...b.querySelectorAll(".stepper .gbtn")].map((g) => { const q = g.getBoundingClientRect(); return [Math.round(q.left), Math.round(q.right), q.width]; }) } : null;
+    });
+    ok("run form at 320: the minus and plus buttons sit inside the sheet's side margins, still 44 pt or more", !!stp && stp.btn.length === 2 && stp.btn.every(([l, r, w]) => l >= stp.pad[0] - 0.5 && r <= stp.pad[1] + 0.5 && w >= 44), JSON.stringify(stp));
+    await shClose(pg);
+    await put("runs/s4-c", null);
+    await put("runs/s4-d", null);
     await put("runs/s4-b", null);
   }
   ok("rebuild slices 3 and 4: no script errors", errs.length === 0, errs.join("|"));
+  await ctx.close();
+}
+// ---- Rebuild slice 5: PT tab writes (session ticks into the PT liftlog row, home ticks into daily, Undo and Redo, offline, past and future days) ----
+{
+  const { ctx, pg, errs } = await openAt0(FP_NOW);
+  const get = (k) => pg.evaluate((k) => (__store[k] === undefined ? null : JSON.parse(JSON.stringify(__store[k]))), k);
+  const ptKeys = (d) => pg.evaluate((d) => Object.keys(__store).filter((k) => k.startsWith("liftlog/") && __store[k] && __store[k].date === d && __store[k].day === "P"), d);
+  const toast = () => pg.evaluate(() => { const t = document.querySelector(".toast"); return t ? { msg: t.querySelector('[role="status"]').textContent, btn: [...t.querySelectorAll("button")].map((x) => x.textContent) } : { msg: "", btn: [] }; });
+  const tapToast = async () => { await W(700); await pg.tap(".toast .toast-act"); await W(500); };
+  const PTSHAPE = "date,day,done,source,status";
+  await go0(pg, "pt");
+  await W(400);
+  // the latest day up to today whose plan row has a PT session (past days can be ticked, as on the old Day page)
+  const PD = Object.keys(seed).filter((k) => k.startsWith("plan/") && k.slice(5) <= TDAY && seed[k].extra).map((k) => k.slice(5)).sort().pop() || TDAY;
+  const goPT = async (d, n) => { if (!(await pg.$(`#view [data-act="ptday"][data-d="${d}"]`))) { await pg.tap(`#view [data-act="ptdaywk"][data-n="${n}"]`); await W(300); } await pg.tap(`#view [data-act="ptday"][data-d="${d}"]`); await W(400); };
+  if (PD !== TDAY) await goPT(PD, -1);
+  const hasSess = (await pg.$$('#view [data-act="ptmove"]')).length > 0;
+  ok("PT writes: the fixtures have a PT session day to tick", hasSess);
+  if (hasSess) {
+    const k0 = await ptKeys(PD);
+    for (const k of k0) await pg.evaluate((k) => { delete __store[k]; __rt({ eventType: "DELETE", old: { coll: "liftlog", id: k.slice(8) } }); }, k);
+    await W(300);
+    const id = await pg.getAttribute('#view [data-act="ptmove"] >> nth=0', "data-id");
+    await pg.tap('#view [data-act="ptmove"] >> nth=0');
+    await W(500);
+    let ks = await ptKeys(PD);
+    const row = ks[0] ? await get(ks[0]) : null, t1 = await toast();
+    ok("PT writes: a session tick writes the PT row the coach reads (date, day P, manual, done list with load and scheme)", ks.length === 1 && Object.keys(row).sort().join() === PTSHAPE && row.day === "P" && row.source === "manual" && row.done.length === 1 && row.done[0].id === id && "load" in row.done[0] && "scheme" in row.done[0], JSON.stringify(row));
+    ok("PT writes: the toast names the move with Undo", / done$/.test(t1.msg) && JSON.stringify(t1.btn) === '["Undo"]', JSON.stringify(t1));
+    ok("PT writes: the circle is ticked at once", (await pg.getAttribute(`#view [data-act="ptmove"][data-id="${id}"]`, "aria-checked")) === "true");
+    await tapToast();
+    ks = await ptKeys(PD);
+    const t2 = await toast();
+    ok("PT writes: Undo removes the row it made and offers Redo", ks.length === 0 && / unticked$/.test(t2.msg) && JSON.stringify(t2.btn) === '["Redo"]', JSON.stringify([ks, t2]));
+    await tapToast();
+    ks = await ptKeys(PD);
+    ok("PT writes: Redo writes the same row again", ks.length === 1 && JSON.stringify((await get(ks[0])).done.map((x) => x.id)) === JSON.stringify([id]), JSON.stringify(ks));
+    await pg.tap('#view [data-act="ptmoveall"]');
+    await W(500);
+    ks = await ptKeys(PD);
+    const all = await get(ks[0]), n = (await pg.$$('#view [data-act="ptmove"]')).length, before = JSON.stringify(await get(ks[0]));
+    ok("PT writes: Tick all marks every move and the row done", all.status === "done" && all.done.length === n, JSON.stringify(all));
+    await pg.tap('#view [data-act="ptmove"] >> nth=0');
+    await W(500);
+    await tapToast();
+    ok("PT writes: Undo after unticking one move writes the row back exactly as it was", JSON.stringify(await get((await ptKeys(PD))[0])) === before);
+    // offline: the tick shows, the write waits in the outbox, the toast says so, Undo still works
+    await pg.evaluate(() => { window.__offline = true; });
+    const id2 = await pg.getAttribute('#view [data-act="ptmove"] >> nth=0', "data-id");
+    await pg.tap('#view [data-act="ptmove"] >> nth=0');
+    await W(600);
+    const ob = await pg.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("fp-outbox") || "{}"))), t3 = await toast();
+    ok("PT writes offline: the untick shows at once, waits in the outbox, the toast says it is saved on this phone with Undo", ob.some((k) => k.startsWith("liftlog/")) && /^Saved on this phone/.test(t3.msg) && JSON.stringify(t3.btn) === '["Undo"]' && (await pg.getAttribute(`#view [data-act="ptmove"][data-id="${id2}"]`, "aria-checked")) === "false", JSON.stringify([ob, t3]));
+    await tapToast();
+    ok("PT writes offline: Undo ticks it again with no signal", (await pg.getAttribute(`#view [data-act="ptmove"][data-id="${id2}"]`, "aria-checked")) === "true");
+    await pg.evaluate(() => { window.__offline = false; window.dispatchEvent(new Event("online")); });
+    await W(1200);
+    const back = await get((await ptKeys(PD))[0]);
+    ok("PT writes offline: back online the row lands as it shows (all moves done) and the outbox empties", !!back && back.done.length === n && !(await pg.evaluate(() => localStorage.getItem("fp-outbox"))), JSON.stringify(back));
+  }
+  else for (let i = 0; i < 10; i++) ok("PT writes: no PT session day in these fixtures (n/a)", true);
+  if (PD !== TDAY) { await pg.tap('[data-act="pttoday"]'); await W(400); }
+  // PT at home: today's daily row, Undo restores the counts
+  {
+    const d0 = await get("daily/" + TDAY), pt0 = JSON.stringify((d0 && d0.pt) || {});
+    const hid = await pg.getAttribute('#view [data-act="pthomet"] >> nth=0', "data-id");
+    await pg.tap('#view [data-act="pthomet"] >> nth=0');
+    await W(500);
+    const d1 = await get("daily/" + TDAY);
+    ok("PT writes: a home tick writes that move's count into today's daily row", !!d1 && d1.pt && d1.pt[hid] >= 1, JSON.stringify(d1 && d1.pt));
+    await tapToast();
+    const d2 = await get("daily/" + TDAY);
+    ok("PT writes: Undo puts the home counts back exactly", JSON.stringify((d2 && d2.pt) || {}) === pt0, JSON.stringify([pt0, d2 && d2.pt]));
+  }
+  // past and future days
+  {
+    const y = addD(TDAY, -1), f = addD(TDAY, 1);
+    await goPT(y, -1);
+    await W(400);
+    const past = await pg.evaluate(() => { const v = document.getElementById("view"); return { mv: v.querySelectorAll('button[data-act="ptmove"]').length, hm: v.querySelectorAll('button[data-act="pthomet"]').length, ro: v.querySelectorAll(".ckb.ro").length, back: !document.getElementById("pageBtn").hidden }; });
+    ok("PT tab, a past day: its session can still be ticked, PT at home is shown read-only, and Back to today shows", past.hm === 0 && past.back && (past.mv > 0 || !(seed["plan/" + y] || {}).extra), JSON.stringify(past));
+    await goPT(f, 1);
+    await W(400);
+    const fut = await pg.evaluate(() => { const v = document.getElementById("view"); return { mv: v.querySelectorAll('[data-act="ptmove"],[data-act="ptmoveall"],[data-act="pthomet"],[data-act="pthomeall"]').length, text: v.innerText }; });
+    ok("PT tab, a future day: view only, no circles or Tick all", fut.mv === 0 && /view only/.test(fut.text), JSON.stringify(fut.mv));
+    await pg.tap('[data-act="pttoday"]');
+    await W(400);
+    ok("PT tab: Back to today returns to today's cards", (await pg.$$('#view button[data-act="pthomet"]')).length > 0);
+  }
+  ok("rebuild slice 5 PT writes: no script errors", errs.length === 0, errs.join("|"));
   await ctx.close();
 }
 ok('no em dashes',!html.includes('\u2014'));

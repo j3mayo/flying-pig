@@ -1662,6 +1662,15 @@ button.prow:active {
   gap: 22px;
   margin: 16px 0 14px;
 }
+/* At 320 the two buttons and the number stay inside the sheet's side margins. */
+@media (max-width: 360px) {
+  .stepper {
+    gap: 12px;
+  }
+  .smi {
+    min-width: 120px;
+  }
+}
 .stepper .gbtn {
   width: 54px;
   height: 54px;
@@ -1673,7 +1682,7 @@ button.prow:active {
   display: flex;
   align-items: baseline;
   justify-content: center;
-  min-width: 150px;
+  min-width: min(150px, calc(100% - 2 * 54px - 2 * 22px));
   font: 600 48px/1.1 var(--font);
   letter-spacing: -0.03em;
 }
@@ -1738,6 +1747,205 @@ button.prow:active {
   background: var(--tint);
   border-color: var(--tint);
   color: var(--on-tint);
+}
+/* PT tab (rebuild slice 5, from the prototype's PT screen). */
+.ptpick {
+  margin-top: 6px;
+}
+.ptpick .lbl {
+  font: 400 15px var(--font);
+  color: var(--label-2);
+  min-width: 0;
+}
+.ptpick .scale7 {
+  margin-bottom: 0;
+}
+.ptpick .dsm {
+  display: none;
+}
+@media (max-width: 379px) {
+  .ptpick .dlg {
+    display: none;
+  }
+  .ptpick .dsm {
+    display: inline;
+  }
+}
+.tcard {
+  background: var(--glass);
+  border: 1px solid var(--hair);
+  border-radius: 24px;
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+}
+.ptcard {
+  padding: 16px 18px 6px;
+  margin-top: 12px;
+}
+.ptcard .pth {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 24px;
+}
+.ptcard .ptk {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ptcard .ptk .kl {
+  color: var(--pt);
+  flex: none;
+}
+.ptcard .ptk .s2 {
+  font: 600 12px/1.3 var(--font);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--label-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ptcard .pth .gbtn {
+  margin: -4px -6px -4px 0;
+}
+.ptcard h3 {
+  font: 700 22px/1.2 var(--font);
+  letter-spacing: -0.02em;
+  margin: 4px 0 4px;
+}
+.ptcard > .sub15 {
+  margin: 2px 0 12px;
+}
+.ptrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+}
+.ptrow + .ptrow {
+  border-top: 1px solid var(--hair);
+}
+.ptrow .nm {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border: 0;
+  background: none;
+  padding: 6px 0;
+  margin: 0;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ptrow .nm:active {
+  opacity: 0.6;
+}
+.ptrow .nm b {
+  font: 600 17px/1.3 var(--font);
+  color: var(--label);
+}
+.ptrow .nm small {
+  font-size: 13px;
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+.ptrow.y .nm b {
+  color: var(--label-2);
+}
+.ckb {
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+.ckb.ro {
+  cursor: default;
+}
+.ckb .chk {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  position: relative;
+  transition:
+    background 260ms ease,
+    border-color 260ms;
+}
+.ckb .chk.y {
+  background: var(--good);
+  border-color: var(--good);
+}
+.ckb .chk.y::after {
+  content: "";
+  position: absolute;
+  left: 6.5px;
+  top: 3px;
+  width: 5px;
+  height: 10px;
+  border: solid var(--on-mark);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.ckb.ro .chk:not(.y) {
+  border-style: dashed;
+}
+.tbtn {
+  width: 100%;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  font: 600 15px var(--font);
+  color: var(--label-2);
+  cursor: pointer;
+}
+.tbtn:active {
+  opacity: 0.6;
+}
+.tbtn.red {
+  color: var(--bad);
+}
+.igrp {
+  margin-top: 14px;
+  background: var(--card);
+  border-radius: 16px;
+  padding: 2px 16px;
+}
+.irow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+}
+.irow + .irow {
+  border-top: 1px solid var(--hair);
+}
+.irow b {
+  font-weight: 600;
+  flex: none;
+}
+.irow span {
+  color: var(--label-2);
+  text-align: right;
+  min-width: 0;
 }
 .pick2 {
   display: flex;
@@ -2108,6 +2316,7 @@ const GLY={ok:'<svg viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="c
 const spill=(k,txt)=>`<span class="pill ${k}">${GLY[k]||""}${esc(txt)}</span>`;
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const ICON = {
+  more:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18" cy="12" r="1.7"/></svg>',
   run:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="14.5" cy="4.5" r="1.8"/><path d="M8 20l3-5 3 2 1-5M11 15l-1-5 4-1.5 2.5 3.5H20M6.5 12l3-3.5"/></svg>',
   lift:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 12h18M6 8v8M9 6.5v11M15 6.5v11M18 8v8"/></svg>',
   soc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 8l3.5 2.5-1.3 4h-4.4l-1.3-4z"/></svg>',
@@ -2253,6 +2462,11 @@ function weekMiles(w){ const ss=w.sessions||[], m=+w.miles||0; return ss.some(s=
 /* ---------- shared numbers: one function per number, read by every screen (src/BUILD.md, "Shared numbers") ----------
    A value a test can check sits in an element with data-num="key"; FPX.numbers(date)[key] is the same text. */
 const nm=(k,txt)=>`<span data-num="${k}">${esc(txt)}</span>`;
+/* Display formats, the one place a screen may print a shared number in another form than the hook's text. An element
+   that does carries data-fmt; its text is NUM_FMT[fmt](the hook's text). "1dp": one decimal (the Run tab's big miles
+   number, as in the prototype: "5.0" where the hook says "5"); a text that is not a number ("No data") is left as is. */
+const NUM_FMT={ "1dp":t=>t!==""&&isFinite(+t)?(+t).toFixed(1):t };
+const nmF=(k,txt,f)=>`<span data-num="${k}" data-fmt="${f}">${esc(NUM_FMT[f](txt))}</span>`;
 /* A day's logged runs as one run (a split long run arrives as 2 or 3 rows): total miles and time, pace, the first row's heart rate. */
 function dayRun(d){ const rr=runsOn(d); if(!rr.length) return null; const miles=sum(rr.map(r=>+r.miles||0)), timeSec=sum(rr.map(r=>+r.timeSec||0));
   return {n:rr.length, miles, mi:r1(miles), timeSec, pace:miles&&timeSec?timeSec/miles:null, hr:rr[0].avgHR||null, id:rr[0].id, wait:!!rr[0].awaitWatch}; }
@@ -2341,7 +2555,7 @@ function arcCard(t){ const P=prog(); if(P.shape!=="new"||!P.race) return "";
   return `<button class="arc" type="button" data-act="myplan" aria-label="${esc(aria)}${twv?` This week ${esc(twv)}.`:""}"><div class="arc-top"><span class="t" data-num="stage">${esc(st.label)}</span>${twv?`<span class="r" data-num="weekMiles">${esc(twv)}</span>`:""}${CHEV}</div>
     <div class="arc-cols" aria-hidden="true">${bars}</div><div class="arc-ph" aria-hidden="true">${groups.map(g=>`<span style="flex:${g.n} 1 0"${g.k===cur?' class="on"':""}>${esc(g.l)}</span>`).join("")}</div></button>`; }
 
-window.FPX={runStats:(k,t)=>{ const R=runStats(k,t||todayISO()); return {from:R.from, to:R.to, n:R.n, miles:R.miles, sec:R.sec, pace:R.pace}; }, readTime:x=>readTime(x), fmtTyped:x=>fmtTyped(x), coachAlerts:t=>coachAlerts(t||todayISO()), load:d=>dayLoad(d), prev:(id,d)=>prevFor(id,d), runKind:r=>runKind(r), runTarget:r=>runTarget(r), targetRows:r=>targetRows(r), axis:(lo,hi,o)=>lineAxis(lo,hi,o), chart:(p,o)=>lineChart(p,o), prog, stage, phaseFill, weekView, nextDecision:t=>nextDecision(t||todayISO()), numbers:d=>numbers(d), week:m=>weekNums(m), metricNow:(k,t)=>metricNow(k,t||todayISO()), coachLate:()=>coachLate(), strength:t=>strengthStatus(t||todayISO()), ready:t=>readiness(t||todayISO()), metric:(k,n)=>metricPts(k,n), rchange:(k,p)=>rangeChange(k,p), pillar:l=>pillarStatus(l), unwritten:d=>unwritten(d), keySession, wsteps:()=>W?wSteps():[], wstep:()=>wStep, wex:()=>W?W.exercises.map(e=>({name:e.name, simple:!!e.simple, block:e.block||"", pt:!!e.pt, sets:e.sets.length})):[]};
+window.FPX={fmt:(f,t)=>NUM_FMT[f](t), runStats:(k,t)=>{ const R=runStats(k,t||todayISO()); return {from:R.from, to:R.to, n:R.n, miles:R.miles, sec:R.sec, pace:R.pace}; }, readTime:x=>readTime(x), fmtTyped:x=>fmtTyped(x), coachAlerts:t=>coachAlerts(t||todayISO()), load:d=>dayLoad(d), prev:(id,d)=>prevFor(id,d), runKind:r=>runKind(r), runTarget:r=>runTarget(r), targetRows:r=>targetRows(r), axis:(lo,hi,o)=>lineAxis(lo,hi,o), chart:(p,o)=>lineChart(p,o), prog, stage, phaseFill, weekView, nextDecision:t=>nextDecision(t||todayISO()), numbers:d=>numbers(d), week:m=>weekNums(m), metricNow:(k,t)=>metricNow(k,t||todayISO()), coachLate:()=>coachLate(), strength:t=>strengthStatus(t||todayISO()), ready:t=>readiness(t||todayISO()), metric:(k,n)=>metricPts(k,n), rchange:(k,p)=>rangeChange(k,p), pillar:l=>pillarStatus(l), unwritten:d=>unwritten(d), keySession, wsteps:()=>W?wSteps():[], wstep:()=>wStep, wex:()=>W?W.exercises.map(e=>({name:e.name, simple:!!e.simple, block:e.block||"", pt:!!e.pt, sets:e.sets.length})):[]};
 
 /* ---------- coach status: settings/coach, written at the start and end of each review ---------- */
 const SENT="Sent. The coach reads it at the next review.";
@@ -3526,8 +3740,10 @@ function recRow(r) {
     : "";
   const right = r.awaitWatch
     ? `<span class="r">Waiting<small>for the watch</small></span>`
-    : `<span class="r">${pc ? fmtPace(pc) + " /mi" : "No time"}${eff ? `<small class="effs">Add effort</small>` : hr ? `<small>${hr}</small>` : ""}</span>`;
-  return `<button class="rr" type="button" data-act="${eff ? "runedit" : "rundetail"}" data-id="${esc(r.id)}"><span class="ic run" aria-hidden="true">${ICON.run}</span><span class="m"><b class="l1">${esc(runName(r))}</b><small class="l1">${esc(fmtDate(r.date))} · ${r1(r.miles)} mi${r.source === "watch" ? "" : " · by hand"}${r.treadmill ? " · treadmill" : ""}</small></span>${right}</button>`;
+    : `<span class="r">${pc ? fmtPace(pc) + " /mi" : "No time"}${eff ? `<small class="effs">Add effort</small>` : hr ? `<small>${hr}</small>` : r.treadmill ? "<small>Treadmill</small>" : r.source === "watch" ? "" : "<small>By hand</small>"}</span>`;
+  /* The date line is only the date and the miles, so it never ends cut at 320. One quiet word under the pace or
+     "No time" says the rest, first that applies: Add effort, heart rate, Treadmill, By hand (the run's page has them all). */
+  return `<button class="rr" type="button" data-act="${eff ? "runedit" : "rundetail"}" data-id="${esc(r.id)}"><span class="ic run" aria-hidden="true">${ICON.run}</span><span class="m"><b class="l1">${esc(runName(r))}</b><small class="l1">${esc(fmtDate(r.date))} · ${r1(r.miles)} mi</small></span>${right}</button>`;
 }
 const runsNewest = () =>
   [...S.runs].sort(
@@ -3546,7 +3762,7 @@ function viewRun() {
     `${nm(`run.${k}.${key}`, txt)}${unit && txt !== NA ? unit : ""}`;
   return `<h1 class="large">Run</h1>${today.map((x) => sessCard(x, t, false)).join("")}
   <div class="seg rseg" role="group" aria-label="Period">${RUN_SEGS.map(([v, s, l]) => `<button type="button" data-rseg="${v}" aria-pressed="${v === k}" aria-label="${l}">${s}</button>`).join("")}</div>
-  <div class="sub15 rlab">${esc(runSegLab(k, t))}</div><div class="rbig">${num("miles", runMiTxt(R))}</div><div class="rbigl">Miles</div>
+  <div class="sub15 rlab">${esc(runSegLab(k, t))}</div><div class="rbig">${nmF(`run.${k}.miles`, runMiTxt(R), "1dp")}</div><div class="rbigl">Miles</div>
   <div class="trio"><div><b>${num("n", runNTxt(R))}</b><small>${R.n === 1 ? "Run" : "Runs"}</small></div><div><b>${num("pace", runPaceTxt(R), " /mi")}</b><small>Avg pace</small></div><div><b>${num("time", runTimeTxt(R))}</b><small>Time</small></div></div>
   ${runChart(k, t)}
   <h2 class="rech">Recent runs</h2><div class="rlist">${runs.length ? runs.slice(0, 4).map(recRow).join("") : '<div class="empty">Runs from your Apple Watch arrive here after each sync.</div>'}</div>
@@ -3675,17 +3891,25 @@ function runShoeSheet(id) {
   );
 }
 /* The day picker both the run page and the run form use: a week at a time, no day after today. */
-const wkRange = (m) => `${shortDate(m)} to ${shortDate(addDays(m, 6))}`;
-function dayPick(wk, sel, act, extra) {
+const wkRange = (m) => {
+  const z = addDays(m, 6);
+  return parse(m).getMonth() === parse(z).getMonth()
+    ? `${shortDate(m)} to ${parse(z).getDate()}`
+    : `${shortDate(m)} to ${shortDate(z)}`;
+};
+function dayPick(wk, sel, act, extra, o) {
+  o = o || {};
   const t = todayISO(),
     ARW = (d) =>
       `<svg viewBox="0 0 9 15" aria-hidden="true"><path d="${d}"/></svg>`;
-  return `<div class="wkrow"><span class="lbl" style="margin:0">Day</span><span class="wkp"><button type="button" data-act="${act}wk" data-n="-1" ${extra || ""} aria-label="Previous week">${ARW("M7.5 1.5L1.5 7.5l6 6")}</button><b>${esc(wkRange(wk))}</b><button type="button" data-act="${act}wk" data-n="1" ${extra || ""} aria-label="Next week"${addDays(wk, 7) > t ? " disabled" : ""}>${ARW("M1.5 1.5l6 6-6 6")}</button></span></div>
+  /* o.fut: days after today can be picked (to view them), up to the week o.last falls in; o.label: the words on the left. */
+  const nextOff = o.fut ? addDays(wk, 7) > (o.last || t) : addDays(wk, 7) > t;
+  return `<div class="wkrow"><span class="lbl l1" style="margin:0">${o.label ? o.label : "Day"}</span><span class="wkp"><button type="button" data-act="${act}wk" data-n="-1" ${extra || ""} aria-label="Previous week">${ARW("M7.5 1.5L1.5 7.5l6 6")}</button><b>${esc(wkRange(wk))}</b><button type="button" data-act="${act}wk" data-n="1" ${extra || ""} aria-label="Next week"${nextOff ? " disabled" : ""}>${ARW("M1.5 1.5l6 6-6 6")}</button></span></div>
   <div class="scale7" role="group" aria-label="Day">${Array.from(
     { length: 7 },
     (_, i) => {
       const d = addDays(wk, i);
-      return `<button type="button" data-act="${act}" data-d="${d}" ${extra || ""} aria-pressed="${d === sel}" aria-label="${esc(longDate(d))}" class="${d === t ? "td" : ""}"${d > t ? " disabled" : ""}>${DOW[parse(d).getDay()][0]}<small>${parse(d).getDate()}</small></button>`;
+      return `<button type="button" data-act="${act}" data-d="${d}" ${extra || ""} aria-pressed="${d === sel}" aria-label="${esc(longDate(d))}${d === t ? ", today" : ""}" class="${d === t ? "td" : ""}"${d > t && !o.fut ? " disabled" : ""}>${DOW[parse(d).getDay()][0]}<small>${parse(d).getDate()}</small></button>`;
     },
   ).join("")}</div>`;
 }
@@ -4542,13 +4766,88 @@ function viewLift(){ const t=todayISO();
     card=`<div class="group"><button class="row" type="button" data-act="liftsheet" data-day="${esc(day)}"${nx>t?` data-view="1" data-d="${nx}"`:""}><span class="ico lift">${ICON.lift}</span><div class="main"><div class="t">${esc(dayName(day))}</div><div class="s">${nx===t?"Today":esc(fmtDate(nx))} · ${nm("exCount."+day, exText(day))}</div></div>${CHEV}</button></div>${nx===t?`<button class="btn-big" type="button" data-act="workout" data-day="${esc(day)}" style="margin-top:12px">${open?"Resume workout":"Start workout"}</button>`:""}`; }
   return `<h1 class="large">Lift</h1><div class="sec" style="margin-top:8px"><div class="sec-h"><h2>Next lift</h2></div>${card}</div>${liftHistory()}
   <div class="sec"><div class="group"><button class="row" type="button" data-act="alllifts"><div class="main"><div class="t">All lifts</div></div>${CHEV}</button></div></div>`; }
-function viewPT(){ const t=todayISO(), p=dayPlan(t), ps=ptSess(t), H=ptHome(t);
-  const sess=p.extra&&ps.n?`<button class="row" type="button" data-act="ptsess" data-d="${t}"><span class="ico pt">${ICON.pt}</span><div class="main"><div class="t" data-num="ptTitle">${esc(ptTitle(t))}</div><div class="s">${ps.all?"All done":nm("ptDone",`${ps.done} of ${ps.n} done`)}</div></div>${CHEV}</button>`
-    :'<div class="row"><div class="main"><div class="t">No PT session today</div></div></div>';
-  /* No home PT on race day (as on Today). */
-  const home=H.n&&t!==prog().race?`<button class="row" type="button" data-act="pthome"><span class="ico pt">${ICON.pt}</span><div class="main"><div class="t">PT at home</div><div class="s" data-num="homePT">${H.done} of ${H.n} done</div></div>${CHEV}</button>`
-    :'<div class="row"><div class="main"><div class="t">No PT at home today</div></div></div>';
-  return `<h1 class="large">PT</h1><div class="sec" style="margin-top:8px"><div class="sec-h"><h2>Today</h2></div><div class="group">${sess}${home}</div></div>`; }
+/* ---------- PT tab (rebuild slice 5) ----------
+   One day at a time (the day chips; today unless another is picked). The PT session's moves and PT at home, each move a
+   name (opens what the plan asks for) and a circle (one tap ticks it, with Undo and Redo through the data layer, so it
+   waits in the outbox offline). Writes are the ones the app has always made: the session is liftlog/{date}~P
+   {date, day:"P", source:"manual", status, done[{id,load,scheme}]} (deleted when nothing is ticked), PT at home is
+   daily/{date}.pt {itemId: count}. What can be ticked follows the old screens: the session on today and earlier days
+   (the Day page offered "Check off" on a past day), PT at home on today only (it never offered a past day); later days
+   are view only. PT is shown exactly as prescribed: the app never changes a load, a set or a rep. */
+let ptSel=null;
+const ptDayOf=()=>ptSel||todayISO();
+/* A PT load as the plan writes it: "35s" and "35/15" are pounds (owner), so they print in full. */
+const ptLoadTxt=l=>{ const x=String(l==null?"":l).trim(); if(!x||x==="BW") return "";
+  if(/^\d+(\.\d+)?s$/.test(x)) return x.slice(0,-1)+" lb";
+  if(/^\d+(\.\d+)?(\/\d+(\.\d+)?)+$/.test(x)) return x.split("/").map(v=>v+" lb").join(" / ");
+  return lbTxt(x); };
+const ptX=v=>String(v||"").replace(/(\d)\s*x\s*(\d)/gi,"$1 × $2");
+const ptAmt=e=>[ptX(e.scheme), e.hold, ptLoadTxt(e.load)].filter(Boolean).join(" · ");
+const ptHomeAmt=it=>[ptX(it.dose), PT_SLOTS[it.slot||"pm"], it.freq].filter(Boolean).join(" · ");
+/* The last week the day chips reach: the week of the last plan row (at least this week). */
+const ptLastDay=()=>{ const ds=Object.keys(S.plan).sort(), t=todayISO(), d=ds[ds.length-1]; return d&&d>t?addDays(monday(d),6):addDays(monday(t),6); };
+/* One move: the name is one control (what it asks for), the circle another. ro: "fut" (no circle) or "past" (a quiet mark). */
+function ptMoveRow(name, amt, on, act, id, d, ro){
+  const nm=`<button class="nm" type="button" data-act="${act}info" data-id="${esc(id)}" data-d="${d}" aria-label="${esc(name)}${amt?", "+esc(amt):""}. What it asks for"><b class="l1">${esc(name)}</b>${amt?`<small class="l1">${nb(amt)}</small>`:""}</button>`;
+  const ck=ro==="fut"?"":ro==="past"?`<span class="ckb ro" role="img" aria-label="${on?"Done":"Not done"}"><span class="chk${on?" y":""}"></span></span>`
+    :`<button class="ckb" type="button" data-act="${act}" data-id="${esc(id)}" data-d="${d}" role="checkbox" aria-checked="${!!on}" aria-label="${esc(name)} done"><span class="chk${on?" y":""}"></span></button>`;
+  return `<div class="ptrow${on?" y":""}">${nm}${ck}</div>`; }
+function viewPT(){ const t=todayISO(), d=ptDayOf(), now=d===t, fut=d>t, p=dayPlan(d), ps=ptSess(d), H=ptHome(d), race=d===prog().race;
+  /* The day in full, or its short form under 380 px, so the date is never cut beside the week switcher. */
+  const tail=now?" · today":fut?" · view only":"", label=`<span class="dlg">${esc(longDay(d))}${tail}</span><span class="dsm">${esc(fmtDate(d))}${tail}</span>`;
+  const pick=`<div class="ptpick">${dayPick(monday(d), d, "ptday", "", {fut:true, last:ptLastDay(), label})}</div>`;
+  /* The session card: the plan row's PT session with its moves (ptFor: the day's group), else the plan's own words. */
+  let sess;
+  if(p.extra&&ps.n){ const st=now?nm("ptDone",`${ps.done} of ${ps.n} done`):ps.all?"done":fut?"planned":ps.done?`${ps.done} of ${ps.n} done`:"missed";
+    sess=`<div class="tcard ptcard${ps.all?" done":""}"><div class="pth"><div class="ptk"><span class="kl">Session</span><span class="s2">· ${st}</span></div><button class="gbtn" type="button" data-act="ptmenu" data-k="sess" aria-label="PT session options">${ICON.more}</button></div><h3 class="l1">PT session</h3>
+      ${ps.ex.map(e=>ptMoveRow(e.name, ptAmt(e), ps.got.has(e.id), "ptmove", e.id, d, fut?"fut":"")).join("")}
+      ${fut?"":`<button class="tbtn" type="button" data-act="ptmoveall" data-d="${d}">${ps.all?"Untick all":"Tick all"}</button>`}</div>`; }
+  else if(p.extra) sess=`<div class="tcard ptcard"><div class="pth"><div class="ptk"><span class="kl">Session</span></div><button class="gbtn" type="button" data-act="ptmenu" data-k="sess" aria-label="PT session options">${ICON.more}</button></div><h3 class="l1">${esc(String(p.extra).replace(/^PT:\s*/,""))}</h3><p class="sub15">From your PT plan</p></div>`;
+  else sess=`<div class="tcard ptcard"><div class="pth"><div class="ptk"><span class="kl">Session</span></div></div><h3 class="l1">No session this day</h3><p class="sub15">PT sessions show here on their days.</p></div>`;
+  /* PT at home: every day but race day (as on Today). */
+  let home="";
+  if(H.n&&!race){ const ro=fut?"fut":now?"":"past", got=(S.daily[d]&&S.daily[d].pt)||{}, cnt=`${H.done} of ${H.n} done`;
+    home=`<div class="tcard ptcard${H.all?" done":""}"><div class="pth"><div class="ptk"><span class="kl">Every day</span><span class="s2">· ${now?nm("homePT",cnt):esc(cnt)}</span></div>${now?`<button class="gbtn" type="button" data-act="ptmenu" data-k="home" aria-label="PT at home options">${ICON.more}</button>`:""}</div><h3 class="l1">PT at home</h3>
+      ${H.slots.flatMap(o=>o.x.items).map(it=>ptMoveRow(it.name, ptHomeAmt(it), (got[it.id]||0)>=(+it.target||1), "pthomet", it.id, d, ro)).join("")}
+      ${now?`<button class="tbtn" type="button" data-act="pthomeall" data-d="${d}">${H.all?"Untick all":"Tick all"}</button>`:""}</div>`; }
+  return `<h1 class="large">PT</h1>${pick}${sess}${home}`; }
+/* What one move asks for, only what the plan holds; with the same tick as the row when it can be ticked. */
+function ptInfoSheet(kind, id, d){ const t=todayISO();
+  let name="", rows=[], on=false, act="", ro=d>t;
+  if(kind==="sess"){ const e=ptFor(d).find(x=>x.id===id)||S.loads.find(x=>x.id===id); if(!e) return; name=e.name; on=ptSessDone(d).has(id); act="ptmove";
+    rows=[["Amount",ptX(e.scheme)],["Load",ptLoadTxt(e.load)],["Hold",e.hold],["Tempo",e.tempo],["Cue",e.cue]]; }
+  else { const it=((S.ptDaily&&S.ptDaily.items)||[]).find(x=>x.id===id); if(!it) return; name=it.name; on=(((S.daily[d]||{}).pt||{})[id]||0)>=(+it.target||1); act="pthomet"; ro=d!==t;
+    rows=[["Amount",ptX(it.dose)],["When",PT_SLOTS[it.slot||"pm"]],["Times a day",(+it.target||1)>1?String(it.target):""],["Note",it.freq]]; }
+  rows=rows.filter(r=>r[1]);
+  openSheet(`<div class="sh-body pf"><span class="kl ttl" style="color:var(--pt)">${kind==="sess"?"PT session":"PT at home"}</span><h3>${esc(name)}</h3>
+    ${rows.length?`<div class="igrp">${rows.map(([a,b])=>`<div class="irow"><b>${a}</b><span>${nb(b)}</span></div>`).join("")}</div>`:""}
+    <div class="btnrow"><button class="cta q" type="button" data-act="close">Close</button>${ro?"":`<button class="cta" type="button" data-act="${act}" data-id="${esc(id)}" data-d="${d}" data-close="1">${on?"Mark not done":"Mark done"}</button>`}</div></div>`, false, "ptinfo", d); }
+/* The card menus: the PT editor and, for PT at home, each time of day's notes (the old sheets, kept). */
+function ptMenu(k){ const t=todayISO(), H=ptHome(t);
+  const notes=k==="home"?H.slots.map(o=>`<button class="mrow" type="button" data-act="ptslot" data-slot="${o.k}"><span class="l1">${esc(PT_SLOTS[o.k])} notes</span></button>`).join(""):"";
+  openSheet(`<div class="sh-body pf"><span class="kl ttl">${k==="home"?"PT at home":"PT session"}</span><h3>Options</h3>${notes}<button class="mrow" type="button" data-act="ptedit"><span class="l1">Edit PT</span></button><div class="btnrow"><button class="cta q" type="button" data-act="close">Close</button></div></div>`, false, "ptmenu"); }
+/* Session ticks: the whole done list is written (as the old sheet did), Undo writes back the row as it was. */
+async function ptMoveTick(d, id, all){ const t=todayISO(); if(d>t) return; const ex=ptFor(d), got=ptSessDone(d); if(!ex.length) return;
+  const was=all?ex.every(e=>got.has(e.id)):got.has(id), e0=ex.find(e=>e.id===id);
+  if(!all&&!e0) return;
+  if(all){ got.clear(); if(!was) ex.forEach(e=>got.add(e.id)); } else if(was) got.delete(id); else got.add(id);
+  const ses=sessOn(d,"P"), ref=db.collection("liftlog").doc(ptSessKey(d)), prev=ses?clone(ses):null;
+  const done=ex.filter(e=>got.has(e.id)).map(e=>({id:e.id, load:e.load||"", scheme:e.scheme||""})), every=done.length>=ex.length;
+  const row={date:d, day:"P", source:"manual", status:every?"done":"in_progress", done};
+  const fwd=()=>done.length?ref.set(row):ref.delete(), back=()=>prev?ref.set(prev):ref.delete();
+  let r; try{ r=await fwd(); }catch(err){ failed(err); return; }
+  const nmx=all?"PT session":e0.name;
+  undoable(r&&r.queued?QUEUED:was?`${nmx} not done`:`${nmx} done`, was?`${nmx} ticked again`:`${nmx} unticked`, back, fwd); }
+/* PT at home ticks: today only, as before. pt is written whole; Undo writes back the counts as they were. */
+async function ptHomeTick(d, id, all){ const t=todayISO(); if(d!==t) return; const H=ptHome(d); if(!H.n) return;
+  const items=H.slots.flatMap(o=>o.x.items), it=items.find(x=>x.id===id); if(!all&&!it) return;
+  const ref=db.collection("daily").doc(d), prev=clone((S.daily[d]||{}).pt||{}), next=Object.assign({}, prev), tg=x=>+x.target||1;
+  const was=all?H.all:(prev[id]||0)>=tg(it);
+  (all?items:[it]).forEach(x=>{ next[x.id]=was?0:tg(x); });
+  const fwd=()=>ref.update({date:d, pt:next}), back=()=>ref.update({date:d, pt:prev});
+  let r; try{ r=await fwd(); }catch(err){ failed(err); return; }
+  const nmx=all?"PT at home":it.name;
+  undoable(r&&r.queued?QUEUED:was?`${nmx} not done`:`${nmx} done`, was?`${nmx} ticked again`:`${nmx} unticked`, back, fwd); }
 /* The sliding highlight behind the selected tab. */
 function moveInd(){ const t=document.querySelector('.tab[aria-current="page"]'), ind=$("#ind"); if(!t||!ind) return; ind.style.width=t.offsetWidth+"px"; ind.style.transform=`translateX(${t.offsetLeft}px)`; }
 window.addEventListener("resize", moveInd);
@@ -4563,8 +4862,9 @@ function render(){ const pg=topPage(), pk=pageKind(pg), t=todayISO();
   const home=tab==="today"&&!pg; for(const id of ["planBtn","setBtn","coachBtn"]){ const b=document.getElementById(id); if(b) b.hidden=!home; }
   { const b=document.getElementById("backBtn"); if(b) b.hidden=!pg; }
   /* The header's worded button: Log run on the Run tab, Edit on a run's page (the run form for a hand entry, effort and notes for a watch run). */
-  { const b=document.getElementById("pageBtn"), r=pk==="run"?S.runs.find(x=>x.id===pg.slice(4)):null; if(b){ b.hidden=!((!pg&&tab==="run")||r);
-      if(!pg&&tab==="run"){ b.dataset.act="logrun"; delete b.dataset.id; b.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Log run'; }
+  { const b=document.getElementById("pageBtn"), r=pk==="run"?S.runs.find(x=>x.id===pg.slice(4)):null, ptOff=!pg&&tab==="pt"&&!!ptSel&&ptSel!==t; if(b){ b.hidden=!((!pg&&tab==="run")||r||ptOff);
+      if(ptOff){ b.dataset.act="pttoday"; delete b.dataset.id; b.textContent="Back to today"; }
+      else if(!pg&&tab==="run"){ b.dataset.act="logrun"; delete b.dataset.id; b.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Log run'; }
       else if(r){ b.dataset.act=r.source==="watch"?"runedit":"runform"; b.dataset.id=r.id; b.textContent="Edit"; } } }
   /* Opening Coach is reading the note: the dot for a new note goes once the page has shown. */
   if(pk==="coach"&&S.loaded){ const n=coachNote(t); if(n&&noteKey(n)!==noteSeen()) try{ localStorage.setItem(NOTE_SEEN, noteKey(n)); }catch(_){} }
@@ -4587,7 +4887,7 @@ function slide(g, dir){ document.querySelectorAll(".wrap.ghost").forEach(x=>x.re
 const keepY=()=>{ if(pages.length) pageY[pages.length-1]=window.scrollY; else scrollAt[tab]=window.scrollY; };
 const setHash=h=>{ try{ history.replaceState(null,"","#"+h); }catch(_){} };
 /* Each tab keeps its own scroll position; tapping the tab that is showing goes to its top. Today's tab always returns to today. */
-function showTab(t){ if(!TABS.includes(t)) return; if(t==="today") selDay=null;
+function showTab(t){ if(!TABS.includes(t)) return; if(t==="today") selDay=null; if(t==="pt"&&tab!=="pt") ptSel=null;
   if(t===tab&&!pages.length){ render(); window.scrollTo(0,0); return; }
   if(pages.length){ pages.length=0; pageY.length=0; } else keepY();
   tab=t; try{ localStorage.setItem("fp_tab",tab); }catch(_){} setHash(tab); render(); window.scrollTo(0, scrollAt[t]||0); }
@@ -5587,6 +5887,17 @@ const ACTS={
   dayopen:a=>{ selDay=!a.dataset.d||a.dataset.d===todayISO()?null:a.dataset.d; closeSheet(); pushPage("day"); window.scrollTo(0,0); },
   rununtick:a=>runUntick(a.dataset.d),
   ptsesstoggle:()=>ptSessToggle(),
+  ptday:a=>{ ptSel=a.dataset.d===todayISO()?null:a.dataset.d; render(); },
+  /* The week arrows keep the weekday; coming back to this week lands on today. */
+  ptdaywk:a=>{ const t=todayISO(), d=addDays(ptDayOf(), 7*(+a.dataset.n)); if(monday(d)>ptLastDay()) return; ptSel=monday(d)===monday(t)||d===t?null:d; render(); },
+  pttoday:()=>{ ptSel=null; render(); window.scrollTo(0,0); },
+  ptmove:a=>{ if(a.dataset.close) closeSheet(); ptMoveTick(a.dataset.d||todayISO(), a.dataset.id); },
+  ptmoveall:a=>ptMoveTick(a.dataset.d||todayISO(), null, true),
+  pthomet:a=>{ if(a.dataset.close) closeSheet(); ptHomeTick(a.dataset.d||todayISO(), a.dataset.id); },
+  pthomeall:a=>ptHomeTick(a.dataset.d||todayISO(), null, true),
+  ptmoveinfo:a=>ptInfoSheet("sess", a.dataset.id, a.dataset.d||todayISO()),
+  pthometinfo:a=>ptInfoSheet("home", a.dataset.id, a.dataset.d||todayISO()),
+  ptmenu:a=>ptMenu(a.dataset.k),
   pthometoggle:()=>ptHomeToggle(),
   runform:a=>runFormOpen({id:a.dataset.id}),
   rfmode:a=>{ if(!RF) return; RF.mode=a.dataset.m==="plan"?"plan":"extra"; if(RF.mode==="plan"&&rfPlanOk(RF.date)) RF.mi=String(r1(+dayPlan(RF.date).run.miles)); RF.sure=""; drawRunForm(); },
