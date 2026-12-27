@@ -8,6 +8,8 @@ fs.mkdirSync(path.dirname(out),{recursive:true});
 const seed={};for(const c of fs.readdirSync(EXP))for(const f of fs.readdirSync(path.join(EXP,c)))seed[c+'/'+f.replace(/\.json$/,'')]=JSON.parse(fs.readFileSync(path.join(EXP,c,f)));
 const html=fs.readFileSync(path.join(DIR,'app.html'),'utf8');
 const mockSb=require('./mock-sb.js').replace('__SEED__',()=>JSON.stringify(seed));
+// Shell navigation (tabs, pushed pages) and the tap-guard wait every tap takes: see shell-nav.js.
+const {go,openSettings,patchTaps}=require('./shell-nav.js');
 const mockTess=`window.Tesseract={recognize:async()=>({data:{text:'Side plank 3 x 30 s each side. Band external rotation 3 x 15.'}})};`;
 const mockPdf=`window.pdfjsLib={GlobalWorkerOptions:{},getDocument:()=>({promise:Promise.resolve({numPages:1,getPage:async()=>({getTextContent:async()=>({items:[{str:'PT plan: Wall slides 3 x 10, prone Y 3 x 12, chin tucks daily.'}]})})})})};`;
 const NOISE=/Failed to load resource|net::ERR|ERR_FAILED|Blocked by route/;const R=[];
@@ -28,7 +30,7 @@ async function route(pg){await pg.addInitScript(([t,p])=>{let fp;Object.definePr
  if(u.includes('tesseract'))return r.fulfill({contentType:'application/javascript',headers:CORS,body:mockTess});
  if(u.includes('pdf.min.js'))return r.fulfill({contentType:'application/javascript',headers:CORS,body:mockPdf});
  return r.abort();});}
-(async()=>{const b=await chromium.launch();
+(async()=>{const b=await chromium.launch();await patchTaps(b);
 // ---- auth gate ----
 {const ctx=await b.newContext({...devices['iPhone 13'],serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!NOISE.test(m.text()))errs.push('console: '+m.text().slice(0,200));});await route(pg);
  await pg.goto('https://app.test/');await pg.waitForTimeout(500);
@@ -75,16 +77,16 @@ for(const scheme of ['light','dark']){
  ok(scheme+': PT request saved with text read from PDF and photo',req&&req.attachments.length===2&&req.attachments.some(a=>a.text.includes('Wall slides'))&&req.attachments.some(a=>a.text.includes('Side plank')),JSON.stringify(req&&req.attachments.map(a=>a.text.slice(0,20))));
  ok(scheme+': after Send the thread stays open with the message in it',(await pg.textContent('.sh-nav .ttl'))==='Coach'&&(await pg.textContent('.sh .msgs')).includes('New PT plan from today'));
  await pg.tap('.sh [data-act="close"]');await pg.waitForTimeout(200);
- await pg.tap('.tab[data-tab="coach"]');await pg.waitForTimeout(200);await pg.tap('.row[data-act="thread"]');await pg.waitForTimeout(300);
+ await go(pg,'coach');await pg.waitForTimeout(200);await pg.tap('.row[data-act="thread"]');await pg.waitForTimeout(300);
  ok(scheme+': the thread shows the attachments on the message',await pg.$$eval('.sh .msg.me',x=>x.length>0&&x[x.length-1].querySelectorAll('.att .a').length===2));await pg.tap('.sh [data-act="close"]');await pg.waitForTimeout(200);
- await pg.tap('#setBtn');await pg.waitForTimeout(250);await pg.tap('.sh [data-act="gear"][data-id="new"]');await pg.waitForTimeout(200);await pg.fill('#gnName','Nike Pegasus 41');await pg.fill('#gnSince','2026-10-20');await pg.fill('#gnBase','10');await pg.tap('[data-act="gearsave"]');await pg.waitForTimeout(300);
+ await openSettings(pg);await pg.waitForTimeout(250);await pg.tap('.sh [data-act="gear"][data-id="new"]');await pg.waitForTimeout(200);await pg.fill('#gnName','Nike Pegasus 41');await pg.fill('#gnSince','2026-10-20');await pg.fill('#gnBase','10');await pg.tap('[data-act="gearsave"]');await pg.waitForTimeout(300);
  const shoeMi=String(Math.round((10+Object.entries(seed).filter(([k,v])=>k.startsWith('runs/')&&v.date>='2026-10-20'&&!v.shoe).reduce((a,[,v])=>a+(+v.miles||0),0))*10)/10)+' mi';
  ok(scheme+': shoes added with miles counted ('+shoeMi+')',(await pg.$$eval('[data-act="gear"]',x=>x.map(e=>e.textContent))).some(t=>t.includes('Pegasus')&&t.includes(shoeMi)));
  const gid=await pg.evaluate(()=>{const it=((__store['settings/gear']||{}).items||[]).find(x=>x.name==='Nike Pegasus 41');return it&&it.id;});
  if(gid){await pg.tap(`[data-act="gear"][data-id="${gid}"]`);await pg.waitForTimeout(250);await pg.tap('[data-act="gearretire"]');await pg.waitForTimeout(300);}
  await pg.evaluate(()=>{const c=document.querySelector('.sh [data-act="close"]');if(c)c.click();});await pg.waitForTimeout(200);
  ok(scheme+': retiring shoes marks them retired',!!gid&&await pg.evaluate(()=>(__store['settings/gear'].items||[]).some(x=>x.name==='Nike Pegasus 41'&&x.retired)));
- await pg.tap('[data-act="goal"][data-i="new"]');await pg.waitForTimeout(200);await pg.fill('#gT','Sub 4:00 marathon');await pg.tap('[data-act="goalsave"]');await pg.waitForTimeout(300);
+ await go(pg,'coach');await pg.waitForTimeout(200);await pg.tap('[data-act="goal"][data-i="new"]');await pg.waitForTimeout(200);await pg.fill('#gT','Sub 4:00 marathon');await pg.tap('[data-act="goalsave"]');await pg.waitForTimeout(300);
  ok(scheme+': goal added',await pg.evaluate(()=>__store['settings/goals'].items.some(i=>i.title==='Sub 4:00 marathon')));
  await pg.evaluate(()=>{window.__failNext='rls';});await pg.tap('[data-act="goal"][data-i="new"]');await pg.waitForTimeout(200);await pg.fill('#gT','Should not stick');await pg.tap('[data-act="goalsave"]');await pg.waitForTimeout(300);
  ok(scheme+': failed save shows message and rolls back',((await pg.textContent('.sh [role="alert"]'))||'').includes("Couldn't save")&&!(await pg.textContent('#view')).includes('Should not stick'));
@@ -92,19 +94,19 @@ for(const scheme of ['light','dark']){
  await pg.evaluate(t=>__rt({eventType:'INSERT',new:{coll:'updates',id:t+'-9',data:{date:t,title:'Nightly test update',detail:'Pushed live'}}}),TDAY);await pg.waitForTimeout(300);
  ok(scheme+': nightly change appears live without reopening',(await pg.textContent('#view')).includes('Nightly test update'));
  await pg.screenshot({path:out+'-'+scheme+'-you.png',fullPage:true});
- await pg.tap('.tab[data-tab="progress"]');await pg.waitForTimeout(200);await pg.tap('[data-act="liftdays"]');await pg.waitForTimeout(250);await pg.tap('.sh [data-act="liftsheet"][data-day="A"]');await pg.waitForTimeout(250);await pg.tap('.sh [data-act="workout"][data-day="A"]');await pg.waitForTimeout(300);
+ await go(pg,'progress');await pg.waitForTimeout(200);await pg.tap('[data-act="liftdays"]');await pg.waitForTimeout(250);await pg.tap('.sh [data-act="liftsheet"][data-day="A"]');await pg.waitForTimeout(250);await pg.tap('.sh [data-act="workout"][data-day="A"]');await pg.waitForTimeout(300);
  await pg.tap('[data-w="tick"] >> nth=1');await pg.waitForTimeout(150);await pg.tap('[data-w="finish"] >> nth=0');await pg.waitForTimeout(500);
  ok(scheme+': workout logged set by set and saved',await pg.evaluate(()=>Object.values(__store).some(v=>v&&v.status==='done'&&v.exercises)));
- await pg.tap('.tab[data-tab="today"]');await pg.waitForTimeout(200);await pg.tap('#logBtn');await pg.waitForTimeout(200);await pg.tap('.sh [data-act="logrun"]');await pg.waitForTimeout(250);
+ await go(pg,'today');await pg.waitForTimeout(200);await pg.tap('#logBtn');await pg.waitForTimeout(200);await pg.tap('.sh [data-act="logrun"]');await pg.waitForTimeout(250);
  ok(scheme+': run time box has a keyboard with a colon',await pg.$eval('#rTime',e=>e.type==='text'&&e.inputMode==='text'));
  await pg.fill('#rMi','3.1');await pg.fill('#rTime','28.44');await pg.tap('.sh [data-eff="5"]');await pg.tap('.sh [type="submit"]');await pg.waitForTimeout(400);
  ok(scheme+': 28.44 is read as 28:44',await pg.evaluate(()=>Object.values(__store).some(v=>v&&v.miles===3.1&&v.timeSec===1724&&v.effort===5)));
- for(const t of ['today','plan']){await pg.tap(`.tab[data-tab="${t}"]`);await pg.waitForTimeout(200);await pg.screenshot({path:out+'-'+scheme+'-'+t+'.png'});}
+ for(const t of ['today','plan']){await go(pg,t);await pg.waitForTimeout(200);await pg.screenshot({path:out+'-'+scheme+'-'+t+'.png'});}
  ok(scheme+': no sideways scroll',!(await pg.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth)));
  // offline relaunch uses cache
  await pg.evaluate(()=>{window.supabase=undefined;});
  ok(scheme+': local cache written for fast relaunch',await pg.evaluate(()=>{const c=JSON.parse(localStorage.getItem('fp-cache')||'null');return !!c&&c.rows.length>100;}));
- await pg.tap('.tab[data-tab="coach"]');await pg.waitForTimeout(200);await pg.tap('#setBtn');await pg.waitForTimeout(250);await pg.tap('.sh [data-act="signout"]');await pg.waitForTimeout(600);
+ await openSettings(pg);await pg.waitForTimeout(250);await pg.tap('.sh [data-act="signout"]');await pg.waitForTimeout(600);
  ok(scheme+': sign out returns to sign-in screen',await pg.isVisible('.auth #auIn'));
  ok(scheme+': no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // ---- platform: expired sign-in and an empty read ----
@@ -167,11 +169,11 @@ for(const scheme of ['light','dark']){
  await pg.evaluate(()=>{const c=document.querySelector('.sh [data-act="close"]');if(c)c.click();});await pg.waitForTimeout(200);
  // realtime rejoin after a gap reads everything again
  await pg.evaluate(t=>{__store['updates/'+t+'-gap']={date:t,title:'Gap test update',detail:'Made while the channel was down'};__rtStatus('CLOSED');__rtStatus('SUBSCRIBED');},TDAY);await pg.waitForTimeout(500);
- await pg.tap('.tab[data-tab="coach"]');await pg.waitForTimeout(250);
+ await go(pg,'coach');await pg.waitForTimeout(250);
  ok('a realtime rejoin reloads rows changed during the gap',(await pg.textContent('#view')).includes('Gap test update'));
  await pg.evaluate(t=>{__store['updates/'+t+'-on']={date:t,title:'Online test update',detail:'x'};window.dispatchEvent(new Event('online'));},TDAY);await pg.waitForTimeout(500);
  ok('the online event reloads too',(await pg.textContent('#view')).includes('Online test update'));
- await pg.evaluate(()=>{window.__offline=true;sessionStorage.setItem('mode','off');});await pg.tap('.tab[data-tab="today"]');await pg.waitForTimeout(200);await pg.tap('#view [data-act="soccertick"]');await pg.waitForTimeout(400);
+ await pg.evaluate(()=>{window.__offline=true;sessionStorage.setItem('mode','off');});await go(pg,'today');await pg.waitForTimeout(200);await pg.tap('#view [data-act="soccertick"]');await pg.waitForTimeout(400);
  await pg.reload();await pg.waitForTimeout(900);
  const relaunch=await pg.evaluate(()=>({toast:(document.querySelector('.toast')||{}).textContent||'',ob:Object.keys(JSON.parse(localStorage.getItem('fp-outbox')||'{}')).length,pill:(document.querySelector('#syncRow')||{}).textContent||''}));
  ok('a relaunch with changes still waiting shows the pill, not the "Saved on this phone" toast again',relaunch.ob===1&&!/Saved on this phone/.test(relaunch.toast)&&relaunch.pill==='1 change waiting',JSON.stringify(relaunch));
@@ -206,9 +208,8 @@ for(const scheme of ['light','dark']){
 // ---- build output: theme colour, manifest, vendored library ----
 {const ROOT=path.resolve(DIR,'../..');const bg=(fs.readFileSync(path.join(ROOT,'src/coach/flying-pig.html'),'utf8').match(/--bg:(#[0-9A-Fa-f]{6})/)||[])[1];
  const man=JSON.parse(fs.readFileSync(path.join(ROOT,'manifest.webmanifest'),'utf8')),sw=fs.readFileSync(path.join(ROOT,'sw.js'),'utf8');const src=(html.match(/<script src="([^"]*supabase-js[^"]*)"><\/script>/)||[])[1];
- const bgl=(fs.readFileSync(path.join(ROOT,'src/coach/flying-pig.html'),'utf8').match(/prefers-color-scheme:light\)\{\s*:root\{\s*--bg:(#[0-9A-Fa-f]{6})/)||[])[1];
- ok('theme colour, manifest colours and the page colour match',!!bg&&html.includes(`<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${bg}">`)&&man.theme_color===bg&&man.background_color===bg&&man.id==='./',JSON.stringify([bg,man.theme_color,man.id]));
- ok('light appearance: light theme colour, color-scheme and default status bar in the head, and a light launch image for each size',!!bgl&&bgl!==bg&&html.includes(`<meta name="theme-color" media="(prefers-color-scheme: light)" content="${bgl}">`)&&html.includes('<meta name="color-scheme" content="light dark">')&&html.includes('content="default"')&&!html.includes('black-translucent')&&JSON.parse(fs.readFileSync(path.join(ROOT,'src/tools/splash_sizes.json'),'utf8')).every(([w,h,r])=>fs.existsSync(path.join(ROOT,'splash/light',`${w*r}x${h*r}.png`))&&html.includes(`splash/light/${w*r}x${h*r}.png`)),bgl);
+ ok('theme colour, manifest colours and the page colour match',!!bg&&html.includes(`<meta name="theme-color" content="${bg}">`)&&man.theme_color===bg&&man.background_color===bg&&man.id==='./',JSON.stringify([bg,man.theme_color,man.id]));
+ ok('dark only: one theme colour, a dark color-scheme, a status bar with a white clock, and one launch image for each size (no light set linked)',!/prefers-color-scheme/.test(html)&&html.includes('<meta name="color-scheme" content="dark">')&&html.includes('content="black-translucent"')&&(html.match(/name="theme-color"/g)||[]).length===1&&!html.includes('splash/light/')&&JSON.parse(fs.readFileSync(path.join(ROOT,'src/tools/splash_sizes.json'),'utf8')).every(([w,h,r])=>fs.existsSync(path.join(ROOT,'splash',`${w*r}x${h*r}.png`))&&html.includes(`href="splash/${w*r}x${h*r}.png"`)),bg);
  ok('supabase-js loads from this site and the shell list includes it',!!src&&!/^https?:/.test(src)&&fs.existsSync(path.join(ROOT,src))&&fs.statSync(path.join(ROOT,src)).size>100000&&sw.includes(`const SB = "${src}"`)&&/SHELL = \[[^\]]*SB/.test(sw),src);
  ok('launch images include the iPhone Air size',JSON.parse(fs.readFileSync(path.join(ROOT,'src/tools/splash_sizes.json'),'utf8')).some(([w,h,r])=>w===420&&h===912&&r===3)&&fs.existsSync(path.join(ROOT,'splash/1260x2736.png')));}
 ok('no em dashes in app',!html.includes('\u2014'));

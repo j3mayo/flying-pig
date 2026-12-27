@@ -13,10 +13,8 @@ SUPABASE_JS = "vendor/supabase-js-2.45.4.js"
 _bg = re.search(r"--bg:(#[0-9A-Fa-f]{6})", src)
 if not _bg: sys.exit("no --bg colour in flying-pig.html")
 BG = _bg.group(1)
-# Light appearance: the page colour inside the prefers-color-scheme:light block
-_bgl = re.search(r"prefers-color-scheme:light\)\{\s*:root\{\s*--bg:(#[0-9A-Fa-f]{6})", src)
-if not _bgl: sys.exit("no light --bg colour in flying-pig.html")
-BG_LIGHT = _bgl.group(1)
+# Dark only (owner decision, Dec 26 2026): one theme colour, one launch image set, and a status bar whose clock is
+# always white (black-translucent), whatever appearance the iPhone is in.
 
 def rep(old, new, count=1):
     global src
@@ -30,10 +28,9 @@ head = f'''<!doctype html>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Healthspan">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="{BG}">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="{BG_LIGHT}">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="{BG}">
 <meta name="format-detection" content="telephone=no">
 <link rel="apple-touch-icon" href="{ICON}">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -42,8 +39,7 @@ head = f'''<!doctype html>
 # iOS launch images (first frame of the launch animation); regenerate with src/tools/make_splash.js
 import json
 for w, h, r in json.loads((D.parent/"tools/splash_sizes.json").read_text()):
-    for scheme, d in (("dark", ""), ("light", "light/")):
-        head += f'<link rel="apple-touch-startup-image" media="screen and (device-width: {w}px) and (device-height: {h}px) and (-webkit-device-pixel-ratio: {r}) and (orientation: portrait) and (prefers-color-scheme: {scheme})" href="splash/{d}{w*r}x{h*r}.png">\n'
+    head += f'<link rel="apple-touch-startup-image" media="screen and (device-width: {w}px) and (device-height: {h}px) and (-webkit-device-pixel-ratio: {r}) and (orientation: portrait)" href="splash/{w*r}x{h*r}.png">\n'
 src = head + src
 
 rep('</style>', '</style>\n</head><body>')

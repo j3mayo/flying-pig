@@ -18,6 +18,8 @@
 const { chromium, devices } = require("playwright");
 const fs = require("fs"),
   path = require("path");
+// Shell navigation (tabs today, run, lift, pt; Plan and Coach pushed from Today's header) and the tap-guard wait: shell-nav.js.
+const { go, patchTaps } = require("./shell-nav.js");
 const DIR = __dirname,
   REAL = process.env.NUMCHECK_REAL || "";
 const EXP = REAL
@@ -1275,7 +1277,7 @@ async function runDate(b, T) {
   };
   const tab = async (t) => {
     await close();
-    await pg.tap(`.tab[data-tab="${t}"]`);
+    await go(pg, t);
     await W(350);
   };
   const seen = {},
@@ -1392,6 +1394,11 @@ async function runDate(b, T) {
     ok(`screen metric ${k} opens`, r.open);
   }
   await close();
+  // The Lift and PT tabs (shell): every number they print is read like any other screen's.
+  await tab("lift");
+  await read("lift");
+  await tab("pt");
+  await read("pt");
   ok(
     "every sheet opens from a control the screen shows",
     !noCtl.length,
@@ -1572,6 +1579,7 @@ async function runDate(b, T) {
 (async () => {
   const b = await chromium.launch(),
     res = {};
+  await patchTaps(b);
   let next = 0;
   await Promise.all(
     Array.from({ length: Math.min(4, DATES.length) }, async () => {

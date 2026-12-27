@@ -1,4 +1,4 @@
-// Taps every visible control on every tab (and every day of the week on Today), one level into each sheet, and reports script errors.
+// Taps every visible control on every tab and pushed page (and every day of the week on Today), one level into each sheet, and reports script errors.
 const {chromium,devices}=require(process.argv[2]+'/node_modules/playwright');const fs=require('fs'),path=require('path');
 const REPO=process.argv[2],OUT=process.argv[3];fs.mkdirSync(OUT,{recursive:true});const DIR=path.join(REPO,'src/pwa');
 // Fixtures: FP_EXPORT when set (for example src/export for real rows), else fresh synthetic ones for today in OUT/export.
@@ -8,10 +8,12 @@ const seed={};for(const c of fs.readdirSync(EXP))for(const f of fs.readdirSync(p
 const html=fs.readFileSync(path.join(DIR,'app.html'),'utf8');
 const mockSb=require(path.join(DIR,'mock-sb.js')).replace('__SEED__',()=>JSON.stringify(seed));
 const W=ms=>new Promise(r=>setTimeout(r,ms));
+// Shell navigation and the tap-guard wait every click takes: src/pwa/shell-nav.js.
+const {go,settled,patchTaps}=require(path.join(DIR,'shell-nav.js'));
 const SKIP_ACT=new Set(['signout']);
 const SKIP_W=new Set(['discard','finish','rmex','delset']);
 const NOISE=/Failed to load resource|net::ERR|ERR_FAILED|Blocked by route/;
-(async()=>{const b=await chromium.launch();const ctx=await b.newContext({...devices['iPhone 13'],serviceWorkers:'block',colorScheme:'dark'});const pg=await ctx.newPage();
+(async()=>{const b=await chromium.launch();await patchTaps(b);const ctx=await b.newContext({...devices['iPhone 13'],serviceWorkers:'block',colorScheme:'dark'});const pg=await ctx.newPage();
 const errors=[];pg.on('pageerror',e=>errors.push('pageerror: '+e.message.split('\n')[0]));pg.on('console',m=>{if(m.type()==='error'&&!NOISE.test(m.text()))errors.push('console: '+m.text().slice(0,200));});
 await pg.route('**/*',r=>{const u=r.request().url();if(u.includes('supabase-js'))return r.fulfill({contentType:'application/javascript',body:mockSb});if(u.startsWith('https://app.test/')&&/\.png$/.test(u))return r.fulfill({contentType:'image/png',body:fs.readFileSync(path.join(REPO,u.split('/').pop()))});if(u.startsWith('https://app.test/')&&/\.(webmanifest|js)$/.test(u))return r.fulfill({body:fs.readFileSync(path.join(REPO,u.split('/').pop()))});if(u.startsWith('https://app.test/'))return r.fulfill({contentType:'text/html',body:html});return r.abort();});
 await pg.addInitScript(()=>{localStorage.clear();localStorage.setItem('mock-sess',JSON.stringify({user:{id:'u1'}}));});
@@ -32,9 +34,11 @@ async function clickAll(scopeSel, label, depth){
     if(SKIP_ACT.has(info.act)||SKIP_W.has(info.w)){log.push(`${label} | ${info.key} | skipped`);continue;}
     if(info.nav) continue;
     if(depth>0&&(info.act==='close'||info.w==='close'||info.w==='peekclose')) continue;
-    const before=errors.length, wasOpen=await isOpen();
+    const before=errors.length, wasOpen=await isOpen(), deep=await pg.evaluate(()=>FPG.pages().length);
     try{await el.click({timeout:1500});}catch(e){log.push(`${label} | ${info.key} | unclickable: ${e.message.split('\n')[0].slice(0,80)}`);continue;}
     clicks++; await W(220);
+    /* A control that pushes a page (the race card opens Plan): note it and come back, so the rest of this screen is crawled too. */
+    if(depth===0&&await pg.evaluate(()=>FPG.pages().length)>deep){ await settled(pg); log.push(`${label} | ${info.key} | ${errors.length>before?'ERROR '+errors.slice(before).join(' ; '):'pushed '+await pg.evaluate(()=>FPG.pages().join('>'))}`); await pg.tap('#backBtn'); await settled(pg); await W(150); continue; }
     const nowOpen=await isOpen();
     const title=nowOpen?await pg.evaluate(()=>((document.querySelector('.sh-nav .ttl')||document.querySelector('.sh h1')||{}).textContent||'').trim().slice(0,40)):'';
     const res=errors.length>before?`ERROR ${errors.slice(before).join(' ; ')}`:nowOpen&&!wasOpen?`opened "${title}"`:'ok';
@@ -43,23 +47,25 @@ async function clickAll(scopeSel, label, depth){
     else if(nowOpen&&depth>0&&!wasOpen){ /* a sheet opened from a sheet: leave it, the parent closes it */ }
   }
 }
-const TABS=['today','plan','progress','coach'];
-for(const t of TABS){
-  await pg.tap(`.tab[data-tab="${t}"]`);await W(400);
+// Screens: the four tabs, and Plan and Coach (pages pushed from Today's header). go() gets to each from wherever the crawl is.
+const SCREENS=['today','plan','run','lift','pt','coach'];
+for(const t of SCREENS){
+  await go(pg,t);await W(400);
   if(t==='today'){
-    for(let d=0;d<7;d++){ await pg.tap(`.tab[data-tab="today"]`);await W(200); const wd=await pg.$$('.wd'); if(!wd[d]) break; await wd[d].click();await W(300); await clickAll('#view',`today day${d+1}`,0); await forceClose(); }
-    await pg.tap(`.tab[data-tab="today"]`);await W(200);await pg.tap('.wkb[aria-label="Previous week"]');await W(300);await clickAll('#view .tl, #view .tl.rec','today prev-week',0);await forceClose();
+    for(let d=0;d<7;d++){ await go(pg,'today');await W(200); const wd=await pg.$$('.wd'); if(!wd[d]) break; await wd[d].click();await W(300); await clickAll('#view',`today day${d+1}`,0); await forceClose(); }
+    await go(pg,'today');await W(200);await pg.tap('.wkb[aria-label="Previous week"]');await W(300);await clickAll('#view .tl, #view .tl.rec','today prev-week',0);await forceClose();
   } else if(t==='plan'){
-    for(const seg of ['week','program']){ await pg.tap(`.tab[data-tab="plan"]`);await W(200); await pg.tap(`[data-pseg="${seg}"]`);await W(300); await clickAll('#view',`plan ${seg}`,0); await forceClose(); }
-  } else if(t==='progress'){
+    for(const seg of ['week','program']){ await go(pg,'plan');await W(200); await pg.tap(`[data-pseg="${seg}"]`);await W(300); await clickAll('#view',`plan ${seg}`,0); await forceClose(); }
+  } else if(t==='run'){
     await clickAll('#view',t,0); await forceClose();
     // each lift day lives two sheets deep (Lift days > Day): walk every one
-    for(const d of ['A','B','C','D','P']){ await pg.tap(`.tab[data-tab="progress"]`);await W(200); const ld=await pg.$('#view [data-act="liftdays"]'); if(!ld) break; await ld.click();await W(250);
-      const day=await pg.$(`#sh [data-act="liftsheet"][data-day="${d}"]`); if(day){ await day.click();await W(250); await clickAll('#sh',`progress lift day ${d}`,1); } await forceClose(); }
+    for(const d of ['A','B','C','D','P']){ await go(pg,'run');await W(200); const ld=await pg.$('#view [data-act="liftdays"]'); if(!ld) break; await ld.click();await W(250);
+      const day=await pg.$(`#sh [data-act="liftsheet"][data-day="${d}"]`); if(day){ await day.click();await W(250); await clickAll('#sh',`run lift day ${d}`,1); } await forceClose(); }
   } else { await clickAll('#view',t,0); await forceClose(); }
 }
-// nav buttons: + on Today, the settings gear on Coach
-for(const [t,btn] of [['today','#logBtn'],['coach','#setBtn']]){ await pg.tap(`.tab[data-tab="${t}"]`);await W(250); const before=errors.length; await pg.tap(btn);await W(250); const title=await pg.evaluate(()=>((document.querySelector('.sh-nav .ttl')||{}).textContent||'').trim().slice(0,40)); log.push(`${t} | ${btn} | ${errors.length>before?'ERROR':'opened "'+title+'"'}`); await clickAll('#sh',`${t} > + "${title}"`,1); await forceClose(); }
+// Shell buttons: + in the bar on every tab, the gear on Today, and Plan, Coach and Back in the header.
+for(const [t,btn] of [['today','#logBtn'],['run','#logBtn'],['lift','#logBtn'],['pt','#logBtn'],['today','#setBtn']]){ await go(pg,t);await W(250); const before=errors.length; await pg.tap(btn);await W(250); const title=await pg.evaluate(()=>((document.querySelector('.sh-nav .ttl')||{}).textContent||'').trim().slice(0,40)); log.push(`${t} | ${btn} | ${errors.length>before?'ERROR':title?'opened "'+title+'"':'ERROR no sheet'}`); if(t==='today') await clickAll('#sh',`${t} > ${btn} "${title}"`,1); await forceClose(); }
+for(const [btn,page] of [['#planBtn','plan'],['#coachBtn','coach']]){ await go(pg,'today');await W(250); const before=errors.length; await pg.tap(btn);await settled(pg); const on=await pg.evaluate(()=>FPG.pages().join()); await pg.tap('#backBtn');await settled(pg); const off=await pg.evaluate(()=>FPG.pages().join()); clicks+=2; log.push(`today | ${btn} then Back | ${errors.length>before?'ERROR':on===page&&off===''?'ok':'ERROR pages '+on+' > '+off}`); }
 fs.writeFileSync(path.join(OUT,'crawl.log'),log.join('\n'));
 const bad=log.filter(l=>/ERROR|unclickable/.test(l));
 console.log(`clicks=${clicks} logged=${log.length} opened=${log.filter(l=>/opened/.test(l)).length} skipped=${log.filter(l=>/skipped/.test(l)).length} errors=${errors.length} bad=${bad.length}`);
