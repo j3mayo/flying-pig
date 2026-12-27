@@ -715,7 +715,7 @@ async function openAt0(time){const ctx=await b.newContext({...devices['iPhone 13
  const before=await pg.textContent('.dt1');
  await pg.clock.runFor(5*60e3);await pg.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));await W(500);
  const after=await pg.textContent('.dt1'),nx=await pg.evaluate(()=>{const e=document.querySelector('#tlist .scard h3');return e?e.textContent:'';});
- const runLeads=np.run&&np.run.miles>0&&!/lift first/i.test(np.liftNote||''), want=runLeads?/\d mi/i.test(nx):np.lift?nx.includes('Day '+np.lift):nx==='';
+ const runLeads=np.run&&np.run.miles>0&&!/lift first/i.test(np.liftNote||''), want=runLeads?/\d mi/i.test(nx):np.lift?nx.includes('Day '+np.lift):np.soccer?/^Soccer/.test(nx):nx==='';
  ok('midnight rollover: Today moves to the new day and its first session card comes from its plan',before===dt1(TDAY)&&after===dt1(nxt)&&want,before+' -> '+after+' / '+nx);
  ok('midnight rollover: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // ---- L3: day states, race day, paces without a 5K, health math, fuel math, change password ----
@@ -3267,6 +3267,7 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
   // --- one-tap done with Undo and Redo ---
   const SHAPE = "avgHR,awaitWatch,date,long,maxHR,miles,notes,shoe,source,timeSec";
   {
+    const wk0 = await pg.textContent('#view .t2.wk [data-num="weekMiles"]');
     await pg.tap(tick);
     await W(500);
     let rr = await runsOn(TDAY);
@@ -3281,7 +3282,7 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
       JSON.stringify(row1),
     );
     ok("today: the toast names the change, with Undo as its only button, at its left end", t1.msg === "Run logged" && eq(t1.btn, ["Undo"]) && t1.first === "button", JSON.stringify(t1));
-    ok("today: This week follows the tick at once (the shared week miles)", wk === N.weekMiles && /^4 of /.test(wk), wk + " / " + N.weekMiles);
+    ok("today: This week follows the tick at once (the shared week miles)", wk === N.weekMiles && parseFloat(wk) === parseFloat(wk0) + 4, wk0 + " > " + wk + " / " + N.weekMiles);
     await pg.tap(".toast .toast-act");
     await pg.rawTap(".toast .toast-act").catch(() => {});
     await W(400);
