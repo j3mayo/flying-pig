@@ -350,6 +350,37 @@ dialog .toast{top:calc(10px + env(safe-area-inset-top,0px));bottom:auto}
 .ptall.undo{background:var(--fill);color:var(--label-2);font-weight:500}
 .ptall:active{opacity:.6}
 .ms-when{font-size:13px;color:var(--label-2);white-space:nowrap}
+/* pm-a: group A screens (Today, Run, Plan, Program) matched to the approved prototype, phase 2A (Dec 28). Scoped to those screens. */
+/* Run tab: Run history, VO2 max and Health and trends are icon rows in the same flat list as Recent runs (prototype .card.grp.flat). */
+.rlist + .rnav .rr:first-child{box-shadow:inset 0 1px 0 var(--hair)}
+.rr .ic.abbr{font:700 11px var(--sans);letter-spacing:.04em}
+/* Run tab: its run card sits 8 px under the title row, as the prototype's #runcard under .hd. */
+h1.large + .scard{margin-top:8px}
+/* Run history: the rows sit in one glass card (prototype history page). At 320 the card gives back 4 px a side and the tile shrinks,
+   so a date line ("Wed, Dec 23 · 3.0 mi") stays whole beside a 10:00 /mi pace. */
+div.rlist.card{-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+div.rlist.card .rr{padding:8px 2px}
+@media (max-width:359px){div.rlist.card{padding:2px 12px}.rlist.card .rr{gap:10px}.rlist.card .rr .ic{width:32px;height:32px;border-radius:10px}}
+/* Log a run: the distance is typed in place; a dotted underline marks it editable (prototype [data-a="typ"]). */
+.smi input.rfmi{border-bottom:1px dotted var(--tx4);margin-bottom:-1px}
+.smi input.rfmi:focus{border-bottom:1px solid var(--label-2)}
+/* Plan Week: every day's date is the + button now (past days too); its text sits at the top like the prototype's .dt, never centred in a tall day. */
+.pd button.dt{display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+/* Plan Week, moving a session: 16 px between the days so each drop target stands apart (prototype .moving .pd). */
+.days.moving .pd{margin-bottom:16px}
+/* Program: the next decision is the race card's last row, under the stage row, as one more hairline row (prototype: no card of its own). */
+.pcard .pstage:not(:last-child){margin-bottom:0}
+.pcard .pnext{margin:0 -16px -16px;padding:5px 16px;min-height:54px;width:calc(100% + 32px);border-top:1px solid var(--hair)}
+/* Level page: the bullets sit 12 px under the title (prototype ul.bl margin-top 12), the answer and the facts group follow. */
+.lvbody > .lvbl{margin:12px 0 4px}
+.lvbody > :first-child:not(.lvbl){margin-top:14px}
+.lvbody > .ansb + .lvf,.lvbody > .lvbl + .lvf{margin-top:18px}
+/* Bullets on the level page and in the session sheet: the prototype's ul.bl (primary text, 16 px indent). Shared .bl is unchanged. */
+.lvbody .bl li,.ssh ~ .bl li,.bl.addbl li{color:var(--tx);padding-left:16px}
+.lvbody .bl li::before,.ssh ~ .bl li::before,.bl.addbl li::before{left:2px}
+/* Today at 320: the arc keeps the prototype's size (the old narrow shrink is gone); its reason line takes the full width so it stays one line. */
+@media (max-width:359px){.arcw .p.l1{left:0;right:0}}
+/* end pm-a */
 /* Today */
 .ready{display:flex;align-items:center;gap:12px;margin-top:16px;width:100%;background:var(--card);border-radius:var(--r-card);padding:12px 14px 12px 16px;border:0;text-align:left;color:inherit;cursor:pointer;min-height:66px}
 .ready:active{background:var(--card-2)}
@@ -699,7 +730,7 @@ button.tmore{width:100%;border:0;background:none;padding:0;text-align:left;font:
 .scores button {
   flex: 1 1 0;
   min-width: 0;
-  min-height: 44px;
+  min-height: 45.25px;
   border: 0;
   background: none;
   padding: 0;
@@ -732,6 +763,7 @@ button.tmore{width:100%;border:0;background:none;padding:0;text-align:left;font:
   color: var(--label-2);
   font-size: 12px;
   font-weight: 500;
+  line-height: 16.2px;
   white-space: nowrap;
 }
 .scores button:active {
@@ -826,35 +858,14 @@ button.tmore{width:100%;border:0;background:none;padding:0;text-align:left;font:
 .arcw:active {
   opacity: 0.7;
 }
-@media (max-width: 359px) {
-  .arcw {
-    height: 140px;
-  }
-  .arcw svg {
-    width: 272px;
-    height: 136px;
-  }
-  .arcw .kl {
-    top: 42px;
-  }
-  .arcw .h {
-    font-size: 26px;
-    top: 64px;
-  }
-  .arcw .p {
-    top: 102px;
-    left: 20px;
-    right: 20px;
-  }
-}
 /* Session card (Today and the Run tab): the text is one control, the tick or Start another. */
 .scard {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 12px;
+  gap: 12px;
   padding: 15px 14px 15px 18px;
-  margin-top: 10px;
+  margin: 0 0 10px;
   background: var(--glass);
   border: 1px solid var(--hair);
   border-radius: 24px;
@@ -862,7 +873,7 @@ button.tmore{width:100%;border:0;background:none;padding:0;text-align:left;font:
   backdrop-filter: blur(24px);
 }
 #tlist {
-  margin-top: 18px;
+  margin-top: 26px;
 }
 #tlist:empty {
   margin-top: 8px;
@@ -1032,16 +1043,16 @@ span.doneb svg {
 }
 .scard .twarm {
   flex: 1 0 100%;
-  margin: 12px 0 -8px;
+  margin: 0 0 -8px;
 }
 .scard .effb {
   flex: 0 0 auto;
-  margin: 10px 0 0;
+  margin: -2px 0 0;
   min-height: 24px;
 }
 .scard .smore {
   flex: 1 0 100%;
-  margin: 10px 0 0;
+  margin: -2px 0 0;
   padding: 10px 0 0;
   border: 0;
   border-top: 1px solid var(--sep);
@@ -1226,19 +1237,6 @@ button.t2.wk:active {
   flex: 1;
   text-align: center;
 }
-@media (max-width: 359px) {
-  button.t2.wk {
-    gap: 14px;
-  }
-  .wkbars,
-  .wkdays {
-    gap: 5px;
-  }
-  .t2 {
-    padding-left: 14px;
-    padding-right: 14px;
-  }
-}
 /* Run tab. */
 .rseg {
   margin-top: 18px;
@@ -1271,14 +1269,6 @@ button.t2.wk:active {
   font-size: 13px;
   color: var(--label-2);
   font-weight: 500;
-}
-@media (max-width: 359px) {
-  .trio {
-    gap: 22px;
-  }
-  .rbig {
-    font-size: 68px;
-  }
 }
 .rchart {
   height: 128px;
@@ -3048,9 +3038,9 @@ function toast(msg, opts){ hideToast(); const t=document.createElement("div"); t
     t.addEventListener("focusin", ()=>clearTimeout(toastT)); t.addEventListener("focusout", arm);
     /* a tap on the toast that is not on its button does nothing, and the keyboard focus stays where it was */
     t.addEventListener("mousedown", e=>{ if(!e.target.closest("button")) e.preventDefault(); }); }
+  /* opts.more {label, fn}: a second button right after Undo, both before the message (prototype: [Undo][Add details] message). */
+  const more=act&&opts.more; if(more){ const b=document.createElement("button"); b.type="button"; b.className="toast-act more"; b.textContent=more.label; b.addEventListener("click", e=>{ e.stopPropagation(); if(!t.isConnected) return; hideToast(); more.fn(); }); t.querySelector(".tbs").appendChild(b); }
   t.appendChild(m);
-  /* opts.more {label, fn}: a second button at the right end (a next step, never the reversal). */
-  const more=act&&opts.more; if(more){ const b=document.createElement("button"); b.type="button"; b.className="toast-act more"; b.textContent=more.label; b.addEventListener("click", e=>{ e.stopPropagation(); if(!t.isConnected) return; hideToast(); more.fn(); }); t.appendChild(b); }
   const d=document.getElementById("dlg"); (d&&d.open?d:document.body).appendChild(t); arm(); }
 /* One notice when a change first waits in the outbox (no signal); the nav indicator takes over after that. */
 /* syncWaiting starts unknown (-1), so changes already waiting from an earlier session don't toast again at launch. */
@@ -3538,7 +3528,7 @@ function dayItems(d){
   if(p.run&&p.run.miles>0){ const w=warmState(d);
     /* The warm-up is a check inside the run's card, so the run itself is the day's focus (and Up next). */
     const warm={title:`Warm-up · ${warmOf(p.run).len}`, n:w.n, of:w.list.length, all:w.all};
-    runs.push({k:"run", when:p.run.long?"Long run":"Run", title:shortRun(p.run), more:R?"":p.run.prov?unwritten(d).s:!tgt(p.run)&&runKind(p.run)==="race"?runNotes(p.run):"", moreAct:!p.run.prov, eff:R?effortRunId(d):"", sub:R?(R.wait?"Marked done · waiting for the watch":`${R.mi} mi · ${runDid(R)}`):runTarget(p.run)===GOAL_UNSET?"":runTarget(p.run), subH:R?"":hlRun(runTarget(p.run)), num:R?"":"runTarget", done:!!R, runId:R?R.id:null, warm:R?null:warm, wait:!!(R&&R.wait)}); }
+    runs.push({k:"run", lg:!!p.run.long, when:p.run.long?"Long run":"Run", title:shortRun(p.run), more:R?"":p.run.prov?unwritten(d).s:!tgt(p.run)&&runKind(p.run)==="race"?runNotes(p.run):"", moreAct:!p.run.prov, eff:R?effortRunId(d):"", sub:R?(R.wait?"Marked done · waiting for the watch":`${R.mi} mi · ${runDid(R)}`):runTarget(p.run)===GOAL_UNSET?"":runTarget(p.run), subH:R?"":hlRun(runTarget(p.run)), num:R?"":"runTarget", done:!!R, runId:R?R.id:null, warm:R?null:warm, wait:!!(R&&R.wait)}); }
   else if(R) runs.push({k:"run", when:"Run", title:`Run · ${R.mi} mi`, sub:runDid(R), done:true, runId:R.id, eff:effortRunId(d)});
   out.push(...(/lift first/i.test(p.liftNote||"")?lifts.concat(runs):runs.concat(lifts)));
   if(p.extra){ const ps=ptSess(d), n=ps.n, k=ps.done;
@@ -3553,7 +3543,7 @@ const soccerNote=p=>!!(p&&p.soccer)&&/^(light|full|no game)/i.test(String(p.note
 function soccerSub(p){ if(soccerNote(p)) return String(p.note).trim(); return unlockText()?"Light only until faster running unlocks":"Full intensity · counts as a hard day"; }
 /* A run target "pace · HR under N" wraps as two clean lines at 320: pace and HR are whole pieces and the dot hangs off the edge when HR wraps (hl()). */
 const hlRun=s=>{ const m=String(s).match(/^(.*) · (HR .*)$/); return m?hl([m[1],m[2]]):""; };
-const KCOL={run:"var(--run)", lift:"var(--lift)", pt:"var(--pt)", home:"var(--pt)", homeall:"var(--pt)", soc:"var(--soc)"};
+const KCOL={run:"var(--run)", long:"var(--long)", lift:"var(--lift)", pt:"var(--pt)", home:"var(--pt)", homeall:"var(--pt)", soc:"var(--soc)"};
 /* One rule for a past day: every item not done shows the day's state as the same quiet label (Paused, Skipped or
    Missed) on one right edge, and every done item its tick; home PT that is partly done shows no label (its subtitle says N of M done).
    The only late-logging controls are the run card itself (the whole card opens the run sheet; its subtitle says "Count it late" on a missed day, "Log a run" on a paused or skipped one)
@@ -4019,7 +4009,7 @@ function readyArc(t) {
       : r.s,
     f = ARC_LEN[r.lvl] || 0,
     d = "M10 148A140 140 0 0 1 290 148";
-  return `<button class="arcw${behind ? " behind" : ""}" type="button" data-act="ready" data-ready="${r.lvl}" aria-label="Readiness: ${esc(r.t)}. ${esc(sub)}"><svg viewBox="0 0 300 150" aria-hidden="true"><defs><linearGradient id="arcg" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--arc-a)"/><stop offset=".55" style="stop-color:var(--arc-b)"/><stop offset="1" style="stop-color:var(--arc-c)"/></linearGradient></defs><path class="trk" d="${d}"/>${f ? `<path class="rarc" d="${d}" stroke-dasharray="${Math.round(440 * f)} 440"/>` : ""}</svg><span class="kl"><i class="rglyph" data-ready="${r.lvl}" aria-hidden="true"></i>${ARC_WORD[r.lvl] || "Readiness"}</span><span class="h" data-num="readiness">${esc(r.t)}</span><span class="p l1">${behind ? '<i class="wtri" aria-hidden="true"></i>' : ""}${esc(sub)}</span></button>`;
+  return `<button class="arcw${behind ? " behind" : ""}" type="button" data-act="ready" data-ready="${r.lvl}" aria-label="Readiness: ${esc(r.t)}. ${esc(sub)}"><svg viewBox="0 0 300 150" aria-hidden="true"><defs><linearGradient id="arcg" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--arc-a)"/><stop offset=".55" style="stop-color:var(--arc-b)"/><stop offset="1" style="stop-color:var(--arc-c)"/></linearGradient></defs><path class="trk" d="${d}"/>${f ? `<path class="rarc" d="${d}" stroke-dasharray="${Math.round(440 * f)} 440"/>` : ""}</svg><span class="kl">${r.lvl === "good" ? "" : `<i class="rglyph" data-ready="${r.lvl}" aria-hidden="true"></i>`}${ARC_WORD[r.lvl] || "Readiness"}</span><span class="h" data-num="readiness">${esc(r.t)}</span><span class="p l1">${behind ? '<i class="wtri" aria-hidden="true"></i>' : ""}${esc(sub)}</span></button>`;
 }
 /* One session card (a run, a lift, soccer) from dayItems(). The text is one control and the tick or Start another. On Today the
    text goes to the session's tab; on the Run tab it opens the run (its page once logged, else the run sheet).
@@ -4094,7 +4084,7 @@ function sessCard(x, d, home) {
         ? `<button class="doneb" type="button" role="checkbox" aria-checked="${!!x.done}" data-act="soccertick" data-d="${d}" aria-label="Soccer played">${TICK}</button>`
         : "";
   }
-  return `<div class="scard${x.done ? " done" : ""}${tickAnim(d, x.k, x.done)}" data-k="${x.k}" style="--c:${KCOL[x.k]}">${head}${ctl}${more}</div>`;
+  return `<div class="scard${x.done ? " done" : ""}${tickAnim(d, x.k, x.done)}" data-k="${x.k}" style="--c:${KCOL[x.lg ? "long" : x.k]}">${head}${ctl}${more}</div>`;
 }
 /* Today with no session card: no plan yet, not written yet, or rest (with tomorrow's cue). The same words as before the rebuild. */
 function todayNone(t) {
@@ -4116,7 +4106,7 @@ function alsoCard(t) {
     H = ptHome(t),
     rows = [];
   const row = (name, n, on, act, cnt) =>
-    `<div class="arow${on ? " y" : ""}"><button class="nm" type="button" data-act="totab" data-to="pt" aria-label="${name}${cnt ? ", " + cnt : ""}. Open PT"><span class="l1">${name}</span>${cnt ? `<small data-num="${n}">${cnt}</small>` : ""}</button>${act ? `<button class="tk" type="button" role="checkbox" aria-checked="${!!on}" data-act="${act}" aria-label="${name}, all done">${TICK}</button>` : ""}</div>`;
+    `<div class="arow${on ? " y" : ""}"><button class="nm" type="button" data-act="totab" data-to="pt" aria-label="${name}${cnt ? ", " + cnt : ""}. Open PT"><span class="l1">${name}</span>${cnt ? `<small data-num="${n}">${cnt.replace(/ done$/, '<span class="vh"> done</span>')}</small>` : ""}</button>${act ? `<button class="tk" type="button" role="checkbox" aria-checked="${!!on}" data-act="${act}" aria-label="${name}, all done">${TICK}</button>` : ""}</div>`;
   if (p.extra)
     rows.push(
       ps.n
@@ -4440,7 +4430,7 @@ function runChart(k, t) {
   const step = top > 40 ? 20 : top > 20 ? 10 : top > 8 ? 5 : top > 4 ? 2 : 1,
     hi = Math.ceil(top / step) * step,
     many = bars.length > 7 ? " many" : "";
-  return `<div class="rchart${many}" role="img" aria-label="Miles ${k === "w" ? "by day" : k === "m" ? "by week" : "by month"}: ${bars.map((b) => `${b.l} ${b.v}${b.p ? " planned" : ""}`).join(", ")}"><span class="grid" style="bottom:100%"></span><span class="grid" style="bottom:50%"></span><span class="ax" style="bottom:100%">${hi.toFixed(1)}</span><span class="ax" style="bottom:50%">${(hi / 2).toFixed(1)}</span>${bars.map((b) => `<i${b.p ? ' class="p"' : ""} style="height:${b.v ? Math.max(2, Math.round((b.v / hi) * 100)) : 0}%">${b.v && !many ? `<em>${b.p ? b.v : ranMi(b.v)}</em>` : ""}</i>`).join("")}</div><div class="rcx${many}" aria-hidden="true">${bars.map((b) => `<span>${b.l}</span>`).join("")}</div>`;
+  return `<div class="rchart${many}" role="img" aria-label="Miles ${k === "w" ? "by day" : k === "m" ? "by week" : "by month"}: ${bars.map((b) => `${b.l} ${b.v}${b.p ? " planned" : ""}`).join(", ")}"><span class="grid" style="bottom:100%"></span><span class="grid" style="bottom:50%"></span><span class="ax" style="bottom:100%">${hi.toFixed(1)}</span><span class="ax" style="bottom:50%">${(hi / 2).toFixed(1)}</span>${bars.map((b) => `<i${b.p ? ' class="p"' : ""} style="height:${b.v ? Math.max(2, Math.round((b.v / hi) * 100)) : 0}%">${b.v && !many && !b.p ? `<em>${ranMi(b.v)}</em>` : ""}</i>`).join("")}</div><div class="rcx${many}" aria-hidden="true">${bars.map((b) => `<span>${b.l}</span>`).join("")}</div>`;
 }
 /* A recent run: the whole row opens the run (or, while it still needs its effort, the effort sheet). Heart rate over the easy cap carries the triangle and "over cap", never colour alone. */
 function recRow(r) {
@@ -4479,13 +4469,13 @@ function viewRun() {
   <div class="trio"><div><b>${num("n", runNTxt(R))}</b><small>${R.n === 1 ? "Run" : "Runs"}</small></div><div><b>${num("pace", runPaceTxt(R), " /mi")}</b><small>Avg pace</small></div><div><b>${num("time", runTimeTxt(R))}</b><small>Time</small></div></div>
   ${runChart(k, t)}
   <h2 class="rech">Recent runs</h2><div class="rlist">${runs.length ? runs.slice(0, 4).map(recRow).join("") : '<div class="empty">Runs from your Apple Watch arrive here after each sync.</div>'}</div>
-  <div class="pgrp">${runs.length ? `<button class="prow" type="button" data-act="allruns"><div><b>Run history</b><small>${runTotals().n} runs · ${runTotals().mi} mi</small></div>${CHEV}</button>` : ""}<button class="prow" type="button" data-act="metric" data-k="vo2"><div><b>VO2 max</b><small>${vo.v != null ? `${nm("metric.vo2", metricTxt("vo2", vo.v))} · ${esc(vo.lab)}` : `<span data-num="metric.vo2">${NA}</span>`}</small></div>${CHEV}</button><button class="prow" type="button" data-act="tohealth"><div><b>Health and trends</b><small>Paces, strength, recovery, body</small></div>${CHEV}</button></div>`;
+  <div class="rnav">${runs.length ? `<button class="rr" type="button" data-act="allruns"><span class="ic" aria-hidden="true">${ICON.cal}</span><span class="m"><b class="l1">Run history</b><small class="l1">${runTotals().n} runs · ${runTotals().mi} mi</small></span>${CHEV}</button>` : ""}<button class="rr" type="button" data-act="metric" data-k="vo2"><span class="ic abbr" aria-hidden="true">VO2</span><span class="m"><b class="l1">VO2 max</b><small class="l1">${vo.v != null ? `${nm("metric.vo2", metricTxt("vo2", vo.v))} · ${esc(vo.lab)}` : `<span data-num="metric.vo2">${NA}</span>`}</small></span>${CHEV}</button><button class="rr" type="button" data-act="tohealth"><span class="ic" aria-hidden="true">${ICON.heart}</span><span class="m"><b class="l1">Health and trends</b><small class="l1">Paces, strength, recovery, body</small></span>${CHEV}</button></div>`;
 }
 /* Run history: every stored run, newest first, in the Recent runs row (the prototype: icon tile, name, date · miles, pace). */
 function viewRuns() {
   const runs = runsNewest(),
     T = runTotals();
-  return `<h1 class="large ser">Run history</h1><div class="sub15">${T.n} ${T.n === 1 ? "run" : "runs"} · ${T.mi} mi</div><div class="rlist" style="margin-top:14px">${runs.length ? runs.map(recRow).join("") : '<div class="empty">Runs from your Apple Watch arrive here after each sync.</div>'}</div>`;
+  return `<h1 class="large ser">Run history</h1><div class="sub15">${T.n} ${T.n === 1 ? "run" : "runs"} · ${T.mi} mi</div><div class="rlist card">${runs.length ? runs.map(recRow).join("") : '<div class="empty">Runs from your Apple Watch arrive here after each sync.</div>'}</div>`;
 }
 /* One run as a page. A watch run's distance, time and heart rate are the watch's and never edited here; a hand entry opens the
    run form from Edit. Day, shoes and the treadmill flag change in place, each with Undo. Only a hand entry can be deleted
@@ -4526,11 +4516,24 @@ function viewRunPage(id) {
           `${esc(String(p.run.miles))} mi${hot ? " · Above easy HR" : h ? " · Easy heart rate" : ""}`,
         )
       : "";
-  return `<div class="pk">${r.long ? "Long run" : "Run"} <span>· ${esc(fmtDate(r.date))}</span></div><h1 class="large ser">${esc(runName(r))}</h1><div class="sub15">${r.source === "watch" ? "From your watch" : "Logged by hand"}</div>
+  /* The prototype's header: the kind, then how the run went against the plan; the subtitle says where it came from and when. */
+  const pmi = p.run && +p.run.miles > 0 ? +p.run.miles : 0,
+    how = r.awaitWatch
+      ? "waiting for the watch"
+      : !pmi
+        ? "extra run"
+        : !r.timeSec && !r.avgHR
+          ? "done, no watch data"
+          : Math.abs((+r.miles || 0) - pmi) < 0.25
+            ? "on target"
+            : `planned ${nb(pmi + " mi")}`,
+    clk = /[ T](\d{1,2}):(\d{2})/.exec(String(r.startedAt || "")),
+    at = clk ? ` · ${+clk[1] % 12 || 12}:${clk[2]} ${+clk[1] < 12 ? "AM" : "PM"}` : "";
+  return `<div class="pk"${r.long ? ' style="color:var(--long)"' : ""}>${r.long ? "Long run" : "Run"} <span>· ${how}</span></div><h1 class="large ser">${esc(runName(r))}</h1><div class="sub15">${r.source === "watch" ? "From your watch" : "Logged by hand"}${at}</div>
   ${r.awaitWatch ? `<div class="callout" style="margin-top:14px"><div class="h">${ICON.run} Waiting for your watch</div><p>Time, pace and heart rate arrive with the next sync. The planned distance is counted now.</p></div>` : ""}
   <div class="g3"><div><small>Distance</small><b>${ranMi(r.miles)}</b><u>mi</u></div>${cell("Time", r.timeSec ? fmtTime(r.timeSec) : null)}${cell("Avg pace", pc ? fmtPace(pc) + " /mi" : null)}${cell("Avg HR", r.avgHR ? (hot ? `<span class="hot">${r.avgHR}${GLY.attn}<span class="vh"> over cap</span></span>` : r.avgHR) : null, r.avgHR ? "bpm" : "")}${cell("Max HR", r.maxHR || null, r.maxHR ? "bpm" : "")}<button type="button" data-act="runedit" data-id="${esc(r.id)}" aria-label="Effort${eff ? ` ${eff} out of 10` : ", add"}"><small>Effort</small>${eff ? `<b>${eff}</b><u>of 10</u>` : `<span class="addv">${ask === r.id ? "Add effort" : "+ Add"}</span>`}</button></div>
   ${hot ? `<div class="foot" style="padding-top:0">Easy runs stay under ${h.cap} bpm. Slow down or walk the hills next time.</div>` : ""}
-  <div class="pgrp">${row("Day", esc(longDay(r.date)), hand ? "runday" : "")}${plan}${row("Shoes", g ? esc(g.name) : NA, gearItems().some((x) => !x.retired) ? "runshoe" : "")}${row("Treadmill", r.treadmill ? "On a treadmill" : "Outside", "runtm", `<span class="sw${r.treadmill ? " on" : ""}" aria-hidden="true"><i></i></span>`).replace('class="prow"', `class="prow" role="switch" aria-checked="${!!r.treadmill}"`)}${ex}${row("Notes", r.notes ? esc(r.notes) : "Add how it felt", "runedit")}</div>
+  <div class="pgrp">${row("Day", esc(longDay(r.date)), hand ? "runday" : "")}${row("Notes", r.notes ? esc(r.notes) : "None yet", "runedit")}${row("Shoes", g ? esc(g.name) : NA, gearItems().some((x) => !x.retired) ? "runshoe" : "")}${row("Treadmill", "", "runtm", `<span class="sw${r.treadmill ? " on" : ""}" aria-hidden="true"><i></i></span>`).replace('class="prow"', `class="prow" role="switch" aria-checked="${!!r.treadmill}"`)}${plan}${ex}</div>
   ${hand ? `<div class="pgrp"><button class="prow del" type="button" data-act="rundelask" data-id="${esc(r.id)}">Delete this run</button></div>` : ""}`;
 }
 /* A run row's stored fields (the id rides on S.runs, never inside the row). */
@@ -4770,7 +4773,7 @@ function drawRunForm() {
       !paceBad(mi, t.sec);
   if (!p && f.mode) f.mode = "";
   openSheet(
-    `<div class="sh-body pf"><div class="pfh"><div><span class="kl ttl">Run</span><h3>${ed ? "Edit run" : "Log a run"}</h3></div>${navBtn("rfclose", "Cancel")}</div>
+    `<div class="sh-body pf"><div class="pfh"><div><span class="kl ttl">Run</span><h3>${ed ? "Edit run" : "Log a run"}</h3></div></div>
   ${p ? `<div class="pick2" role="group" aria-label="Which run"><button type="button" data-act="rfmode" data-m="plan" class="${f.mode === "plan" ? "on" : ""}" aria-pressed="${f.mode === "plan"}"><b class="l1">Planned run</b><small class="cap2l">${esc(shortRun(p))}</small></button><button type="button" data-act="rfmode" data-m="extra" class="${f.mode !== "plan" ? "on" : ""}" aria-pressed="${f.mode !== "plan"}"><b class="l1">Extra run</b><small class="cap2l">The plan stays open</small></button></div>` : ""}
   <div class="stepper"><button class="gbtn" type="button" data-act="rfstep" data-n="-0.1" aria-label="0.1 mile less">−</button><label class="smi"><input class="rfmi" type="number" step="0.1" min="0" max="99" placeholder="0.0" value="${esc(f.mi)}" aria-label="Distance in miles"><u>mi</u></label><button class="gbtn" type="button" data-act="rfstep" data-n="0.1" aria-label="0.1 mile more">+</button></div>
   <div class="quick" role="group" aria-label="Quick distance">${[2, 3, 4, 5].map((n) => `<button type="button" data-act="rfset" data-n="${n}" aria-pressed="${mi === n}">${n} mi</button>`).join("")}</div>
@@ -5054,6 +5057,8 @@ function weekIts(d){ const r=S.plan[d]||{}, out=[];
   (r._out||[]).forEach(o=>{ if(sessHas(o.to,o.k)&&!sessHas(d,o.k)) out.push({d:o.to, k:o.k, title:sessTitle(o.k,o.v), sub:`Moved to ${fmtDate(o.to)}`, ghost:true}); });
   return out; }
 const KC={run:"var(--run)", lift:"var(--lift)", pt:"var(--pt)", soccer:"var(--soc)"};
+/* A long run takes the long-run hue wherever a session shows (prototype HUE.long). */
+const kcOf=x=>x.k==="run"&&x.v&&x.v.long?"var(--long)":KC[x.k];
 /* The Week list's short title: a lift names its session type without the Day letter, PT reads "PT session" (its line counts the moves). */
 const wkTitle=x=>x.k==="lift"?String(x.title).replace(/^Day [A-Z0-9]+ · /,""):x.k==="pt"?"PT session":x.title;
 /* While a session is moved, a day can take it unless it is the day it sits on, or it already holds one of that kind (or it is race day for a run). */
@@ -5064,21 +5069,22 @@ function viewWeek(){ const t=todayISO(), R=planRange(); let m=planWk||monday(t);
   const wn=days.map(d=>(S.plan[d]||{}).week).find(x=>x!=null), pw=progWeek(m), num=wn!=null?wn:pw&&pw.n!=null?pw.n:null;
   const title=num!=null?`Week ${num}`:`Week of ${shortDate(m)}`;
   const ARW=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-  const nav=`<div class="wknav"><button class="gbtn" type="button" data-act="planwk" data-n="-1" aria-label="Previous week"${m<=R.lo?" disabled":""}>${ARW("M15 5l-7 7 7 7")}</button><div class="wkt"><b class="l1">${esc(title)}</b><small class="l1">${esc(wkRange(m))}${cur?" · this week":""}</small></div><button class="gbtn" type="button" data-act="planwk" data-n="1" aria-label="Next week"${m>=R.hi?" disabled":""}>${ARW("M9 5l7 7-7 7")}</button></div>`;
+  const nav=`<div class="wknav"><button class="gbtn" type="button" data-act="planwk" data-n="-1" aria-label="Previous week"${m<=R.lo?" disabled":""}>${ARW("M15 5l-7 7 7 7")}</button><div class="wkt"><b class="l1">${esc(title)}</b><small class="l1">${esc(wkRange(m))}</small></div><button class="gbtn" type="button" data-act="planwk" data-n="1" aria-label="Next week"${m>=R.hi?" disabled":""}>${ARW("M9 5l7 7-7 7")}</button></div>`;
   /* Distance is the week's miles line (wkLine, done of planned); this week's carries data-num. */
   const wl=wkLine(N), dist=wl?`<b${cur?' data-num="weekMiles"':""}>${N.plan>0?`${esc(ranMi(N.ran))}<u> of ${esc(String(wkMi(N.plan)))} mi</u>`:`${esc(ranMi(N.ran))}<u> mi</u>`}</b>`:`<b>0<u> mi</u></b>`;
   const tot=`<div class="tot">${`<div>${dist}<small>Distance</small></div>`}<div><b>${N.runsDone}<u> of ${N.runsPlan}</u></b><small>Runs</small></div><div><b>${N.lifted}<u> of ${N.lifts}</u></b><small>Lifts</small></div></div>`;
   const draft=days.some(d=>(!S.plan[d]||S.plan[d]._ov)&&progSess(d).length)?`<div class="wkdraft">From the program, not confirmed yet</div>`:"";
   const it=(x)=>{ const tag=moveSel?"div":"button", act=moveSel?"":x.extra?(x.runId?`data-act="rundetail" data-id="${esc(x.runId)}"`:x.liftId?`data-act="liftpage" data-id="${esc(x.liftId)}"`:""):`data-act="sess" data-d="${x.d}" data-k="${x.k}"`;
     const lift=moveSel&&moveSel.d===x.d&&moveSel.k===x.k&&!x.ghost&&!x.skip;
-    return `<${tag} class="it${x.skip?" skip":""}${x.ghost?" ghost":""}${x.done&&x.d<t?" dn":""}${lift?" lift-up":""}"${tag==="button"?' type="button"':""} ${act} style="--c:${KC[x.k]}"><span class="dotc"></span><span class="tx"><b class="l1">${esc(wkTitle(x))}</b><small class="l1">${esc(x.sub||"")}</small></span>${x.done&&!x.ghost?`<span class="chk y${x.d<t?" lite":""}" role="img" aria-label="Done"></span>`:""}</${tag}>`; };
+    return `<${tag} class="it${x.skip?" skip":""}${x.ghost?" ghost":""}${x.done&&x.d<t?" dn":""}${lift?" lift-up":""}"${tag==="button"?' type="button"':""} ${act} style="--c:${kcOf(x)}"><span class="dotc"></span><span class="tx"><b class="l1">${esc(wkTitle(x))}</b><small class="l1">${esc(x.sub||"")}</small></span>${x.done&&!x.ghost?`<span class="chk y${x.d<t?" lite":""}" role="img" aria-label="Done"></span>`:""}</${tag}>`; };
   const rows=days.map(d=>{ const its=weekIts(d), td=d===t, dn=parse(d), unw=(!S.plan[d]||S.plan[d]._ov)&&!its.length;
     const dt=`<small>${DOW[dn.getDay()]}</small><b>${dn.getDate()}</b>`;
-    const empty=its.length?"":moveSel||d<t?`<div class="it restday"><b>${unw?"Open":"Rest"}</b></div>`:`<button class="it restday" type="button" data-act="addsess" data-d="${d}" aria-label="${unw?"Open":"Rest"}. Add a session on ${esc(longDate(d))}"><b>${unw?"Open":"Rest"}</b></button>`;
+    /* Every day takes a +, as in the prototype: today and later add a session; a past day logs what was done (pastAddSheet). */
+    const addA=d<t?"pastadd":"addsess", addL=d<t?"Log something on":"Add a session on";
+    const empty=its.length?"":moveSel?`<div class="it restday"><b>${unw?"Open":"Rest"}</b></div>`:`<button class="it restday" type="button" data-act="${addA}" data-d="${d}" aria-label="${unw?"Open":"Rest"}. ${addL} ${esc(longDate(d))}"><b>${unw?"Open":"Rest"}</b></button>`;
     if(moveSel){ const can=moveCan(d), here=d===moveSel.d;
       return `<button class="pd ${td?"td ":""}${can?"drop":here?"here":"nodrop"}" type="button" data-act="movehere" data-d="${d}" aria-label="${can?"Move to":here?"Leave on":"Cannot move to"} ${esc(longDate(d))}"${can||here?"":' aria-disabled="true"'}><span class="dt">${dt}</span><span class="its">${its.map(it).join("")||empty}</span></button>`; }
-    /* Only today and later days take a new session: a past day's date is plain text. */
-    return `<div class="pd${td?" td":""}">${d<t?`<span class="dt">${dt}</span>`:`<button class="dt" type="button" data-act="addsess" data-d="${d}" aria-label="Add a session on ${esc(longDate(d))}">${dt}<i aria-hidden="true">+</i></button>`}<div class="its">${its.map(it).join("")||empty}</div></div>`; }).join("");
+    return `<div class="pd${td?" td":""}"><button class="dt" type="button" data-act="${addA}" data-d="${d}" aria-label="${addL} ${esc(longDate(d))}">${dt}<i aria-hidden="true">+</i></button><div class="its">${its.map(it).join("")||empty}</div></div>`; }).join("");
   const bar=moveSel?`<div class="movebar"><span class="l1">Pick a day for ${esc(moveSel.title)}</span><button type="button" data-act="movecancel">Cancel</button></div>`:"";
   return `${nav}${tot}${draft}<div class="days${moveSel?" moving":""}">${rows}</div>${bar}`; }
 /* Program (rebuild slice 7): the race card (days to go, the weeks to race day as bars), the next decision, the levels, the goal,
@@ -5094,8 +5100,11 @@ function viewProgram(){ const P=prog(), t=todayISO(), upd=P.updated?`Updated ${e
     return sec(P.p1,"Phase 1",w=>w.long?`Long run ${w.long} mi`:"Easy week").replace('class="sec"','class="sec" style="margin-top:0"')+sec(P.p2,"Phase 2 · Book plan",keySession)
       +(P.tailoring.length?`<div class="sec"><div class="group"><button class="row" type="button" data-act="myplan"><div class="main"><div class="t">How the plan is tailored to you</div><div class="s">${P.tailoring.length} adjustments to the book plan</div></div>${CHEV}</button></div></div>`:"")+foot; }
   const L=ladderInfo(), fb=P.fallback, nx=nextDecision(t);
-  const next=nx?`<button class="pnext card1" type="button" data-act="${nx.act}" ${nx.attrs}><span class="t"><span class="hl"><span>Next: ${esc(nx.title)}</span><span><i> · </i>${esc(shortDate(nx.date))}</span></span></span><span class="v">${esc(inDays(nx.date))}</span>${CHEV}</button>`:"";
-  return `${raceCard(t)}${next}${L?levelCards(t,L,fb):fb?`<div class="sec"><div class="group">${fbRow(fb)}</div></div>`:""}${goalCard(t)}${moreCard(t)}`; }
+  /* Prototype order: race card, Levels, Goal. The next decision is the race card's last row (folded in, never a card of its own);
+     the backup plan is a row under More (owner rule: real screens the prototype lacks are tucked, never stacked). */
+  const next=nx?`<button class="pnext" type="button" data-act="${nx.act}" ${nx.attrs}><span class="t"><span class="hl"><span>Next: ${esc(nx.title)}</span><span><i> · </i>${esc(shortDate(nx.date))}</span></span></span><span class="v">${esc(inDays(nx.date))}</span>${CHEV}</button>`:"";
+  const rc=raceCard(t);
+  return `${rc?rc.replace(/<\/div>$/, next+"</div>"):next}${L?levelCards(t,L):""}${goalCard(t)}${moreCard(t, fb)}`; }
 /* The race card: the race's name (its milestone, else "Race day"), the days to go, one bar per week from the first known week to
    race week (the week's plan miles; this week marked), then the stage and this week's miles as a row that opens Your plan. */
 function raceCard(t){ const P=prog(); if(P.shape!=="new"||!P.race) return "";
@@ -5113,7 +5122,7 @@ function raceCard(t){ const P=prog(); if(P.shape!=="new"||!P.race) return "";
   return `<div class="card1 pcard"><span class="kl l1">${esc(name)}</span><div class="pdays">${days}</div><div class="mchart" aria-hidden="true">${bars}</div><div class="mlab" aria-hidden="true">${labs}</div>
     <button class="row pstage" type="button" data-act="myplan" aria-label="${esc(st.label)}${twv?`. This week ${esc(twv)}`:""}. Your plan"><div class="main"><div class="t l1" data-num="stage">${esc(st.label)}</div>${L||twv?`<div class="s2">${L?`<span class="s l1" data-num="level">${esc(lvText(L))}</span>`:"<span></span>"}${twv?`<span class="v" data-num="weekMiles">${esc(twv)}</span>`:""}</div>`:""}</div>${CHEV}</button></div>`; }
 /* Level cards: number, name, the one line of what it changes (as the old rows), and where it stands (from levelState). */
-function levelCards(t, L, fb){ const P=prog(), lv=[{n:1}].concat(L.ups.map(u=>({n:u.n, u}))), nums=lv.map(x=>lvNums(x.u));
+function levelCards(t, L){ const P=prog(), lv=[{n:1}].concat(L.ups.map(u=>({n:u.n, u}))), nums=lv.map(x=>lvNums(x.u));
   /* A level with no weeks of its own says what it adds instead (the first clause of the coach's adds), never a blank row. */
   const addsLine=u=>{ const a=u&&typeof u.adds==="string"?u.adds.trim():""; return a?a.split(/;|\.(?:\s|$)/)[0].trim():""; };
   const sub=i=>{ const v=nums[i], p=nums[i-1], pk=v.peak?`Peak ${v.peak}`:v.long?`Longest run ${v.long}`:"";
@@ -5121,7 +5130,7 @@ function levelCards(t, L, fb){ const P=prog(), lv=[{n:1}].concat(L.ups.map(u=>({
   const side=(n,u)=>{ if(n===L.level) return `<span class="tag cur">Now</span>`; if(!u) return ""; const s=levelState(u, L, t);
     return s.phase==="answer"?`<span class="tag due">${GLY.attn}${esc(lvWord(s))}</span>`:s.phase==="check"?(s.check>=t?`<span class="tag">${esc(shortDate(s.check))}</span>`:""):`<span class="tag">${esc(lvWord(s))}</span>`; };
   const card=(x,i)=>`<button class="card1 lv lvl${x.n===L.level?" now":""}" type="button" data-act="level" data-n="${x.n}"><span class="num">${x.n}</span><span class="mn"><b class="l1">Level ${x.n}</b>${sub(i)?`<small class="cap2l">${esc(sub(i))}</small>`:""}</span>${side(x.n,x.u)}</button>`;
-  return `<div class="sec q"><div class="sec-h"><h2>Levels</h2><span class="ms-when">Earned, not automatic</span></div>${lv.map(card).join("")}${fb?`<div class="group">${fbRow(fb)}</div>`:""}</div>`; }
+  return `<div class="sec q"><div class="sec-h"><h2>Levels</h2></div>${lv.map(card).join("")}</div>`; }
 /* Goal: the finish time (once the coach has set one) and the training paces; both open the paces sheet. */
 function goalCard(t){ const st=settings(), gm=goalMara(), P=paces(), L=ladderInfo(), goal=L&&L.goal||{}, res=(Array.isArray(goal.results)?goal.results:[]).filter(r=>r&&r.date);
   /* Raised: the coach's raisedOn day, else the latest result when it beat the one before. */
@@ -5129,8 +5138,8 @@ function goalCard(t){ const st=settings(), gm=goalMara(), P=paces(), L=ladderInf
   return `<div class="sec q"><div class="sec-h"><h2>Goal</h2></div><div class="group"><button class="row" type="button" data-act="paces"><div class="main"><div class="t">Finish time</div><div class="s l1">${gm?(raised?`Raised ${esc(shortDate(raised))}`:st.ref5k?`From 5K ${esc(st.ref5k)}`:"Marathon goal"):"Not set yet"}</div></div>${gm?`<div class="v">${esc(hmm(gm))}</div>`:""}${CHEV}</button><button class="row" type="button" data-act="paces"><div class="main"><div class="t">Training paces</div><div class="s">${P.ok?`Easy ${esc(fmtRange(P.easy))} /mi`:"Easy only, no 5K yet"}</div></div>${CHEV}</button></div></div>`; }
 /* The screens the prototype does not show, kept one tap away: Your plan (where you are, what changed, the road back with each
    phase's weeks, the checks) and the go / no-go. */
-function moreCard(t){ const P=prog(), g=P.gate, st=stage(t);
-  return `<div class="sec q"><div class="sec-h"><h2>More</h2></div><div class="group"><button class="row" type="button" data-act="myplan"><div class="main"><div class="t">Your plan</div><div class="s">Phases, weeks and checks</div></div>${CHEV}</button>${g?`<button class="row" type="button" data-act="check" data-k="gate" data-i="0"><div class="main"><div class="t">${esc(g.title)}</div><div class="s">${esc(fmtDate(g.date))}${g.result?" · "+esc(verdict(g.result)):""}</div></div>${CHEV}</button>`:""}</div></div>`; }
+function moreCard(t, fb){ const P=prog(), g=P.gate, st=stage(t);
+  return `<div class="sec q"><div class="sec-h"><h2>More</h2></div><div class="group">${fb?fbRow(fb):""}<button class="row" type="button" data-act="myplan"><div class="main"><div class="t">Your plan</div><div class="s">Phases, weeks and checks</div></div>${CHEV}</button>${g?`<button class="row" type="button" data-act="check" data-k="gate" data-i="0"><div class="main"><div class="t">${esc(g.title)}</div><div class="s">${esc(fmtDate(g.date))}${g.result?" · "+esc(verdict(g.result)):""}</div></div>${CHEV}</button>`:""}</div></div>`; }
 /* A level, as a pushed page (the prototype's Level page): the small label, the serif headline, its facts, the answer while it can
    be given or changed, what it adds, and for and against. */
 function viewLevel(n){ const L=ladderInfo(), P=prog(), t=todayISO(); n=+n;
@@ -5141,7 +5150,7 @@ function viewLevel(n){ const L=ladderInfo(), P=prog(), t=todayISO(); n=+n;
     return `<div class="sec"><div class="cap">For and against</div><div class="group tradeoff">${short.map(x=>`<p class="para">${esc(x).replace(/^(For|Against):/,"<b>$1:</b>")}</p>`).join("")}${more?`<details class="more"><summary>Read the evidence${CHEV}</summary><p class="para">${esc(txt)}</p></details>`:""}</div></div>`; };
   const para=(h,txt)=>txt?`<div class="sec"><div class="cap">${h}</div><div class="group"><p class="para">${nb(txt)}</p></div></div>`:"";
   /* What it adds, as the prototype's bullets: one piece per clause. */
-  const addsList=txt=>{ const parts=String(txt||"").split(/;\s*|\.\s+/).map(x=>x.trim().replace(/\.$/,"")).filter(Boolean); return parts.length?`<div class="sec"><div class="cap">What it adds</div><ul class="bl">${parts.map(x=>`<li>${nb(x.charAt(0).toUpperCase()+x.slice(1))}</li>`).join("")}</ul></div>`:""; };
+  const addsParts=txt=>String(txt||"").split(/;\s*|\.\s+/).map(x=>x.trim().replace(/\.$/,"")).filter(Boolean).map(x=>x.charAt(0).toUpperCase()+x.slice(1));
   const vrow=(k,v)=>v?`<div class="row"><div class="main"><div class="t">${k}</div></div><div class="v">${esc(v)}</div></div>`:"";
   const lvn=lvNums(u), nums=vrow("Peak week", lvn.peak)+vrow("Longest run", lvn.long);
   const st=u?levelState(u, L, t):null, due=!!st&&st.phase==="answer";
@@ -5154,9 +5163,15 @@ function viewLevel(n){ const L=ladderInfo(), P=prog(), t=todayISO(); n=+n;
   /* The headline says where the level stands in a few words. */
   const head=n===L.level?"You are here":!st?"":due?`Answer by ${fmtDate(st.by)}`:st.phase==="check"&&st.check?`Check on ${fmtDate(st.check)}`:lvWord(st);
   const ans=st&&(due||(st.phase==="sent"&&st.by>=t))?ansBlock("lv"+n, st.answers, st.sent, ansRes(st), st.by):"";
-  const body=u?`<div class="group">${when}${nums}</div>${ans}${addsList(typeof u.adds==="string"?u.adds:"")}${tradeoffSec(typeof u.tradeoff==="string"?u.tradeoff:"")}`
-    :`<div class="group">${status}${vrow("Plan", P.build.name||"The plan")}${nums}</div>`;
-  return `${head?`<span class="pk pgk l1">${esc(head)}</span>`:""}<h1 class="large ser">Level ${n}</h1><div style="margin-top:14px">${body}</div>${L.rule?`<div class="foot">${esc(L.rule)}</div>`:""}`; }
+  /* The prototype's level page leads with one bullet list: what it adds, what it needs (the check's own words for you), and the
+     answer-by day while it is still open; then the answer while it can be given; the facts group (Status first) follows. */
+  const needs=!u?[]:st&&st.gate?gateYou(st.gate).criteria.slice(0,3):(()=>{ const c=ci>=0?P.checks[ci]:null, y=c&&c.you&&typeof c.you.pass==="string"?c.you.pass:""; return y?[y]:[]; })();
+  const decide=u&&st&&(st.phase==="check"||due)&&st.by>=t?[`You decide by ${shortDate(st.by)}`]:[];
+  const bl=u?addsParts(typeof u.adds==="string"?u.adds:"").concat(needs, decide):[];
+  const lead=bl.length?`<ul class="bl lvbl">${bl.map(x=>`<li>${nb(x)}</li>`).join("")}</ul>`:"";
+  const body=u?`${lead}${ans}<div class="group lvf">${when}${nums}</div>${tradeoffSec(typeof u.tradeoff==="string"?u.tradeoff:"")}`
+    :`<div class="group lvf">${status}${vrow("Plan", P.build.name||"The plan")}${nums}</div>`;
+  return `${head?`<span class="pk pgk l1">${esc(head)}</span>`:""}<h1 class="large ser">Level ${n}</h1><div class="lvbody">${body}</div>${L.rule?`<div class="foot">${esc(L.rule)}</div>`:""}`; }
 /* The answer (level page, go / no-go and check sheets): the coach's own answer words, nothing picked until he taps one; Send shows
    only after a pick and sends a requests/ row in those words (reqRow, as every message), with Undo while it is still pending.
    Once sent it can be changed until the answer-by day: a new pick sends a new request (the coach takes the latest). */
@@ -5345,10 +5360,10 @@ async function editDrop(ids, msg, un){ const rows=ids.map(id=>[id, S.edits[id]?c
   undoable(msg, un, ()=>Promise.all(rows.map(([id,v])=>editRef(id).set(v))), ()=>Promise.all(rows.map(([id])=>editRef(id).delete()))); }
 const sessFixed=i=>!i||i.done||i.live||i.race;
 function sessSheet(d, k){ const i=sessInfo(d,k); if(!i){ closeSheet(); return; } const t=todayISO(), fut=d>t;
-  const col=KC[k], li=x=>`<li>${esc(x)}</li>`;
+  const col=kcOf(i), lg=k==="run"&&i.v&&i.v.long, li=x=>`<li>${esc(x)}</li>`;
   let detail="";
   if(k==="run"){ const v=i.v||{}, R=dayRun(d);
-    const g=R?[["Distance", String(R.mi), "mi"], ["Time", R.timeSec?fmtTime(R.timeSec):NA, ""], ["Heart rate", R.hr?String(R.hr):NA, R.hr?"bpm":""]]:[["Distance", String(r1(+v.miles||0)), "mi"]].concat(i.race?[]:(()=>{ const g0=tgt(v), h=g0&&g0.hr&&+g0.hr.max?[0,+g0.hr.max]:paces().hr[runKind(v)]; return h&&h[1]?[["Heart rate", `under ${h[1]}`, "bpm"]]:[]; })());
+    const g=R?[["Distance", String(R.mi), "mi"], ["Time", R.timeSec?fmtTime(R.timeSec):NA, ""], ["Heart rate", R.hr?String(R.hr):NA, R.hr?"bpm":""]]:[["Distance", String(r1(+v.miles||0)), "mi"]].concat(i.race?[]:(()=>{ const g0=tgt(v), h=g0&&g0.hr&&+g0.hr.max?[0,+g0.hr.max]:paces().hr[runKind(v)]; const e=g0&&Array.isArray(g0.effort)&&g0.effort.length===2&&g0.effort.every(n=>+n>=1&&+n<=10)?[["Effort", `${+g0.effort[0]} to ${+g0.effort[1]}`, "of 10"]]:[]; /* the prototype's Effort stat, only when the coach's target has one */ return (h&&h[1]?[["Heart rate", `under ${h[1]}`, "bpm"]]:[]).concat(e); })());
     const parts=i.skip||R?[]:detailParts(v.detail||"").slice(0,4);
     detail=`<div class="g3${g.length<3?" two":""}">${g.map(([a,b,u])=>`<div><small>${a}</small><b>${esc(b)}${u?`<u>${u}</u>`:""}</b></div>`).join("")}</div>${parts.length?`<ul class="bl">${parts.map(li).join("")}</ul>`:""}`; }
   else if(k==="lift"){ const day=i.v, ex=mainEx(day);
@@ -5370,7 +5385,7 @@ function sessSheet(d, k){ const i=sessInfo(d,k); if(!i){ closeSheet(); return; }
   else main=`<div class="btnrow" style="margin-top:0">${b("logrun","Log details",true)}${canCount(d)?b("rundone","Mark done"):""}</div>`;
   const mv=!fut&&!i.skip&&!sessFixed(i)&&!(k==="soccer"&&fut)?`<button class="tbtn" type="button" data-act="sessmove" data-d="${d}" data-k="${k}">Move to another day</button>`:"";
   const sub=i.skip?"Skipped":sessLine(i);
-  openSheet(`<div class="sh-body pf"><div class="ssh"><div class="mn"><span class="kl l1"><span style="color:${col}">${KIND_W[k]}</span> · ${esc(longDay(d))}</span><h3 class="l1">${esc(i.title)}</h3><div class="sub15 l1">${esc(sub)}</div></div><button class="gbtn" type="button" data-act="sessmenu" data-d="${d}" data-k="${k}" aria-label="More options">${ICON.more}</button></div>${detail}${note}<div class="sbtns">${main}</div>${mv}</div>`, false, "sess", d); }
+  openSheet(`<div class="sh-body pf"><div class="ssh"><div class="mn"><span class="kl l1"><span style="color:${col}">${lg?"Long run":KIND_W[k]}</span> · ${esc(longDay(d))}</span><h3 class="l1">${esc(i.title)}</h3><div class="sub15 l1">${esc(sub)}</div></div><button class="gbtn" type="button" data-act="sessmenu" data-d="${d}" data-k="${k}" aria-label="More options">${ICON.more}</button></div>${detail}${note}<div class="sbtns">${main}</div>${mv}</div>`, false, "sess", d); }
 function sessMenu(d, k){ const i=sessInfo(d,k); if(!i) return; const t=todayISO(), fut=d>t;
   const rows=[!i.skip&&!sessFixed(i)?["sessmove","Move to another day"]:null,
     k==="run"&&!fut&&!i.skip?(dayRun(d)?["rundetail","See the run",`data-id="${esc(dayRun(d).id)}"`]:["logrun","Log what you ran"]):null,
@@ -5399,14 +5414,19 @@ function noteSave(){ const n=noteFor, el=$("#noteIn"); if(!n||!el){ closeSheet()
 /* Add a session: what (an easy run of a few miles, a lift day, PT, soccer) and when (a day picker on that week). */
 let AD=null;
 const addLast=()=>{ const r=prog().race, l=ptLastDay(); return r&&r>l?addDays(monday(r),6):l; };
-function addSessSheet(d){ const t=todayISO(); let dd=d||(AD&&AD.d)||addDays(t,1); if(dd<t) dd=t; if(!AD||d) AD=Object.assign({k:"run", mi:3, lift:(liveLiftDays()[0]||"A")}, AD||{}, {d:dd}); else AD.d=dd;
+/* A past day's + (Plan Week): adding to a day that is over is a log, so it offers the + menu's two log forms for that day. */
+function pastAddSheet(d){ const t=todayISO(); if(!d||d>=t) return addSessSheet(d||null);
+  const day=(S.plan[d]&&S.plan[d].lift)||liveLiftDays()[0]||"A";
+  const r=(a,ic,ttl,s2,ex)=>`<button class="mrow ic" type="button" data-act="${a}" data-d="${d}" ${ex||""}><span class="ico">${ic}</span><span class="mn"><b class="l1">${ttl}</b><small class="l1">${esc(s2)}</small></span>${CHEV}</button>`;
+  openSheet(`<div class="sh-body pf"><span class="kl ttl">${one(longDate(d))}</span><h3>Log on this day</h3><div class="mlist">${r("logrun", ICON.run, "Log a run", "Distance, with time and effort if you like")}${r("pastliftd", ICON.pen, "Log a past lift", liftTitle(day), `data-day="${esc(day)}"`)}</div><div class="btnrow"><button class="cta q" type="button" data-act="close">Cancel</button></div></div>`, false, "pastadd"); }
+function addSessSheet(d){ const t=todayISO(); let dd=d||(AD&&AD.d)||addDays(t,1); if(dd<t) dd=t; if(!AD||d) AD=Object.assign({k:"run", mi:2, lift:(liveLiftDays()[0]||"A")}, AD||{}, {d:dd}); else AD.d=dd;
   drawAdd(); }
 function drawAdd(){ const a=AD, t=todayISO(), lifts=liveLiftDays().filter(x=>exFor(x).length), full=sessHas(a.d,a.k)||(a.k==="run"&&a.d===prog().race);
   const chip=(act,v,txt,on)=>`<button type="button" data-act="${act}" data-v="${v}" aria-pressed="${on}">${txt}</button>`;
   const what=`<div class="quick ql">${[["run","Easy run"],["lift","Lift"],["pt","PT"],["soccer","Soccer"]].map(([k,txt])=>chip("addk",k,txt,a.k===k)).join("")}</div>`;
   const more=a.k==="run"?`<div class="quick ql">${[2,3,4,5,6].map(v=>chip("addmi",v,`${v} mi`,a.mi===v)).join("")}</div>`:a.k==="lift"?`<div class="quick ql">${lifts.map(x=>chip("addlift",x,`Day ${x}`,a.lift===x)).join("")}</div>`:"";
   const kw=a.k==="run"?"a run":a.k==="lift"?"a lift":a.k==="pt"?"a PT session":"soccer";
-  openSheet(`<div class="sh-body pf"><span class="kl ttl">Add a session</span><h3>What and when</h3>${what}${more}${dayPick(monday(a.d), a.d, "addd", "", {fut:true, last:addLast()})}<ul class="bl">${full?`<li>${esc(fmtDate(a.d))} already has ${kw}</li>`:""}<li>It counts in that week's plan</li><li>Your coach sees it at the next review</li></ul><button class="cta" type="button" data-act="addsave"${full?" disabled":""}>Add to ${esc(fmtDate(a.d))}</button></div>`, false, "addsess", a.d); }
+  openSheet(`<div class="sh-body pf"><span class="kl ttl">Add a session</span><h3>What and when</h3>${what}${more}${dayPick(monday(a.d), a.d, "addd", "", {fut:true, last:addLast()})}<ul class="bl addbl">${full?`<li>${esc(fmtDate(a.d))} already has ${kw}</li>`:""}<li>Extra sessions count toward your week</li><li>The coach sees it at the next review</li></ul><button class="cta" type="button" data-act="addsave"${full?" disabled":""}>Add to ${esc(fmtDate(a.d))}</button></div>`, false, "addsess", a.d); }
 function addSave(){ const a=AD; if(!a) return; if(sessHas(a.d,a.k)){ drawAdd(); return; }
   const row={kind:"add", date:a.d, session:a.k};
   if(a.k==="run"){ row.run={miles:a.mi, label:`Easy ${a.mi} mi`}; row.title=`Easy ${a.mi} mi`; } else if(a.k==="lift"){ row.lift=a.lift; row.title=dayName(a.lift); } else row.title=a.k==="pt"?"PT session":"Soccer";
@@ -6964,6 +6984,8 @@ const ACTS={
   sesspt:a=>{ closeSheet(); ptSel=a.dataset.d===todayISO()?null:a.dataset.d; if(pages.length){ pages.length=0; pageY.length=0; } tab="pt"; setHash("pt"); render(); window.scrollTo(0,0); },
   pastfor:a=>plOpenFor(a.dataset.d, a.dataset.day),
   addsess:a=>addSessSheet(a.dataset.d||null),
+  pastadd:a=>pastAddSheet(a.dataset.d),
+  pastliftd:a=>plOpenFor(a.dataset.d, a.dataset.day),
   addk:a=>{ if(!AD) return; AD.k=a.dataset.v; drawAdd(); },
   addmi:a=>{ if(!AD) return; AD.mi=+a.dataset.v; drawAdd(); },
   addlift:a=>{ if(!AD) return; AD.lift=a.dataset.v; drawAdd(); },
@@ -7221,6 +7243,6 @@ window.addEventListener("hashchange",()=>{ const r=route(location.hash.slice(1))
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.28.1954";</script>
+<script>window.FP_VERSION="2026.12.28.2138";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>
