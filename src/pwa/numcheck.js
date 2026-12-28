@@ -354,7 +354,7 @@ const runOf = (d) => {
 };
 // A day with no plan row takes the program's session for that day (the first with miles) as its run. Only the session's
 // type names it: the free-text detail never decides the kind (round 3: a time trial named in an easy day's
-// detail made it a race day for fuel). The fuel week strip and its hand-worked GOLD rows are the independent judge.
+// detail made it a race day).
 const progRun = (d) => {
   const s = ((progWeek(monOf(d)) || {}).sessions || [])
     .filter((x) => x.day === DOW[U(d).getUTCDay()])
@@ -632,7 +632,7 @@ function ptExp(t) {
   return e;
 }
 
-// ---------- fuel ----------
+// ---------- run kind ----------
 const TKIND = {
   easy: "easy",
   long: "long",
@@ -669,67 +669,13 @@ function kindOf(run) {
   if ((run && run.long) || /long/.test(t)) return "long";
   return "easy";
 }
-const CHO = {
-  "Light day": [3, 5],
-  "Moderate day": [5, 7],
-  "Hard day": [6, 8],
-  "Race day": [6, 8],
-  "Carb load": [10, 12],
-};
-// The slow end of the pace range a run of that kind is planned at, in seconds a mile (settings/main: the 5K reference
-// through Riegel's formula, exponent 1.06, or the goal marathon time; with no 5K, the latest easy run's pace).
+// A time typed as h:mm:ss, mm:ss or minutes, in seconds.
 const toSec = (x) => {
   if (x == null || x === "") return null;
   const p = String(x).trim().split(/\s*[:.\s]\s*/).map(Number);
   if (p.some(isNaN)) return null;
   return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p.length === 2 ? p[0] * 60 + p[1] : p[0] * 60;
 };
-function slowPace(k) {
-  const g0 = toSec(ST.goalMarathon),
-    goal = g0 && g0 >= 7200 && g0 <= 25200 ? g0 : null,
-    ref = ST.ref5k ? toSec(ST.ref5k) : null;
-  if (ref) {
-    const pm = goal ? goal / 26.219 : (ref * Math.pow(26.219 / 3.107, 1.06)) / 26.219;
-    return pm + (k === "rec" ? 150 : 105);
-  }
-  const cap = +ST.easyCap || 143,
-    e = RUNS.filter((r) => r.avgHR && r.avgHR <= cap + 2 && r.miles && r.timeSec).sort(byDate).pop(),
-    easy = e ? e.timeSec / e.miles : 570;
-  return easy * (k === "rec" ? 1.2 : k === "long" ? 1.1 : 1.08);
-}
-const UNLOCK = (PG.clearance && PG.clearance.unlock) || null,
-  LOCKED = !!(UNLOCK && UNLOCK.unlocked !== true && (UNLOCK.around || UNLOCK.date));
-// One fuel day per date: a hard day is a run of 75 minutes or more at the slow end of its pace range, a marathon-pace,
-// threshold, interval or race run, or soccer (light when the coach's note says so, or while faster running is locked).
-function fuelExp(t) {
-  const p = plan(t) || {},
-    r = runOf(t) || (plan(t) ? null : progRun(t)),
-    run = r && +r.miles > 0 ? r : null,
-    k = run ? kindOf(run) : null,
-    mi = run ? +run.miles : 0;
-  const note = String(p.note || "").trim(),
-    soc = !!p.soccer && !/^no game/i.test(note),
-    socHard = soc && (/^(light|full|no game)/i.test(note) ? !/^light/i.test(note) : !LOCKED),
-    load = !!RACE && t < RACE && dBetween(t, RACE) <= 2;
-  const has = !!plan(t) || !!run;
-  if (load) return { names: ["Carb load"] };
-  if (run && RACE && t === RACE) return { names: ["Race day"] }; // the race is its own fuel day
-  if (!has) return { names: ["Not written yet"] };
-  const minutes = run ? Math.round((mi * slowPace(k)) / 60) : 0,
-    hard = (run && (minutes >= 75 || ["mp", "lt", "vo2", "race"].includes(k))) || socHard;
-  return { names: [hard ? "Hard day" : run || p.lift || soc ? "Moderate day" : "Light day"] };
-}
-// The Fuel sheet's week strip: one short word per day, Monday to Sunday.
-const FSHORT = {
-  "Light day": "Light",
-  "Moderate day": "Mod",
-  "Hard day": "Hard",
-  "Race day": "Race",
-  "Carb load": "Load",
-  "Not written yet": "None",
-};
-const fuelWeekExp = (t) =>
-  Array.from({ length: 7 }, (_, i) => FSHORT[fuelExp(addD(monOf(t), i)).names[0]]).join(" ");
 // The change of a 7-day headline (steps, VO2 max, weight) against the 28 days before it. Steps: the 7 full days before
 // today (the first day ever synced is a part day and never counts). VO2 max and weight: the 7 days ending today; VO2
 // max needs 3 readings in them, weight 1. At least 7 baseline days, under 2% of the baseline reads Steady. No line when
@@ -764,21 +710,6 @@ function goalPaceExp() {
     pm = goal ? goal / 26.219 : ref ? (ref * Math.pow(26.219 / 3.107, 1.06)) / 26.219 : null;
   return pm ? `Goal pace ${fmtPace(pm)}/mi` : "Goal pace not set";
 }
-function carbsExp(name) {
-  if (name === "Not written yet") return ""; // no level, so no amount
-  const w = DAILY.filter((d) => isFinite(+d.weight) && +d.weight > 60).sort(
-    (a, b) => String(b.date).localeCompare(String(a.date)),
-  )[0];
-  const lb = w
-      ? +w.weight
-      : isFinite(+ST.weightLb) && +ST.weightLb > 60
-        ? +ST.weightLb
-        : null,
-    cho = CHO[name];
-  return lb
-    ? String(Math.round(((lb / 2.2046) * (cho[0] + cho[1])) / 2 / 10) * 10)
-    : `${cho[0]} to ${cho[1]}`;
-}
 
 // ---------- what the data says, per key, for one day ----------
 function expected(t) {
@@ -802,7 +733,6 @@ function expected(t) {
     const s = baseExp(k, t);
     if (s !== undefined) e[k + "Base"] = s;
   });
-  e.fuelWeek = fuelWeekExp(t);
   // days since the last run or lift, counted from the day before the rebuild at the earliest
   {
     const n = trainSinceExp(t);
@@ -913,9 +843,6 @@ const KEYS = [
   "vo2Base",
   "weightBase",
   "trainSince",
-  "fuelLevel",
-  "fuelCarbs",
-  "fuelWeek",
   "runTarget",
   "runMiles",
   "ptTitle",
@@ -965,13 +892,9 @@ function screensExp(t, E) {
     if (recent(k, t).diff != null) add(k + "Base", "progress");
   });
   if (E.trainSince !== undefined) add("trainSince", "ready");
-  // Fuel's row moved from Today to Health and trends (the "progress" screen here).
-  add("fuelLevel", "progress", "fuel");
-  add("fuelWeek", "fuel");
   ["vo2", "weight", "steps"].forEach((k) => {
     if (E[k + "Base"] !== undefined) add(k + "Base", "progress", "metric-" + k);
   });
-  if (fuelExp(t).names[0] !== "Not written yet") add("fuelCarbs", "progress", "fuel");
   if (E.runMiles) {
     add("runMiles", "runsheet", "daysheet");
     add("runTarget", "runsheet", "daysheet");
@@ -1063,7 +986,7 @@ if (REAL && process.env.NUMCHECK_GOLD) {
   }
   delete REAL_GOLD._copy;
 }
-const gold = (raceDays, stage, weekPlan, next, l2, l3, readiness, fuelLevel, more) => {
+const gold = (raceDays, stage, weekPlan, next, l2, l3, readiness, more) => {
   const g = {
     raceDays,
     stage,
@@ -1074,14 +997,12 @@ const gold = (raceDays, stage, weekPlan, next, l2, l3, readiness, fuelLevel, mor
     readiness,
     level: "Level 1 of 3",
   };
-  if (fuelLevel) g.fuelLevel = fuelLevel;
   return Object.assign(g, more || {});
 };
 const UNK = "Readiness unknown",
   EASY = "Take it easy today",
   GO = "Go as planned",
-  REST = "Rest or very easy",
-  NOPLAN = "Not written yet";
+  REST = "Rest or very easy";
 // The first rebuild week, worked out by hand from the fixture rows: 3 + 3 + 7 mi planned with one 3 mi run logged (Dec 23);
 // lifts A, B, D, C planned with two done (Dec 21, 22); four home PT items, none ticked; the last session is Dec 23, so
 // 0 days on the 23rd and 3 on the 26th. The watch rows are irregular on purpose (make_fixtures.py, WATCH), so a wrong
@@ -1097,7 +1018,7 @@ const UNK = "Readiness unknown",
 //   (HRV 48, resting HR 58) and the baseline sentence is "No readings this week". Sleep counts Dec 19 to 25 (no row
 //   today): three nights, under the minimum of 4, so the latest night shows, 7.3. Steps, Dec 19 to 25: 10,300 7,000
 //   12,400 1,500, mean 7,800. No heart value, no sleep for last night or the night before, no check-in: readiness unknown. The week of Mar 15 is written Monday to
-// Wednesday only, so its planned miles stay the table's 42 while Monday's fuel reads its lift (a moderate day).
+// Wednesday only, so its planned miles stay the table's 42.
 const WK1 = {
   weekMiles: "3 of 13 mi",
   weekLifts: "2 of 4 lifts",
@@ -1106,11 +1027,6 @@ const WK1 = {
 const NOWK = "No readings this week";
 const WK1_23 = { "metric.hrv": "49", "metric.rhr": "58", "metric.sleep": "7.2", "metric.steps": "9,483", hrvBase: "-20% vs baseline", rhrBase: "+2 bpm vs baseline" },
   WK1_26 = { "metric.hrv": "48", "metric.rhr": "58", "metric.sleep": "7.3", "metric.steps": "7,800", hrvBase: NOWK, rhrBase: NOWK };
-// Fuel in the first week, by hand. The latest weight is 182.4 lb (82.7 kg). Dec 23 is a 3 mi easy run: a moderate day,
-// 6 g a kg, 496 g, printed to the nearest 10 as 500. Dec 26 is a 7 mi long run: the 5K reference of 24:30 predicts a
-// marathon pace of 537.7 s a mile (1470 s x (26.219 / 3.107)^1.06 / 26.219), the slow end of the long-run range is 105 s
-// slower, 642.7 s a mile, so 7 mi take 74.98 minutes, which the app rounds to 75: a hard day, 7 g a kg, 579 g, printed 580.
-//
 // The second hand-worked week (WK2, the fixture's block around Mar 15), all readings positive:
 // Mar 15 (Mon): HRV of the last 7 days 60 62 64 66 68 70 90, median 66, against 14 baseline days of 60: +10%. Resting
 //   HR six days of 54 and one of 51, mean 53.6, prints 54; baseline 55, 1.4 lower, prints -1 bpm. Sleep six nights of
@@ -1158,28 +1074,6 @@ const WK2 = {
     trainSince: "1",
   },
 };
-// The Fuel sheet's week strip, by hand (one word a day, Monday to Sunday). A run is a hard day from 75 minutes at the slow
-// end of its range (642.7 s a mile for easy and long runs: 7 mi and up) or when it is a threshold, marathon-pace or race
-// run; a lift, a shorter run or light soccer (faster running is still locked in this seed) is a moderate day; a day
-// with no row and nothing in the program has no level (a dash).
-// FW_FIRST, the weeks of Dec 21 and Jan 4 (written): lifts Mon, Tue, Thu; a 3 mi run Wed; a lift and 3 mi Fri; the long
-//   run Sat (7 mi is 74.98 min, rounded to 75; 8 mi more); soccer Sun, light while locked.
-// FW_RB7, the week of Feb 1 (no rows; the program has 3 mi Wed, 3 mi Fri, 11 mi Sat): the Friday session's detail names
-//   a time trial, and it is still a 3 mi easy run: Mod. (Read from the detail it was a race: Hard.)
-// FW_BUILD, an unwritten build week (threshold 8 mi Tue, medium-long 11 mi Thu at 118 min, long run Sat).
-// FW_HILL, the build week of Feb 22: the same, plus "Hill repeats" 6 mi on Wednesday. At 642.7 s a mile that is 64 min,
-//   under the 75, so only its type makes it Hard (read as an easy run it was Mod, and turned Hard once the coach wrote
-//   the row with a hill target).
-// FW_MAR15: Mon and Wed are lift rows, Tue a written 8 mi easy run (85.7 min: Hard), Thu to Sun from the program.
-// FW_RACE, race week: lift, 6 mi easy (64 min), lift, a 4 mi run with a tempo target (Hard), then the two carb-load days
-//   and the race.
-const FW_FIRST = "Mod Mod Mod Mod Mod Hard Mod",
-  FW_RB7 = "None None Mod None Mod Hard None",
-  FW_BUILD = "None Hard None Hard None Hard None",
-  FW_HILL = "None Hard Hard Hard None Hard None",
-  FW_MAR15 = "Mod Hard Mod Hard None Hard None",
-  FW_RACE = "Mod Mod Mod Hard Load Load Race",
-  FW_NONE = "None None None None None None None";
 // The steps change, by hand. Dec 23: the 7-day figure is 9,483.3 (above). The 28 days before, Nov 18 to Dec 15: Nov 18
 // to Dec 9 rise by 10 a day from 8,640 to 8,850 (22 days, 192,390), then 10,000 8,600 9,400 9,000 9,600 8,800 (55,400):
 // 247,790 over 28 days, 8,849.6. Up 633.7: 634. Dec 26: the week's four days average 7,800; the baseline is Nov 21 to
@@ -1193,20 +1087,20 @@ const FW_FIRST = "Mod Mod Mod Mod Mod Hard Mod",
 // so the latest shows (47.2, Dec 23) with no change line; weight 182.4 on four days against 181.69: Steady.
 // Race day has no coach target in this seed: the goal pace is the 5K reference's marathon pace, 537.7 s a mile, 8:58.
 const GOLD_MAIN = {
-  "2026-12-23": gold("130", "Rebuild · week 1 of 7", "13 mi", "Checkpoint", "check", "check", EASY, "Moderate day", { ...WK1, ...WK1_23, trainSince: "0", fuelCarbs: "500", fuelWeek: FW_FIRST, stepsBase: "Up 634 vs baseline", "metric.vo2": "46.9", vo2Base: "Up 1.7 vs baseline", "metric.weight": "182.4", weightBase: "Steady" }),
-  "2026-12-26": gold("127", "Rebuild · week 1 of 7", "13 mi", "Checkpoint", "check", "check", UNK, "Hard day", { ...WK1, ...WK1_26, trainSince: "3", fuelCarbs: "580", fuelWeek: FW_FIRST, stepsBase: "Down 1,094 vs baseline", "metric.vo2": "47.2", "metric.weight": "182.4", weightBase: "Steady" }),
-  "2027-01-04": gold("118", "Rebuild · week 3 of 7", "14 mi", "Checkpoint", "check", "check", UNK, "Moderate day", { fuelWeek: FW_FIRST }),
-  "2027-02-07": gold("84", "Rebuild · week 7 of 7", "22 mi", "Level 2 check", "check", "check", UNK, NOPLAN, { fuelWeek: FW_RB7 }),
-  "2027-02-08": gold("83", "Build · week 1 of 10", "32 mi", "Level 2 answer", "answer", "check", UNK, NOPLAN, { fuelWeek: FW_BUILD }),
-  "2027-02-21": gold("70", "Build · week 2 of 10", "34 mi", "Level 2 answer", "answer", "check", UNK, NOPLAN, { fuelWeek: FW_BUILD }),
-  "2027-02-22": gold("69", "Build · week 3 of 10", "36 mi", "Level 3 check", "no", "check", UNK, NOPLAN, { fuelWeek: FW_HILL }),
-  "2027-03-15": gold("48", "Build · week 6 of 10", "42 mi", "Level 3 answer", "no", "answer", GO, "Moderate day", { ...WK2["2027-03-15"], fuelWeek: FW_MAR15 }),
-  "2027-03-20": gold("43", "Build · week 6 of 10", "42 mi", "Level 3 answer", "no", "answer", REST, "Hard day", { ...WK2["2027-03-20"], fuelCarbs: "580", fuelWeek: FW_MAR15 }),
-  "2027-03-22": gold("41", "Build · week 7 of 10", "44 mi", "", "no", "waiting", UNK, NOPLAN, { ...WK2["2027-03-22"], fuelCarbs: "", fuelWeek: FW_BUILD }),
-  "2027-04-17": gold("15", "Build · week 10 of 10", "50 mi", "", "no", "no", UNK, "Hard day", { fuelCarbs: "580", fuelWeek: FW_BUILD }),
-  "2027-05-01": gold("1", "Taper · week 2 of 2", "39 mi", "", "no", "no", UNK, "Carb load", { fuelWeek: FW_RACE }),
-  "2027-05-02": gold("Race day", "Race day", "39 mi", "", "no", "no", UNK, "Race day", { fuelWeek: FW_RACE, runTarget: "Goal pace 8:58/mi" }),
-  "2027-05-03": gold("-1", "Raced May 2", "0 mi", "", "no", "no", UNK, NOPLAN, { fuelCarbs: "", fuelWeek: FW_NONE }),
+  "2026-12-23": gold("130", "Rebuild · week 1 of 7", "13 mi", "Checkpoint", "check", "check", EASY, { ...WK1, ...WK1_23, trainSince: "0", stepsBase: "Up 634 vs baseline", "metric.vo2": "46.9", vo2Base: "Up 1.7 vs baseline", "metric.weight": "182.4", weightBase: "Steady" }),
+  "2026-12-26": gold("127", "Rebuild · week 1 of 7", "13 mi", "Checkpoint", "check", "check", UNK, { ...WK1, ...WK1_26, trainSince: "3", stepsBase: "Down 1,094 vs baseline", "metric.vo2": "47.2", "metric.weight": "182.4", weightBase: "Steady" }),
+  "2027-01-04": gold("118", "Rebuild · week 3 of 7", "14 mi", "Checkpoint", "check", "check", UNK),
+  "2027-02-07": gold("84", "Rebuild · week 7 of 7", "22 mi", "Level 2 check", "check", "check", UNK),
+  "2027-02-08": gold("83", "Build · week 1 of 10", "32 mi", "Level 2 answer", "answer", "check", UNK),
+  "2027-02-21": gold("70", "Build · week 2 of 10", "34 mi", "Level 2 answer", "answer", "check", UNK),
+  "2027-02-22": gold("69", "Build · week 3 of 10", "36 mi", "Level 3 check", "no", "check", UNK),
+  "2027-03-15": gold("48", "Build · week 6 of 10", "42 mi", "Level 3 answer", "no", "answer", GO, { ...WK2["2027-03-15"] }),
+  "2027-03-20": gold("43", "Build · week 6 of 10", "42 mi", "Level 3 answer", "no", "answer", REST, { ...WK2["2027-03-20"] }),
+  "2027-03-22": gold("41", "Build · week 7 of 10", "44 mi", "", "no", "waiting", UNK, { ...WK2["2027-03-22"] }),
+  "2027-04-17": gold("15", "Build · week 10 of 10", "50 mi", "", "no", "no", UNK),
+  "2027-05-01": gold("1", "Taper · week 2 of 2", "39 mi", "", "no", "no", UNK),
+  "2027-05-02": gold("Race day", "Race day", "39 mi", "", "no", "no", UNK, { runTarget: "Goal pace 8:58/mi" }),
+  "2027-05-03": gold("-1", "Raced May 2", "0 mi", "", "no", "no", UNK),
 };
 // The two ladder seeds, by hand. "taken": the go / no-go was answered yes, so Level 2 is on and is the level the plan
 // is at; a Level 3 answer in the coach's yes words was sent Mar 16 (after its Mar 14 check) and is still pending, so
@@ -1219,12 +1113,12 @@ const L2OF3 = { level: "Level 2 of 3" },
 const GOLD = {
   "": GOLD_MAIN,
   taken: {
-    "2027-03-20": gold("43", "Build · week 6 of 10", "42 mi", "", "on", "sent", REST, "Hard day", L2OF3),
-    "2027-04-17": gold("15", "Build · week 10 of 10", "50 mi", "", "on", "sent", UNK, "Hard day", L2OF3),
+    "2027-03-20": gold("43", "Build · week 6 of 10", "42 mi", "", "on", "sent", REST, L2OF3),
+    "2027-04-17": gold("15", "Build · week 10 of 10", "50 mi", "", "on", "sent", UNK, L2OF3),
   },
   held: {
-    "2027-02-22": gold("69", "Build · week 3 of 10", "36 mi", "", "hold", "on", UNK, NOPLAN, L3OF3),
-    "2027-03-20": gold("43", "Build · week 6 of 10", "42 mi", "", "hold", "on", REST, "Hard day", L3OF3),
+    "2027-02-22": gold("69", "Build · week 3 of 10", "36 mi", "", "hold", "on", UNK, L3OF3),
+    "2027-03-20": gold("43", "Build · week 6 of 10", "42 mi", "", "hold", "on", REST, L3OF3),
   },
 }[LADDER];
 // Two dates are read at the edge of the day, not mid-morning: the last evening of the rebuild at 23:30 and the first
@@ -1365,14 +1259,6 @@ async function runDate(b, T) {
   const todayR = await read("today");
   const steps = [
     ["ready", () => open("ready", "ready")],
-    // Fuel opens from its row on Health and trends (the old Progress content), no longer from Today.
-    [
-      "fuel",
-      async () => {
-        await tab("progress");
-        await open("fuel", "fuel");
-      },
-    ],
     // Today prints today's run on its card; the run sheet (the same builder) is reached from another day's card, so it
     // has no control here and is opened directly. The PT sheets left the PT tab (slice 5: its cards tick in place).
     ["runsheet", hasRun ? () => open("runsheet", "runsheet", { d: T }, false) : null],
@@ -1570,22 +1456,6 @@ async function runDate(b, T) {
       "readiness verdict agrees with the watch and check-in rows",
       N.readiness === want,
       `data says "${want}", hook "${N.readiness}"`,
-    );
-  }
-  // fuel: the day's load, the carbs for it, and the same text on every screen
-  {
-    const f = fuelExp(T),
-      got = N.fuelLevel;
-    ok(
-      "fuel level is the load of that date",
-      f.names.includes(got),
-      `data says ${f.names.join(" or ")}, hook "${got}"`,
-    );
-    const lvl = f.names[0]; // always the data's level, never the app's own answer
-    ok(
-      "fuel carbs follow the level and the latest weight",
-      N.fuelCarbs === carbsExp(lvl),
-      `data says "${carbsExp(lvl)}", hook "${N.fuelCarbs}"`,
     );
   }
   // Program shows the next decision the data gives (none: no Next line), and every level row with its state

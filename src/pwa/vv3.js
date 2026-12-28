@@ -41,11 +41,10 @@ const ckSheet=async pg=>{await pg.evaluate(()=>{const b=document.createElement('
 // A level is a pushed page (rebuild slice 7): Back returns to Program.
 const lvBack=async pg=>{await pg.evaluate(()=>{const d=document.getElementById('dlg');if(d&&d.open)d.close();const b=document.getElementById('backBtn');if(b&&!b.hidden)b.click();});await W(350);};
 const shClose=async pg=>{await pg.evaluate(()=>{const d=document.getElementById('dlg');if(!d||!d.open)return;const c=document.querySelector('.sh [data-act="close"], .sh [data-w="close"]');if(c)c.click();if(d.open)d.close();});await W(200);};
-// Layout pass helpers: lift days live on Progress, settings behind the Coach gear, fuel is a sheet from Today, workout steps.
+// Layout pass helpers: lift days live on Health and trends, settings on its own page from Today's gear, workout steps.
 const liftDayOpen=async(pg,d)=>{await shClose(pg);await go(pg,'progress');await W(200);await pg.tap('#view [data-act="liftdays"]');await W(250);await pg.tap(`.sh [data-act="liftsheet"][data-day="${d}"]`);await W(250);};
 const startDay=async(pg,d)=>{await liftDayOpen(pg,d);await pg.tap(`.sh [data-act="workout"][data-day="${d}"]`);await W(400);};
 const openSettings=async pg=>{await shClose(pg);await goHome(pg);await W(200);await pg.tap('#setBtn');await W(300);};
-const openFuel=async pg=>{await shClose(pg);await go(pg,'health');await W(200);await pg.tap('#view [data-act="fuel"]');await W(300);};
 
 const stepTo=async(pg,k)=>{if(!(await pg.$(`[data-w="goto"][data-k="${k}"]`))){await pg.tap('[data-w="list"]');await W(200);}await pg.tap(`[data-w="goto"][data-k="${k}"]`);await W(250);};
 const wTo=async(pg,ei)=>{const k=await pg.evaluate(e=>FPX.wsteps().findIndex(s=>s.includes(e)),ei);if(k>=0)await stepTo(pg,k);return k;};
@@ -234,7 +233,7 @@ for(const scheme of ['light','dark']){
   ok(P+'Run history (a page pushed from the Run tab) lists every run',n===(await pg.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('runs/')).length))&&(await pg.textContent('#view h1.large'))==='Run history',String(n));await go(pg,'progress');await W(300);}
  await pg.tap('#view [data-act="liftdays"]');await W(250);await pg.tap('.sh [data-act="liftsheet"][data-day="A"]');await W(250);ok(P+'loads show plain numbers, no "s" after dumbbell weights',!/\b\d+(\.\d+)?s\b/.test(await pg.textContent('.sh-body'))&&await pg.evaluate(()=>Object.entries(__store).some(([k,v])=>k.startsWith('loads/')&&/\ds$/.test(String(v.load||'')))));
  await shClose(pg);ok(P+'Progress has the lift history',(await pg.textContent('#view')).includes('Lift history'));
- await go(pg,'runs');await W(300);await pg.tap('#view [data-act="rundetail"] >> nth=0');await W(250);await settled(pg);ok(P+'tapping a run opens its page',(await pg.$$eval('#view .g3 small',x=>x.map(e=>e.textContent))).join(',').includes('Avg heart rate')&&(await shell(pg)).pages.join().startsWith('runs,run:'));await go(pg,'progress');await W(300);
+ await go(pg,'runs');await W(300);await pg.tap('#view [data-act="rundetail"] >> nth=0');await W(250);await settled(pg);ok(P+'tapping a run opens its page',(await pg.$$eval('#view .g3 small',x=>x.map(e=>e.textContent))).join(',').includes('Avg HR')&&(await shell(pg)).pages.join().startsWith('runs,run:'));await go(pg,'progress');await W(300);
  await pg.tap('#view [data-act="liftdays"]');await W(250);ok(P+'Lift days lists each day',!!(await pg.$('.sh [data-act="liftsheet"][data-day="A"]')));
  await pg.tap('.sh [data-act="liftsheet"][data-day="P"]');await W(250);ok(P+'the PT session opens as a checklist, never a workout',!!(await pg.$('.sh [data-act="ptsess"]'))&&!(await pg.$('[data-act="workout"][data-day="P"]')));await shClose(pg);
  await pg.evaluate(()=>{location.hash='runs';});await W(250);await settled(pg);ok(P+'old #runs link opens Run history on the Run tab',(await pg.getAttribute('.tab[data-tab="run"]','aria-current'))==='page'&&(await pg.textContent('#view h1.large'))==='Run history');
@@ -478,7 +477,7 @@ for(const scheme of ['light','dark']){
   await pg.evaluate(v=>{__store['settings/import']=v;__rt({eventType:'UPDATE',new:{coll:'settings',id:'import',data:v}});},prevImp||{});await W(150);
   await openSettings(pg);await pg.tap('#view [data-act="watchsync"]');await W(300);}
  await pg.tap('.sh [data-act="close"]');await W(200);
- // Paces and Fuel
+ // Paces
  await go(pg,'today');await W(250);
  {const runSub=()=>pg.evaluate(()=>{const p=[...document.querySelectorAll('.tlc .s')].find(e=>e.querySelector('.hl'));if(!p)return {txt:[...document.querySelectorAll('.tlc .s')].map(e=>e.textContent).join(' | ')};const sp=[...p.querySelectorAll('.hl>span')],r=sp.map(s=>s.getBoundingClientRect()),pl=p.getBoundingClientRect().left,dot=sp[1]&&sp[1].querySelector('i').getBoundingClientRect();
    return {a:sp[0]&&sp[0].textContent,b:sp[1]&&sp[1].textContent,whole:p.scrollHeight<=p.clientHeight+1,oneEach:r.every(x=>x.height<=parseFloat(getComputedStyle(p).lineHeight)*1.5),wrapped:r.length===2&&r[1].top>r[0].top+2,dotHidden:!!dot&&dot.right<=pl+0.5,dotVis:!!dot&&dot.left>=pl,hrAlone:[...document.querySelectorAll('.tlc .s')].some(e=>/^HR /.test(e.textContent))};});
@@ -490,13 +489,6 @@ for(const scheme of ['light','dark']){
  ok(P+'the paces sheet lists every zone above the 5K box',(await pg.textContent('.sh .pzones')).includes('Marathon pace')&&(await pg.textContent('.sh .pzones')).includes('Threshold')&&!!(await pg.$('.sh #ref5k')));await pg.fill('#ref5k','23:00');await pg.tap('.sh-nav [data-act="pacesave"]');await W(400);
  ok(P+'saving a 5K time updates the paces',await pg.evaluate(()=>__store['settings/main'].ref5k==='23:00'));
  await go(pg,'plan');await W(200);await pg.tap('[data-pseg="program"]');await W(250);
- await openFuel(pg);
- ok(P+'Fuel opens as a sheet from its row on Health and trends and gives carb and protein grams for today, with sources',/Carbs[\s\S]*\d+ to \d+ g/.test(await pg.textContent('.sh .hcard'))&&/Protein/.test(await pg.textContent('.sh .hcard'))&&/Thomas[\s\S]*2016[\s\S]*J.ger[\s\S]*2017/.test(await pg.textContent('.sh .hcard')));
- ok(P+'Fuel shows before, during and after as one-line rows',(await pg.$$eval('.sh [data-act="fueltime"] .t',x=>x.map(e=>e.textContent).join(',')))==='Before,During,After');
- await pg.tap('.sh [data-act="fueltime"] >> nth=0');await W(250);ok(P+'timing sheet has the full guidance and a source',(await pg.$$eval('.sh .cap',x=>x.map(e=>e.textContent.trim()))).filter(x=>['Before','During','After'].includes(x)).length===3&&/\d{4}/.test(await pg.textContent('.sh .foot')));
- ok(P+'a fuel sub-sheet has Back to Fuel',!!(await pg.$('.sh-nav [data-act="fuel"]')));await pg.tap('.sh-nav [data-act="fuel"]');await W(250);
- ok(P+'Fuel guides open as sheets',(await pg.$$('.sh [data-act="fuelinfo"]')).length===6);await pg.tap('.sh [data-act="fuelinfo"][data-i="foods"]');await W(250);ok(P+'food guide lists carbs per portion',(await pg.$$('.sh .ftab tr')).length>=10);await pg.tap('.sh-nav [data-act="fuel"]');await W(250);
- await pg.tap('.sh [data-act="fuelinfo"][data-i="caffeine"]');await W(250);ok(P+'caffeine guide cites a source',/Guest et al/.test(await pg.textContent('.sh')));await shClose(pg);
  // Readiness verdict, lift color split. The watch-behind banner left Today for the Coach page (its dot is on the Coach button).
  await go(pg,'coach');await W(250);
  ok(P+'no sync warning while watch data is fresh',!(await pg.$('.syncwarn'))||await pg.evaluate(()=>{const l=(__store['settings/import']||{}).lastAt;return !l||Date.now()-new Date(l).getTime()>16*3600e3;}));
@@ -745,7 +737,7 @@ async function openAt0(time){const ctx=await b.newContext({...devices['iPhone 13
  const runLeads=np.run&&np.run.miles>0&&!/lift first/i.test(np.liftNote||''), want=runLeads?/\d mi/i.test(nx):np.lift?nx.includes('Day '+np.lift):np.soccer?/^Soccer/.test(nx):nx==='';
  ok('midnight rollover: Today moves to the new day and its first session card comes from its plan',before===dt1(TDAY)&&after===dt1(nxt)&&want,before+' -> '+after+' / '+nx);
  ok('midnight rollover: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
-// ---- L3: day states, race day, paces without a 5K, health math, fuel math, change password ----
+// ---- L3: day states, race day, paces without a 5K, health math, change password ----
 {const {ctx,pg,errs}=await openAt(FP_NOW);
  const put=(k,v)=>pg.evaluate(([k,v])=>{const [c,...r]=k.split('/'),id=r.join('/');if(v===null){delete __store[k];__rt({eventType:'DELETE',old:{coll:c,id}});}else{__store[k]=v;__rt({eventType:'UPDATE',new:{coll:c,id,data:v}});}},[k,v]);
  const dropDay=async(d)=>{for(const k of await pg.evaluate(d=>Object.keys(__store).filter(k=>(k.startsWith('runs/')||k.startsWith('liftlog/'))&&(__store[k].date===d)),d))await put(k,null);};
@@ -850,23 +842,12 @@ async function openAt0(time){const ctx=await b.newContext({...devices['iPhone 13
   const [,mo,dd]=addD(TDAY,-20).split('-'),wantLast='Last '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+mo-1]+' '+(+dd);
   ok('strength stats: a lift with a baseline but no recent lift reads Last <date>, not No baseline',lastSub===wantLast,lastSub+' want '+wantLast);}
  await put('settings/program',prog0);
- // fuel: hero is one number per stat; a hard day comes from the hard level, whatever today is
- await openFuel(pg);
- const lb=await pg.evaluate(()=>{const r=Object.values(__store).filter(d=>d&&d.date&&isFinite(+d.weight)&&+d.weight>60&&d.weight!==undefined&&('steps' in d||'sleep' in d||'weight' in d)).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];return r?+r.weight:null;});
- const hv=await pg.$$eval('.hs2 .v',x=>x.map(e=>e.textContent));
- ok('fuel: the hero shows one number per stat',hv.length===2&&hv.every(v=>/^~\d+ g$/.test(v)),hv.join(','));
- await pg.tap('.sh [data-act="fuelinfo"][data-i="foods"]');await W(300);const hard=Math.round(lb/2.2046*8/50)*50;
- ok('fuel: a hard day is the same number on every day',(await pg.textContent('.sh-body .foot')).includes(`about ${hard} g`),(await pg.textContent('.sh-body .foot'))+' want '+hard);
- await shClose(pg);
  // no weight anywhere: no assumed weight, an Add your weight action, no "No data lb"
  for(const k of await pg.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('daily/')&&__store[k].weight!=null)))await put(k,Object.assign({},await pg.evaluate(k=>__store[k],k),{weight:null}));
  {const old=addD(TDAY,-10);await put('daily/'+old,Object.assign({},await pg.evaluate(k=>__store[k]||{},'daily/'+old),{date:old,weight:181.4}));await W(200);
   await go(pg,'progress');await W(300);const wr=await pg.evaluate(()=>{const r=document.querySelector('#view [data-act="metric"][data-k="weight"]');return {s:r.querySelector('.s').textContent,v:(r.querySelector('.v')||{}).textContent||''};});
   ok('Health weight: a reading 10 days old shows its value and Last logged with its date, not Not logged yet',wr.v==='181.4 lb'&&wr.s==='Last logged '+sd(old),JSON.stringify(wr));
   await put('daily/'+old,Object.assign({},await pg.evaluate(k=>__store[k],'daily/'+old),{weight:null}));await W(200);}
- await W(300);await openFuel(pg);const ft=await pg.textContent('.sh-body');
- ok('fuel: with no weight there is no assumed weight and an Add your weight action',!/180 lb|assumed/.test(ft)&&!!(await pg.$('.sh [data-act="logday"]'))&&/per kg/i.test(ft),ft.slice(0,300));
- ok('Today fuel row: with no weight it gives grams per kg, short enough for one line at 320',/\d g\/kg carbs/.test(await pg.evaluate(()=>{const d=document.getElementById('dlg');d.close();return document.querySelector('#view .fuelrow').textContent;})));
  await go(pg,'progress');await W(300);await pg.tap('#view [data-act="metric"][data-k="weight"]');await W(300);const wb=await pg.textContent('.sh-body .hero .big');
  ok('metric sheet: no weight reads Not logged yet with no unit after it',wb==='Not logged yet',wb);
  {const es=await pg.evaluate(()=>({txt:document.querySelector('.sh-body').innerText,seg:!!document.querySelector('.sh-body .seg'),svg:!!document.querySelector('.sh-body svg'),add:!!document.querySelector('.sh-body [data-act="logday"]')}));
@@ -2154,7 +2135,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
 {const {ctx,pg,errs}=await openAt(FP_NOW);
  const open=async(a,ds)=>{await pg.evaluate(([a,ds])=>{const b=document.createElement('button');b.dataset.act=a;Object.assign(b.dataset,ds||{});document.getElementById('view').appendChild(b);b.click();b.remove();},[a,ds]);await W(300);
   return pg.evaluate(()=>{const s=document.getElementById('sh');return {kind:s.dataset.kind||'',date:s.dataset.date||'',old:['slot','pdate','warm','ptsess','sync'].filter(k=>k in s.dataset)};});};
- const want={ptsess:['ptsess',{d:TDAY},'ptsess',TDAY],ptslot:['ptslot',{slot:'am'},'pt-am',TDAY],pthome:['pthome',{},'pt-all',TDAY],warmup:['warmup',{d:TDAY},'warm',TDAY],sync:['sync',{},'sync',''],fuel:['fuel',{},'','']};
+ const want={ptsess:['ptsess',{d:TDAY},'ptsess',TDAY],ptslot:['ptslot',{slot:'am'},'pt-am',TDAY],pthome:['pthome',{},'pt-all',TDAY],warmup:['warmup',{d:TDAY},'warm',TDAY],sync:['sync',{},'sync','']};
  for(const [k,[a,ds,kind,date]] of Object.entries(want)){const r=await open(a,ds);ok(`L6 sheet state: ${k} sheet stores kind "${kind||'none'}" and its day, no old flags`,r.kind===kind&&r.date===date&&r.old.length===0,JSON.stringify(r));}
  await open('ptslot',{slot:'am'});const before=await pg.$$eval('.sh .pti[aria-pressed="true"]',x=>x.length);await pg.tap('.sh .pti >> nth=0');await W(300);
  const after=await pg.evaluate(()=>({on:document.querySelectorAll('.sh .pti[aria-pressed="true"]').length,kind:document.getElementById('sh').dataset.kind}));
@@ -2297,14 +2278,6 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   const lg=await pg.evaluate(()=>{const b=document.querySelector('.wtr .wck');if(!b)return null;const r=b.getBoundingClientRect();return {top:r.top,bottom:r.bottom,vh:innerHeight,lab:document.querySelector('[data-w="list"]').textContent};});
   ok('critic2: at 320 x 568 an exercise opens with its first set tick in view, and the count says Exercise',!!lg&&lg.bottom<=lg.vh&&lg.top>=0&&/Exercise \d+ of \d+/.test(lg.lab),JSON.stringify([k,lg]));
   await pg.evaluate(()=>{const c=document.querySelector('[data-w="close"]');if(c)c.click();});await W(300);await shClose(pg);await pg.setViewportSize({width:390,height:844});await W(200);}
- // 5. fuel: the two days before the race carb load; light soccer is not a hard day, a full game is
- {if(RACE){const e=await pg.evaluate(r=>[1,2,3].map(n=>{const d=new Date(r+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-n);return FPX.load(d.toISOString().slice(0,10)).level;}),RACE);
-   ok('critic2: the two days before the race are carb-load days, the third is not',e[0]==='load'&&e[1]==='load'&&e[2]!=='load',JSON.stringify(e));}
-  await put('plan/'+TDAY,{date:TDAY,soccer:true,note:'Light soccer only, no full game yet'});await tab('today');
-  const ls=await pg.evaluate(t=>[FPX.load(t).level,(document.querySelector('#view .fuelrow .s')||{}).textContent||''],TDAY);
-  ok('critic2: a light soccer day is not a hard fuel day',ls[0]==='moderate'&&!/Hard day/.test(ls[1]),JSON.stringify(ls));
-  await put('plan/'+TDAY,{date:TDAY,soccer:true,note:'Full game today'});const fs2=await pg.evaluate(t=>FPX.load(t).level,TDAY);
-  ok('critic2: a full soccer game is a hard fuel day',fs2==='high',fs2);}
  // 6. the day sheet lists the day's PT moves by name with a PT glyph, never the raw plan text under a plus
  {await put('plan/'+TDAY,{date:TDAY,extra:'PT: raw lower case text'});await act('daysheet',{d:TDAY});
   const ds=await pg.evaluate(()=>({txt:document.querySelector('.sh-body').innerText,plus:!!document.querySelector('.sh-body .ico.extra')}));
@@ -2434,8 +2407,8 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
    const sub=await pg.evaluate(w=>{const e=document.querySelector(`.sh [data-act="pweek"][data-w="${w}"] .s`);return e?e.textContent:'';},q.start);
    ok('critic4: the Build phase sheet names the seeded threshold session in its own words with its miles',sub.replace(/\u00a0/g,' ').includes(`${ts.type} ${ts.miles} mi`)&&!/Threshold \d/.test(sub),sub);await shClose(pg);}}
  // 10. the sheet nav subtitle wraps and is printed whole when it is too long at 320 (round 1: wrap before truncate)
- {await pg.setViewportSize({width:320,height:568});await act('fuel');
-  const r=await pg.evaluate(()=>{const s=document.querySelector('.sh-nav .ttl small');if(!s)return null;s.textContent='A very long fuel subtitle that cannot fit at this width at all';const c=getComputedStyle(s),one=parseFloat(c.lineHeight)||17;return {ws:c.whiteSpace,cut:s.scrollWidth>s.clientWidth+1,lines:Math.round(s.getBoundingClientRect().height/one),inNav:s.getBoundingClientRect().bottom<=document.querySelector('.sh-nav').getBoundingClientRect().bottom+1};});
+ {await pg.setViewportSize({width:320,height:568});await act('pthome');
+  const r=await pg.evaluate(()=>{const s=document.querySelector('.sh-nav .ttl small');if(!s)return null;s.textContent='A very long subtitle that cannot fit at this width at all, not even close';const c=getComputedStyle(s),one=parseFloat(c.lineHeight)||17;return {ws:c.whiteSpace,cut:s.scrollWidth>s.clientWidth+1,lines:Math.round(s.getBoundingClientRect().height/one),inNav:s.getBoundingClientRect().bottom<=document.querySelector('.sh-nav').getBoundingClientRect().bottom+1};});
   ok('critic4: a long sheet subtitle wraps onto more lines inside the nav bar and is printed whole, never cut',!!r&&r.ws==='normal'&&!r.cut&&r.lines>=2&&r.inNav,JSON.stringify(r));
   await shClose(pg);await pg.setViewportSize({width:390,height:844});await W(200);}
  // nice: textareas have no resize grip
@@ -2450,13 +2423,6 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
  const v=await pg.evaluate(()=>{const n=document.querySelector('#view .tli.next');return n?{t:n.querySelector('.t').textContent,s:(n.querySelector('.s')||{}).textContent||'',m:(n.querySelector('.s.tmore')||{}).textContent||'',go:(n.querySelector('.go')||{dataset:{}}).dataset.act}:null;});
  ok('critic4: race day with no plan row shows the race miles, the goal pace (or, with none set, no target line at all) and the program detail under it, never All out, with Mark done',!!v&&v.t.includes(String(rs.miles||26.2)+' mi')&&!/All out|Race day/.test(v.t+v.s)&&(/^Goal pace \d+:\d\d\/mi$/.test(v.s)||v.s===v.m)&&!/not set/i.test(v.t+v.s+v.m)&&(!rs.detail||v.m===rs.detail)&&v.go==='rundone',JSON.stringify([v,rs]));
  ok('critic4: race day: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
-// race eve: the fuel row (Health and trends since the rebuild) says carb load with the published range
-if(RACE){const {ctx,pg,errs}=await openAt(etAt(addD(RACE,-1),'08:00'));await go(pg,'health');await W(300);
- const f=await pg.evaluate(()=>(document.querySelector('#view .fuelrow .s')||{}).textContent||'');
- ok('critic2: the day before the race, the fuel row (now on Health and trends) says Carb load',/^Carb load · /.test(f),f);
- await pg.tap('#view [data-act="fuel"]');await W(300);const fb=await pg.evaluate(()=>document.querySelector('.sh-body').innerText);
- ok('critic2: race-eve fuel is a carb load day and cites Burke 2011',/Carb load/.test(fb)&&/Burke et al\., J Sports Sci, 2011/.test(fb),fb.slice(0,300));
- ok('critic2: race eve: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // race day and after: no home PT on race day, the race is the focus, and the hero says Race done afterwards
 if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
  const v=await pg.evaluate(()=>({txt:document.getElementById('view').innerText,nx:(document.querySelector('#view .tli.next .t')||{}).textContent||''}));
@@ -2477,7 +2443,7 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
  const seen={},bad=[];
  const chk=async name=>{const r=await pg.evaluate(()=>{const n=FPX.numbers(),root=document.getElementById('dlg').open?document.getElementById('sh'):document.getElementById('view');return [...root.querySelectorAll('[data-num]')].map(e=>({k:e.dataset.num,t:e.textContent.trim(),w:e.dataset.fmt?FPX.fmt(e.dataset.fmt,n[e.dataset.num]):n[e.dataset.num]}));});r.forEach(x=>{(seen[x.k]=seen[x.k]||new Set()).add(name);if(x.t!==x.w)bad.push([name,x.k,x.t,x.w]);});};
  await tab('today');await chk('today');await shClose(pg);await goHome(pg);await W(250);await chk('home');await tab('run');await chk('run');
- for(const [a,ds] of [['ready'],['fuel'],['runsheet',{d:TDAY}],['daysheet',{d:TDAY}],['ptsess',{d:TDAY}],['pthome']]){await act(a,ds);await chk(a);}
+ for(const [a,ds] of [['ready'],['runsheet',{d:TDAY}],['daysheet',{d:TDAY}],['ptsess',{d:TDAY}],['pthome']]){await act(a,ds);await chk(a);}
  await tab('plan');await pg.tap('[data-pseg="week"]');await W(250);await chk('week');await pg.tap('[data-pseg="program"]');await W(250);await chk('program');
  for(const [a,ds] of [['myplan'],['phase',{p:'rebuild'}]]){await act(a,ds);await chk(a);}
  await tab('progress');await chk('progress');await act('liftdays');await chk('liftdays');
@@ -2485,7 +2451,7 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
  await shClose(pg);
  ok('numbers: every data-num element on every screen and sheet shows the value FPX.numbers() gives',bad.length===0&&Object.keys(seen).length>=15,JSON.stringify([bad.slice(0,6),Object.keys(seen).length]));
  // 'level' left this list in the rebuild: it was on Today's race hero and Program; Today no longer has the hero (owner), so it shows on Program only
- const two=['stage','raceDays','weekMiles','fuelLevel','fuelCarbs','runTarget','runMiles','ptTitle','metric.hrv','metric.rhr','metric.sleep','metric.vo2','metric.steps','hrvBase','rhrBase','exCount.'+liftDay];
+ const two=['stage','raceDays','weekMiles','runTarget','runMiles','ptTitle','metric.hrv','metric.rhr','metric.sleep','metric.vo2','metric.steps','hrvBase','rhrBase','exCount.'+liftDay];
  ok('numbers: each shared value is shown, and checked, on two screens or more',two.every(k=>seen[k]&&seen[k].size>=2),two.filter(k=>!(seen[k]&&seen[k].size>=2)).join(','));
  // one target: the run sheet shows what Today and the day sheet show, with the long-run cap the paces use and no second heart-rate rule
  {const want=`HR under ${MAIN.ref5k?cap+5:cap}`;await act('runsheet',{d:TDAY});
@@ -2512,13 +2478,11 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
   const g1=/\d:\d\d/.test(await fin());
   await put('settings/main',Object.assign({},m0,{goalMarathon:'4:10:00'}));await W(250);const g2=/4:10/.test(await fin());
   ok('numbers: Program shows a marathon goal only when the paces use it',!g1&&g2,JSON.stringify([g1,g2]));}
- // race week: a written week with no race row counts the race, fuel reads the race, and the day sheet shows it
+ // race week: a written week with no race row counts the race, and the day sheet shows it
  if(RACE){const rm=monOf(RACE),od=rm===RACE?addD(rm,1):rm;for(let i=0;i<7;i++){const d=addD(rm,i);await put('plan/'+d,d===RACE?null:{date:d});}await put('plan/'+od,{date:od,run:{miles:3,label:'Easy 3 mi'}});await W(300);
   const rs=((PG.phase2||{}).weeks||[]).flatMap(w=>w.sessions||[]).find(x=>+x.miles>=26)||{miles:26.2};
   const wn=await pg.evaluate(m=>FPX.week(m),rm);
   ok('numbers: a written race week counts the race in its planned miles',Math.abs(wn.plan-(3+ +rs.miles))<0.06,JSON.stringify([wn.plan,rs.miles]));
-  const ld=await pg.evaluate(r=>{const l=FPX.load(r);return [l.level,l.noPlan];},RACE);
-  ok('numbers: fuel on race day reads the race even with no plan row',ld[0]==='race'&&ld[1]===false,JSON.stringify(ld));
   await act('daysheet',{d:RACE});const dsT=await pg.evaluate(()=>document.querySelector('.sh-body').innerText);await shClose(pg);
   ok('numbers: the day sheet on race day shows the race, not a rest day',/26/.test(dsT)&&!/Rest day/.test(dsT),dsT.slice(0,120));}
  ok('numbers: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
@@ -2699,17 +2663,6 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
   const rr=await pg.evaluate(()=>[...document.querySelectorAll('#view .rr')].filter(r=>r.dataset.id==='r2eff'||r.dataset.id==='r2done').map(r=>{const b=r.getBoundingClientRect(),ls=[...r.querySelectorAll('.l1')];return {id:r.dataset.id,act:r.dataset.act,eff:/Add effort/.test(r.textContent),h:r.clientHeight,in:b.right<=innerWidth,one:ls.every(e=>e.scrollHeight<=e.clientHeight+1)};}));
   ok('round 2 and design 5: at 320 a run with no effort says Add effort and opens the edit, a run with effort opens its page, both rows one height with one line each',rr.length===2&&rr.some(x=>x.id==='r2eff'&&x.eff&&x.act==='runedit')&&rr.some(x=>x.id==='r2done'&&!x.eff&&x.act==='rundetail')&&rr.every(x=>x.in&&x.one)&&new Set(rr.map(x=>x.h)).size===1,JSON.stringify(rr));
   await put('runs/r2eff',null);await put('runs/r2done',null);for(const [k,v] of ry) await put(k,v);await wide();}
- // Fuel on a day the coach has not written: the program's session sets the level; with nothing in the program, no amount.
- {const f=await pg.evaluate(()=>{const P=FPX.prog(),DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],add=(s,n)=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
-   for(const w of [...(P.rebuild.weeks||[]),...(P.build.weeks||[])]) for(const s of w.sessions||[]){const d=add(w.start,DOW.indexOf(s.day));if(+s.miles>=10&&+s.miles<26&&DOW.includes(s.day)&&(!P.race||add(d,3)<P.race)){const keep=__store['plan/'+d];delete __store['plan/'+d];__rt({eventType:'DELETE',old:{coll:'plan',id:d}});
-     const L=FPX.load(d),N=FPX.numbers(d),o={d,mi:+s.miles,level:L.level,noPlan:L.noPlan,name:N.fuelLevel,carbs:N.fuelCarbs};if(keep){__store['plan/'+d]=keep;__rt({eventType:'UPDATE',new:{coll:'plan',id:d,data:keep}});}return o;}}return null;});
-  ok('round 2: a day with no plan row takes the program\'s long run as its fuel day (Hard day with its carbs, never the light-day amount)',!!f&&f.level==='high'&&f.noPlan===false&&f.name==='Hard day'&&/^\d/.test(f.carbs),JSON.stringify(f));
-  const far=addD(TDAY,400),n=await pg.evaluate(d=>{const N=FPX.numbers(d);return [N.fuelLevel,N.fuelCarbs];},far);
-  ok('round 2: a day with no plan row and nothing in the program has no fuel level and no carb amount',n[0]==='Not written yet'&&n[1]==='',JSON.stringify(n));
-  const t0=await get('plan/'+TDAY);await put('plan/'+TDAY,null);await W(300);await tab('progress');
-  const row=await pg.evaluate(()=>{const e=document.querySelector('#view .fuelrow .s [data-num="fuelLevel"]'),s=document.querySelector('#view .fuelrow .s');return {word:e?e.textContent:'',hook:FPX.numbers().fuelLevel,first:!!e&&s.firstElementChild===e};});
-  ok('round 2: the Fuel row (on Health and trends) always leads with the day\'s level word, also on a day with no plan row',row.word!==''&&row.word===row.hook&&row.first,JSON.stringify(row));
-  await put('plan/'+TDAY,t0);await W(300);}
  // Level sheets: a Status row first, the Program row's own word; Starts falls back to the level's first week.
  {await go(pg,'plan');await W(200);await pg.tap('[data-pseg="program"]');await W(250);
   const rows=await pg.evaluate(()=>[...document.querySelectorAll('#view .lvl[data-act="level"]')].map(r=>({n:r.dataset.n,v:(r.querySelector('.tag:not(.due):not(.cur)')||{}).textContent||'',pill:(r.querySelector('.tag.cur, .tag.due')||{}).textContent||''})));
@@ -2759,12 +2712,10 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
   const NA='(no program week in the next two weeks on this date: n/a)';
   if(X){const p0=await get('plan/'+X);await put('plan/'+X,null);
    w.sessions=(w.sessions||[]).filter(s=>s.day!==dow(X)).concat([{day:dow(X),type:'Easy run + strides',miles:4.4,detail:'Easy; yesterday was the time trial'}]);await put('settings/program',pr);await W(300);
-   const L=await pg.evaluate(d=>{const l=FPX.load(d);return {k:l.k,level:l.level};},X);
-   ok('round 3b: an unwritten easy day whose program detail names a time trial is an easy run for fuel (Moderate), never a race',L.k==='easy'&&(L.level==='moderate'||L.level==='load'),JSON.stringify(L));
    await act('daysheet',{d:X});const dt=await pg.evaluate(()=>(document.querySelector('.sh-body .row .t')||{}).textContent);
    ok('round 3b: a program session is named like a written row, the miles after the effort word ("Easy 4.4 mi + strides")',dt==='Easy 4.4 mi + strides',dt);
    await sel(X);const sw=await pg.evaluate(d=>{const b=document.querySelector(`.ws [data-sday="${d}"]`);return b?[(b.querySelector('.dl')||{}).textContent,b.getAttribute('aria-label')]:null;},X);
-   ok('round 3b: the Today strip reads an unwritten day from the program like the fuel strip does (its miles, said as not written yet)',!!sw&&sw[0]==='4.4 mi'&&/not written yet$/.test(sw[1]),JSON.stringify(sw));
+   ok('round 3b: the Today strip reads an unwritten day from the program (its miles, said as not written yet)',!!sw&&sw[0]==='4.4 mi'&&/not written yet$/.test(sw[1]),JSON.stringify(sw));
    w.sessions=w.sessions.filter(s=>s.day!==dow(X)).concat([{day:dow(X),type:'Long run with marathon pace',miles:12.7,detail:'Easy, with 4 mi at goal marathon pace'}]);await put('settings/program',pr);await W(300);
    const bad=[];for(const vw of [320,390]){await pg.setViewportSize({width:vw,height:700});await W(250);await tab('plan');
     await pg.tap('[data-pseg="week"]');await W(200);for(let i=0;i<3&&!(await pg.evaluate(()=>[...document.querySelectorAll('#view .pd .it')].some(x=>x.textContent.includes('12.7'))));i++){await pg.tap('#view [data-act="planwk"][data-n="1"]');await W(250);}
@@ -2774,15 +2725,8 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
     if(!r||!r.one||!r.mi||!r.type) bad.push(vw+' '+JSON.stringify(r));}
    await wide();ok('round 3b: a Week list session row never loses its miles or its session type at 320 or 390 (each on one line; the miles and the type stay in view, the rest may end in an ellipsis)',!bad.length,bad.join('; '));
    await put('settings/program',pr0);if(p0) await put('plan/'+X,p0);await W(300);}
-  else for(const n of ['fuel kind of an unwritten day','program session title','Today strip on an unwritten day','Week list miles at 320 and 390']) ok('round 3b: '+n+' '+NA,true);
-  // The fuel strip: one word on one line in each of its seven columns at 320, a day with nothing written or planned included.
-  const SUN=addD(TDAY,6-((new Date(TDAY+'T12:00:00Z').getUTCDay()+6)%7)),ps=await get('plan/'+SUN),pd=JSON.parse(JSON.stringify(pr0));
-  [].concat((pd.rebuild||{}).weeks||[],(pd.phase2||{}).weeks||[],pd.before||[]).forEach(x=>{if(x.sessions) x.sessions=x.sessions.filter(s=>s.day!=='Sun'||+s.miles>=26);});
-  await put('settings/program',pd);if(SUN!==TDAY) await put('plan/'+SUN,null);await W(300);await narrow();await tab('today');await act('fuel');
-  const fw=await pg.evaluate(()=>{const c=[...document.querySelectorAll('.sh-body .fwk .wd')];return {w:c.map(e=>e.querySelector('b').textContent),h:c.map(e=>Math.round(e.querySelector('b').getBoundingClientRect().height)),hs:[...new Set(c.map(e=>Math.round(e.getBoundingClientRect().height)))],txt:(document.querySelector('.sh-body .fwk')||{}).textContent,hook:FPX.numbers().fuelWeek,
-    fit:c.every(e=>e.querySelector('b').scrollWidth<=e.clientWidth+1),let:c.map(e=>getComputedStyle(e,'::before').content.replace(/"/g,'')).join('')};});
-  ok('round 3b: the fuel week strip is seven one-word cells of one height at 320 (an empty cell, spoken as None, for a day not written), equal to the hook',fw.w.length===7&&fw.w.every(x=>/^(Light|Mod|Hard|Load|Race|None)$/.test(x))&&fw.h.every(x=>x<=22)&&fw.hs.length===1&&fw.fit&&fw.txt===fw.hook&&fw.let==='MTWTFSS'&&(SUN===TDAY||/ (None|Race|Load)$/.test(fw.hook)),JSON.stringify(fw));
-  await wide();await shClose(pg);await put('settings/program',pr0);if(SUN!==TDAY&&ps) await put('plan/'+SUN,ps);await W(300);}
+  else for(const n of ['program session title','Today strip on an unwritten day','Week list miles at 320 and 390']) ok('round 3b: '+n+' '+NA,true);
+  }
  // B: a level whose answer is due today: Today says so, and the sheet says where the result stands beside the buttons.
  {const pr0=await get('settings/program'),pr=JSON.parse(JSON.stringify(pr0)),ks=Object.keys(pr.ladder||{}).filter(k=>/^level\d+$/.test(k)).sort(),k=ks[ks.length-1],n=k?k.replace('level',''):'0';
   if(k){const u=pr.ladder[k];u.on=false;delete u.decision;delete u.decided;delete u.answerByLate;u.decide=addD(TDAY,-1);u.answerBy=TDAY;u.answers={yes:'Yes, move me up.',no:'Stay where I am.'};if(pr.ladder.level===+n) pr.ladder.level=+n-1;
@@ -2826,9 +2770,9 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
   await act('metric',{k:'steps'});const sh=await pg.evaluate(()=>{const e=document.querySelector('.sh-body [data-num="stepsBase"]');return e?e.textContent:null;});await shClose(pg);
   ok('round 3b: the steps change is its 7-day average against the 4 weeks before, the same text on the row and in the sheet',want===null?row===null&&sh===null:row===want&&sh===want,JSON.stringify([want,row,sh]));}
  // D: PT sits above the week, and the session row is named apart from PT at home.
- {await tab('today');const o=await pg.evaluate(()=>{const r=document.querySelector('#view .tl.rec'),w=document.querySelector('#view .wkc'),f=document.querySelector('#view .fuelrow'),c=document.querySelector('#view .ckin');
-    return {rec:!!r,ord:!!r&&!!w&&!!(w.compareDocumentPosition(r)&Node.DOCUMENT_POSITION_FOLLOWING)&&(!f||!!(r.compareDocumentPosition(f)&Node.DOCUMENT_POSITION_FOLLOWING))&&(!c||!!(c.compareDocumentPosition(r)&Node.DOCUMENT_POSITION_FOLLOWING)),t:FPX.numbers().ptTitle||''};});
-  ok('round 3b and design 5: Today reads the week, check-in, PT, then Fuel, and a PT session is called "PT session"',o.rec&&o.ord&&(o.t===''||/^PT session · \d+ moves?$/.test(o.t)),JSON.stringify(o));}
+ {await tab('today');const o=await pg.evaluate(()=>{const r=document.querySelector('#view .tl.rec'),w=document.querySelector('#view .wkc'),c=document.querySelector('#view .ckin');
+    return {rec:!!r,ord:!!r&&!!w&&!!(w.compareDocumentPosition(r)&Node.DOCUMENT_POSITION_FOLLOWING)&&(!c||!!(c.compareDocumentPosition(r)&Node.DOCUMENT_POSITION_FOLLOWING)),t:FPX.numbers().ptTitle||''};});
+  ok('round 3b and design 5: Today reads the week, check-in, then PT, and a PT session is called "PT session"',o.rec&&o.ord&&(o.t===''||/^PT session · \d+ moves?$/.test(o.t)),JSON.stringify(o));}
  // E: the marathon with no coach target: the goal pace as the label (or that it is not set, opening Paces), the program's words as details.
  {const X=addD(TDAY,20),p0=await get('plan/'+X),m0=await get('settings/main'),det='Run the first half slower than goal pace, then goal pace if you feel good.';
   await put('plan/'+X,{date:X,run:{miles:26.2,label:'Marathon 26.2 mi',detail:det,long:true}});await W(300);
@@ -2883,13 +2827,9 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
   const dn=await pg.evaluate(()=>({done:!!document.querySelector('#view .tli.done .tl-ok'),next:!!document.querySelector('#view .tli.next .go[data-act="rundone"]')}));
   ok('round 4: Mark done on a program run counts its miles (one run row, waiting for the watch) and the card turns done',made.length===1&&made[0][1].miles===11.6&&made[0][1].awaitWatch===true&&dn.done&&!dn.next,JSON.stringify([made,dn]));
   for(const [k] of made)await put(k,null);
-  // a hill session is a hard day from its type alone; the same miles as an easy run are a moderate day
-  const lvl=async type=>{const q=JSON.parse(JSON.stringify(pr)),x=[].concat((q.rebuild||{}).weeks||[],(q.phase2||{}).weeks||[]).find(x=>x.start===MON);if(x)x.sessions=x.sessions.filter(s=>s.day!==dow(TDAY)).concat([{day:dow(TDAY),type,miles:6,detail:'8 x 60 s uphill'}]);await put('settings/program',q);await W(250);return pg.evaluate(()=>FPX.numbers().fuelLevel);};
-  const easy=await lvl('Easy run'),hill=await lvl('Hill repeats');
-  ok('round 4: a program "Hill repeats" session is a hard day for fuel before the coach writes it (6 easy miles are a moderate day)',/^(Carb load|Race day)$/.test(easy)?hill===easy:easy==='Moderate day'&&hill==='Hard day',JSON.stringify([easy,hill]));
-  // a week the program does not cover: an empty cell in every column of both strips (the hidden word None), never a dash or Rest
-  const FAR=addD(TDAY,700);await sel(FAR);const sf=await strip(),fwk=await pg.evaluate(d=>FPX.numbers(d).fuelWeek,FAR);
-  ok('round 4 and design 5: a day with nothing written and nothing in the program is an empty cell in the Today strip and the fuel strip (its word, None, is only spoken), never a dash or "Rest"',sf.length===7&&sf.every(x=>x.t==='None')&&fwk===Array(7).fill('None').join(' '),JSON.stringify([sf.map(x=>x.t),fwk]));
+  // a week the program does not cover: an empty cell in every column of the strip (the hidden word None), never a dash or Rest
+  const FAR=addD(TDAY,700);await sel(FAR);const sf=await strip();
+  ok('round 4 and design 5: a day with nothing written and nothing in the program is an empty cell in the Today strip (its word, None, is only spoken), never a dash or "Rest"',sf.length===7&&sf.every(x=>x.t==='None'),JSON.stringify(sf.map(x=>x.t)));
   await put('settings/program',pr0);await W(250);await sel(TDAY);}
  // B + D: a written run day with a coach note, an answer due in two days and a late review: the rows sit on Coach, the date stays whole, Today keeps its session card on the first screen.
  {const pr=JSON.parse(JSON.stringify(pr0)),g=pr.gonogo||pr.goNoGo,k=g&&g.kind,u=k&&pr.ladder&&pr.ladder[k],n=k?k.replace('level',''):'0',BY=addD(TDAY,2);
@@ -2978,10 +2918,10 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
    const wkv=await pg.evaluate(()=>{const s=[...document.querySelectorAll('#view .wkdraft')];return {sub:s.map(x=>x.textContent).join('|'),rows:document.querySelectorAll('#view .pd .it[data-act="sess"]').length,nw:/Not written yet/.test(document.getElementById('view').textContent)};});
    ok('design 5: a week of program sessions the coach has not written says "From the program, not confirmed yet" once under its header, and the Week list never prints "Not written yet" beside a session',wkv.sub==='From the program, not confirmed yet'&&wkv.rows>0&&!wkv.nw,JSON.stringify(wkv));
    for(const [k,v] of gonePl)await put(k,v);await W(300);}
-  // Week strip and fuel strip: an empty cell for a day with nothing, the short fuel words with their full name.
+  // Week strip: an empty cell for a day with nothing.
   {const FAR=addD(TDAY,700);await sel(FAR);const st=await pg.evaluate(()=>[...document.querySelectorAll('#view .ws .wd .dl')].map(e=>{const h=e.querySelector('.vh');return {txt:e.textContent,hid:!!h&&h.getBoundingClientRect().width<=1,dash:/–/.test(e.textContent)};}));
-   await sel(TDAY);await act('fuel');const fa=await pg.evaluate(()=>[...document.querySelectorAll('.sh-body .fwk .wd b')].map(b=>{const a=b.querySelector('abbr'),h=b.querySelector('.vh');return a?a.getAttribute('title'):h?'hidden':'';}));await shClose(pg);
-   ok('design 5: a strip day with nothing written and nothing in the program is an empty cell (the word is hidden, never a dash), and each fuel strip word carries its full name',st.length===7&&st.every(x=>x.txt==='None'&&x.hid&&!x.dash)&&fa.length===7&&fa.every(x=>x==='hidden'||/^(Light day|Moderate day|Hard day|Carb load|Race day)$/.test(x))&&fa.some(x=>x!=='hidden'),JSON.stringify([st.slice(0,2),fa]));}
+   await sel(TDAY);
+   ok('design 5: a strip day with nothing written and nothing in the program is an empty cell (the word is hidden, never a dash)',st.length===7&&st.every(x=>x.txt==='None'&&x.hid&&!x.dash),JSON.stringify(st.slice(0,2)));}
   // Bottom bar: glass (blurred, so nothing behind it can be read), content fades out under it, opaque under Increase Contrast.
   {const tb=await pg.evaluate(()=>{const pill=getComputedStyle(document.querySelector('.tabpill')),plus=getComputedStyle(document.querySelector('nav.tabs .addb')),fade=getComputedStyle(document.querySelector('nav.tabs'),'::before'),blur=c=>+((c.backdropFilter||c.webkitBackdropFilter||'').match(/blur\(([\d.]+)px\)/)||[0,0])[1],al=c=>{const p=(c.backgroundColor.match(/\(([^)]+)\)/)||['',''])[1].split(/[,/]/).map(x=>x.trim());return p.length>3?+p[3]:1;},rules=[];
     for(const sh of document.styleSheets){let rs=[];try{rs=[...sh.cssRules];}catch(_){}rs.forEach(r=>{if(r.media&&/prefers-(contrast:\s*more|reduced-transparency:\s*reduce)/.test(r.conditionText||r.media.mediaText)&&/\.tabpill/.test(r.cssText)&&/\.addb/.test(r.cssText)&&/backdrop-filter:\s*none/.test(r.cssText))rules.push(1);});}
@@ -3209,14 +3149,14 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
     await settled(pg);
     const hp = await pg.evaluate(() => ({
       h1: document.querySelector("#view h1.large").textContent,
-      has: ['[data-h="running"]', '[data-act="paces"]', '[data-act="liftdays"]', ".fuelrow", '[data-act="metric"][data-k="weight"]', '[data-act="metric"][data-k="steps"]', '[data-act="metric"][data-k="hrv"]'].map(
+      has: ['[data-h="running"]', '[data-act="paces"]', '[data-act="liftdays"]', '[data-act="metric"][data-k="weight"]', '[data-act="metric"][data-k="steps"]', '[data-act="metric"][data-k="hrv"]'].map(
         (s) => !!document.querySelector("#view " + s),
       ),
       pages: FPG.pages().join(),
       open: document.getElementById("dlg").open,
     }));
     ok(
-      "today: from a score's sheet, Health and trends opens as a page with the content Progress had (weekly chart, paces, strength, recovery, weight and steps, fuel)",
+      "today: from a score's sheet, Health and trends opens as a page with the content Progress had (weekly chart, paces, strength, recovery, weight and steps)",
       hp.h1 === "Health and trends" && hp.has.every(Boolean) && hp.pages === "health" && !hp.open,
       JSON.stringify(hp),
     );
@@ -3614,7 +3554,7 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
     }));
     ok(
       "run page: a watch run shows distance, time, pace, heart rates and effort under a serif title; Edit opens effort and notes only; it cannot be deleted or moved to another day",
-      page.pages === "run:s4-a" && page.cells === "Distance|Time|Avg pace|Avg heart rate|Max heart rate|Effort" && /serif/i.test(page.ff) && page.btn === "runedit:Edit:false" && !page.del && !page.day && page.tm,
+      page.pages === "run:s4-a" && page.cells === "Distance|Time|Avg pace|Avg HR|Max HR|Effort" && /serif/i.test(page.ff) && page.btn === "runedit:Edit:false" && !page.del && !page.day && page.tm,
       JSON.stringify(page),
     );
     const w0 = await get("runs/s4-a");

@@ -483,7 +483,7 @@ for n, (off, title, detail) in enumerate(
     d = iso(day(off))
     row("updates", f"{d}-{n}", {"date": d, "title": title, "detail": detail})
 
-# ---- milestones around the test day: one just past, five ahead (the You tab lists at most five)
+# ---- milestones around the test day: one just past, five ahead (more than the two Coach shows)
 row(
     "settings",
     "milestones",
