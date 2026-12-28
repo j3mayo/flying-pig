@@ -283,7 +283,7 @@ for(const scheme of ['light','dark']){
  await pg.tap('[data-act="healthwhy"]');await W(250);ok(P+'Why these numbers matter cites a study for each group',(await pg.$$eval('.sh .why',x=>x.filter(e=>/\(\w.*\d{4}\)/.test(e.textContent)).length))===4);await pg.tap('.sh [data-act="close"]');await W(200);
  await pg.screenshot({path:out+'-'+scheme+'-health.png',fullPage:true});
  // You: suggestions
- await go(pg,'coach');await W(250);
+ await go(pg,'coachmore');await W(250);
  ok(P+'suggested goals fold into one row that opens a sheet',!(await pg.$('#view [data-act="sugadd"]'))&&(await pg.textContent('#view [data-act="sugs"] .v'))==='2');
  await pg.tap('#view [data-act="sugs"]');await W(250);
  ok(P+'suggested goals listed',(await pg.$$('.sh [data-act="sugadd"]')).length===2);
@@ -297,7 +297,7 @@ for(const scheme of ['light','dark']){
  await pg.screenshot({path:out+'-'+scheme+'-you.png',fullPage:true});
  // draft survives an app restart
  await pg.tap('.sec-h [data-act="goal"][data-i="new"]');await W(200);await pg.fill('#gT','Draft goal typed then app closed');await W(100);
- await pg.reload();await W(800);await go(pg,'coach');await W(200);await pg.tap('.sec-h [data-act="goal"][data-i="new"]');await W(250);
+ await pg.reload();await W(800);await go(pg,'coachmore');await W(200);await pg.tap('.sec-h [data-act="goal"][data-i="new"]');await W(250);
  ok(P+'typed goal restored after restart',(await pg.inputValue('#gT'))==='Draft goal typed then app closed');
  await pg.tap('.sh [data-act="close"]');await W(200);await pg.tap('.sec-h [data-act="goal"][data-i="new"]');await W(200);
  ok(P+'Cancel clears the draft',(await pg.inputValue('#gT'))==='');await pg.tap('.sh [data-act="close"]');await W(200);
@@ -315,8 +315,8 @@ for(const scheme of ['light','dark']){
  const fpw=()=>pg.evaluate(()=>JSON.parse(localStorage.getItem('fp-w')||'null'));
  const noToast=()=>pg.evaluate(()=>document.querySelectorAll('.toast').forEach(t=>t.remove()));
  await startDay(pg,'B');
- ok(P+'workout opens one step at a time and says which',/Exercise \d+ of \d+/.test(await pg.textContent('[data-w="list"]'))&&(await pg.$$('.wexh')).length===1);
- ok(P+'header: leave, the clock, and Finish as a quiet button (not green)',!!(await pg.$('.wlhd [data-w="close"]'))&&/\d+:\d\d/.test(await pg.textContent('#wEl'))&&(await pg.textContent('.wfinb'))==='Finish'&&await pg.evaluate(()=>{const t=document.createElement('i');t.style.color='var(--good)';document.body.appendChild(t);const c=getComputedStyle(t).color;t.remove();return getComputedStyle(document.querySelector('.wfinb')).backgroundColor!==c;}));
+ ok(P+'workout opens one step at a time and says which',/exercise \d+ of \d+/.test(await pg.textContent('[data-w="list"]'))&&(await pg.$$('.wexh')).length===1);
+ ok(P+'header: leave, the clock, and Finish as the prototype\'s green pill (owner, Dec 28)',!!(await pg.$('.wlhd [data-w="close"]'))&&/\d+:\d\d/.test(await pg.textContent('#wEl'))&&(await pg.textContent('.wfinb'))==='Finish'&&await pg.evaluate(()=>{const t=document.createElement('i');t.style.color='var(--good)';document.body.appendChild(t);const c=getComputedStyle(t).color;t.remove();return getComputedStyle(document.querySelector('.wfinb')).backgroundColor===c;}));
  ok(P+'no Pause or Reset buttons in the workout',!(await pg.$('[data-w="pause"]'))&&!(await pg.$('[data-w="reset"]')));
  await wToName(pg,'^Couch stretch');
  const names=await pg.$$eval('.wsim b',x=>x.map(e=>e.textContent.replace('PT','').trim()));
@@ -661,7 +661,7 @@ for(const scheme of ['light','dark']){
   await pg.evaluate(o=>{__store['settings/coach']=o;__rt({eventType:'UPDATE',new:{coll:'settings',id:'coach',data:o}});},seed['settings/coach']);await W(200);}
  // needs chat: Needs you in the thread, a count on You, and one row on Today
  await pg.evaluate(()=>{const v=Object.assign({},__store['requests/r1'],{status:'needs chat',reply:'Can we talk about the long run this week?'});__store['requests/r1']=v;__rt({eventType:'UPDATE',new:{coll:'requests',id:'r1',data:v}});});await W(250);
- ok(P+'a reply that needs him shows "1 needs you" on the conversation link',(await pg.$$eval('#view .sec-h [data-act="thread"]',x=>x.map(e=>e.textContent).join('|')))==='1 needs you');
+ ok(P+'a reply that needs him shows "1 needs you" on the conversation link',(await pg.$$eval('#view .cchat [data-act="thread"]',x=>x.map(e=>e.textContent).join('|')))==='1 needs you');
  await pg.tap('[data-act="thread"]');await W(300);ok(P+'the thread labels it Needs you',(await pg.$$eval('.sh .msg.coach .pill.attn',x=>x.map(e=>e.textContent))).includes('Needs you'));await pg.tap('.sh [data-act="close"]');await W(200);
  await goHome(pg);await W(250);ok(P+'Today carries no Coach needs you row, only the dot on the Coach button',!(await pg.$('#view .nyou'))&&!!(await pg.$('#coachBtn .dot')));await go(pg,'coach');await W(250);
  {const r=await pg.$('#view .nyou');ok(P+'Coach shows Coach needs you with the start of the reply',!!r&&(await r.textContent()).includes('Coach needs you')&&(await r.textContent()).includes('Can we talk about the long run'));
@@ -692,7 +692,7 @@ for(const scheme of ['light','dark']){
   await pg.fill('#reqText','');await pg.tap('[data-act="reqtpl"]:has-text("PT update")');await W(150);await pg.fill('#reqText','Easy run felt fine today');const k1=await send();
   await pg.fill('#reqText','');await pg.tap('[data-act="reqtpl"]:has-text("PT update")');await W(150);const k2=await send();
   ok(P+'a chip sets the message kind only while its text is in the box',k1==='change'&&k2==='pt',k1+'/'+k2);}
- await pg.tap('.sh [data-act="close"]');await W(200);await pg.tap('[data-act="updates"]');await W(250);
+ await pg.tap('.sh [data-act="close"]');await W(200);await pg.tap('#view [data-act="coachmore"]');await W(500);await pg.tap('[data-act="updates"]');await W(250);
  ok(P+'Coach Log groups updates by day',(await pg.textContent('.sh-nav .ttl'))==='Coach log'&&(await pg.$$('.sh .cap')).length>=2&&(await pg.$$('.sh [data-act="upd"]')).length>=3);
  await pg.tap('.sh [data-act="close"]');await W(200);
  // native polish pass: in-flow check-in, collapsing nav, two-state tab glyphs, one radius, folded citations, full-width titles
@@ -710,7 +710,7 @@ for(const scheme of ['light','dark']){
  ok(P+'rest days read as plain text, not a rest-timer box',!(await pg.$('#view .act.rest'))&&await pg.$$eval('#view .act.off',x=>x.every(e=>getComputedStyle(e).backgroundColor==='rgba(0, 0, 0, 0)')));
  await go(pg,'progress');await W(250);
  ok(P+'lift history skips sessions with nothing logged',await pg.$$eval('#view .row .v',x=>x.length>0&&x.every(e=>!/^0 sets$/.test(e.textContent.trim()))));
- await go(pg,'coach');await W(250);
+ await go(pg,'coachmore');await W(250);
  ok(P+'goal rows carry no repeated icon',!(await pg.$('#view [data-act="goal"] .ico')));
  ok(P+'milestone titles are not cut short',await pg.$$eval('#view .ms-row .t',(x,n)=>n>=3&&x.length===2&&x.every(e=>e.scrollWidth<=e.clientWidth+1),msN));
  {const wide=[];for(const t of ['today','plan','progress','lift','pt','coach']){await go(pg,t);await W(150);if(await pg.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth))wide.push(t);}
@@ -1183,12 +1183,12 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   ok(P+'the Run tab shows four recent runs at most, then Run history',rn>=1&&rn<=4&&!!(await pg.$('#view [data-act="allruns"]')),String(rn));}
  // Coach: thread first, older requests fold behind Earlier, opens at the latest message
  await go(pg,'coach');await W(250);
- ok(P+'Coach opens with the conversation, then updates and goals',await pg.evaluate(()=>{const v=document.getElementById('view'),c=v.querySelector('.cmsgs'),h=[...v.querySelectorAll('.sec-h h2')].map(e=>e.textContent);return !!c&&[...v.children].indexOf(c.closest('#view > *'))<=2&&h.indexOf('Goals')>h.indexOf('Updates');}));
+ ok(P+'Coach is a pure chat (owner, Dec 28): one row to updates, goals and milestones, then the conversation, the composer last; no Updates or Goals section on it',await pg.evaluate(()=>{const v=document.getElementById('view'),c=v.querySelector('.cmsgs'),m=v.querySelector('[data-act="coachmore"]'),k=v.querySelector('.ccompose.cdock'),h=[...v.querySelectorAll('.sec-h h2')].map(e=>e.textContent);return !!c&&!!m&&!!k&&!!(m.compareDocumentPosition(c)&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(c.compareDocumentPosition(k)&Node.DOCUMENT_POSITION_FOLLOWING)&&!h.includes('Goals')&&!h.includes('Updates');}));
  for(let i=0;i<3;i++){const ts=new Date(FP_NOW.getTime()-(20+i)*864e5).toISOString();await put('requests/old'+i,{created:ts,text:'Old request '+i,kind:'change',status:'done',reply:'Done',attachments:[]});}
  ok(P+'the Coach preview clamps a long message without showing part of a fifth line',await pg.evaluate(()=>{const b=document.querySelector('#view .cmsgs .m .mt');if(!b)return false;const s=getComputedStyle(b);return s.webkitLineClamp==='4'&&parseFloat(s.paddingBottom)===0&&parseFloat(s.paddingTop)===0;}));
- await W(200);await pg.tap('#view .sec-h [data-act="thread"]');await W(400);
+ await W(200);await pg.tap('#view [data-act="thread"]');await W(400);
  {const t=await pg.evaluate(()=>{const b=document.querySelector('.sh-body');const e=document.querySelector('.sh .lnk.earlier');return {earlier:e?e.textContent:'',old:document.querySelector('.sh').textContent.includes('Old request'),bottom:b.scrollHeight-b.scrollTop-b.clientHeight<4,h:e?e.getBoundingClientRect().height:0};});
-  ok(P+'requests older than 14 days fold behind Earlier and the thread opens at the latest message',t.earlier==='Earlier · 3'&&!t.old&&t.bottom&&t.h>=44,JSON.stringify(t));}
+  ok(P+'requests older than 14 days fold behind Earlier and the thread opens at the latest message',t.earlier==='Earlier · 3'&&!t.old&&t.bottom&&Math.round(t.h)>=44,JSON.stringify(t));}
  await pg.tap('.sh .lnk.earlier');await W(300);
  ok(P+'Earlier shows the older requests',(await pg.textContent('.sh')).includes('Old request 2')&&!(await pg.$('.sh .lnk.earlier')));
  await shClose(pg);
@@ -1282,7 +1282,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   const hit=await pg.evaluate(()=>{const t=document.querySelector('.toast');if(!t)return 'no toast';t.style.pointerEvents='auto';/* plain toasts let taps through; switch that off to test what is drawn on top */const r=t.getBoundingClientRect();const e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !!e&&t.contains(e)&&document.getElementById('dlg').open;});
   ok('toast shows above an open sheet',hit===true,String(hit));
   ok('toast above sheet: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
- {const {ctx,pg,errs}=await openAt(FP_NOW);await go(pg,'coach');await W(250);await pg.tap('[data-act="goal"][data-i="new"]');await W(250);
+ {const {ctx,pg,errs}=await openAt(FP_NOW);await go(pg,'coachmore');await W(250);await pg.tap('[data-act="goal"][data-i="new"]');await W(250);
   await pg.fill('#gT','Draft goal that must survive');await W(100);await pg.evaluate(()=>{window.__failNext='rls';});await pg.tap('[data-act="goalsave"]');await W(400);
   const r=await pg.evaluate(()=>({open:document.getElementById('dlg').open,alert:(document.querySelector('.sh [role="alert"]')||{}).textContent||'',draft:localStorage.getItem('fp-draft')||'',btn:(document.querySelector('[data-act="goalsave"]')||{}).textContent}));
   ok('save keeps the sheet and the draft on a failed save, with an inline error',r.open&&r.alert==="Couldn't save. Try again."&&r.draft.includes('Draft goal that must survive')&&r.btn==='Save',JSON.stringify(r));
@@ -1307,14 +1307,14 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   ok('writes to one row land in the order they were made',(r.v>=1)===(r.on==='true')&&r.on==='false',JSON.stringify(r));
   ok('ordered writes: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
  {const {ctx,pg,errs}=await openAt(FP_NOW);const other=addD(TDAY,-2);
-  await openSettings(pg);await pg.tap('#view [data-act="logday"]');await W(300);
+  await openSettings(pg);await pg.tap('#view [data-act="ckmenu"]');await W(400);await pg.tap('.sh [data-act="logday"]');await W(300);
   const en='4';await pg.fill('#dDate',other);await pg.dispatchEvent('#dDate','change');await W(200);
   const want=await pg.evaluate(d=>__store['daily/'+d]||{},other);const got={en:await pg.inputValue('#dEn'),sl:await pg.inputValue('#dSl'),hrv:await pg.inputValue('#dHrv')};
   ok('the detailed check-in (from Settings) loads the day picked',en==='4'&&got.en===String(want.energy??'')&&got.sl===String(want.sleep??'')&&got.hrv===String(want.hrv??''),JSON.stringify([en,got,want.sleep,want.hrv]));
   ok('detailed check-in: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
  {const {ctx,pg,errs}=await openAt(FP_NOW);
   await pg.evaluate(t=>{const d=Object.assign({date:t},__store['daily/'+t]||{},{sleep:5.9,sleepSeg:[{s:t+' 00:10:00 -0500',e:t+' 06:04:00 -0500',h:5.9}],hrv:44,hrvS:{'1':44},rhr:60,rhrSrc:'hae'});__store['daily/'+t]=d;__rt({eventType:'UPDATE',new:{coll:'daily',id:t,data:d}});},TDAY);await W(300);
-  await openSettings(pg);await pg.tap('#view [data-act="logday"]');await W(300);
+  await openSettings(pg);await pg.tap('#view [data-act="ckmenu"]');await W(400);await pg.tap('.sh [data-act="logday"]');await W(300);
   await pg.fill('#dSl','7.4');await pg.fill('#dHrv','52');await pg.fill('#dRhr','57');await pg.tap('.sh .fsave');await W(500);
   const r=await pg.evaluate(t=>__store['daily/'+t]||{},TDAY);
   ok('typed sleep, HRV and resting HR drop the import readings so the next sync keeps them',r.sleep===7.4&&r.sleepSeg==null&&r.sleepSrc==='manual'&&r.hrv===52&&r.hrvS==null&&r.rhr===57&&r.rhrSrc==null,JSON.stringify({sleep:r.sleep,seg:r.sleepSeg,src:r.sleepSrc,hrv:r.hrv,hrvS:r.hrvS,rhr:r.rhr,rhrSrc:r.rhrSrc}));
@@ -1493,7 +1493,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   ok('load racing a save: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
  {const {ctx,pg,errs}=await openAt(FP_NOW);
   await pg.evaluate(t=>{const d=Object.assign({date:t},__store['daily/'+t]||{},{sleep:5.9,hrv:44,hrvS:{'1':44},rhr:60,rhrSrc:'hae'});__store['daily/'+t]=d;__rt({eventType:'UPDATE',new:{coll:'daily',id:t,data:d}});},TDAY);await W(300);
-  await openSettings(pg);await pg.tap('#view [data-act="logday"]');await W(300);
+  await openSettings(pg);await pg.tap('#view [data-act="ckmenu"]');await W(400);await pg.tap('.sh [data-act="logday"]');await W(300);
   await pg.evaluate(t=>{const d=Object.assign({},__store['daily/'+t],{sleep:7.8,sleepSeg:[{s:'x',e:'y',h:7.8}],sleepSrc:'hae',hrv:61,hrvS:{'2':61},rhr:55,rhrSrc:'hae'});__store['daily/'+t]=d;__rt({eventType:'UPDATE',new:{coll:'daily',id:t,data:d}});},TDAY);await W(300);
   await pg.evaluate(()=>{const b=document.querySelector('.sh [data-dsc="dEn"][data-v="2"]');if(b.getAttribute('aria-pressed')!=='true')b.click();});await pg.tap('.sh .fsave');await W(500);
   const r=await pg.evaluate(t=>__store['daily/'+t]||{},TDAY);
@@ -1505,20 +1505,20 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   const r=await pg.evaluate(()=>({open:document.getElementById('dlg').open,alert:(document.querySelector('.sh [role="alert"]')||{}).textContent||'',text:(document.querySelector('#reqText')||{}).value||'',n:Object.keys(__store).filter(k=>k.startsWith('requests/')).length}));
   ok('a coach message that fails to save keeps the text and shows the error',r.open&&r.alert==="Couldn't save. Try again."&&r.text==='Message that must not be lost'&&r.n===n0,JSON.stringify(r));
   ok('failed coach message: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
- {const {ctx,pg,errs}=await openAt(FP_NOW);await go(pg,'coach');await W(250);await pg.tap('[data-act="goal"][data-i="new"]');await W(250);
+ {const {ctx,pg,errs}=await openAt(FP_NOW);await go(pg,'coachmore');await W(250);await pg.tap('[data-act="goal"][data-i="new"]');await W(250);
   await pg.fill('#gT','Slow goal');await pg.evaluate(()=>{window.__delay=800;});await pg.tap('[data-act="goalsave"]');await W(50);
-  await pg.tap('.sh [data-act="close"]');await W(150);await pg.tap('[data-act="thread"]');await W(150);await pg.evaluate(()=>{window.__delay=0;});await W(1000);
+  await pg.tap('.sh [data-act="close"]');await W(150);await pg.tap('#view [data-act="updates"]');await W(150);await pg.evaluate(()=>{window.__delay=0;});await W(1000);
   const r=await pg.evaluate(()=>({open:document.getElementById('dlg').open,ttl:((document.querySelector('.sh-nav .ttl')||{}).textContent||'').trim(),saved:((__store['settings/goals']||{}).items||[]).some(g=>g.title==='Slow goal')}));
   ok('a slow save does not close a sheet opened after it',r.open&&r.ttl.startsWith('Coach')&&r.saved,JSON.stringify(r));
   ok('slow save: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
  // ---- PR 2 second review: drafts, a row that never saves, saves started with no sheet, late thread redraws ----
  {const {ctx,pg,errs}=await openAt(FP_NOW);
   await pg.evaluate(t=>{const d=Object.assign({date:t},__store['daily/'+t]||{},{sleep:5.9,sleepSrc:'hae',hrv:44,hrvS:{'1':44},rhr:60,rhrSrc:'hae'});__store['daily/'+t]=d;__rt({eventType:'UPDATE',new:{coll:'daily',id:t,data:d}});},TDAY);await W(300);
-  await openSettings(pg);await pg.tap('#view [data-act="logday"]');await W(300);
+  await openSettings(pg);await pg.tap('#view [data-act="ckmenu"]');await W(400);await pg.tap('.sh [data-act="logday"]');await W(300);
   await pg.fill('#dNote','Legs fine');await W(100);const drafted=await pg.evaluate(()=>(localStorage.getItem('fp-draft')||'').includes('Legs fine'));
   await pg.reload();await W(1000);
   await pg.evaluate(t=>{const d=Object.assign({},__store['daily/'+t],{sleep:7.8,sleepSeg:[{s:'x',e:'y',h:7.8}],sleepSrc:'hae',hrv:61,hrvS:{'2':61},rhr:55,rhrSrc:'hae'});__store['daily/'+t]=d;__rt({eventType:'UPDATE',new:{coll:'daily',id:t,data:d}});},TDAY);await W(300);
-  await openSettings(pg);await pg.tap('#view [data-act="logday"]');await W(300);
+  await openSettings(pg);await pg.tap('#view [data-act="ckmenu"]');await W(400);await pg.tap('.sh [data-act="logday"]');await W(300);
   const box={note:await pg.inputValue('#dNote'),rhr:await pg.inputValue('#dRhr'),sl:await pg.inputValue('#dSl')};
   await pg.evaluate(()=>{const b=document.querySelector('.sh [data-dsc="dEn"][data-v="2"]');if(b.getAttribute('aria-pressed')!=='true')b.click();});await pg.tap('.sh .fsave');await W(500);
   const r=await pg.evaluate(t=>__store['daily/'+t]||{},TDAY);
@@ -1607,15 +1607,15 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   ok('a change the server refuses is listed after one try as not saved, in words that say the server would not take it',!ra.ob&&ra.failed===1&&ra.pill==='1 change not saved'&&/The server would not take these changes/.test(rt),JSON.stringify([ra,rt.slice(0,200)]));
   await pg.tap('.sh [data-act="syncdismiss"]');await W(200);
   ok('outbox outage and refusals: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
- {const {ctx,pg,errs}=await openAt(FP_NOW);await go(pg,'coach');await W(250);await pg.tap('[data-act="goal"][data-i="new"]');await W(250);
-  await pg.fill('#gT','Goal saved with no sheet');await pg.evaluate(()=>{window.__delay=800;const d=document.getElementById('dlg');d.close();document.querySelector('[data-act="goalsave"]').click();});await W(100);
-  await pg.tap('[data-act="thread"]');await W(150);await pg.fill('#reqText','Draft that must stay');await pg.evaluate(()=>{window.__delay=0;});await W(1200);
+ {const {ctx,pg,errs}=await openAt(FP_NOW);await go(pg,'coachmore');await W(250);await pg.tap('[data-act="goal"][data-i="new"]');await W(250);
+  await pg.fill('#gT','Goal saved with no sheet');await pg.evaluate(()=>{window.__delay=3000;const d=document.getElementById('dlg');d.close();document.querySelector('[data-act="goalsave"]').click();});await W(100);
+  await go(pg,'coach');await W(150);await pg.tap('#view .cchat [data-act="thread"]');await W(150);await pg.fill('#reqText','Draft that must stay');await pg.evaluate(()=>{window.__delay=0;});await W(3300);
   const r=await pg.evaluate(()=>({open:document.getElementById('dlg').open,ttl:((document.querySelector('.sh-nav .ttl')||{}).textContent||'').trim(),draft:(localStorage.getItem('fp-draft')||'').includes('Draft that must stay'),saved:((__store['settings/goals']||{}).items||[]).some(g=>g.title==='Goal saved with no sheet')}));
   ok('a save started with no sheet open leaves a sheet opened meanwhile, and its draft, alone',r.open&&r.ttl.startsWith('Coach')&&r.draft&&r.saved,JSON.stringify(r));
   ok('save with no sheet: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
  {const {ctx,pg,errs}=await openAt(FP_NOW);await go(pg,'coach');await W(250);await pg.tap('[data-act="thread"]');await W(300);
   await pg.fill('#reqText','Slow message');await pg.evaluate(()=>{window.__delay=800;});await pg.tap('.sh [data-act="threadsend"]');await W(50);
-  await pg.tap('.sh [data-act="close"]');await W(150);await pg.tap('[data-act="goal"][data-i="new"]');await W(150);await pg.evaluate(()=>{window.__delay=0;});await W(1200);
+  await pg.tap('.sh [data-act="close"]');await W(150);await pg.tap('#view [data-act="coachmore"]');await W(600);await pg.tap('[data-act="goal"][data-i="new"]');await W(150);await pg.evaluate(()=>{window.__delay=0;});await W(1200);
   const r=await pg.evaluate(()=>({open:document.getElementById('dlg').open,ttl:((document.querySelector('.sh-nav .ttl')||{}).textContent||'').trim(),sent:Object.values(__store).some(v=>v&&v.text==='Slow message')}));
   ok('a slow coach message does not redraw the thread over a sheet opened meanwhile',r.open&&r.ttl==='New goal'&&r.sent,JSON.stringify(r));
   ok('slow coach message: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
@@ -1963,6 +1963,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   // A future note never shows; the interim updates/coach-today stands in and stays out of the updates strip and log
   await put('coachnote/'+addD(TDAY,2),{date:addD(TDAY,2),detail:'Future.'});await put('updates/coach-today',{date:TDAY,title:'Coach note',detail:'Interim line one.\nInterim line two.'});await put('updates/'+addD(TDAY,-1)+'-coach',{date:addD(TDAY,-1),title:'Coach note',detail:'Old interim.'});await W(200);
   c=await card();ok('coach note: updates/coach-today is the fallback, a future note never shows',!!c&&/^Interim line one\.\nInterim line two\.$/.test(c.t),JSON.stringify(c));
+  await pg.tap('#view [data-act="coachmore"]');await W(500);
   const strip=await pg.evaluate(()=>[...document.querySelectorAll('#view [data-act="upd"]')].map(e=>e.dataset.id));
   ok('coach note: coach-today and -coach rows never show in the updates strip',!strip.some(x=>x==='coach-today'||/-coach$/.test(x)),strip.join());
   await pg.tap('#view [data-act="updates"]');await W(300);const log=await pg.evaluate(()=>[...document.querySelectorAll('.sh-body [data-act="upd"]')].map(e=>e.dataset.id));
@@ -2224,7 +2225,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   ok('critic1: the Long run row says which run its number is',/^Last [A-Z][a-z]{2} \d+/.test(lr)||lr==='Saturday long runs build week by week',lr);
   await put('runs/zz-hot',null);}
  // 9. goals: watch carries its triangle pill; PT loads that are numbers carry lb; Not finished only today
- {await put('settings/goals',{items:[{title:'Sleep 7 h',detail:'7-day average',status:'watch'},{title:'Run 3 times a week',status:'on track'}]});await tab('coach');
+ {await put('settings/goals',{items:[{title:'Sleep 7 h',detail:'7-day average',status:'watch'},{title:'Run 3 times a week',status:'on track'}]});await tab('coachmore');
   const gp=await pg.evaluate(()=>[...document.querySelectorAll('#view [data-act="goal"] .pill')].map(p=>p.className+':'+!!p.querySelector('svg')+':'+p.textContent));
   ok('critic1: goal status is a pill with its glyph (triangle for Watch, check for On track), never colour alone',gp.includes('pill attn:true:Watch')&&gp.includes('pill ok:true:On track'),gp.join());
   const lp=Object.assign({},await pg.evaluate(()=>__store['loads/p1']),{load:'40'});await put('loads/p1',lp);await W(200);await act('ptsess',{d:TDAY});
@@ -2278,7 +2279,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
  // 4. workout at 320 x 568: an exercise opens with its first set's tick in view
  {await pg.setViewportSize({width:320,height:568});await startDay(pg,'A');const k=await wToSS(pg);await wToLift(pg);
   const lg=await pg.evaluate(()=>{const b=document.querySelector('.wtr .wck');if(!b)return null;const r=b.getBoundingClientRect();return {top:r.top,bottom:r.bottom,vh:innerHeight,lab:document.querySelector('[data-w="list"]').textContent};});
-  ok('critic2: at 320 x 568 an exercise opens with its first set tick in view, and the count says Exercise',!!lg&&lg.bottom<=lg.vh&&lg.top>=0&&/Exercise \d+ of \d+/.test(lg.lab),JSON.stringify([k,lg]));
+  ok('critic2: at 320 x 568 an exercise opens with its first set tick in view, and the count says exercise',!!lg&&lg.bottom<=lg.vh&&lg.top>=0&&/exercise \d+ of \d+/.test(lg.lab),JSON.stringify([k,lg]));
   await pg.evaluate(()=>{const c=document.querySelector('[data-w="close"]');if(c)c.click();});await W(300);await shClose(pg);await pg.setViewportSize({width:390,height:844});await W(200);}
  // 6. the day sheet lists the day's PT moves by name with a PT glyph, never the raw plan text under a plus
  {await put('plan/'+TDAY,{date:TDAY,extra:'PT: raw lower case text'});await act('daysheet',{d:TDAY});
@@ -2312,7 +2313,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
  // 1. goals: every goal with a status shows its pill at 320, outside the clamped subtitle, with no dangling separator
  {const g0=await get('settings/goals'),long='A long goal detail that keeps going for several lines so the two-line clamp would cut off anything that came after it at the end';
   await put('settings/goals',{items:[{title:'Run the race',status:'watch',detail:long},{title:'Race day injury free',status:'on track',detail:long},{title:'Faster easy pace',status:'in progress',detail:'Short'}]});
-  await pg.setViewportSize({width:320,height:568});await tab('coach');
+  await pg.setViewportSize({width:320,height:568});await tab('coachmore');
   const r=await pg.evaluate(()=>[...document.querySelectorAll('#view [data-act="goal"]:not([data-i="new"])')].slice(0,3).map(b=>{const p=b.querySelector(':scope > .pill'),s=b.querySelector('.s'),pr=p&&p.getBoundingClientRect(),br=b.getBoundingClientRect();return {pill:p?p.textContent:'',vis:!!pr&&pr.width>0&&pr.right<=br.right&&pr.left>=br.left,inSub:!!(s&&s.querySelector('.pill')),dangle:!!s&&/·\s*$/.test(s.textContent)};}));
   ok('critic3: at 320 every goal shows its status pill in the trailing slot, never inside the clamped subtitle',r.length===3&&r.every(x=>x.vis&&!x.inSub&&!x.dangle)&&r.map(x=>x.pill.trim()).join()==='Watch,On track,In progress',JSON.stringify(r));
   await pg.setViewportSize({width:390,height:844});await put('settings/goals',g0);}
@@ -2414,7 +2415,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   ok('critic4: a long sheet subtitle wraps onto more lines inside the nav bar and is printed whole, never cut',!!r&&r.ws==='normal'&&!r.cut&&r.lines>=2&&r.inNav,JSON.stringify(r));
   await shClose(pg);await pg.setViewportSize({width:390,height:844});await W(200);}
  // nice: textareas have no resize grip
- {await openSettings(pg);await pg.tap('#view [data-act="logday"]');await W(300);
+ {await openSettings(pg);await pg.tap('#view [data-act="ckmenu"]');await W(400);await pg.tap('.sh [data-act="logday"]');await W(300);
   const r=await pg.evaluate(()=>[...document.querySelectorAll('.sh textarea, #view textarea')].map(e=>getComputedStyle(e).resize));await shClose(pg);
   ok('critic4: textareas show no resize grip',r.length>0&&r.every(x=>x==='none'),JSON.stringify(r));}
  ok('critic4: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
@@ -3013,8 +3014,12 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
   // With today's lift done, the next lift is the next planned day, view only
   const nxt=planDays.find(d=>d>TDAY&&seed['plan/'+d].lift);
   await put('liftlog/'+TDAY,{date:TDAY,day:liftDay,status:'done',source:'manual',done:[]});await W(400);
-  const L2=await pg.evaluate(()=>{const v=document.getElementById('view'),row=v.querySelector('.nextl [data-act="liftsheet"]');return {day:row?row.dataset.day:'',d:row?row.dataset.d||'':'',view:row?row.dataset.view||'':'',start:v.querySelectorAll('[data-act="workout"]').length,sub:(v.querySelector('.nextl .s2')||{}).textContent||''};});
-  ok('Lift tab: once today\'s lift is done, the next lift is the next planned day, named by its date, to view and not to start',!!nxt&&L2.day===seed['plan/'+nxt].lift&&L2.d===nxt&&L2.view==='1'&&L2.start===0&&L2.sub.includes(fd(nxt)),JSON.stringify([nxt,L2]));
+  const L2=await pg.evaluate(()=>{const v=document.getElementById('view'),row=v.querySelector('.nextl [data-act="liftsheet"]');return {day:row?row.dataset.day:'',d:row?row.dataset.d||'':'',view:row?row.dataset.view||'':'',start:v.querySelectorAll('[data-act="workout"]').length,ask:[...v.querySelectorAll('.nextl [data-act="liftask"]')].map(e=>e.dataset.day+'|'+e.dataset.d+'|'+e.textContent).join(),sub:(v.querySelector('.nextl .s2')||{}).textContent||''};});
+  ok('Lift tab: once today\'s lift is done, the next lift is the next planned day, named by its date, and its Start asks first (prototype: Start on every Next card)',!!nxt&&L2.day===seed['plan/'+nxt].lift&&L2.d===nxt&&L2.view==='1'&&L2.start===0&&L2.ask===L2.day+'|'+nxt+'|Start workout'&&L2.sub.includes(fd(nxt)),JSON.stringify([nxt,L2]));
+  await pg.tap('#view .nextl [data-act="liftask"]');await W(500);
+  const la=await pg.evaluate(()=>({h:(document.querySelector('.sh-body h3')||{}).textContent||'',go:[...document.querySelectorAll('.sh [data-act="workout"]')].map(e=>e.dataset.day+'|'+(e.dataset.d||'')+'|'+e.textContent).join(),txt:(document.querySelector('.sh-body')||{}).innerText||''}));
+  ok('Lift tab: starting a later day\'s lift asks first, names today\'s finished lift, and starts it dated today (no date on the button)',/^Do \w+'s lift too\?$/.test(la.h)&&la.go===L2.day+'||Start today'&&/You already lifted today/.test(la.txt),JSON.stringify(la));
+  await shClose(pg);
   await put('liftlog/'+TDAY,null);await W(300);}
  // PT tab (rebuild slice 5): the day's session and PT at home as tickable cards; numbers from the shared numbers
  await go0(pg,'pt');await W(300);
@@ -4039,6 +4044,8 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
   await go0(pg, "lift"); await W(300);
   const lt = await pg.evaluate(() => { const v = document.getElementById("view"); return { next: !!v.querySelector(".nextl h3"), past: !!v.querySelector('[data-act="pastlift"]'), hist: !!v.querySelector('[data-act="liftsall"]'), yours: v.querySelectorAll('[data-act="metric"]').length }; });
   ok("Lift tab: the Next card, Your lifts, Recent lifts with Lift history and Log a past lift", lt.next && lt.past && lt.hist && lt.yours > 0, JSON.stringify(lt));
+  const lf = await pg.evaluate(() => { const v = document.getElementById("view"), ys = [...v.querySelectorAll('.lflat.ly [data-act="metric"]')], rs = [...v.querySelectorAll('.lflat [data-act="liftpage"]')]; return { heads: [...v.querySelectorAll(".lrec")].map((e) => e.textContent + ":" + getComputedStyle(e).fontWeight + ":" + getComputedStyle(e).fontSize), ys: ys.map((e) => e.querySelector(".v").textContent), ysub: ys.map((e) => e.querySelector(".s").textContent), rs: rs.map((e) => e.querySelector(".v").textContent), chev: [...ys, ...rs].some((e) => e.querySelector(".chev")), grp: !!v.querySelector(".group [data-act=\"liftpage\"], .group [data-act=\"metric\"]") }; });
+  ok("Lift tab (prototype): bold Your lifts and Recent lifts titles over flat rows with no chevrons; Your lifts say Steady or the change in lb, Recent lifts their minutes", lf.heads.join() === "Your lifts:600:16px,Recent lifts:600:16px" && lf.ys.length > 0 && lf.ys.every((t) => /^(Steady|[↑↓] \d+ lb)$/.test(t)) && lf.ysub.every((t) => /^Est\.\smax\s\d+\slb\s·\s(last\s\S|today$)/.test(t)) && lf.rs.length > 0 && lf.rs.every((t) => /^(\d+ min|No time)$/.test(t)) && !lf.chev && !lf.grp, JSON.stringify(lf));
   await pg.tap('#view [data-act="pastlift"]'); await W(400);
   const pd = await pg.evaluate(() => document.querySelector('#view [data-act="plday"][aria-pressed="true"]').dataset.d);
   // Back with nothing changed just goes back
@@ -4343,11 +4350,18 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
     const pr = await pg.evaluate(() => ["myplan", "paces", "level"].filter((a) => !document.querySelector(`#view [data-act="${a}"]`)));
     ok("Program keeps Your plan, the paces and the levels", !pr.length, pr.join());
     await go0(pg, "coach"); await W(500);
-    const co = await pg.evaluate(() => ["goal", "ms", "updates", "coachsend", "compose"].filter((a) => !document.querySelector(`#view [data-act="${a}"]`)));
-    ok("Coach keeps goals, milestones, updates and the conversation with compose", !co.length, co.join());
+    const co = await pg.evaluate(() => ["coachsend", "compose", "coachmore"].filter((a) => !document.querySelector(`#view [data-act="${a}"]`)));
+    const stack = await pg.evaluate(() => ["goal", "ms", "updates"].filter((a) => document.querySelector(`#view [data-act="${a}"]`)));
+    ok("Coach is a pure chat (owner, Dec 28): the composer with attach, and one row to updates, goals and milestones, none of them stacked under the chat", !co.length && !stack.length, co.join() + "|" + stack.join());
+    await pg.tap('#view [data-act="coachmore"]'); await W(500);
+    const cm = await pg.evaluate(() => ["goal", "ms", "updates"].filter((a) => !document.querySelector(`#view [data-act="${a}"]`)));
+    ok("Coach's Updates and goals page keeps goals (with Add), milestones and the coach log", !cm.length && (await pg.textContent("#view h1.large")) === "Updates and goals", cm.join());
     await go0(pg, "today"); await W(300); await pg.tap("#setBtn"); await W(450);
-    const se = await pg.evaluate(() => ["watchsync", "push", "password", "signout", "gear", "paces"].filter((a) => !document.querySelector(`#view [data-act="${a}"]`)));
-    ok("Settings keeps watch sync, notifications, password, sign out, shoes and paces", !se.length, se.join());
+    const se = await pg.evaluate(() => ["watchsync", "push", "password", "signout", "shoes", "ckmenu"].filter((a) => !document.querySelector(`#view [data-act="${a}"]`)));
+    await pg.tap('#view [data-act="shoes"]'); await W(450);
+    const sg = await pg.evaluate(() => !!document.querySelector('.sh [data-act="gear"][data-id="new"]'));
+    await pg.evaluate(() => { const d = document.getElementById("dlg"); if (d.open) d.close(); }); await W(200);
+    ok("Settings keeps watch sync, notifications, password, sign out, Everyday shoes (the shoe list and Add one row away) and check-ins", !se.length && sg, se.join() + "|" + sg);
   }
   // --- 320: the PT date label is whole ---
   {

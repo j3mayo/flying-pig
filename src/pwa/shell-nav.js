@@ -1,7 +1,8 @@
 // Navigation helpers for the suites and the crawler (vv2.js, vv3.js, numcheck.js, src/tools/crawl.js).
 // The shell: four tabs (today, run, lift, pt) and a + button in the bottom bar; Plan and Coach are pages pushed from
 // Today's header (#planBtn, #coachBtn) with Back (#backBtn); Settings is the gear in Today's header (#setBtn).
-// The names the suites used before the shell still work in go(): plan, coach, and progress (now the Health and trends page).
+// The names the suites used before the shell still work in go(): plan, coach, and progress (now the Health and trends page);
+// coachmore is Coach's Updates and goals page.
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
 // A page slide leaves a picture of the old screen (.wrap.ghost) until it ends: wait for it to go.
 const settled = (pg) =>
@@ -50,6 +51,18 @@ async function go(pg, name) {
         want === "health" ? '#view [data-act="tohealth"]' : '#view [data-act="allruns"]',
       );
     }
+    await settled(pg);
+    return;
+  }
+  // "coachmore": Coach's Updates and goals page (updates, goals, milestones), one row away from the chat.
+  if (name === "coachmore") {
+    const st = await state(pg);
+    if (st.pages[st.pages.length - 1] === "coachmore") {
+      await pg.evaluate(() => window.scrollTo(0, 0));
+      return;
+    }
+    await go(pg, "coach");
+    await pg.tap('#view [data-act="coachmore"]');
     await settled(pg);
     return;
   }
