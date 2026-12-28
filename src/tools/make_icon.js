@@ -1,4 +1,4 @@
-// App icons from the launch mark: the H in --label with the pulse in run sky, on the dark page colour, so the icon
+// App icons from the launch mark: the H in --tx (the label colour) with the pulse in run sky, on the dark page colour, so the icon
 // matches the app's palette. Run from the repo root after changing the mark or the tokens:
 //   node src/tools/make_icon.js
 // Writes apple-touch-icon.png (180), icon-192.png and icon-512.png. iOS rounds the corners itself, so the art is full bleed.
@@ -8,7 +8,7 @@ const ROOT = path.join(__dirname, "../..");
 const html = fs.readFileSync(path.join(ROOT, "src/coach/flying-pig.html"), "utf8");
 const tok = (k) => html.match(new RegExp(`--${k}:(#[0-9A-Fa-f]{6})`))[1];
 const mark = html.match(/<div class="spl"[^>]*>(<svg[\s\S]*?<\/svg>)/)[1]
-  .replace(/currentColor/g, tok("label"))
+  .replace(/currentColor/g, tok("tx"))
   .replace(/var\(--run\)/g, tok("run"))
   .replace(/ class="pl"/, "");
 (async () => {

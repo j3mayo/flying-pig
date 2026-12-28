@@ -270,7 +270,7 @@ for(const scheme of ['light','dark']){
  const pills=await pg.$$eval('#view .sec-h .pill',x=>x.map(e=>e.textContent));ok(P+'group statuses computed from trends',pills[0]==='Improving'&&pills[1]==='Improving'&&pills[2]!=='Building baseline',pills.join(','));
  ok(P+'every body number opens its trend, long run included',(await pg.$$('#view .group [data-act="metric"]')).length===8&&!!(await pg.$('#view [data-act="metric"][data-k="long"]')));
  await pg.tap('#view [data-act="metric"][data-k="long"]');await W(250);ok(P+'long run trend opens',(await pg.textContent('.sh-nav .ttl'))==='Long run'&&!!(await pg.$('.sh .chart svg')));await pg.tap('.sh [data-act="close"]');await W(200);
- ok(P+'icons inside trend cards keep their size',await pg.$$eval('.hcard .chev',x=>x.every(e=>e.getBoundingClientRect().width<=16))&&await pg.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+ ok(P+'icons inside trend cards keep their size (the prototype chevron, 19 px)',await pg.$$eval('.hcard .chev',x=>x.every(e=>e.getBoundingClientRect().width<=19.5))&&await pg.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
  ok(P+'strength card shows a status and its lifts open their trend',!!(await pg.$('.hcard[data-h="strength"] .hh .pill'))&&(await pg.$$('.hcard[data-h="strength"] [data-act="metric"][data-k^="lift:"]')).length>=1);
  const nLifts=+(await pg.textContent('[data-act="alllifts"] .v'));await pg.tap('[data-act="alllifts"]');await W(300);ok(P+'All lifts lists every lift with an estimated max',nLifts>0&&(await pg.$$('.sh [data-act="metric"][data-k^="lift:"]')).length===nLifts);
  await pg.tap('.sh [data-act="metric"][data-k^="lift:"] >> nth=0');await W(300);ok(P+'a lift opens its estimated-max trend',/est\. max/.test(await pg.textContent('.sh-nav .ttl')));await pg.tap('.sh [data-act="close"]');await W(200);
@@ -701,7 +701,7 @@ for(const scheme of ['light','dark']){
  ok(P+'PT sits in its own list under the training timeline, home PT as one row',!!(await pg.$('.tl.rec'))&&(await pg.$$('.tl.rec [data-act="pthome"]')).length===1&&!(await pg.$('.tl:not(.rec) [data-act="pthome"], #view [data-act="ptslot"]')));
  ok(P+'week arrows live in the week card',(await pg.$$('.wkc .wkb[aria-label="Previous week"], .wkc .wkb[aria-label="Next week"]')).length===2);
  await W(400);ok(P+'the selected tab is marked for screen readers and the sliding highlight sits behind it, inside the bar',await pg.evaluate(()=>{const on=[...document.querySelectorAll('.tab[aria-current="page"]')],ind=document.getElementById('ind');if(on.length!==1||!ind)return false;const a=on[0].getBoundingClientRect(),b=ind.getBoundingClientRect(),p=document.querySelector('.tabpill').getBoundingClientRect();return Math.abs(a.left-b.left)<1.5&&Math.abs(a.right-b.right)<1.5&&b.left>=p.left&&b.right<=p.right&&b.top>=p.top&&b.bottom<=p.bottom&&getComputedStyle(on[0]).color!==getComputedStyle(document.querySelector('.tab:not([aria-current="page"])')).color;}));
- ok(P+'cards share one radius',await pg.$$eval('.group, .tlc, .wkc',x=>x.length>3&&x.every(e=>getComputedStyle(e).borderRadius==='16px')));
+ ok(P+'cards share one radius (the prototype 24 px)',await pg.$$eval('.group, .tlc, .wkc',x=>x.length>3&&x.every(e=>getComputedStyle(e).borderRadius==='24px')));
  await go(pg,'progress');await W(300);
  ok(P+'nav bar is clear at the top and collapses on scroll',!(await pg.$('#nav.scrolled'))&&await pg.evaluate(async()=>{window.scrollTo(0,300);await new Promise(r=>setTimeout(r,250));return document.getElementById('nav').classList.contains('scrolled');}));
  await pg.evaluate(()=>window.scrollTo(0,0));await W(200);
@@ -1222,8 +1222,8 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
  await shClose(pg);await put('daily/'+TDAY,d0);await W(200);
  // PT at home: time of day is a plain heading; All done is the only filled control in the header row
  await pg.tap('#view [data-act="pthome"]');await W(300);
- {const r=await pg.evaluate(()=>{const h=document.querySelector('.sh .sec-h .pth'),a=h&&h.parentElement.querySelector('.lnk');if(!h||!a)return null;const hs=getComputedStyle(h),as=getComputedStyle(a);return {hbg:hs.backgroundColor,fs:hs.fontSize,fw:hs.fontWeight,abg:as.backgroundColor,chev:!!h.querySelector('.chev')};});
-  ok(P+'PT sheet slot names are 17/600 headings with a chevron, not filled pills like All done',!!r&&/rgba\(0, 0, 0, 0\)|transparent/.test(r.hbg)&&r.fs==='17px'&&r.fw==='600'&&!/rgba\(0, 0, 0, 0\)/.test(r.abg)&&r.chev,JSON.stringify(r));}
+ {const r=await pg.evaluate(()=>{const h=document.querySelector('.sh .sec-h .pth'),a=h&&h.parentElement.querySelector('.lnk');if(!h||!a)return null;const hs=getComputedStyle(h),as=getComputedStyle(a,'::before');return {hbg:hs.backgroundColor,fs:hs.fontSize,fw:hs.fontWeight,abg:as.backgroundColor,chev:!!h.querySelector('.chev')};});
+  ok(P+'PT sheet slot names are 17/600 headings with a chevron, not filled pills like All done (its pill is the prototype .lnk ::before)',!!r&&/rgba\(0, 0, 0, 0\)|transparent/.test(r.hbg)&&r.fs==='17px'&&r.fw==='600'&&!/rgba\(0, 0, 0, 0\)/.test(r.abg)&&r.chev,JSON.stringify(r));}
  await shClose(pg);
  ok(P+'no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 {const ctx=await b.newContext({...devices['iPhone 13'],viewport:{width:320,height:568},screen:{width:320,height:568},colorScheme:'dark',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!NOISE.test(m.text()))errs.push('console: '+m.text().slice(0,200));});await route(pg);
@@ -1458,9 +1458,9 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
  {const {ctx,pg,errs}=await openAt(FP_NOW);
   await pg.evaluate(t=>{const p=Object.assign({},__store['plan/'+t]||{date:t},{date:t,run:{miles:3,label:'Easy 3 mi'}});__store['plan/'+t]=p;__rt({eventType:'UPDATE',new:{coll:'plan',id:t,data:p}});Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===t).forEach(k=>{delete __store[k];__rt({eventType:'DELETE',old:{coll:'runs',id:k.slice(5)}});});},TDAY);await W(300);
   await pg.tap('#view [data-act="rundone"]');await W(400);const n=()=>pg.evaluate(t=>Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===t).length,TDAY);const n1=await n();
-  const btn=await pg.evaluate(()=>{const b=document.querySelector('.toast .toast-act');return b?{t:b.textContent,h:b.getBoundingClientRect().height,msg:b.closest('.toast').querySelector('.l1').textContent}:null;});
+  const btn=await pg.evaluate(()=>{const b=document.querySelector('.toast .toast-act');return b?{t:b.textContent,h:b.getBoundingClientRect().height-2*Math.min(0,parseFloat(getComputedStyle(b,'::before').top)||0),msg:b.closest('.toast').querySelector('.l1').textContent}:null;});
   if(btn) await pg.tap('.toast .toast-act');await W(400);const n2=await n();
-  ok('today\'s Mark done logs in one tap and the toast offers a 44 pt Undo',n1===1&&!!btn&&btn.t==='Undo'&&btn.h>=44&&btn.msg==='Easy 3 mi done'&&n2===0,JSON.stringify([n1,btn,n2]));
+  ok('today\'s Mark done logs in one tap and the toast offers a 44 pt Undo (a 40 px prototype pill with its hit area grown to 44)',n1===1&&!!btn&&btn.t==='Undo'&&btn.h>=44&&btn.msg==='Easy 3 mi done'&&n2===0,JSON.stringify([n1,btn,n2]));
   ok('run undo: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
  // ---- PR 2 review: retries, version-checked patches, loads racing writes, stale forms, late saves ----
  {const {ctx,pg,errs}=await openAt(FP_NOW);await ptSheet(pg);const bad=[];
@@ -1743,19 +1743,21 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   const tk=await pg.evaluate(()=>{const v=k=>__c(k);return {bg:getComputedStyle(document.body).backgroundColor,body:__cr(v('--label'),v('--bg')),sec:__cr(v('--label-2'),v('--card')),meta:__cr(v('--label-3'),v('--card')),line:__cr(v('--line'),v('--card')),
    pairs:[['--run','--good'],['--pt','--bad'],['--soc','--warn'],['--lift','--tint'],['--run','--tint']].map(([a,b])=>v(a)!==v(b)),tint:(c=>Math.max(...c)-Math.min(...c))(__rgb(v('--tint'))),
    bubble:(()=>{const m=document.createElement('div');m.className='msg me';m.innerHTML='<span class="bub">Hi</span>';document.getElementById('view').appendChild(m);const s=getComputedStyle(m.firstChild),r=__cr(s.color,s.backgroundColor);m.remove();return r;})()};});
-  ok(P+'dark only: the page is near-black whatever appearance the phone is in (this pass: '+scheme+'), and no rule follows the phone appearance',tk.bg==='rgb(11, 12, 14)'&&await pg.evaluate(()=>{let n=0;for(const sh of document.styleSheets){let rs=[];try{rs=[...sh.cssRules];}catch(_){}rs.forEach(r=>{if(r.media&&/prefers-color-scheme/.test(r.media.mediaText))n++;});}return n===0&&getComputedStyle(document.documentElement).colorScheme==='dark';}),tk.bg);
+  ok(P+'dark only: the page is near-black whatever appearance the phone is in (this pass: '+scheme+'), and no rule follows the phone appearance',tk.bg==='rgb(10, 12, 15)'&&await pg.evaluate(()=>{let n=0;for(const sh of document.styleSheets){let rs=[];try{rs=[...sh.cssRules];}catch(_){}rs.forEach(r=>{if(r.media&&/prefers-color-scheme/.test(r.media.mediaText))n++;});}return n===0&&getComputedStyle(document.documentElement).colorScheme==='dark';}),tk.bg);
+  const pt=await pg.evaluate(()=>{const r=getComputedStyle(document.documentElement),g=k=>r.getPropertyValue(k).trim(),d=document.createElement('dialog');d.className='sheet';document.body.appendChild(d);const ds=getComputedStyle(d),o={bg2:__c('--bg2'),ease:g('--ease'),push:g('--push'),fast:g('--d-fast'),mid:g('--d-mid'),slow:g('--d-slow'),rl:g('--r-l'),sheet:ds.backgroundColor,grp:(()=>{const e=document.createElement('div');e.className='group';document.getElementById('view').appendChild(e);const c=getComputedStyle(e),x={rad:c.borderTopLeftRadius,blur:c.backdropFilter||c.webkitBackdropFilter};e.remove();return x;})()};d.remove();return o;});
+  ok(P+'prototype tokens: sheet surface #13151a, push and ease curves, 180/320/480 ms, inset groups are 24 px glass with a 24 px blur',pt.bg2==='rgb(19, 21, 26)'&&pt.sheet==='rgb(19, 21, 26)'&&pt.ease==='cubic-bezier(.22,1,.36,1)'&&pt.push==='cubic-bezier(.32,.72,0,1)'&&pt.fast==='180ms'&&pt.mid==='320ms'&&pt.slow==='480ms'&&pt.rl==='24px'&&pt.grp.rad==='24px'&&/blur\(24px\)/.test(pt.grp.blur),JSON.stringify(pt));
   ok(P+'contrast floors: body 7:1, secondary and meta 4.5:1, outlines 3:1',tk.body>=7&&tk.sec>=4.5&&tk.meta>=4.5&&tk.line>=3,JSON.stringify(tk));
   ok(P+'one meaning per hue: run is not good, PT is not bad, soccer is not watch, and interaction is neutral (no hue)',tk.pairs.every(Boolean)&&tk.tint<=8,JSON.stringify(tk.pairs)+' '+tk.tint);
   ok(P+'your chat bubble text is at least 4.5:1 on its fill',tk.bubble>=4.5,tk.bubble.toFixed(2));
   {const r=await pg.evaluate(()=>{const e=document.querySelector('.arcw[data-ready]'),d=e&&e.querySelector('.rglyph');return {lvl:e&&e.dataset.ready,want:FPX.ready().lvl,mask:d?(getComputedStyle(d).webkitMaskImage||getComputedStyle(d).maskImage):''};});
    ok(P+'readiness leads with a verdict shape (mask glyph) chosen by its level, not a colour dot',!!r.lvl&&r.lvl===r.want&&/^url\(/.test(r.mask),JSON.stringify(r).slice(0,120));}
-  // 12 px floor: no visible text under 12 px on any tab except the tab labels
+  // 11 px floor (the prototype's smallest size): no visible text under 11 px on any tab except the tab labels
   const small=[];for(const tb of ['today','plan','progress','lift','pt','coach']){await go(pg,tb);await W(250);const segs=tb==='plan'?await pg.$$eval('[data-pseg]',x=>x.map(e=>e.dataset.pseg)):[null];
    for(const sg of segs){if(sg){await pg.tap(`[data-pseg="${sg}"]`);await W(250);}
     small.push(...await pg.evaluate(t=>{const out=[];for(const e of document.querySelectorAll('#view *')){if(!e.offsetParent&&e.tagName!=='text')continue;if(e.closest('.tab'))continue;const own=[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());if(!own)continue;
       let px=parseFloat(getComputedStyle(e).fontSize);const svg=e.closest('svg');if(svg){const vb=svg.viewBox.baseVal;if(vb&&vb.width)px*=svg.getBoundingClientRect().width/vb.width;}
-      if(px<11.9)out.push(t+':'+e.textContent.trim().slice(0,14)+'@'+px.toFixed(1));}return out;},tb+(sg?'/'+sg:'')));}}
-  ok(P+'no text under 12 px on screen (tab labels excepted), chart text included',!small.length,small.slice(0,8).join(' | '));
+      if(px<10.9)out.push(t+':'+e.textContent.trim().slice(0,14)+'@'+px.toFixed(1));}return out;},tb+(sg?'/'+sg:'')));}}
+  ok(P+'no text under 11 px on screen (tab labels excepted), chart text included',!small.length,small.slice(0,8).join(' | '));
   await go(pg,'progress');await W(300);
   {const c=await pg.evaluate(()=>{const s=[...document.querySelectorAll('#view svg[role="img"]')];const plan=[...document.querySelectorAll('#view svg .bar-plan')],done=[...document.querySelectorAll('#view svg .bar-done')];
     return {n:s.length,cls:s.every(x=>x.classList.contains('cht')),area:s.some(x=>[...x.querySelectorAll('path')].some(p=>(p.getAttribute('fill')||'none')!=='none')),stroke:plan.length>0&&plan.every(r=>getComputedStyle(r).stroke!=='none'),narrow:done.length>0&&done.every(r=>{const w=+r.getAttribute('width');return plan.some(p=>Math.abs((+p.getAttribute('x')+ +p.getAttribute('width')/2)-(+r.getAttribute('x')+w/2))<.2&&w<+p.getAttribute('width'));}),
@@ -2356,11 +2358,11 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
  const get=k=>pg.evaluate(k=>JSON.parse(JSON.stringify(__store[k]||null)),k);
  // 1-2. the Log chooser: every icon tile has one size and corner radius; the check-in tile is neutral, not PT pink
  {await shClose(pg);await goHome(pg);await W(200);await pg.tap('#logBtn');await W(300);
-  const r=await pg.evaluate(()=>{const ic=[...document.querySelectorAll('.sh .mrow.ic .ico')].map(e=>{const c=getComputedStyle(e),b=e.getBoundingClientRect();return {r:c.borderRadius,w:Math.round(b.width),h:Math.round(b.height),bg:c.backgroundColor,act:e.closest('.mrow').dataset.act};});
-   const pt=document.createElement('span');pt.className='ico pt';document.body.appendChild(pt);const ptbg=getComputedStyle(pt).backgroundColor;pt.remove();return {ic,ptbg};});
+  const r=await pg.evaluate(()=>{const ic=[...document.querySelectorAll('.sh .mrow.ic .ico')].map(e=>{const c=getComputedStyle(e),b=e.getBoundingClientRect();return {r:c.borderRadius,w:Math.round(b.width),h:Math.round(b.height),bg:c.backgroundColor,fg:c.color,act:e.closest('.mrow').dataset.act};});
+   const pt=document.createElement('span');pt.className='ico pt';document.body.appendChild(pt);const ptbg=getComputedStyle(pt).color;pt.remove();return {ic,ptbg};});
   const one=new Set(r.ic.map(x=>x.r+'/'+x.w+'/'+x.h)).size===1, ci=r.ic.find(x=>x.act==='checkin'), rq=r.ic.find(x=>x.act==='ask');
   ok('critic4: the + menu icon tiles all share one size and corner radius',r.ic.length>=6&&one&&r.ic[0].r!=='0px',JSON.stringify(r.ic));
-  ok('critic4 (rewritten for the prototype + menu): the Check-in tile is neutral like Ask the coach, never PT pink, and every tile shares that one neutral fill',!!ci&&!!rq&&ci.bg===rq.bg&&ci.bg!==r.ptbg&&r.ic.every(x=>x.bg===ci.bg),JSON.stringify([ci,rq,r.ptbg]));
+  ok('critic4 (rewritten for the prototype + menu): the Check-in glyph is neutral like Ask the coach, never PT pink, and every tile shares the one glass fill',!!ci&&!!rq&&ci.fg===rq.fg&&ci.fg!==r.ptbg&&r.ic.every(x=>x.bg===ci.bg),JSON.stringify([ci,rq,r.ptbg]));
   await shClose(pg);}
  // 3. readiness names what it measures: with the import stamp newer than the newest HRV, it never says "last arrived"
  {const imp0=await get('settings/import'),keep={};
@@ -2368,7 +2370,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   await put('settings/import',{lastAt:new Date(FP_NOW.getTime()-25*3600e3).toISOString(),source:'hae',runsAdded:0});await W(300);await shClose(pg);await goHome(pg);await W(250);
   const r=await pg.evaluate(async()=>{const o={s:FPX.ready().s,row:((document.querySelector('#view .arcw .p')||{}).textContent||''),today:document.querySelectorAll('#view .arcw.behind').length,tinted:document.querySelectorAll('#view .syncwarn').length};document.querySelector('#view .arcw').click();await new Promise(z=>setTimeout(z,300));o.warn=((document.querySelector('.sh .syncwarn .s')||{}).textContent||'');const bn=document.querySelector('.sh-body > .syncwarn'),cap=bn&&bn.nextElementSibling;o.bare=!!bn&&!document.querySelector('.sh-body .group .syncwarn');o.gap=bn&&cap?Math.round(cap.querySelector('.cap').getBoundingClientRect().top-bn.getBoundingClientRect().bottom):-1;document.querySelector('.sh [data-act="close"]').click();return o;});await W(200);
   ok('critic4 and round 2: readiness itself says "Newest HRV and resting HR: <date>"; its one Today row is the banner (Watch data is behind, last arrived), and the readiness sheet keeps "Last arrived" for the import stamp',r.s==='Newest HRV and resting HR: '+sd(addD(TDAY,-3))&&/^Watch data is behind · Last arrived /.test(r.row)&&!/arrived/i.test(r.s)&&r.today===1&&r.tinted===0&&/^Last arrived /.test(r.warn),JSON.stringify(r));
-  ok('round 2: in the Readiness sheet the banner is its own card (no wrapper card around it) with the section gap before What it looks at',r.bare&&r.gap>=24,JSON.stringify([r.bare,r.gap]));
+  ok('round 2: in the Readiness sheet the banner is its own card (no wrapper card around it) with the prototype 22 px section gap before What it looks at',r.bare&&r.gap>=22,JSON.stringify([r.bare,r.gap]));
   for(const [k,v] of Object.entries(keep))await put('daily/'+k,v);await put('settings/import',imp0);await W(300);}
  // 4. change in range compares 7-day windows (median for HRV), not two single noisy days
  {const pts=[];for(let i=0;i<30;i++)pts.push({x:addD(TDAY,i-30),y:i===0?40:i===29?90:(i%2?60:70)});
@@ -2996,7 +2998,7 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
  {const n=()=>pg.evaluate(t=>Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===t).length,TDAY);
   await pg.tap('#view [data-act="rundone"]');await W(500);const n1=await n();
   const tg=await pg.evaluate(()=>{const t=document.querySelector('.toast'),b=t&&t.querySelector('.toast-act'),m=t&&t.querySelector('.l1'),bar=document.querySelector('.tabpill').getBoundingClientRect();if(!b)return null;const r=t.getBoundingClientRect(),br=b.getBoundingClientRect(),mr=m.getBoundingClientRect();
-   return {msg:m.textContent,btn:b.textContent,left:br.left-r.left<=12&&br.right<=mr.left,above:r.bottom<=bar.top,h:br.height,pe:[getComputedStyle(t).pointerEvents,getComputedStyle(b).pointerEvents],fit:r.left>=0&&r.right<=innerWidth,one:document.querySelectorAll('.toast').length};});
+   return {msg:m.textContent,btn:b.textContent,left:br.left-r.left<=12&&br.right<=mr.left,above:r.bottom<=bar.top,h:br.height-2*Math.min(0,parseFloat(getComputedStyle(b,'::before').top)||0),pe:[getComputedStyle(t).pointerEvents,getComputedStyle(b).pointerEvents],fit:r.left>=0&&r.right<=innerWidth,one:document.querySelectorAll('.toast').length};});
   ok('toast (r24: names the session): "<run> done" is a pill above the bar with a 44 px Undo at its left end; only the buttons take taps',n1===1&&!!tg&&/ done$/.test(tg.msg)&&tg.btn==='Undo'&&tg.left&&tg.above&&tg.h>=44&&tg.pe.join()==='none,auto'&&tg.fit&&tg.one===1,JSON.stringify([n1,tg]));
   const [ux,uy]=await mid('.toast .toast-act'),[wx,wy]=await mid('.tab[data-tab="lift"]'),tabNow=()=>pg.evaluate(()=>document.body.dataset.tab);
   await pg.touchscreen.tap(ux,uy);await W(120);await pg.touchscreen.tap(wx,wy);await W(350);const n2=await n(),t1=await tabNow();
@@ -3026,9 +3028,9 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
   const p0=await pg.evaluate(t=>__store['plan/'+t],TDAY);await put('plan/'+TDAY,Object.assign({},p0,{extra:''}));await W(400);const c=await T();
   ok('PT tab: a day with no PT session says so and offers no ticks for it',/No session this day/.test(c.text)&&c.mv===0&&c.done===null&&c.hm>0,JSON.stringify(c));
   await put('plan/'+TDAY,p0);await W(300);}
- // Text sizes in the shell: nothing under 12 px but the tab labels
- {const sm=await pg.evaluate(()=>{const out=[];for(const e of document.querySelectorAll('#nav *, nav.tabs *')){const own=[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());if(!own)continue;const f=parseFloat(getComputedStyle(e).fontSize);if(e.closest('.tab')?f<10:f<12)out.push(e.textContent.trim()+':'+f);}return out;});
-  ok('shell: no header or bar text under 12 px (tab labels 10 px or more)',sm.length===0,sm.join(','));}
+ // Text sizes in the shell: nothing under 11 px (the prototype's smallest size), tab labels 10 px or more
+ {const sm=await pg.evaluate(()=>{const out=[];for(const e of document.querySelectorAll('#nav *, nav.tabs *')){const own=[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());if(!own)continue;const f=parseFloat(getComputedStyle(e).fontSize);if(e.closest('.tab')?f<10:f<11)out.push(e.textContent.trim()+':'+f);}return out;});
+  ok('shell: no header or bar text under 11 px (tab labels 10 px or more)',sm.length===0,sm.join(','));}
  ok('shell: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // Shell at 320, 375 and 390: the header and the bar fit, nothing overlaps, labels stay on one line. Reduce Motion: no slide.
 for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.newContext({...devices['iPhone 13'],viewport:{width,height},colorScheme:'light',reducedMotion:width===320?'reduce':'no-preference',serviceWorkers:'block',timezoneId:TZ});const pg=await ctx.newPage();await pg.clock.install({time:FP_NOW});const errs=[];pg.on('pageerror',e=>errs.push(e.message));await route(pg);
@@ -3038,7 +3040,7 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
  const bad=[];for(const t of ['today','run','lift','pt','plan','coach']){await go0(pg,t);await W(300);const f=await fit();if(!(f.head&&f.title&&!f.wide&&(t==='plan'||t==='coach'||(f.tabs&&f.bar))))bad.push(t+JSON.stringify(f));}
  ok(`shell at ${width}: on every tab and page the header buttons clear the title, the title fits, the four tabs and + fit in one row with 44 px targets, and nothing scrolls sideways`,bad.length===0,bad.join(' '));
  {await go0(pg,'today');await W(300);const dk=await pg.evaluate(()=>({bg:getComputedStyle(document.body).backgroundColor,scheme:getComputedStyle(document.documentElement).colorScheme,light:matchMedia('(prefers-color-scheme: light)').matches,label:getComputedStyle(document.querySelector('#view .race, #view .tlc, #view .group')||document.body).color}));
-  ok(`shell at ${width}: dark only, with the phone in its light appearance the app is still dark (near-black page, light text)`,dk.light&&dk.bg==='rgb(11, 12, 14)'&&dk.scheme==='dark'&&(m=>!!m&&+m[1]>200)(dk.label.match(/rgb\((\d+)/)),JSON.stringify(dk));}
+  ok(`shell at ${width}: dark only, with the phone in its light appearance the app is still dark (near-black page, light text)`,dk.light&&dk.bg==='rgb(10, 12, 15)'&&dk.scheme==='dark'&&(m=>!!m&&+m[1]>200)(dk.label.match(/rgb\((\d+)/)),JSON.stringify(dk));}
  if(width===320){await go0(pg,'today');await W(300);await pg.rawTap('#planBtn');const now=await pg.evaluate(()=>({ghost:!!document.querySelector('.wrap.ghost'),h1:document.querySelector('#view h1.large').textContent,anim:document.querySelector('#stage > .wrap').getAnimations().length}));
   ok('shell: with Reduce Motion a page shows at once, with no slide and no picture of the old screen',!now.ghost&&now.h1==='Plan'&&now.anim===0,JSON.stringify(now));}
  ok(`shell at ${width}: no script errors`,errs.length===0,errs.join('|'));await ctx.close();}
@@ -3817,7 +3819,7 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
         document.querySelectorAll("#view *").forEach((e) => {
           if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || !e.getClientRects().length) return;
           const cs = getComputedStyle(e);
-          if (parseFloat(cs.fontSize) < 12) small.push(e.className + ":" + cs.fontSize);
+          if (parseFloat(cs.fontSize) < 10.9) small.push(e.className + ":" + cs.fontSize);
         });
         document.querySelectorAll("#view .scard h3, #view .scard p, #view .arow .nm span, #view .arcw .h, #view .arcw .p, #view .scores b, #view .scores small, #view .t2.wk .v, #view .rr .m b, #view .rr .m small, #view .trio b, #view .prow b").forEach((e) => {
           const cs = getComputedStyle(e),
@@ -3832,7 +3834,7 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
     await go0(pg, "run");
     await W(300);
     const b2 = await scan();
-    ok("today and run at 320: no row wraps, nothing scrolls sideways and no text is under 12 px", !a.small.length && !a.wrap.length && !a.wide && !b2.small.length && !b2.wrap.length && !b2.wide, JSON.stringify([a, b2]));
+    ok("today and run at 320: no row wraps, nothing scrolls sideways and no text is under 11 px (the prototype floor)", !a.small.length && !a.wrap.length && !a.wide && !b2.small.length && !b2.wrap.length && !b2.wide, JSON.stringify([a, b2]));
     // Slice 4 flaws seen at 320, fixed in slice 5: a hand-entered run with no time was cut ("by ha...") beside "No time";
     // the run form's minus and plus sat past the sheet's side margin; the big week number printed "7" for "7.0".
     await put("runs/s4-c", { date: TDAY, miles: 4, timeSec: null, long: false, source: "manual", notes: "", treadmill: true });
