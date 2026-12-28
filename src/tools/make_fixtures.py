@@ -100,7 +100,8 @@ for i in range(START, 35):
         p["run"] = {
             "miles": long_mi,
             "label": f"Long run {long_mi} mi",
-            "detail": "Easy, HR under 143",
+            # the long-run cap is the easy cap + 5 (143 + 5), as the app's paces() and the coach's target say
+            "detail": "Easy, HR under 148",
             "long": True,
         }
         if NUMCHECK:

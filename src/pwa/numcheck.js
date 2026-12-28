@@ -92,6 +92,8 @@ const r1 = (n) => Math.round(n * 10) / 10,
     const n = +v || 0;
     return n >= 10 ? Math.round(n) : r1(n);
   };
+// miles run: one decimal (r24 design 4); planned miles: wkMi
+const ranMi = (v) => r1(+v || 0).toFixed(1);
 const sum = (a) => a.reduce((x, y) => x + (+y || 0), 0),
   mean = (a) => (a.length ? sum(a) / a.length : null);
 const median = (a) => {
@@ -399,9 +401,9 @@ function weekExp(m) {
   return {
     weekMiles:
       planMi > 0
-        ? `${wkMi(ran)} of ${wkMi(planMi)} mi`
+        ? `${ranMi(ran)} of ${wkMi(planMi)} mi`
         : ran > 0
-          ? `${wkMi(ran)} mi`
+          ? `${ranMi(ran)} mi`
           : "",
     weekPlan: `${wkMi(planMi)} mi`,
     weekLifts: `${lifted} of ${lifts} lift${lifts === 1 ? "" : "s"}`,
@@ -1020,7 +1022,7 @@ const UNK = "Readiness unknown",
 //   12,400 1,500, mean 7,800. No heart value, no sleep for last night or the night before, no check-in: readiness unknown. The week of Mar 15 is written Monday to
 // Wednesday only, so its planned miles stay the table's 42.
 const WK1 = {
-  weekMiles: "3 of 13 mi",
+  weekMiles: "3.0 of 13 mi",
   weekLifts: "2 of 4 lifts",
   homePT: "0 of 4 done",
 };
@@ -1044,7 +1046,7 @@ const WK1_23 = { "metric.hrv": "49", "metric.rhr": "58", "metric.sleep": "7.2", 
 //   unknown by the stale rule (fresh, the same numbers would read go as planned). A new week: 0 of the table's 44 mi.
 const WK2 = {
   "2027-03-15": {
-    weekMiles: "9 of 42 mi",
+    weekMiles: "9.0 of 42 mi",
     weekLifts: "0 of 2 lifts",
     "metric.hrv": "66",
     hrvBase: "+10% vs baseline",
@@ -1057,7 +1059,7 @@ const WK2 = {
     trainSince: "0",
   },
   "2027-03-20": {
-    weekMiles: "9 of 42 mi",
+    weekMiles: "9.0 of 42 mi",
     "metric.hrv": "60",
     hrvBase: "0% vs baseline",
     "metric.rhr": "54",
@@ -1067,7 +1069,7 @@ const WK2 = {
     trainSince: "5",
   },
   "2027-03-22": {
-    weekMiles: "0 of 44 mi",
+    weekMiles: "0.0 of 44 mi",
     "metric.hrv": "60",
     "metric.rhr": "55",
     "metric.pace": "10:10",
