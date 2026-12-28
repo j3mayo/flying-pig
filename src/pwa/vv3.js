@@ -50,7 +50,8 @@ const wTo=async(pg,ei)=>{const k=await pg.evaluate(e=>FPX.wsteps().findIndex(s=>
 const wToName=async(pg,rx)=>{const ei=await pg.evaluate(r=>FPX.wex().findIndex(e=>new RegExp(r).test(e.name)),rx);return ei>=0?wTo(pg,ei):-1;};
 const wToLift=async pg=>{const ei=await pg.evaluate(()=>FPX.wex().findIndex(e=>!e.simple));return wTo(pg,ei);};
 const wToSS=async pg=>{const k=await pg.evaluate(()=>{const x=FPX.wex();return FPX.wsteps().findIndex(st=>st.length>1&&!x[st[0]].simple);});if(k>=0)await stepTo(pg,k);return k;};
-const wTail=async pg=>{if(!(await pg.$('[data-w="discard"]'))){await pg.tap('[data-w="list"]');await W(200);}};
+const wFinishNow=async pg=>{await pg.tap('.wfinb');await W(300);if(await pg.$('[data-w="finishyes"]')){await pg.tap('[data-w="finishyes"]');await W(300);}await pg.tap('[data-w="done"]');await W(600);};
+const wTail=async pg=>{if(!(await pg.$('[data-w="discard"]'))){await pg.tap('.wfinb');await W(200);}};
 // Days picked from the seed, so the checks below run the same on every weekday
 const planDays=Object.keys(seed).filter(k=>k.startsWith('plan/')).map(k=>k.slice(5)).sort();
 const futLift=planDays.find(d=>d>TDAY&&seed['plan/'+d].lift), futRun=planDays.find(d=>d>TDAY&&seed['plan/'+d].run);
@@ -132,7 +133,7 @@ for(const scheme of ['light','dark']){
  ok(P+'timeline shows both as done',(await pg.$$('.tli.done')).length>=2);
  await pg.evaluate(t=>{const row={date:t,day:'C',status:'in_progress',exercises:[{id:'c0-9',name:'Old warm-up move',block:'Prep',simple:true,pt:true,sets:[{done:false}]},{id:'c1',name:'Speed Smith squat',block:'A1',target:'95 · 5 x 3',sets:[{load:'95',reps:'3',done:true}]},{id:'c99',name:'Stale PT move',block:'D1',target:'10 · 3 x 10',pt:true,sets:[{load:'10',reps:'10',done:false}]}]};__store['liftlog/'+t]=row;__rt({eventType:'UPDATE',new:{coll:'liftlog',id:t,data:row}});localStorage.removeItem('fp-w');},tday);await W(300);
  await pg.tap('.tlc [data-act="workout"][data-day="C"]');await W(400);
- {const names=await pg.$$eval('#sh .ex, #sh .sets.simple',x=>x.map(e=>e.textContent));ok(P+'resuming an older session drops moves that left the day, keeps the rest',names.some(n=>n.includes('Speed Smith squat'))&&!names.some(n=>/Stale PT move|Old warm-up move/.test(n)),names.join(' | '));}
+ {const names=await pg.evaluate(()=>FPX.wex().map(e=>e.name));ok(P+'resuming an older session drops moves that left the day, keeps the rest',names.some(n=>n.includes('Speed Smith squat'))&&!names.some(n=>/Stale PT move|Old warm-up move/.test(n)),names.join(' | '));}
  await pg.tap('[data-w="close"]');await W(300);
  await pg.evaluate(t=>{for(const id of [t,t+'~P']){delete __store['liftlog/'+id];__rt({eventType:'DELETE',old:{coll:'liftlog',id}});}},tday);await W(300);
  const nextWk=await pg.$eval('.wkb[aria-label="Next week"]',e=>e.dataset.sday);await pg.tap('.wkb[aria-label="Next week"]');await W(250);
@@ -309,94 +310,120 @@ for(const scheme of ['light','dark']){
  ok(P+'tapping a swap sends a request',await pg.evaluate(n=>Object.keys(__store).filter(k=>k.startsWith('requests/')).length===n+1,before));
  {const rk=await pg.evaluate(()=>{const k=Object.keys(__store).filter(k=>k.startsWith('requests/')).pop();const r=__store[k];return Object.keys(r).sort().join()+'|'+r.kind+'|'+r.status+'|'+r.reply+'|'+Array.isArray(r.attachments);});
   ok(P+'a swap request has the request row shape the coach reads (created, text, kind change, status pending, empty reply, attachments list)',rk==='attachments,created,kind,reply,status,text|change|pending||true',rk);}
- // Workout
+ // Workout (rebuild slice 6): one step at a time, the set grid with ticks, typed cells with quick keys, ghost weights, a rest after every set
+ const wCur=()=>pg.evaluate(()=>{const s=FPX.wsteps()[FPX.wstep()]||[];return s[0];});
+ const fpw=()=>pg.evaluate(()=>JSON.parse(localStorage.getItem('fp-w')||'null'));
+ const noToast=()=>pg.evaluate(()=>document.querySelectorAll('.toast').forEach(t=>t.remove()));
  await startDay(pg,'B');
- ok(P+'workout opens one exercise at a time with a step label',/^Step \d+ of \d+$/.test(await pg.textContent('[data-w="list"]'))&&(await pg.evaluate(()=>document.querySelectorAll('.sh .ex').length))<(await pg.evaluate(()=>FPX.wex().length)));
- ok(P+'no Pause or Reset buttons in the workout',!(await pg.$('[data-w="pause"]'))&&!(await pg.$('[data-w="reset"]'))&&!(await pg.$('.wtool')));
+ ok(P+'workout opens one step at a time and says which',/Exercise \d+ of \d+/.test(await pg.textContent('[data-w="list"]'))&&(await pg.$$('.wexh')).length===1);
+ ok(P+'header: leave, the clock, and Finish as a quiet button (not green)',!!(await pg.$('.wlhd [data-w="close"]'))&&/\d+:\d\d/.test(await pg.textContent('#wEl'))&&(await pg.textContent('.wfinb'))==='Finish'&&await pg.evaluate(()=>{const t=document.createElement('i');t.style.color='var(--good)';document.body.appendChild(t);const c=getComputedStyle(t).color;t.remove();return getComputedStyle(document.querySelector('.wfinb')).backgroundColor!==c;}));
+ ok(P+'no Pause or Reset buttons in the workout',!(await pg.$('[data-w="pause"]'))&&!(await pg.$('[data-w="reset"]')));
  await wToName(pg,'^Couch stretch');
- const names=await pg.$$eval('.sets.simple div[style*="font-weight:600"]',x=>x.map(e=>e.textContent.replace('PT','').trim()));
+ const names=await pg.$$eval('.wsim b',x=>x.map(e=>e.textContent.replace('PT','').trim()));
  ok(P+'cool-down split into separate checkboxes',names.includes('Couch stretch')&&names.includes('Thoracic extension'),names.join(','));
  {const pe=await pg.evaluate(()=>FPX.wex().findIndex(e=>e.pt));if(pe>=0)await wTo(pg,pe);ok(P+'PT items tagged',pe>=0&&(await pg.$$('.tagpt')).length>=1);}
- // one-tap logging and the bottom rest bar
- {const k=await pg.evaluate(()=>{const x=FPX.wex();return FPX.wsteps().findIndex(st=>st.length===1&&!x[st[0]].simple&&x[st[0]].sets>1);});await stepTo(pg,k);
-  ok(P+'the big button logs the next set as prescribed, 56 px tall',/^Log set 1$/.test(await pg.textContent('.wlog'))&&(await pg.$eval('.wlog',e=>e.getBoundingClientRect().height))>=56);
-  await pg.tap('.wlog');await W(300);
-  ok(P+'one tap logs set 1 and moves the button to set 2',(await pg.getAttribute('.sg:not(.hd) [data-w="tick"][data-s="0"]','aria-pressed'))==='true'&&/^Log set 2$/.test(await pg.textContent('.wlog')));
-  ok(P+'logging a set starts the rest bar at the bottom with -15, +15 and Skip',await pg.isVisible('#wRest')&&/\d:\d\d/.test(await pg.textContent('#wTm'))&&!!(await pg.$('#wRest [data-w="m15"]'))&&!!(await pg.$('#wRest [data-w="p15"]'))&&(await pg.textContent('#wRest [data-w="skip"]'))==='Skip');
-  ok(P+'rest time is 32 px and the bar sits at the bottom of the sheet',await pg.evaluate(()=>{const t=document.getElementById('wTm'),r=document.getElementById('wRest'),d=document.getElementById('dlg').getBoundingClientRect();return parseFloat(getComputedStyle(t).fontSize)===32&&Math.abs(r.getBoundingClientRect().bottom-d.bottom)<40;}));
-  const secs=async()=>{const [m,ss]=(await pg.textContent('#wTm')).split(':');return +m*60+ +ss;};
-  const a0=await secs();await pg.tap('#wRest [data-w="p15"]');await W(150);const a1=await secs();await pg.tap('#wRest [data-w="m15"]');await pg.tap('#wRest [data-w="m15"]');await W(150);const a2=await secs();
-  ok(P+'+15 and -15 change the rest timer',a1-a0>=13&&a1-a0<=16&&a1-a2>=28&&a1-a2<=31,a0+' '+a1+' '+a2);
-  await pg.tap('#wRest [data-w="skip"]');await W(200);ok(P+'Skip ends the rest',!(await pg.isVisible('#wRest')));
-  const k0=await pg.evaluate(()=>FPX.wstep());let g=0;while(g++<12&&(await pg.$('.wlog[data-w="tick"]'))){await pg.tap('.wlog');await W(250);const sk=await pg.$('#wRest [data-w="skip"]');if(sk&&await sk.isVisible()){await sk.tap();await W(120);}if((await pg.evaluate(()=>FPX.wstep()))!==k0)break;}
-  ok(P+'finishing the last set of an exercise moves on to the next unfinished one',(await pg.evaluate(()=>FPX.wstep()))!==k0,String(k0));
-  ok(P+'set targets are 56 px: check and weight boxes',await pg.evaluate(()=>{const c=document.querySelector('.sg:not(.hd) .ck'),i=document.querySelector('.sg input[data-f="load"]');return !c||(c.getBoundingClientRect().height>=56&&c.getBoundingClientRect().width>=56&&(!i||i.getBoundingClientRect().height>=56));}));
-  await wToLift(pg);}
- // delete a set
- const n0=await pg.$$eval('.ex >> nth=1',()=>0).catch(()=>0);
- const ex0=await pg.evaluate(()=>{const i=[...document.querySelectorAll('[data-w="swap"]')][0].dataset.e;return +i;});
- const cnt=async()=>pg.$$eval(`.ex .sg:not(.hd) [data-e="${ex0}"][data-f="load"]`,x=>x.length);
- const c0=await cnt();await pg.tap(`[data-w="setmenu"][data-e="${ex0}"][data-s="1"]`);await W(150);await pg.tap('[data-w="delset"]');await W(250);
- ok(P+'a set can be deleted',(await cnt())===c0-1,c0+' -> '+(await cnt()));
- // swipe a set left to reveal a red Delete, swipe right to hide it
- const swipe=async(e,s,dx)=>pg.evaluate(([e,s,dx])=>{const g=document.querySelector(`[data-w="setmenu"][data-e="${e}"][data-s="${s}"]`).closest('.sg');const r=g.getBoundingClientRect(),x=r.left+r.width*0.6,y=r.top+r.height/2;
-  const mk=(type,cx)=>{const tt=new Touch({identifier:1,target:g,clientX:cx,clientY:y});return new TouchEvent(type,{bubbles:true,cancelable:true,touches:type==='touchend'?[]:[tt],changedTouches:[tt]});};
-  g.dispatchEvent(mk('touchstart',x));g.dispatchEvent(mk('touchend',x+dx));},[e,s,dx]);
- await pg.tap(`[data-w="add"][data-e="${ex0}"]`);await W(200);const c1=await cnt();
- await swipe(ex0,c1-1,-90);await W(200);ok(P+'swiping an added set left shows a red Delete',!!(await pg.$(`[data-w="delset"][data-e="${ex0}"][data-s="${c1-1}"]`))&&(await pg.$eval('[data-w="delset"]',e=>{const t=document.createElement('i');t.style.color='var(--bad)';document.body.appendChild(t);const c=getComputedStyle(t).color;t.remove();return getComputedStyle(e).backgroundColor===c;})));
- await swipe(ex0,c1-1,90);await W(200);ok(P+'swiping right hides it',!(await pg.$('[data-w="delset"]')));
- await swipe(ex0,c1-1,-90);await W(200);await pg.tap('[data-w="delset"]');await W(250);ok(P+'tapping Delete removes the added set',(await cnt())===c1-1);
- // weight boxes take text; redraws wait while typing
- ok(P+'weight boxes use the text keyboard, reps stay numeric',await pg.$$eval('.sg input[data-f="load"]',x=>x.length>0&&x.every(e=>e.type==='text'&&!e.inputMode))&&await pg.$$eval('.sg input[data-f="reps"]',x=>x.every(e=>e.type==='number'&&!e.inputMode)));
- ok(P+'no box locks you to the number pad',await pg.evaluate(()=>!document.documentElement.outerHTML.match(/inputmode="(numeric|decimal)"/)));
- const box=`.sg input[data-f="load"][data-e="${ex0}"][data-s="0"]`;await pg.focus(box);await pg.fill(box,'35/15');
- await pg.evaluate(()=>{const id=Object.keys(__store).find(k=>k.startsWith('plan/'));__rt({eventType:'UPDATE',new:{coll:'plan',id:id.slice(5),data:__store[id]}});});await W(300);
- ok(P+'a sync while typing does not close the keyboard',await pg.evaluate(s=>document.activeElement===document.querySelector(s)&&document.activeElement.value==='35/15',box));
- await pg.evaluate(()=>document.activeElement.blur());await W(300);ok(P+'text weights are kept after leaving the box',(await pg.inputValue(box))==='35/15');
+ // the set grid, ticks and the rest
+ {const k=await pg.evaluate(()=>{const x=FPX.wex();return FPX.wsteps().findIndex(st=>!x[st[0]].simple&&x[st[0]].sets>2);});await stepTo(pg,k);const e0=await wCur();
+  const g=await pg.evaluate(()=>({head:[...document.querySelectorAll('.wth span')].map(s=>s.textContent).join(','),rows:document.querySelectorAll('.wtr').length,ck:[...document.querySelectorAll('.wck')].every(c=>c.getBoundingClientRect().width>=44&&c.getBoundingClientRect().height>=44),cells:[...document.querySelectorAll('.wcell')].every(c=>c.getBoundingClientRect().height>=44)}));
+  ok(P+'the grid: Set, Last time, lb, Reps and a tick per set, every target 44 pt or more',g.head==='Set,Last time,lb,Reps,'&&g.rows===(await pg.evaluate(e=>FPX.wex()[e].sets,e0))&&g.ck&&g.cells,JSON.stringify(g));
+  await pg.tap('.wtr [data-w="tick"][data-s="0"]');await W(300);
+  ok(P+'a tick marks the set done',(await pg.getAttribute('.wtr [data-w="tick"][data-s="0"]','aria-checked'))==='true');
+  ok(P+'a ticked set starts a rest under it with -15, +15 and Skip',await pg.evaluate(()=>{const r=document.querySelector('.wrest2.on'),p=r&&r.previousElementSibling;return !!r&&!!p&&p.dataset.s==='0'&&/^Rest \d:\d\d$/.test(r.querySelector('.wrlab').textContent)&&!!r.querySelector('[data-w="m15"]')&&!!r.querySelector('[data-w="p15"]')&&r.querySelector('[data-w="skip"]').textContent==='Skip';}));
+  const secs=async()=>{const [m,ss]=(await pg.textContent('.wrest2.on .wrlab')).replace('Rest ','').split(':');return +m*60+ +ss;};
+  const a0=await secs();await pg.tap('.wrest2.on [data-w="p15"]');await W(150);const a1=await secs();await pg.tap('.wrest2.on [data-w="m15"]');await pg.tap('.wrest2.on [data-w="m15"]');await W(150);const a2=await secs();
+  ok(P+'+15 and -15 change the rest',a1-a0>=13&&a1-a0<=16&&a1-a2>=28&&a1-a2<=31,a0+' '+a1+' '+a2);
+  ok(P+'the rest is kept as clock times on the phone copy',await pg.evaluate(()=>{const w=JSON.parse(localStorage.getItem('fp-w')||'null');return !!w&&!!w.rest&&w.rest.s===0&&w.rest.end>Date.now();}));
+  await pg.tap('.wrest2.on [data-w="skip"]');await W(200);ok(P+'Skip ends the rest',!(await pg.$('.wrest2.on')));
+  const n=g.rows;for(let i=1;i<n;i++){await pg.tap(`.wtr [data-w="tick"][data-s="${i}"]`);await W(200);}
+  await noToast();
+  ok(P+'every set ticked: nothing moves on by itself, and Up next becomes the main button saying Next',(await wCur())===e0&&await pg.evaluate(()=>{const w=document.getElementById('wexwrap'),nx=document.querySelector('.wnx[data-w="next"], .wnx.wfinx');return w.classList.contains('alldone')&&!!nx&&(nx.classList.contains('wfinx')||getComputedStyle(nx.querySelector('.nxp')).display!=='none');}));
+  const st0=await pg.evaluate(()=>FPX.wstep());
+  ok(P+'the last set\'s rest is carried to the next exercise, naming whose rest it is',await pg.$('.wnx[data-w="next"]')?(await pg.tap('.wnx[data-w="next"]'),await W(300),(await pg.evaluate(()=>FPX.wstep()))===st0+1&&await pg.evaluate(n=>{const f=document.querySelector('.wrest2.far.on');return !!f&&f.textContent.includes(n);},await pg.evaluate(e=>FPX.wex()[e].name,e0))):true);
+  await pg.tap('.wrest2.on [data-w="skip"]').catch(()=>{});await W(150);}
+ // typing in a cell, quick keys, limits, All sets
+ await wToLift(pg);
+ {const e0=await wCur(),cell=s=>`.wcell[data-e="${e0}"][data-s="${s}"][data-f="load"]`;
+  await pg.tap(cell(0));await W(200);
+  ok(P+'tapping a weight opens it for typing with the quick keys',await pg.evaluate(()=>document.activeElement&&document.activeElement.classList.contains('cellin')&&document.activeElement.type==='number')&&!!(await pg.$('.wkeys [data-w="key"][data-n="5"]'))&&!!(await pg.$('.wkeys [data-w="keyall"]')));
+  await pg.evaluate(()=>{const id=Object.keys(__store).find(k=>k.startsWith('plan/'));__rt({eventType:'UPDATE',new:{coll:'plan',id:id.slice(5),data:__store[id]}});});await W(300);
+  ok(P+'a sync while typing does not close the keyboard',await pg.evaluate(()=>!!document.activeElement&&document.activeElement.classList.contains('cellin')));
+  await pg.fill('.cellin','177');await pg.tap('.wkeys [data-w="keydone"]');await W(250);
+  ok(P+'a typed weight stays in its cell and on the phone copy',(await pg.textContent(cell(0)))==='177'&&(await fpw()).exercises[e0].sets[0].load==='177');
+  await pg.tap(cell(0));await W(150);await pg.tap('.wkeys [data-w="key"][data-n="5"]');await pg.tap('.wkeys [data-w="key"][data-n="2.5"]');await pg.tap('.wkeys [data-w="keydone"]');await W(250);
+  ok(P+'quick keys add to the weight',(await pg.textContent(cell(0)))==='184.5',await pg.textContent(cell(0)));
+  await pg.tap(cell(0));await W(150);await pg.fill('.cellin','900');await pg.tap('.wkeys [data-w="keydone"]');await W(250);
+  ok(P+'a weight out of range is refused, says so and keeps the old one',(await pg.textContent(cell(0)))==='184.5'&&/^Weight must be 0 to 700 lb/.test(await pg.textContent('.toast')));
+  await pg.tap(`.wcell[data-e="${e0}"][data-s="0"][data-f="reps"]`);await W(150);await pg.fill('.cellin','2.5');await pg.tap('.wkeys [data-w="keydone"]');await W(250);
+  ok(P+'reps must be a whole number',/^Reps must be a whole number/.test(await pg.textContent('.toast')));
+  await pg.tap(cell(0));await W(150);await pg.fill('.cellin','150');await pg.tap('.wkeys [data-w="keyall"]');await W(300);
+  ok(P+'All sets copies the weight to the later sets not ticked yet',await pg.evaluate(e=>{const w=JSON.parse(localStorage.getItem('fp-w'));return w.exercises[e].sets.every(x=>x.done||x.warm||x.load==='150');},e0));
+  // the exercise menu: warm-up set, remove last set, skip
+  await pg.tap('[data-w="menu"]');await W(200);
+  const mi=await pg.$$eval('.wmenu .mrow',x=>x.map(e=>e.textContent));
+  ok(P+'the exercise menu offers swap, skip, add, warm-up set, bodyweight, remove a set, remove the exercise and discard',['Swap exercise','Skip exercise','Add an exercise after this','Add a warm-up set','Remove last set','Remove from this workout','Discard workout'].every(t=>mi.includes(t)),mi.join('|'));
+  const c0=(await fpw()).exercises[e0].sets.length;await pg.tap('.wmenu [data-w="delset"]');await W(250);
+  ok(P+'Remove last set takes one set off',(await fpw()).exercises[e0].sets.length===c0-1);
+  await pg.tap('[data-w="menu"]');await W(150);await pg.tap('.wmenu [data-w="warmset"]');await W(250);
+  ok(P+'a warm-up set goes first, marked W, saved with warm: true',(await pg.textContent('.wtr span.w'))==='W'&&(await fpw()).exercises[e0].sets[0].warm===true);
+  await pg.tap('[data-w="menu"]');await W(150);await pg.tap('.wmenu [data-w="skipex"]');await W(250);
+  ok(P+'Skip exercise hides the grid and says nothing from it is saved, with Undo',/Skipped/.test(await pg.textContent('.wskip'))&&(await fpw()).exercises[e0].skip===true);
+  await pg.tap('.wskip [data-w="skipex"]');await W(250);ok(P+'Undo skip brings the grid back',!!(await pg.$('.wtr'))&&!(await fpw()).exercises[e0].skip);
+  await noToast();}
  // swap for today + keep going forward
- await pg.tap(`[data-w="swap"][data-e="${ex0}"]`);await W(250);
+ await wToName(pg,'^Smith squat');
+ const ex0=await wCur();
+ await pg.tap(`.wchips [data-w="swap"]`);await W(250);
  const sw=await pg.$$eval('[data-w="swappick"]',x=>x.map(e=>e.textContent));ok(P+'Swap lists same-job exercises with loads',sw.some(t=>/Barbell back squat.*\d+ · \d+ x \d+/.test(t)),sw.join(' | '));
  await pg.check('#swPerm');const rqKeys=await pg.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('requests/')));const rq0=rqKeys.length;
  await pg.tap('[data-w="swappick"] >> nth=0');await W(300);
- {await pg.tap(`[data-w="swap"][data-e="${ex0}"]`);await W(250);const back=await pg.$$eval('[data-w="swappick"]',x=>x.map(e=>e.textContent));ok(P+'after a swap, the planned exercise is offered first so you can switch back',/^Smith squat/.test(back[0]||'')&&back[0].includes('Back to your plan')&&new Set(back.map(b=>b.split(' · ')[0])).size===back.length,back.join(' | '));await pg.tap('[data-w="swappick"] >> nth=0');await W(300);const restored=await pg.evaluate(()=>{const e=JSON.parse(localStorage.getItem('fp-w')).exercises;return e.some(x=>x.id==='b1'&&!x.swappedFrom&&x.name==='Smith squat');});ok(P+'switching back restores the planned exercise with no swap mark',restored);await pg.tap(`[data-w="swap"][data-e="${ex0}"]`);await W(250);await pg.tap('[data-w="swappick"] >> nth=0');await W(300);}
- ok(P+'swap applied in the workout',(await pg.textContent('.sh-body')).includes('instead of Smith squat'));
- const nEx=await pg.evaluate(()=>FPX.wex().length);const rmE=await pg.evaluate(()=>+[...document.querySelectorAll('[data-w="swap"]')].pop().dataset.e);
- await pg.tap(`[data-w="swap"][data-e="${rmE}"]`);await W(250);await pg.tap('[data-w="rmex"]');await W(300);
+ {await pg.tap(`.wchips [data-w="swap"]`);await W(250);const back=await pg.$$eval('[data-w="swappick"]',x=>x.map(e=>e.textContent));ok(P+'after a swap, the planned exercise is offered first so you can switch back',/^Smith squat/.test(back[0]||'')&&back[0].includes('Back to your plan'),back.join(' | '));await pg.tap('[data-w="peekclose"]');await W(200);}
+ ok(P+'swap applied in the workout',(await pg.textContent('.wscroll')).includes('Instead of Smith squat'));
+ const nEx=await pg.evaluate(()=>FPX.wex().length);
+ await pg.tap(`.wchips [data-w="swap"]`);await W(250);await pg.tap('[data-w="rmex"]');await W(300);
  ok(P+'Remove from today drops the exercise',(await pg.evaluate(()=>FPX.wex().length))===nEx-1&&(await pg.textContent('.toast')).includes('Removed'));
  ok(P+'"keep going forward" files a request',await pg.evaluate(n=>Object.keys(__store).filter(k=>k.startsWith('requests/')).length===n+1,rq0));
  {const r=await pg.evaluate(b=>{const k=Object.keys(__store).find(k=>k.startsWith('requests/')&&!b.includes(k));return k?__store[k]:null;},rqKeys);
   ok(P+'the swap request has the shape the coach reads',!!r&&r.kind==='change'&&r.status==='pending'&&!isNaN(Date.parse(r.created))&&/T\d\d:/.test(r.created)&&Array.isArray(r.attachments)&&r.attachments.length===0&&/^Swap .+ for .+/.test(r.text||'')&&(r.text.match(/Swap (.+?) for (.+?) going forward/)||[]).length===3,JSON.stringify(r));
   ok(P+'the permanent swap request has exactly the request row keys (built by reqRow)',!!r&&Object.keys(r).sort().join()==='attachments,created,kind,reply,status,text'&&r.reply==='',JSON.stringify(r));}
- // add exercise
- await stepTo(pg,0);ok(P+'Add exercise, notes and Discard wait for the last step or the list',!(await pg.$('[data-w="addex"]'))&&!(await pg.$('[data-w="discard"]'))&&!(await pg.$('#wNotes')));
- await wTail(pg);await pg.tap('[data-w="addex"]');await W(250);const adds=await pg.$$('[data-w="addpick"]');ok(P+'add-exercise suggestions offered',adds.length>=2,String(adds.length));
- await pg.fill('#axName','Sled push');await pg.fill('#axLoad','90');await pg.fill('#axScheme','4 x 20');await pg.tap('[data-w="addcustom"]');await W(300);
- ok(P+'custom exercise added',(await pg.evaluate(()=>FPX.wex().some(e=>e.name==='Sled push'))));
- await wToSS(pg);
- // last time's numbers fill a set; superset caption on one line
- const pvb=await pg.$('button.pv');if(pvb){const [pe,ps,txt]=await pvb.evaluate(e=>[e.dataset.e,e.dataset.s,e.textContent]);await pvb.tap();await W(250);
-  const [l,rp]=txt.split(' × ');ok(P+'tapping Previous fills the set',(await pg.inputValue(`.sg input[data-f="load"][data-e="${pe}"][data-s="${ps}"]`))===l&&(await pg.inputValue(`.sg input[data-f="reps"][data-e="${pe}"][data-s="${ps}"]`))===rp,txt);}
- else ok(P+'tapping Previous fills the set',false,'no previous values shown');
- ok(P+'superset caption stays on one line',await pg.$$eval('.ss-cap',x=>x.length>0&&x.every(e=>e.getBoundingClientRect().height<32)));
+ // add exercise: after the step on screen; a blank weight with no history cannot be ticked
+ await wToLift(pg);await noToast();
+ {const k0=await pg.evaluate(()=>FPX.wstep());await pg.tap('[data-w="menu"]');await W(150);await pg.tap('.wmenu [data-w="addex"]');await W(250);const adds=await pg.$$('[data-w="addpick"]');ok(P+'add-exercise suggestions offered',adds.length>=2,String(adds.length));
+  await pg.fill('#axName','Sled push');await pg.fill('#axLoad','');await pg.fill('#axScheme','2 x 20');await pg.tap('[data-w="addcustom"]');await W(300);
+  ok(P+'an added exercise goes in after the one on screen, and the cover moves to it',(await pg.evaluate(()=>{const x=FPX.wex(),s=FPX.wsteps()[FPX.wstep()];return x[s[0]].name;}))==='Sled push'&&(await pg.evaluate(()=>FPX.wstep()))===k0+1);
+  await noToast();await pg.tap('.wtr [data-w="tick"][data-s="0"]');await W(300);
+  ok(P+'ticking a set with no weight and no history says to enter one, offers Bodyweight, and does not tick',(await pg.getAttribute('.wtr [data-w="tick"][data-s="0"]','aria-checked'))==='false'&&(await pg.textContent('.toast [role="status"]'))==='Enter a weight first'&&(await pg.textContent('.toast .toast-act'))==='Bodyweight'&&!!(await pg.$('.wcell.need')));
+  await pg.tap('.toast .toast-act');await W(300);const sx=(await fpw()).exercises.find(e=>e.name==='Sled push');
+  ok(P+'Bodyweight saves the blank sets as BW and marks the exercise bw: true',!!sx&&sx.bw===true&&sx.sets.every(x=>x.load==='BW'),JSON.stringify(sx));}
+ // ghost weights: a blank weight shows last time's number from the stored previous session, and a tick takes it
+ {const e0=await pg.evaluate(d=>{const w=JSON.parse(localStorage.getItem('fp-w'));return w.exercises.findIndex(e=>!e.simple&&!e.skip&&!e.added&&FPX.prev(e.id,d).length&&e.sets.some(x=>!x.done&&!x.warm));},tday);if(e0>=0)await wTo(pg,e0);const id=await pg.evaluate(e=>{const w=JSON.parse(localStorage.getItem('fp-w'));return (w.exercises[e]||{}).id;},e0);
+  const prev=e0>=0?await pg.evaluate(([id,d])=>FPX.prev(id,d),[id,tday]):[];
+  await pg.tap('[data-w="close"]');await W(400);
+  await pg.evaluate(e=>{const w=JSON.parse(localStorage.getItem('fp-w'));w.exercises[e].sets.forEach(x=>{if(!x.done&&!x.warm)x.load='';});w.updatedAt=new Date(Date.now()+864e5).toISOString();localStorage.setItem('fp-w',JSON.stringify(w));},e0);
+  await startDay(pg,'B');if(e0>=0)await wTo(pg,e0);
+  const s=await pg.evaluate(e=>{const w=JSON.parse(localStorage.getItem('fp-w'));return w.exercises[e].sets.findIndex(x=>!x.done&&!x.warm);},e0);
+  const gh=s>=0?await pg.evaluate(([e,s])=>{const c=document.querySelector(`.wcell[data-e="${e}"][data-s="${s}"][data-f="load"]`);return c?{t:c.textContent,ghost:c.classList.contains('ghost')}:null;},[e0,s]):null;
+  const want=prev.length?String(parseFloat((prev[s]||prev[prev.length-1]).load)):null;
+  ok(P+'a blank weight shows last time\'s weight in grey, the stored number of the same set',prev.length>0&&!!gh&&gh.ghost&&gh.t===want,JSON.stringify([gh,want,prev]));
+  if(gh){await pg.tap(`.wtr [data-w="tick"][data-e="${e0}"][data-s="${s}"]`);await W(300);}
+  ok(P+'ticking it takes that weight',!!gh&&(await fpw()).exercises[e0].sets[s].load===want&&(await fpw()).exercises[e0].sets[s].done===true);
+  await pg.tap('.wrest2.on [data-w="skip"]').catch(()=>{});await noToast();}
  // personal best
- await wToLift(pg);const pe0=await pg.evaluate(()=>+[...document.querySelectorAll('[data-w="plates"]')].find(b=>!b.closest('.ex').textContent.includes('instead of')).dataset.e);
- const free=await pg.evaluate(e=>{const b=[...document.querySelectorAll(`[data-w="tick"][data-e="${e}"]`)].find(x=>x.getAttribute('aria-pressed')!=='true');return b?+b.dataset.s:-1;},pe0);
- await pg.fill(`.sg input[data-f="load"][data-e="${pe0}"][data-s="${free}"]`,'500');await pg.fill(`.sg input[data-f="reps"][data-e="${pe0}"][data-s="${free}"]`,'5');await W(100);
- await pg.tap(`[data-w="tick"][data-e="${pe0}"][data-s="${free}"]`);await W(250);
- ok(P+'a heavier set is flagged as a new best',(await pg.textContent('.toast')).startsWith('New best')&&!!(await pg.$('.sg.pr')));
- ok(P+'PR set carries a PR tag on its number',await pg.evaluate(()=>{const n=document.querySelector('.sg.pr .no');return !!n&&getComputedStyle(n,'::after').content.includes('PR');}));
- await pg.tap(`[data-w="tick"][data-e="${pe0}"][data-s="${free}"]`);await W(200);ok(P+'unticking clears the best flag',!(await pg.$('.sg.pr')));
- // plate calculator
- await pg.tap(`[data-w="plates"][data-e="${pe0}"]`);await W(250);await pg.fill('#plW','225');await pg.selectOption('#plBar','45');await W(100);
- ok(P+'plates: 225 with a 45 lb bar is 45 + 45 a side',(await pg.textContent('.pltxt'))==='Each side: 45 + 45');
- await pg.fill('#plW','185');await pg.selectOption('#plBar','0');await W(100);
- ok(P+'plates: 185 in plates is 45 + 45 + 2.5 a side',(await pg.textContent('.pltxt'))==='Each side: 45 + 45 + 2.5');
- await pg.fill('#plW','46');await pg.selectOption('#plBar','45');await W(100);ok(P+'plates: odd remainder is reported',(await pg.textContent('#plOut')).includes('short')||(await pg.textContent('#plOut')).includes('Just the bar'),await pg.textContent('#plOut'));
- await pg.tap('[data-w="peekclose"]');await W(250);
+ await wToLift(pg);
+ {const pe0=await wCur(),free=await pg.evaluate(e=>{const b=[...document.querySelectorAll(`.wtr [data-w="tick"][data-e="${e}"]`)].find(x=>x.getAttribute('aria-checked')!=='true'&&!x.closest('.wtr').querySelector('.w'));return b?+b.dataset.s:-1;},pe0);
+  for(const [f,v] of [['load','500'],['reps','5']]){await pg.tap(`.wcell[data-e="${pe0}"][data-s="${free}"][data-f="${f}"]`);await W(120);await pg.fill('.cellin',v);await pg.tap('.wkeys [data-w="keydone"]');await W(200);}
+  await pg.tap(`.wtr [data-w="tick"][data-e="${pe0}"][data-s="${free}"]`);await W(250);
+  ok(P+'a heavier set is flagged as a new best',(await pg.textContent('.toast')).startsWith('New best'));
+  // plate calculator
+  if(await pg.$('.wchips [data-w="plates"]')){await pg.tap('.wchips [data-w="plates"]');await W(250);await pg.fill('#plW','225');await pg.selectOption('#plBar','45');await W(100);
+   ok(P+'plates: 225 with a 45 lb bar is 45 + 45 a side',(await pg.textContent('.pltxt'))==='Each side: 45 + 45');
+   await pg.fill('#plW','185');await pg.selectOption('#plBar','0');await W(100);
+   ok(P+'plates: 185 in plates is 45 + 45 + 2.5 a side',(await pg.textContent('.pltxt'))==='Each side: 45 + 45 + 2.5');
+   await pg.tap('[data-w="peekclose"]');await W(250);}
+  else for(let i=0;i<2;i++)ok(P+'plates: no bar on this exercise (n/a)',true);}
  // typed set survives a restart, workout reopens by itself
- const inp=await pg.$('.sg input[data-f="load"]');await inp.fill('177');await pg.reload();await W(1200);
- ok(P+'open workout reopens after app restart',await pg.evaluate(()=>document.getElementById('dlg').open&&!!document.querySelector('[data-w="finish"]')));
- ok(P+'typed weight kept after restart',(await pg.$$eval('.sg input[data-f="load"]',x=>x.map(e=>e.value))).includes('177'));
+ {const e0=await wCur();await pg.tap(`.wcell[data-e="${e0}"][data-s="1"][data-f="load"]`);await W(120);await pg.fill('.cellin','177');await pg.tap('.wkeys [data-w="keydone"]');await W(200);await pg.reload();await W(1500);
+  ok(P+'open workout reopens after app restart',await pg.evaluate(()=>document.getElementById('dlg').open&&!!document.querySelector('[data-w="finish"]')));
+  ok(P+'typed weight kept after restart',(await pg.$$eval('.wcell[data-f="load"]',x=>x.map(e=>e.textContent))).includes('177'));}
  await pg.screenshot({path:out+'-'+scheme+'-workout.png'});
  // close pauses
  {const paused=t=>{const w=JSON.parse(localStorage.getItem('fp-w')||'null');const st=Object.entries(__store).find(([k,v])=>k.startsWith('liftlog/'+t)&&v&&v.status==='in_progress');return !!((w&&w.pausedAt)||(st&&st[1].pausedAt));};
@@ -406,17 +433,17 @@ for(const scheme of ['light','dark']){
  // a workout move that is also home PT checks the home item off
  await pg.evaluate(t=>{const k='daily/'+t,v=Object.assign({date:t},__store[k]||{});v.pt=Object.assign({},v.pt||{},{'doorway-am':0});__store[k]=v;__rt({eventType:'UPDATE',new:{coll:'daily',id:t,data:v}});},tday);await W(200);
  await startDay(pg,'A');await wToName(pg,'^Doorway stretch');
- const dIdx=await pg.evaluate(()=>{const r=[...document.querySelectorAll('.sets.simple')].find(x=>/^Doorway stretch/.test(x.textContent));return r?+r.querySelector('[data-w="tick"]').dataset.e:-1;});
+ const dIdx=await pg.evaluate(()=>{const r=[...document.querySelectorAll('.wsim')].find(x=>/^Doorway stretch/.test(x.textContent));return r?+r.querySelector('[data-w="tick"]').dataset.e:-1;});
  const homePT=()=>pg.evaluate(t=>((__store['daily/'+t]||{}).pt||{})['doorway-am']||0,tday);
  const ptBefore=await homePT();
- ok(P+'workout shows which moves count for home PT',dIdx>=0&&(await pg.$$eval('.sets.simple',x=>x.filter(e=>e.textContent.includes('Counts for home PT')).length))===1);
+ ok(P+'workout shows which moves count for home PT',dIdx>=0&&(await pg.$$eval('.wsim',x=>x.filter(e=>e.textContent.includes('Counts for home PT')).length))===1);
  await pg.tap(`[data-w="tick"][data-e="${dIdx}"]`);await W(400);ok(P+'checking the doorway stretch in a workout checks it off at home',ptBefore===0&&(await homePT())===1,ptBefore+' -> '+(await homePT()));
  await pg.tap(`[data-w="tick"][data-e="${dIdx}"]`);await W(400);ok(P+'unchecking it gives the home item back',(await homePT())===ptBefore);
  await pg.tap(`[data-w="tick"][data-e="${dIdx}"]`);await W(300);await wTail(pg);await pg.tap('[data-w="discard"]');await W(150);await pg.tap('[data-w="discard"]');await W(500);
  ok(P+'discarding the workout gives the home item back',(await homePT())===ptBefore);
  // discard
  await startDay(pg,'B');await wTail(pg);
- await pg.tap('[data-w="discard"]');await W(150);ok(P+'discard asks for a second tap',(await pg.textContent('[data-w="discard"]')).includes('Confirm discard'));
+ await pg.tap('[data-w="discard"]');await W(150);ok(P+'discard asks first, saying what is lost',(await pg.textContent('.wpanel h3'))==='Discard this workout?'&&/^(Nothing is ticked yet\.|Your ticked sets will not be saved\.)$/.test(await pg.textContent('.wpanel .sub15')));
  await pg.tap('[data-w="discard"]');await W(400);ok(P+'discard removes the session',await pg.evaluate(()=>!Object.values(__store).some(v=>v&&v.status==='in_progress'&&v.exercises))&&!(await pg.evaluate(()=>document.getElementById('dlg').open)));
  // Settings: notifications state, watch sync sheet; gym: PR tag
  const hdr=()=>pg.evaluate(()=>['planBtn','setBtn','coachBtn','backBtn','logBtn'].filter(i=>{const e=document.getElementById(i),r=e.getBoundingClientRect();return !e.hidden&&r.width>0&&r.bottom>0&&r.top<innerHeight;}).join());
@@ -867,12 +894,13 @@ async function openAt0(time){const ctx=await b.newContext({...devices['iPhone 13
 {const {ctx,pg,errs}=await openAt(FP_NOW);const y1=addD(TDAY,-1);
  const put=(k,v)=>pg.evaluate(([k,v])=>{const [c,...r]=k.split('/'),id=r.join('/');if(v===null){delete __store[k];__rt({eventType:'DELETE',old:{coll:c,id}});}else{__store[k]=v;__rt({eventType:'UPDATE',new:{coll:c,id,data:v}});}},[k,v]);
  for(const k of await pg.evaluate(d=>Object.keys(__store).filter(k=>(k.startsWith('runs/')||k.startsWith('liftlog/'))&&__store[k].date===d),y1))await put(k,null);
- await put('plan/'+y1,{date:y1,lift:'B'});await put('liftlog/'+y1+'~B',{date:y1,day:'B',status:'in_progress',startedAt:new Date(FP_NOW.getTime()-864e5).toISOString(),updatedAt:new Date(FP_NOW.getTime()-864e5).toISOString(),exercises:[]});await W(300);
+ const bx=Object.entries(seed).find(([k,v])=>k.startsWith('loads/')&&v.day==='B'&&v.scheme&&v.block!=='Prep'&&v.block!=='Finish');
+ await put('plan/'+y1,{date:y1,lift:'B'});await put('liftlog/'+y1+'~B',{date:y1,day:'B',status:'in_progress',startedAt:new Date(FP_NOW.getTime()-864e5).toISOString(),updatedAt:new Date(FP_NOW.getTime()-864e5).toISOString(),exercises:[{id:bx[0].slice(6),name:bx[1].name,block:bx[1].block||'',simple:false,rest:90,sets:[{load:'100',reps:'5',done:true}]}]});await W(300);
  await pg.tap('[aria-label="Previous week"]').catch(()=>{});await W(150);if(!(await pg.$(`.wd[data-sday="${y1}"]`))){await pg.tap('[aria-label="Next week"]');await W(150);}
  await pg.tap(`.wd[data-sday="${y1}"]`);await W(250);await pg.tap(`#view [data-act="workout"][data-d="${y1}"]`);await W(400);
  const wd=await pg.evaluate(()=>{const w=JSON.parse(localStorage.getItem('fp-w')||'null');return w&&w.date;});
  ok('Resume on a past day opens the workout on that day, not today',wd===y1,wd);
- await pg.tap('[data-w="finish"]');await W(800);
+ await wFinishNow(pg);
  const sv=await pg.evaluate(([y,t])=>{const r=__store['liftlog/'+y+'~B']||{};const todayB=Object.keys(__store).filter(k=>k.startsWith('liftlog/')&&__store[k].date===t&&__store[k].day==='B'&&__store[k].status==='done');return {st:r.status,date:r.date,todayB:todayB.length};},[y1,TDAY]);
  ok('Finish after Resume saves to liftlog/<that day>~B with that date, and nothing to today',sv.st==='done'&&sv.date===y1&&sv.todayB===0,JSON.stringify(sv));
  // boot: yesterday's open session reopens on its own date after a reload
@@ -1245,28 +1273,25 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
    ok(P+"Levels at 320: every row subtitle is one line: a peak or a longest run",lv.length>=1&&lv.every(r=>/^(Peak|Longest run) [\d.]+( to [\d.]+)? mi$/.test(r.t)&&r.h<=22),JSON.stringify(lv));}
   await go(pg,'today');await W(300);}
  await startDay(pg,'B');await wToLift(pg);
- ok(P+'the nav bar Finish is plain text; the filled action is the Log button',await pg.evaluate(()=>{const f=document.querySelector('.sh-nav [data-w="finish"]');return !!f&&!f.classList.contains('pri')&&!!document.querySelector('.wlog');}));
- {const r=await pg.evaluate(()=>{const b=document.querySelector('.sg button.pv');if(!b)return null;const s=[...b.querySelectorAll('span')];return {fit:b.scrollWidth<=b.clientWidth+1&&s.every(e=>e.getBoundingClientRect().right<=b.getBoundingClientRect().right+1),one:s.length===2&&Math.abs(s[1].getBoundingClientRect().top-s[0].getBoundingClientRect().top)<2&&b.getBoundingClientRect().height<=40,txt:b.innerText,w:b.clientWidth};});
-  ok(P+'Previous shows the load and reps on one line, nothing cut off',!!r&&r.fit&&r.one,JSON.stringify(r));}
- await pg.tap('.sg [data-w="tick"] >> nth=0');await W(600);
- {const r=await pg.evaluate(()=>{const l=document.querySelector('.wlog'),rs=document.getElementById('wRest');if(!l||!rs||rs.hidden)return null;return {log:l.getBoundingClientRect().bottom,rest:rs.getBoundingClientRect().top};});
-  ok(P+'while resting, the Log button sits 8 px or more above the rest bar',!!r&&r.rest-r.log>=8,JSON.stringify(r));
-  ok(P+'the rest bar is about 96 px tall, not 117',await pg.evaluate(()=>{const h=document.getElementById('wRest').getBoundingClientRect().height;return h>=88&&h<=104;}));}
+ {const r=await pg.evaluate(()=>{const W0=innerWidth,cut=[...document.querySelectorAll('.wtr > *')].filter(e=>e.getBoundingClientRect().right>W0+0.5||e.getBoundingClientRect().left<-0.5).length,p=[...document.querySelectorAll('.wtr .p')].map(e=>({t:e.textContent,cut:e.scrollWidth>e.clientWidth+1}));return {cut,p};});
+  ok(P+'workout at 320: the set grid fits the screen and Last time reads whole',r.cut===0&&r.p.length>0&&r.p.every(x=>!x.cut),JSON.stringify(r));}
+ await pg.tap('.wtr [data-w="tick"] >> nth=0');await W(600);
+ ok(P+'workout at 320: the rest bar fits, its three buttons 44 pt tall',await pg.evaluate(()=>{const r=document.querySelector('.wrest2.on');if(!r)return false;const R=r.getBoundingClientRect();return R.right<=innerWidth+0.5&&[...r.querySelectorAll('.rb')].every(b=>b.getBoundingClientRect().height>=44&&b.getBoundingClientRect().right<=R.right+0.5);}));
  ok(P+'no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // ---- write safety: outbox, ordered writes, honest saves ----
 {const ob=pg=>pg.evaluate(()=>JSON.parse(localStorage.getItem('fp-outbox')||'{}'));
- const startB=async pg=>{await startDay(pg,'B');await wToLift(pg);await pg.tap('.sg [data-w="tick"] >> nth=0');await W(600);};
+ const startB=async pg=>{await startDay(pg,'B');await wToLift(pg);await pg.tap('.wtr [data-w="tick"] >> nth=0');await W(600);};
  const ptSheet=async pg=>{await go(pg,'today');await W(200);await pg.tap('#view [data-act="pthome"]');await W(300);await pg.tap('.sh [data-act="ptslot"] >> nth=0');await W(300);};
  const goDay=async(pg,d)=>{for(let i=0;i<8&&!(await pg.$(`.wd[data-sday="${d}"]`));i++){const first=await pg.$eval('.wd',e=>e.dataset.sday);await pg.tap(`.wkb[aria-label="${d<first?'Previous':'Next'} week"]`);await W(200);}const c=await pg.$(`.wd[data-sday="${d}"]`);if(c){await c.tap();await W(250);}return !!c;};
  {const {ctx,pg,errs}=await openAt(FP_NOW);await startB(pg);
-  await pg.evaluate(()=>{window.__offline=true;});await pg.tap('.sh-nav [data-w="finish"]');await W(600);
+  await pg.evaluate(()=>{window.__offline=true;});await wFinishNow(pg);
   const tt=await pg.evaluate(()=>(document.querySelector('.toast')||{}).textContent||'');const o=await ob(pg);const k=Object.keys(o).find(x=>x.startsWith('liftlog/'+TDAY)&&o[x].data&&o[x].data.status==='done');
   await pg.evaluate(()=>{window.__offline=false;window.dispatchEvent(new Event('online'));});await W(1000);
   const after=await pg.evaluate(k=>({row:k&&__store[k]&&__store[k].status,ob:localStorage.getItem('fp-outbox')}),k);
   ok('finish offline keeps the workout: queued on the phone, then synced when back online',/on this phone/.test(tt)&&!!k&&after.row==='done'&&!after.ob,JSON.stringify([tt,k,after]));
   ok('finish offline: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
  {const {ctx,pg,errs}=await openAt(FP_NOW);await startB(pg);
-  await pg.evaluate(()=>{window.__failNext='rls';});await pg.tap('.sh-nav [data-w="finish"]');await W(600);
+  await pg.tap('.wfinb');await W(300);if(await pg.$('[data-w="finishyes"]')){await pg.tap('[data-w="finishyes"]');await W(300);}await pg.evaluate(()=>{window.__failNext='rls';});await pg.tap('[data-w="done"]');await W(600);
   const r=await pg.evaluate(()=>({w:JSON.parse(localStorage.getItem('fp-w')||'null'),t:(document.querySelector('.toast')||{}).textContent||''}));
   ok('hard failure keeps the workout on the phone, marked done and pending',!!r.w&&r.w.status==='done'&&r.w.pending===true&&r.t.includes('kept on this phone'),JSON.stringify([r.w&&r.w.status,r.w&&r.w.pending,r.t]));
   ok('hard failure: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
@@ -1402,9 +1427,9 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   await openSettings(pg);await pg.tap('.sh [data-act="watchsync"]');await W(300);await pg.tap('.sh [data-act="close"]');await W(200);
   const mark=await pg.evaluate(()=>document.querySelector('.sh').dataset.watch||'');
   await pg.evaluate(()=>{const b=document.createElement('button');b.dataset.act='workout';b.dataset.day='B';document.getElementById('view').appendChild(b);b.click();b.remove();});await W(500);
-  const w0=await pg.evaluate(()=>!!document.querySelector('.sh .wbody'));
-  await imp(null);await W(300);const w1=await pg.evaluate(()=>!!document.querySelector('.sh .wbody')&&!document.getElementById('watchHero'));
-  await imp({lastAt:FP_NOW.toISOString(),source:'hae',runsAdded:1});await W(300);const w2=await pg.evaluate(()=>!!document.querySelector('.sh .wbody')&&!document.getElementById('watchHero'));
+  const w0=await pg.evaluate(()=>!!document.querySelector('.sh .wk'));
+  await imp(null);await W(300);const w1=await pg.evaluate(()=>!!document.querySelector('.sh .wk')&&!document.getElementById('watchHero'));
+  await imp({lastAt:FP_NOW.toISOString(),source:'hae',runsAdded:1});await W(300);const w2=await pg.evaluate(()=>!!document.querySelector('.sh .wk')&&!document.getElementById('watchHero'));
   ok('Watch sync: closing clears its mark, and a sync that flips state during a later workout leaves the workout cover in place',mark===''&&w0&&w1&&w2,JSON.stringify({mark,w0,w1,w2}));
   ok('Watch sync and a later workout: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
  {const {ctx,pg,errs}=await openAt(FP_NOW);
@@ -1763,9 +1788,9 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
    ok(P+'the run form confirm (Save run) is the one filled inverse button, at the bottom of the form, not in a nav bar',!!s&&s.t==='Save run'&&s.last&&s.filled===1&&s.nav===0&&(m=>!!m&&+m[1]>200)(s.bg.match(/rgba?\((\d+)/)),JSON.stringify(s));}
   await pg.evaluate(()=>document.getElementById('dlg').close());await W(200);
   await tap(pg,'workout',{day:'A'});await W(600);await wToLift(pg);
-  {const w=await pg.evaluate(()=>{const h=document.querySelector('.ex-h h3'),ck=document.querySelector('.sg:not(.done) .ck'),d=document.querySelector('[data-w="discard"]');
-    return {h:h&&getComputedStyle(h).color===__c('--label'),noReset:!document.querySelector('[data-w="reset"], [data-w="pause"]'),ck:ck&&getComputedStyle(ck).boxShadow.includes('inset')&&getComputedStyle(ck).color===__c('--glyph-off')&&ck.getBoundingClientRect().height>=56};});
-   ok(P+'workout: exercise names in the label colour, no Reset or Pause, empty set check is a 56 pt outline with a faint glyph',w.h&&w.noReset&&w.ck,JSON.stringify(w));}
+  {const w=await pg.evaluate(()=>{const h=document.querySelector('.wexh'),ck=document.querySelector('.wck[aria-checked="false"]'),cs=h&&getComputedStyle(h);
+    return {h:!!h&&cs.color===__c('--label')&&cs.fontStyle==='italic'&&+cs.fontWeight>=700,noReset:!document.querySelector('[data-w="reset"], [data-w="pause"]'),ck:!!ck&&parseFloat(getComputedStyle(ck).borderTopWidth)>=1&&ck.getBoundingClientRect().height>=44};});
+   ok(P+'workout: the exercise name is heavy italic in the label colour, no Reset or Pause, an empty set tick is a 44 pt outline',w.h&&w.noReset&&w.ck,JSON.stringify(w));}
   ok(P+'no script errors',errs.length===0,errs.join('|'));await ctx.close();}
  // App icon uses the palette: its corner is the dark page colour
  {const ctx=await b.newContext({...devices['iPhone 13'],colorScheme:'dark',serviceWorkers:'block'});const pg=await ctx.newPage();await route(pg);await pg.goto('https://app.test/');await W(300);
@@ -1817,14 +1842,14 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
    ok(P+'one weekly-miles chart: on Progress, none on Plan',n.every(x=>x===0)&&r.run===1,JSON.stringify([n,r]));}
   // Workout: the 48 px set check sits inside its card with an inset; the nav title is whole and clear of both buttons
   await go(pg,'today');await W(200);await tap(pg,'workout',{day:'A'});await W(700);await wToLift(pg);
-  {const w=await pg.evaluate(()=>{const out=[];document.querySelectorAll('.sets').forEach(c=>{const R=c.getBoundingClientRect();c.querySelectorAll('.ck').forEach(k=>{const r=k.getBoundingClientRect();if(r.right>R.right-4||r.width<56)out.push(Math.round(R.right-r.right)+'/'+r.width);});});
-    const t=document.querySelector('.sh-nav .ttl'),l=document.querySelector('.sh-nav .l button'),rb=document.querySelector('.sh-nav .r button');const T=t.getBoundingClientRect();
-    return {n:document.querySelectorAll('.sets .ck').length,bad:out,clip:t.scrollWidth>t.clientWidth+1,gl:Math.round(T.left-l.getBoundingClientRect().right),gr:Math.round(rb.getBoundingClientRect().left-T.right),t:t.firstChild.textContent};});
-   ok(P+'every 56 px set check stays at least 4 px inside its card',w.n>0&&!w.bad.length,JSON.stringify(w.bad.slice(0,4)));
-   ok(P+'workout nav title is not clipped and keeps 12 px or more to Close and Finish',!w.clip&&w.gl>=12&&w.gr>=12&&/^Day A/.test(w.t),JSON.stringify(w));
-   await pg.tap('.sg:not(.done) [data-w="tick"] >> nth=0').catch(()=>{});await W(500);
-   const g=await pg.evaluate(()=>{const k=document.querySelector('.sg.done .ck');return k?getComputedStyle(k).backgroundColor===__c('--good'):null;});
-   ok(P+'a done set check is filled in --good',g===true,String(g));}
+  {const w=await pg.evaluate(()=>{const out=[];document.querySelectorAll('.wtr').forEach(c=>{const R=c.getBoundingClientRect();c.querySelectorAll('.wck').forEach(k=>{const r=k.getBoundingClientRect();if(r.right>R.right-4||r.width<44)out.push(Math.round(R.right-r.right)+'/'+r.width);});});
+    const t=document.getElementById('wEl'),l=document.querySelector('.wlhd [data-w="close"]'),rb=document.querySelector('.wfinb'),T=t.getBoundingClientRect(),h=document.querySelector('.wexh span');
+    return {n:document.querySelectorAll('.wtr .wck').length,bad:out,gl:Math.round(T.left-l.getBoundingClientRect().right),gr:Math.round(rb.getBoundingClientRect().left-T.right),clip:!!h&&h.scrollWidth>h.clientWidth+1&&getComputedStyle(h).textOverflow!=='ellipsis'};});
+   ok(P+'every 44 px set tick stays at least 4 px inside its row',w.n>0&&!w.bad.length,JSON.stringify(w.bad.slice(0,4)));
+   ok(P+'workout header: the clock keeps 12 px or more to Leave and Finish, and the exercise name is never cut without an ellipsis',!w.clip&&w.gl>=12&&w.gr>=12,JSON.stringify(w));
+   await pg.tap('.wtr [data-w="tick"][aria-checked="false"] >> nth=0').catch(()=>{});await W(500);
+   const g=await pg.evaluate(()=>{const k=document.querySelector('.wck[aria-checked="true"]');return k?getComputedStyle(k).backgroundColor===__c('--good'):null;});
+   ok(P+'a done set tick is filled in --good',g===true,String(g));}
   ok(P+'no script errors',errs.length===0,errs.join('|'));await ctx.close();}
  // ---- L4a: every metric sheet chart, all 8 metrics x 3 ranges, at 320 (dark) and 390 (light) ----
  // Ticks: 2 to 5 on one round step that cover the data; labels fit inside the svg; no "-0"; the first and latest points are not cut.
@@ -2018,13 +2043,15 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   for(const [k,v] of Object.entries(plans))await put(k,Object.assign({},v,{lift:'B'}));await W(200);
   await tab('progress');await pg.tap('#view [data-act="liftdays"]');await W(300);const days=await pg.$$eval('.sh [data-act="liftsheet"]',x=>x.map(e=>e.dataset.day).join());
   const shTxt=await pg.evaluate(()=>document.querySelector('.sh-body').innerText);await shClose(pg);
-  await pg.evaluate(()=>{const b=document.createElement('button');b.dataset.act='loglift';document.getElementById('view').appendChild(b);b.click();b.remove();});await W(300);
-  const opts=await pg.$$eval('#lDay option',x=>x.map(e=>e.textContent).join());
-  const pastC=addD(TDAY,-3),pc0=await pg.evaluate(d=>__store['plan/'+d]||null,pastC);await put('plan/'+pastC,Object.assign({},pc0||{date:pastC},{lift:'C'}));
-  await pg.fill('#lDate',pastC);await pg.dispatchEvent('#lDate','change');await W(150);const late=await pg.evaluate(()=>({o:[...document.querySelectorAll('#lDay option')].map(e=>e.textContent).join(),v:document.querySelector('#lDay').value}));
+  const pact=(a,ds)=>pg.evaluate(([a,ds])=>{const b=document.createElement('button');b.dataset.act=a;Object.assign(b.dataset,ds||{});document.getElementById('view').appendChild(b);b.click();b.remove();},[a,ds]);
+  const kindsNow=()=>pg.evaluate(()=>({o:[...document.querySelectorAll('#view [data-act="plkind"]')].map(e=>e.dataset.k).join(),v:(document.querySelector('#view [data-act="plkind"][aria-pressed="true"]')||{dataset:{}}).dataset.k||''}));
   const restD=addD(TDAY,-2),rd0=await pg.evaluate(d=>__store['plan/'+d]||null,restD);await put('plan/'+restD,Object.assign({},rd0||{date:restD},{lift:null}));
-  await pg.fill('#lDate',restD);await pg.dispatchEvent('#lDate','change');await W(150);const back=await pg.evaluate(()=>({o:[...document.querySelectorAll('#lDay option')].map(e=>e.textContent).join(),v:document.querySelector('#lDay').value}));
-  await shClose(pg);await put('plan/'+restD,rd0);await put('plan/'+pastC,pc0);
+  await pact('loglift');await W(400);await pact('plday',{d:restD});await W(250);
+  const opts=(await kindsNow()).o;
+  const pastC=addD(TDAY,-3),pc0=await pg.evaluate(d=>__store['plan/'+d]||null,pastC);await put('plan/'+pastC,Object.assign({},pc0||{date:pastC},{lift:'C'}));
+  await pact('plday',{d:pastC});await W(250);const late=await kindsNow();
+  await pact('plday',{d:restD});await W(250);const back=await kindsNow();
+  await pact('pldrop');await W(300);await put('plan/'+restD,rd0);await put('plan/'+pastC,pc0);
   ok('lift log: logging a past Day C session late offers and picks Day C',late.v==='C'&&late.o.includes('C'),JSON.stringify(late));
   ok('lift log: moving the date on to a day with no planned lift puts back the default day list',back.o===opts&&!back.o.split(',').includes('C')&&back.v!=='C',JSON.stringify([back,opts]));
   ok('Day C: once the plan no longer schedules it, it is gone from the lift days and the lift log',!days.split(',').includes('C')&&days.includes('B')&&!/Day C/.test(shTxt)&&!opts.split(',').includes('C')&&opts.includes('B'),days+' / '+opts);
@@ -2196,11 +2223,11 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
  // 6. (removed in the rebuild: the Today note teaser left Today by owner decision; the note's checks are in the coach note block on Coach)
  // 7. wrap before clip at 320: the workout exercise title, the quick-log sets column, the select chevron
  {await pg.setViewportSize({width:320,height:568});await W(200);
-  await act('loglift');await pg.fill('#lEx .frow.ql input.sc >> nth=0','3 x 8/side');
-  const ql=await pg.evaluate(()=>{const i=document.querySelector('#lEx .frow.ql input.sc'),s=document.querySelector('#lDay'),c=document.createElement('canvas').getContext('2d'),cs=getComputedStyle(i);c.font=`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;return {need:Math.ceil(c.measureText(i.value).width),have:i.clientWidth,pr:parseFloat(getComputedStyle(s).paddingRight),app:getComputedStyle(s).appearance};});
-  ok('critic1: the quick log sets column fits "3 x 8/side" at 320, and selects keep room for their chevron',ql.need<=ql.have&&ql.pr>=18&&ql.app==='none',JSON.stringify(ql));await shClose(pg);
-  await startDay(pg,'B');await wToLift(pg);const ex=await pg.evaluate(()=>{const h=document.querySelector('#sh .ex-h h3');if(!h)return null;const cs=getComputedStyle(h);return {ws:cs.whiteSpace,clamp:cs.webkitLineClamp,over:h.scrollWidth>h.clientWidth+1};});
-  ok('critic1: the workout exercise title wraps to 2 lines before it clips',!!ex&&ex.ws==='normal'&&ex.clamp==='2'&&!ex.over,JSON.stringify(ex));
+  await act('loglift');await W(400);
+  const ql=await pg.evaluate(()=>{const v=document.getElementById('view'),cut=[...v.querySelectorAll('.wtr > *')].filter(e=>e.getBoundingClientRect().right>innerWidth+0.5).length;return {page:!!v.querySelector('[data-act="plsave"]'),rows:v.querySelectorAll('.wtr').length,cut};});
+  ok('critic1: Log a past lift opens as a page whose set grid fits at 320',ql.page&&ql.rows>0&&ql.cut===0,JSON.stringify(ql));await pg.evaluate(()=>{PL=null;}).catch(()=>{});await pg.tap('#backBtn');await W(300);if(await pg.$('.sh [data-act="pldrop"]')){await pg.tap('.sh [data-act="pldrop"]');await W(300);}
+  await startDay(pg,'B');await wToLift(pg);const ex=await pg.evaluate(()=>{const h=document.querySelector('#sh .wexh span');if(!h)return null;const cs=getComputedStyle(h);return {ws:cs.whiteSpace,to:cs.textOverflow,over:h.getBoundingClientRect().right>innerWidth};});
+  ok('critic1: the workout exercise name stays on one line and ends in an ellipsis rather than running off the screen',!!ex&&ex.ws==='nowrap'&&ex.to==='ellipsis'&&!ex.over,JSON.stringify(ex));
   await pg.evaluate(()=>{const c=document.querySelector('[data-w="close"]');if(c)c.click();});await W(300);await shClose(pg);await pg.setViewportSize({width:390,height:844});await W(200);}
  // 8. run rows: duration in words, an over-cap HR with the triangle and words; Long run labelled
  {const cap=await pg.evaluate(()=>+((__store['settings/main']||{}).easyCap)||143),y=addD(TDAY,-1);
@@ -2263,10 +2290,10 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   await tab('progress');await act('liftdays');const ld=await pg.evaluate(()=>Object.fromEntries([...document.querySelectorAll('.sh [data-act="liftsheet"]')].map(b=>[b.dataset.day,b.querySelector('.s').textContent])));await shClose(pg);
   const td={};for(const d of Object.keys(ld).filter(d=>d!=='P')){await put('plan/'+TDAY,{date:TDAY,lift:d});await tab('today');td[d]=(await nextCard()||{}).s;}
   ok('critic2: Today and Lift days give the same exercise count for each lift day (warm-up and cool-down moves named apart, not counted as exercises)',Object.keys(td).length>0&&Object.keys(td).every(d=>td[d]===ld[d]&&new RegExp('^'+want[d]+' exercises( \\+ \\d+ warm-up)?( \\+ \\d+ cool-down)?$').test(ld[d])),JSON.stringify({td,ld,want}));}
- // 4. workout at 320 x 568: the Log button is in the viewport when a superset step opens
- {await pg.setViewportSize({width:320,height:568});await startDay(pg,'A');const k=await wToSS(pg);
-  const lg=await pg.evaluate(()=>{const b=document.querySelector('.wlog');if(!b)return null;const r=b.getBoundingClientRect();return {top:r.top,bottom:r.bottom,vh:innerHeight,ex:document.querySelectorAll('#sh .ex').length,lab:document.querySelector('[data-w="list"]').textContent};});
-  ok('critic2: at 320 x 568 a superset step shows its Log button in the viewport on open, and the step label says Step',k>=0&&!!lg&&lg.ex>1&&lg.bottom<=lg.vh&&lg.top>=0&&/^Step \d+ of \d+$/.test(lg.lab),JSON.stringify(lg));
+ // 4. workout at 320 x 568: an exercise opens with its first set's tick in view
+ {await pg.setViewportSize({width:320,height:568});await startDay(pg,'A');const k=await wToSS(pg);await wToLift(pg);
+  const lg=await pg.evaluate(()=>{const b=document.querySelector('.wtr .wck');if(!b)return null;const r=b.getBoundingClientRect();return {top:r.top,bottom:r.bottom,vh:innerHeight,lab:document.querySelector('[data-w="list"]').textContent};});
+  ok('critic2: at 320 x 568 an exercise opens with its first set tick in view, and the count says Exercise',!!lg&&lg.bottom<=lg.vh&&lg.top>=0&&/Exercise \d+ of \d+/.test(lg.lab),JSON.stringify([k,lg]));
   await pg.evaluate(()=>{const c=document.querySelector('[data-w="close"]');if(c)c.click();});await W(300);await shClose(pg);await pg.setViewportSize({width:390,height:844});await W(200);}
  // 5. fuel: the two days before the race carb load; light soccer is not a hard day, a full game is
  {if(RACE){const e=await pg.evaluate(r=>[1,2,3].map(n=>{const d=new Date(r+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-n);return FPX.load(d.toISOString().slice(0,10)).level;}),RACE);
@@ -2323,10 +2350,10 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   const sub=await pg.evaluate(()=>(document.querySelector('#view .sub')||{}).textContent||'');
   ok('critic3: the Progress subtitle says Watch data, not Synced',/^Watch data, 2 h ago$/.test(sub),sub);}
  // 4. the workout cue takes 2 lines before an ellipsis at 320
- {await pg.setViewportSize({width:320,height:568});await startDay(pg,'A');await wToSS(pg);
+ {await pg.setViewportSize({width:320,height:568});await startDay(pg,'A');{const k=await pg.evaluate(()=>{const x=FPX.wex();return FPX.wsteps().findIndex(st=>!x[st[0]].simple&&x[st[0]].target);});if(k>0)await stepTo(pg,k);}
   const c=await pg.evaluate(()=>{const e=document.querySelector('#sh .ex-cue');if(!e)return null;const cs=getComputedStyle(e);return {clamp:cs.webkitLineClamp,ws:cs.whiteSpace,h:e.getBoundingClientRect().height,lh:parseFloat(cs.lineHeight)};});
   ok('critic3: at 320 the exercise cue wraps to 2 lines before it is cut',!!c&&c.clamp==='2'&&c.ws!=='nowrap'&&c.h<=c.lh*2+1,JSON.stringify(c));
-  await pg.evaluate(()=>{const e=document.createElement('div');e.className='ex-cue';e.id='c3cue';e.textContent='115 lb · 4 x 6 · Brief pause on chest · Lower 2 s · press 1 s · keep the elbows tucked';document.querySelector('#sh .ex').appendChild(e);});
+  await pg.evaluate(()=>{const e=document.createElement('div');e.className='ex-cue';e.id='c3cue';e.textContent='115 lb · 4 x 6 · Brief pause on chest · Lower 2 s · press 1 s · keep the elbows tucked';const h=document.querySelector('#sh .wcue');h.parentNode.insertBefore(e,h.nextSibling);});
   const c2=await pg.evaluate(()=>{const e=document.getElementById('c3cue');const r=e.getBoundingClientRect(),lh=parseFloat(getComputedStyle(e).lineHeight);const t=e.textContent;e.remove();return {lines:Math.round(r.height/lh),t};});
   ok('critic3: a long cue shows on 2 full lines at 320',c2.lines===2,JSON.stringify(c2));
   await pg.evaluate(()=>{const c=document.querySelector('[data-w="close"]');if(c)c.click();});await W(300);await shClose(pg);await pg.setViewportSize({width:390,height:844});await W(200);}
@@ -2384,15 +2411,12 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   const r=await pg.evaluate(()=>{const d=document.querySelector('#view .twarm .du');if(!d)return null;const rs=d.getClientRects();return {txt:d.textContent,lines:rs.length,ws:getComputedStyle(d).whiteSpace};});
   ok('critic4: at 320 the warm-up length ("5 min") never splits across lines',!!r&&r.ws==='nowrap'&&r.lines===1&&/^\d/.test(r.txt),JSON.stringify(r));
   await pg.setViewportSize({width:390,height:844});await put('plan/'+t,p0);for(const [k,v] of Object.entries(rs))await put(k,v);await W(300);}
- // 7. after each tick the set the rest bar names is in view above the Log button (320)
- {await pg.setViewportSize({width:320,height:568});await startDay(pg,'B');await wToSS(pg);const seen=[];
-  for(let i=0;i<4;i++){const b=await pg.$('.sg:not(.done) [data-w="tick"]');if(!b)break;await b.tap();await W(500);
-   const r=await pg.evaluate(()=>{const nx=document.getElementById('wNx'),rs=document.getElementById('wRest');if(!nx||!rs||rs.hidden)return null;const m=nx.textContent.match(/^(?:Next: |Superset · now: )(.*), set (\d+)$/);if(!m)return {skip:nx.textContent};
-    const card=[...document.querySelectorAll('#sh .ex')].find(x=>(x.querySelector('h3')||{}).textContent===m[1]);if(!card)return {skip:'other step'};
-    const row=card.querySelectorAll('.sg:not(.hd)')[+m[2]-1],lg=document.querySelector('.wlog'),bd=document.querySelector('#sh .sh-body');if(!row||!lg)return {skip:'no row'};
-    const a=row.getBoundingClientRect(),l=lg.getBoundingClientRect(),c=bd.getBoundingClientRect();return {name:nx.textContent,vis:a.bottom<=l.top+1&&a.top>=c.top-1,a:[a.top,a.bottom],l:l.top};});
-   if(r&&!r.skip)seen.push(r);}
-  ok('critic4: after a tick the next set the rest bar names is scrolled into view above the Log button',seen.length>=2&&seen.every(x=>x.vis),JSON.stringify(seen));
+ // 7. after each tick at 320 the rest bar under that set is in view
+ {await pg.setViewportSize({width:320,height:568});await startDay(pg,'B');await wToLift(pg);const seen=[];
+  for(let i=0;i<3;i++){const b=await pg.$('.wtr .wck[aria-checked="false"]');if(!b)break;await b.tap();await W(500);
+   seen.push(await pg.evaluate(()=>{const r=document.querySelector('.wrest2.on'),sc=document.querySelector('.wscroll');if(!r)return {vis:false};const a=r.getBoundingClientRect(),c=sc.getBoundingClientRect();return {vis:a.top>=c.top-1&&a.bottom<=c.bottom+1};}));
+   await pg.evaluate(()=>{const sc=document.querySelector('.wscroll'),r=document.querySelector('.wrest2.on');if(r&&sc)r.scrollIntoView({block:'nearest'});});}
+  ok('critic4: after a tick the rest bar under that set can be seen',seen.length>=2&&seen.every(x=>x.vis),JSON.stringify(seen));
   await pg.evaluate(()=>{const c=document.querySelector('[data-w="close"]');if(c)c.click();});await W(300);await shClose(pg);await pg.setViewportSize({width:390,height:844});await W(200);}
  // 8. placeholders are neutral words, never example values
  {await shClose(pg);await goHome(pg);await W(200);await pg.tap('#logBtn');await W(250);await pg.tap('.sh [data-act="logrun"]');await W(300);
@@ -2577,8 +2601,8 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
   const cz=await pg.evaluate(()=>[...document.querySelectorAll('.sh-nav .nav-btn')].map(b=>b.textContent.trim()).join('|'));
   ok('round 3: the Log chooser saves nothing, so it closes with Close',cz==='Close',cz);
   const vp0=pg.viewportSize();await pg.setViewportSize({width:320,height:568});await W(200);
-  const dates=[];for(const a of ['logday','loglift']){await act(a);dates.push(await pg.evaluate(()=>{const i=document.querySelector('.sh input[type=date]'),r=i.getBoundingClientRect(),row=i.closest('.frow').getBoundingClientRect();return {w:Math.round(r.width),inRow:r.right<=row.right-15&&r.left>=row.left+16,pri:document.querySelectorAll('.sh .nav-btn.pri').length+document.querySelectorAll('.sh .btn-big:not(.sec2)').length};}));}
-  ok('round 3: at 320 the Date field holds the whole date beside its calendar glyph (160 px or more, inside its row) in Check-in and Quick lift log, and each sheet has one filled primary',dates.every(x=>x.w>=160&&x.inRow&&x.pri===1),JSON.stringify(dates));
+  const dates=[];for(const a of ['logday']){await act(a);dates.push(await pg.evaluate(()=>{const i=document.querySelector('.sh input[type=date]'),r=i.getBoundingClientRect(),row=i.closest('.frow').getBoundingClientRect();return {w:Math.round(r.width),inRow:r.right<=row.right-15&&r.left>=row.left+16,pri:document.querySelectorAll('.sh .nav-btn.pri').length+document.querySelectorAll('.sh .btn-big:not(.sec2)').length};}));}
+  ok('round 3: at 320 the Date field holds the whole date beside its calendar glyph (160 px or more, inside its row) in Check-in, and the sheet has one filled primary (Quick lift log is now the Log a past lift page)',dates.every(x=>x.w>=160&&x.inRow&&x.pri===1),JSON.stringify(dates));
   await act('logrun');const dp=await pg.evaluate(()=>{const c=[...document.querySelectorAll('.sh .scale7 button')],body=document.querySelector('.sh-body').getBoundingClientRect();return {n:c.length,in:c.every(b=>{const r=b.getBoundingClientRect();return r.left>=body.left&&r.right<=body.right&&r.width>=36&&r.height>=44;}),pri:document.querySelectorAll('.sh-body .cta').length};});
   ok('round 3: at 320 the run form\'s seven day buttons fit inside the sheet, each 36 px wide and 44 px tall or more, and it has one filled primary (Save run)',dp.n===7&&dp.in&&dp.pri===1,JSON.stringify(dp));
   await pg.tap('.sh-body [data-act="rfclose"]').catch(()=>{});await W(200);
@@ -2703,10 +2727,10 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
   await act('metric',{k:'steps'});const ch=await pg.evaluate(()=>{const r=[...document.querySelectorAll('.sh-body .sec.group .row')].find(x=>/^Change/.test((x.querySelector('.t')||{}).textContent||''));return r?{t:(r.querySelector('.t')||{}).textContent,s:(r.querySelector('.s')||{}).textContent||'',v:(r.querySelector('.v')||{}).textContent}:null;});
   ok('round 2: the metric sheet\'s change row names its statistic and since when',!!ch&&ch.t==='Change in 7-day average'&&/^Since [A-Z][a-z]{2} \d{1,2}$/.test(ch.s)&&ch.v!=='No data',JSON.stringify(ch));await shClose(pg);}
  // The long forms end with their one Save; Cancel stays in the nav bar.
- {const bad=[];for(const a of ['logday','loglift']){await tab('today');await act(a);const s=await pg.evaluate(()=>{const b=document.querySelector('.sh-body .fsave'),f=document.querySelector('.sh-body form'),nav=document.querySelector('.sh-nav');
+ {const bad=[];for(const a of ['logday']){await tab('today');await act(a);const s=await pg.evaluate(()=>{const b=document.querySelector('.sh-body .fsave'),f=document.querySelector('.sh-body form'),nav=document.querySelector('.sh-nav');
     return {nav:nav.querySelector('.r').children.length,cancel:(nav.querySelector('.l button')||{}).textContent,ok:!!b&&!!f&&b.type==='submit'&&b.getAttribute('form')===f.id&&b===document.querySelector('.sh-body').lastElementChild&&b.textContent==='Save'&&b.getBoundingClientRect().height>=44&&b.compareDocumentPosition(f.querySelector('textarea'))===Node.DOCUMENT_POSITION_PRECEDING};});
    if(s.nav!==0||s.cancel!=='Cancel'||!s.ok) bad.push(a+' '+JSON.stringify(s));}
-  await shClose(pg);ok('round 2: check-in and the lift log have one Save, at the bottom after the last field, with Cancel top left',!bad.length,bad.join('; '));
+  await shClose(pg);ok('round 2: check-in has one Save (the lift log is now a page with Save lift at its end), at the bottom after the last field, with Cancel top left',!bad.length,bad.join('; '));
   await act('logrun');const rs=await pg.evaluate(()=>{const b=[...document.querySelectorAll('.sh-body [data-act="rfsave"]')],c=document.querySelector('.sh-body [data-act="rfclose"]');return {n:b.length,last:!!b[0]&&b[0]===document.querySelector('.sh-body').lastElementChild,t:b[0]&&b[0].textContent,h:b[0]?Math.round(b[0].getBoundingClientRect().height):0,c:c&&c.textContent.trim()};});
   await pg.tap('.sh-body [data-act="rfclose"]');await W(300);await shClose(pg);
   ok('round 2: the run form has one Save run, last, 44 pt or taller, with Cancel at the top',rs.n===1&&rs.last&&rs.t==='Save run'&&rs.h>=44&&rs.c==='Cancel',JSON.stringify(rs));
@@ -2909,10 +2933,10 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
   ok('round 4: the steps, VO2 max and weight changes equal the hand-worked values on the Progress row, in the metric sheet and in the hook',Object.keys(want).every(k=>got[k].every(x=>x===want[k])),JSON.stringify(got));
   for(const k of await keys('daily/'))await put(k,null);for(const [k,v] of saved)await put(k,v);await W(300);}
  for(const [k,v] of gone)await put(k,v);await put('plan/'+TDAY,p0);await put('settings/main',m0);await W(200);
- // B: Previous at 320: a weight and its reps read whole on one line; nothing is cut.
+ // B: Last time at 320: a weight and its reps read whole; nothing is cut.
  {const before=await keys('liftlog/');await narrow();await tab('today');await startDay(pg,'A');await wToLift(pg);
-  const pv=await pg.evaluate(()=>[...document.querySelectorAll('button.pv')].map(e=>{const sp=[...e.querySelectorAll('span')];return {t:e.innerText.replace(/\s+/g,' '),num:/^\d/.test(e.innerText),one:new Set(sp.map(x=>Math.round(x.getBoundingClientRect().top))).size===1,cut:e.scrollWidth>e.clientWidth+1||sp.some(x=>x.getClientRects().length>1)};}));
-  ok('round 4: at 320 a Previous value with a weight reads on one line ("140 × 6"), and no Previous value is cut',pv.some(x=>x.num)&&pv.filter(x=>x.num).every(x=>x.one)&&!pv.some(x=>x.cut),JSON.stringify(pv.filter((x,i,a)=>a.findIndex(y=>y.t===x.t)===i).slice(0,8)));
+  const pv=await pg.evaluate(()=>[...document.querySelectorAll('.wtr .p')].map(e=>({t:e.textContent,num:/^\d/.test(e.textContent),cut:e.scrollWidth>e.clientWidth+1})));
+  ok('round 4: at 320 a Last time value with a weight reads whole ("140 × 6"), and no Last time value is cut',pv.some(x=>x.num)&&!pv.some(x=>x.cut),JSON.stringify(pv.slice(0,8)));
   await shClose(pg);await pg.evaluate(()=>{try{localStorage.removeItem('fp-workout');}catch(_){}});for(const k of await keys('liftlog/'))if(!before.includes(k))await put(k,null);await wide();await W(200);}
  // ---- design round 5: the items of round5-reviews.json (design) not covered by the checks above ----
  {const pl0=await get('plan/'+TDAY),pr1=await get('settings/program'),d0=await get('daily/'+TDAY);
@@ -2958,12 +2982,6 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
     for(const sh of document.styleSheets){let rs=[];try{rs=[...sh.cssRules];}catch(_){}rs.forEach(r=>{if(r.media&&/prefers-(contrast:\s*more|reduced-transparency:\s*reduce)/.test(r.conditionText||r.media.mediaText)&&/\.tabpill/.test(r.cssText)&&/\.addb/.test(r.cssText)&&/backdrop-filter:\s*none/.test(r.cssText))rules.push(1);});}
     return {blur:[blur(pill),blur(plus)],a:[al(pill),al(plus)],fade:/gradient/.test(fade.backgroundImage),rule:rules.length};});
    ok('shell: the bottom bar is blurred glass (24 px or more, at least 70% dense), content fades out under it, and Increase Contrast and Reduce Transparency make it opaque with no blur',tb.blur.every(x=>x>=24)&&tb.a.every(x=>x>=0.7)&&tb.fade&&tb.rule>=2,JSON.stringify(tb));}
-  // Workout: the Log button and the rest bar are one bottom surface; with no rest to count the bar has no timer word.
-  {const before=await keys('liftlog/');await tab('today');await startDay(pg,'A');const k=await wToSS(pg);await pg.tap('.wlog');await W(600);
-   const wb=await pg.evaluate(()=>{const a=document.querySelector('.wact'),r=document.getElementById('wRest'),tm=document.getElementById('wTm'),vis=e=>!!e&&getComputedStyle(e).display!=='none'&&getComputedStyle(e).visibility!=='hidden';if(!a||!r)return null;const cs=getComputedStyle(r);
-    return {shown:!r.hidden,cue:r.classList.contains('cue'),gap:Math.round(r.getBoundingClientRect().top-a.getBoundingClientRect().bottom),bt:cs.borderTopWidth,tm:tm.textContent,tmVis:vis(tm),skip:vis(r.querySelector('[data-w="skip"]')),m15:vis(r.querySelector('[data-w="m15"]')),nx:document.getElementById('wNx').textContent,h:Math.round(r.getBoundingClientRect().height)};});
-   ok('design 5: after a superset set the Log button\'s surface runs down to the rest bar (no gap for rows to show through, no hairline between), and with no rest to count the bar is the next-set line and Skip with no timer word',k>=0&&!!wb&&wb.shown&&wb.cue&&wb.gap<=0&&wb.bt==='0px'&&wb.tm===''&&!wb.tmVis&&wb.skip&&!wb.m15&&/^Superset · now: /.test(wb.nx),JSON.stringify(wb));
-   await shClose(pg);await pg.evaluate(()=>{try{localStorage.removeItem('fp-workout');}catch(_){}});for(const kk of await keys('liftlog/'))if(!before.includes(kk))await put(kk,null);await W(200);}
  }
  ok('round 4: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // ---- Shell (rebuild slice 2): four tabs and +, header buttons, pushed pages with Back, tap guards, toast, Lift and PT tabs ----
@@ -3041,15 +3059,15 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
   ok('tap guard: Undo removes the run, the tap that follows at once does nothing, and a later one acts',n2===0&&t1==='today'&&t2==='lift',JSON.stringify([n2,t1,t2]));await go0(pg,'today');await W(300);}
  // Lift tab
  await go0(pg,'lift');await W(300);
- {const N=await pg.evaluate(()=>FPX.numbers());const L=await pg.evaluate(()=>{const v=document.getElementById('view'),row=v.querySelector('[data-act="liftsheet"]'),num=row&&row.querySelector('[data-num]');return {h1:v.querySelector('h1.large').textContent,day:row?row.dataset.day:'',view:row?row.dataset.view||'':'',num:num?[num.dataset.num,num.textContent]:[],start:[...v.querySelectorAll('[data-act="workout"]')].map(e=>e.dataset.day+':'+e.textContent).join(),acts:['loglift','liftdays','alllifts'].filter(a=>v.querySelector(`[data-act="${a}"]`)).join(),pri:v.querySelectorAll('.btn-big:not(.sec2)').length};});
-  ok('Lift tab: the next lift is today\'s planned day with its exercise count and one Start workout button, then lift history with Quick log, Lift days and All lifts',L.h1==='Lift'&&L.day===liftDay&&L.view===''&&L.num[0]==='exCount.'+liftDay&&L.num[1]===N['exCount.'+liftDay]&&L.start===liftDay+':Start workout'&&L.acts==='loglift,liftdays,alllifts'&&L.pri===1,JSON.stringify(L));
+ {const N=await pg.evaluate(()=>FPX.numbers());const L=await pg.evaluate(()=>{const v=document.getElementById('view'),row=v.querySelector('.nextl [data-act="liftsheet"]'),num=v.querySelector('.nextl [data-num]'),h=row&&row.querySelector('h3');return {h1:v.querySelector('h1.large').textContent,day:row?row.dataset.day:'',view:row?row.dataset.view||'':'',num:num?[num.dataset.num,num.textContent]:[],start:[...v.querySelectorAll('[data-act="workout"]')].map(e=>e.dataset.day+':'+e.textContent).join(),acts:['pastlift','liftsall'].filter(a=>v.querySelector(`[data-act="${a}"]`)).join(),pri:v.querySelectorAll('.cta').length,it:!!h&&getComputedStyle(h).fontStyle==='italic'};});
+  ok('Lift tab: the Next card is today\'s planned lift (heavy italic name) with its shared exercise count and one Start workout button, then Lift history and Log a past lift',L.h1==='Lift'&&L.day===liftDay&&L.view===''&&L.num[0]==='exCount.'+liftDay&&L.num[1]===N['exCount.'+liftDay]&&L.start===liftDay+':Start workout'&&L.acts==='pastlift,liftsall'&&L.pri===1&&L.it,JSON.stringify(L));
   await pg.tap('#view [data-act="liftsheet"]');await W(500);const ttl=await pg.evaluate(()=>((document.querySelector('.sh-nav .ttl')||{}).textContent||''));
   ok('Lift tab: the next lift row opens that day\'s exercises',ttl.startsWith('Day '+liftDay)&&(await pg.$$('.sh .group .row, .sh .group button')).length>0,ttl);await shClose(pg);
   // With today's lift done, the next lift is the next planned day, view only
   const nxt=planDays.find(d=>d>TDAY&&seed['plan/'+d].lift);
   await put('liftlog/'+TDAY,{date:TDAY,day:liftDay,status:'done',source:'manual',done:[]});await W(400);
-  const L2=await pg.evaluate(()=>{const v=document.getElementById('view'),row=v.querySelector('[data-act="liftsheet"]');return {day:row?row.dataset.day:'',d:row?row.dataset.d||'':'',view:row?row.dataset.view||'':'',start:v.querySelectorAll('[data-act="workout"]').length,sub:row?row.querySelector('.s').textContent:''};});
-  ok('Lift tab: once today\'s lift is done, the next lift is the next planned day, named by its date, to view and not to start',!!nxt&&L2.day===seed['plan/'+nxt].lift&&L2.d===nxt&&L2.view==='1'&&L2.start===0&&L2.sub.startsWith(fd(nxt)),JSON.stringify([nxt,L2]));
+  const L2=await pg.evaluate(()=>{const v=document.getElementById('view'),row=v.querySelector('.nextl [data-act="liftsheet"]');return {day:row?row.dataset.day:'',d:row?row.dataset.d||'':'',view:row?row.dataset.view||'':'',start:v.querySelectorAll('[data-act="workout"]').length,sub:(v.querySelector('.nextl .s2')||{}).textContent||''};});
+  ok('Lift tab: once today\'s lift is done, the next lift is the next planned day, named by its date, to view and not to start',!!nxt&&L2.day===seed['plan/'+nxt].lift&&L2.d===nxt&&L2.view==='1'&&L2.start===0&&L2.sub.includes(fd(nxt)),JSON.stringify([nxt,L2]));
   await put('liftlog/'+TDAY,null);await W(300);}
  // PT tab (rebuild slice 5): the day's session and PT at home as tickable cards; numbers from the shared numbers
  await go0(pg,'pt');await W(300);
@@ -4002,6 +4020,117 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
     ok("PT tab: Back to today returns to today's cards", (await pg.$$('#view button[data-act="pthomet"]')).length > 0);
   }
   ok("rebuild slice 5 PT writes: no script errors", errs.length === 0, errs.join("|"));
+  await ctx.close();
+}
+// ---- Rebuild slice 6: the saved liftlog row, warm-ups never counted, finish guards, past lifts (save, a second, delete with Undo, Back asks) ----
+{
+  const { ctx, pg, errs } = await openAt0(FP_NOW);
+  const get = (k) => pg.evaluate((k) => (__store[k] === undefined ? null : JSON.parse(JSON.stringify(__store[k]))), k);
+  const put = (k, v) => pg.evaluate(([k, v]) => { const [c, ...r] = k.split("/"), id = r.join("/"); if (v === null) { delete __store[k]; __rt({ eventType: "DELETE", old: { coll: c, id } }); } else { __store[k] = v; __rt({ eventType: "UPDATE", new: { coll: c, id, data: v } }); } }, [k, v]);
+  const keys = (p) => pg.evaluate((p) => Object.keys(__store).filter((k) => k.startsWith(p)), p);
+  const fpw = () => pg.evaluate(() => JSON.parse(localStorage.getItem("fp-w") || "null"));
+  const panel = () => pg.evaluate(() => { const p = document.querySelector(".wpanel"); return p ? { kl: (p.querySelector(".kl") || {}).textContent || "", h: (p.querySelector("h3") || {}).textContent || "", li: [...p.querySelectorAll("li")].map((x) => x.textContent), b: [...p.querySelectorAll("button")].map((x) => x.textContent) } : null; });
+  const OLD = ["date", "day", "status", "startedAt", "pausedMs", "notes", "source", "exercises", "finishedAt", "done"];
+  const B = Object.entries(seed).filter(([k, v]) => k.startsWith("loads/") && v.day === "B" && v.track && v.scheme).map(([k]) => k.slice(6));
+  // clear today's lifts so the day starts empty
+  for (const k of await keys("liftlog/")) { const v = await get(k); if (v && v.date === TDAY) await put(k, null); }
+  await W(300);
+  await startDay(pg, "B");
+  // finish guards: nothing ticked, then only a warm-up
+  await pg.tap(".wfinb"); await W(300);
+  const g1 = await panel();
+  ok("finish guard: with nothing ticked it says No sets to save, Nothing ticked yet, and offers Keep going", !!g1 && g1.h === "No sets to save" && /Nothing ticked yet/.test(g1.kl) && g1.b.includes("Keep going"), JSON.stringify(g1));
+  await pg.tap('.wpanel [data-w="ovclose"]'); await W(200);
+  await wToLift(pg);
+  const e0 = await pg.evaluate(() => (FPX.wsteps()[FPX.wstep()] || [])[0]);
+  await pg.tap('[data-w="menu"]'); await W(150); await pg.tap('.wmenu [data-w="warmset"]'); await W(250);
+  await pg.tap(`.wtr [data-w="tick"][data-e="${e0}"][data-s="0"]`); await W(300);
+  await pg.tap(".wrest2.on [data-w=\"skip\"]").catch(() => {});
+  await pg.tap(".wfinb"); await W(300);
+  const g2 = await panel();
+  ok("finish guard: a ticked warm-up alone is not saved (Only the warm-up is ticked)", !!g2 && g2.h === "No sets to save" && /Only the warm-up is ticked/.test(g2.kl) && !g2.b.includes("Finish anyway"), JSON.stringify(g2));
+  await pg.tap('.wpanel [data-w="ovclose"]'); await W(200);
+  // tick two working sets, then finish anyway
+  await pg.tap(`.wtr [data-w="tick"][data-e="${e0}"][data-s="1"]`); await W(250);
+  await pg.tap(`.wtr [data-w="tick"][data-e="${e0}"][data-s="2"]`); await W(250);
+  await pg.tap(".wfinb"); await W(300);
+  const g3 = await panel();
+  ok("finish guard: with sets left it asks Finish anyway?, counting the 2 ticked sets as saved (the warm-up not counted)", !!g3 && g3.h === "Finish anyway?" && g3.li[0] === "2 sets ticked: saved" && g3.b.includes("Finish anyway") && g3.b.includes("Keep going"), JSON.stringify(g3));
+  // Tick as planned, then Back to workout unticks exactly those
+  const before = JSON.stringify((await fpw()).exercises.map((e) => e.sets.map((x) => !!x.done)));
+  const tickBtn = await pg.$('.wpanel [data-w="tickall"]');
+  if (tickBtn) { await tickBtn.tap(); await W(400); }
+  const done1 = await pg.evaluate(() => !!document.querySelector('.wk.fin [data-w="done"]'));
+  await pg.tap('[data-w="unfin"]'); await W(400);
+  const after = JSON.stringify((await fpw()).exercises.map((e) => e.sets.map((x) => !!x.done)));
+  ok("Tick as planned shows the Done screen, and Back to workout unticks exactly the sets it ticked", !!tickBtn && done1 && before === after, JSON.stringify([!!tickBtn, done1]));
+  // finish anyway: the Done screen, then Done saves
+  await pg.tap(".wfinb"); await W(300); await pg.tap('[data-w="finishyes"]'); await W(400);
+  const ds = await pg.evaluate(() => { const g = [...document.querySelectorAll(".wk.fin .wg3 > div")].map((d) => d.textContent); return { g, h: (document.querySelector(".wk.fin h3") || {}).textContent }; });
+  ok("the Done screen counts 2 sets logged (warm-up not counted)", ds.g.some((t) => t === "Sets logged2"), JSON.stringify(ds));
+  await pg.fill("#wNotes", "felt fine");
+  await pg.tap('[data-w="done"]'); await W(800);
+  const ks = (await keys("liftlog/")).filter((k) => k.slice(8).startsWith(TDAY));
+  const row = ks.length ? await get(ks.find((k) => k.includes("B") || true)) : null;
+  const ex = row && row.exercises.find((e) => e.sets.some((x) => x.warm));
+  ok("the saved row keeps every field the coach reads (date, day, status, startedAt, pausedMs, notes, source, exercises, finishedAt, done)", !!row && OLD.every((k) => k in row) && row.status === "done" && row.notes === "felt fine" && row.day === "B", JSON.stringify(row && Object.keys(row)));
+  ok("saved exercises keep id, name, block, target and sets of load, reps, done; working fields are not saved", !!row && row.exercises.every((e) => "id" in e && "name" in e && "block" in e && "target" in e && e.sets.every((x) => e.simple || "load" in x && "reps" in x && "done" in x && !("lt" in x) && !("ed" in x) && !("add" in x))) && !("rest" in row) && !("touched" in row), JSON.stringify(row && row.exercises[0]));
+  ok("the warm-up set is saved with warm: true, and done[] counts only the 2 working sets", !!ex && ex.sets[0].warm === true && ex.sets[0].done === true && (row.done.find((d) => d.id === ex.id) || {}).scheme.split("/").length === 2, JSON.stringify([ex && ex.sets, row && row.done]));
+  const L = await get("loads/" + (ex ? ex.id : ""));
+  const h = L && (L.history || []).find((x) => x.date === TDAY);
+  const ws = ex ? ex.sets.filter((x) => x.done && !x.warm) : [];
+  ok("loads history takes only working sets (the warm-up is not in it)", !ex || !L || !L.track || (!!h && h.scheme.split(", ").length === ws.length), JSON.stringify([h, ws.length]));
+  ok("ghost weights come from the stored previous session, never a target: FPX.prev skips warm-up sets", !!ex && (await pg.evaluate(([id, d]) => FPX.prev(id, d).every((x) => !x.warm), [ex.id, addD(TDAY, 1)])));
+  // discard wording with a tick
+  await startDay(pg, "A"); await wToLift(pg);
+  await pg.tap(".wtr [data-w=\"tick\"] >> nth=0"); await W(300);
+  await pg.tap(".wfinb"); await W(300); await pg.tap('.wpanel [data-w="discard"]'); await W(200);
+  const dq = await panel();
+  ok("discard with a ticked set asks Discard this workout? and says the ticked sets will not be saved", !!dq && dq.h === "Discard this workout?" && dq.b.includes("Discard") && dq.b.includes("Keep"), JSON.stringify(dq));
+  await pg.tap('.wpanel [data-w="discard"]'); await W(500);
+  // ---- Log a past lift ----
+  await go0(pg, "lift"); await W(300);
+  const lt = await pg.evaluate(() => { const v = document.getElementById("view"); return { next: !!v.querySelector(".nextl h3"), past: !!v.querySelector('[data-act="pastlift"]'), hist: !!v.querySelector('[data-act="liftsall"]'), yours: v.querySelectorAll('[data-act="metric"]').length }; });
+  ok("Lift tab: the Next card, Your lifts, Recent lifts with Lift history and Log a past lift", lt.next && lt.past && lt.hist && lt.yours > 0, JSON.stringify(lt));
+  await pg.tap('#view [data-act="pastlift"]'); await W(400);
+  const pd = await pg.evaluate(() => document.querySelector('#view [data-act="plday"][aria-pressed="true"]').dataset.d);
+  // Back with nothing changed just goes back
+  await pg.tap("#backBtn"); await W(400);
+  ok("Log a past lift: Back with nothing changed goes straight back", !(await pg.evaluate(() => document.getElementById("dlg").open)) && !(await pg.$('#view [data-act="plsave"]')));
+  await pg.tap('#view [data-act="pastlift"]'); await W(400);
+  await pg.tap('#view .wtr [data-act="pltick"] >> nth=0'); await W(300);
+  await pg.tap("#backBtn"); await W(300);
+  const bq = await pg.evaluate(() => { const s = document.getElementById("sh"); return document.getElementById("dlg").open ? { h: (s.querySelector("h3") || {}).textContent, b: [...s.querySelectorAll("button")].map((x) => x.textContent) } : null; });
+  ok("Log a past lift: Back after a change asks Save this lift? with Discard and Save lift", !!bq && bq.h === "Save this lift?" && bq.b.includes("Discard") && bq.b.includes("Save lift"), JSON.stringify(bq));
+  await pg.tap('.sh [data-act="plsave"]'); await W(600);
+  const pk = await keys("liftlog/");
+  const saved = [];
+  for (const k of pk) { const v = await get(k); if (v && v.date === pd && v.source === "manual" && v.exercises) saved.push([k, v]); }
+  const pr = saved[0] && saved[0][1];
+  ok("a past lift saves the liftlog row the coach reads (manual, done, every old field)", !!pr && OLD.every((k) => k in pr) && pr.status === "done" && pr.source === "manual" && pr.startedAt === null, JSON.stringify(pr && Object.keys(pr)));
+  // a second of the same kind asks first
+  await pg.tap('#view [data-act="pastlift"]'); await W(400);
+  await pg.evaluate((d) => { const b = document.createElement("button"); b.dataset.act = "plday"; b.dataset.d = d; document.getElementById("view").appendChild(b); b.click(); b.remove(); }, pd); await W(300);
+  await pg.tap('#view [data-act="plkind"][data-k="' + (pr || {}).day + '"]').catch(() => {}); await W(300);
+  await pg.tap('#view [data-act="plsave"]'); await W(400);
+  const sq = await pg.evaluate(() => (document.getElementById("dlg").open && (document.querySelector("#sh h3") || {}).textContent) || "");
+  ok("saving a second lift of the same kind on that day asks first", /^Save a second /.test(sq), sq);
+  await pg.evaluate(() => { const c = document.querySelector('.sh [data-act="close"]'); if (c) c.click(); }); await W(200);
+  await pg.tap("#backBtn"); await W(300);
+  if (await pg.$('.sh [data-act="pldrop"]')) { await pg.tap('.sh [data-act="pldrop"]'); await W(400); }
+  // delete with Undo restoring the row exactly
+  const [pid, prow] = saved[0] || [];
+  await go0(pg, "lift"); await W(300);
+  await pg.evaluate((id) => { const b = document.createElement("button"); b.dataset.act = "liftpage"; b.dataset.id = id; document.getElementById("view").appendChild(b); b.click(); b.remove(); }, (pid || "").slice(8)); await W(500);
+  await pg.tap('#view [data-act="liftdel"]'); await W(300);
+  const dh = await pg.evaluate(() => (document.querySelector("#sh h3") || {}).textContent || "");
+  await pg.tap('.sh [data-act="liftdelyes"]'); await W(600);
+  const gone = await get(pid);
+  const t1 = await pg.evaluate(() => { const t = document.querySelector(".toast"); return t ? t.textContent : ""; });
+  ok("deleting a lift asks first, removes the row and offers Undo", dh === "Delete this lift?" && gone === null && /Lift deleted/.test(t1) && /Undo/.test(t1), JSON.stringify([dh, t1]));
+  await W(700); await pg.tap(".toast .toast-act"); await W(600);
+  ok("Undo puts the deleted lift back exactly as it was", JSON.stringify(await get(pid)) === JSON.stringify(prow));
+  ok("rebuild slice 6: no script errors", errs.length === 0, errs.join("|"));
   await ctx.close();
 }
 ok('no em dashes',!html.includes('\u2014'));

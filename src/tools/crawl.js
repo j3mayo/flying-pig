@@ -33,7 +33,7 @@ async function clickAll(scopeSel, label, depth, back){
     await pg.evaluate(q=>document.querySelectorAll(q+' details:not([open])').forEach(d=>{d.open=true;}),scopeSel);
     const els=await pg.$$(sel); if(i>=els.length) break; const el=els[i];
     const info=await el.evaluate(e=>({act:e.dataset.act||'',w:e.dataset.w||'',key:(e.dataset.act||e.dataset.w||'')+'|'+(e.dataset.d||e.dataset.k||e.dataset.i||e.dataset.e||e.dataset.slot||e.dataset.id||'')+'|'+(e.getAttribute('aria-label')||e.textContent||'').trim().slice(0,24),vis:!!(e.offsetWidth||e.offsetHeight),cls:e.className,nav:!!(e.closest('.tabs,.tabbar,nav.tabs')||e.matches('.tab,.wd,.wkb,[data-pseg],[data-rseg],[data-lday],.lnk.back,.seg button'))}));
-    if(!info.vis||seen.has(info.key)) continue; seen.add(info.key);
+    if(!info.vis||seen.has(info.key)||/\bwscrim\b/.test(info.cls)) continue; seen.add(info.key);
     if(SKIP_ACT.has(info.act)||SKIP_W.has(info.w)){log.push(`${label} | ${info.key} | skipped`);continue;}
     if(info.nav) continue;
     if(depth>0&&(info.act==='close'||info.w==='close'||info.w==='peekclose')) continue;
@@ -48,6 +48,9 @@ async function clickAll(scopeSel, label, depth, back){
     const title=nowOpen?await pg.evaluate(()=>((document.querySelector('.sh-nav .ttl')||document.querySelector('.sh h1')||{}).textContent||'').trim().slice(0,40)):'';
     const res=errors.length>before?`ERROR ${errors.slice(before).join(' ; ')}`:nowOpen&&!wasOpen?`opened "${title}"`:'ok';
     log.push(`${label} | ${info.key} | ${res}`);
+    /* The workout cover's own overlays (exercise menu, step list, finish and discard questions) sit over the cover: close
+       them so the rest of the cover stays tappable (their scrim is not a control of its own). */
+    await pg.evaluate(()=>{const c=document.querySelector('#sh .wov .wpanel [data-w="ovclose"]');if(c)c.click();});
     if(nowOpen&&!wasOpen&&depth===0){ await clickAll('#sh', `${label} > ${title}`, 1); await forceClose(); }
     else if(nowOpen&&depth>0&&!wasOpen){ /* a sheet opened from a sheet: leave it, the parent closes it */ }
   }

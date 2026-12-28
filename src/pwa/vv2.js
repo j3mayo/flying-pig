@@ -95,8 +95,11 @@ for(const scheme of ['light','dark']){
  ok(scheme+': nightly change appears live without reopening',(await pg.textContent('#view')).includes('Nightly test update'));
  await pg.screenshot({path:out+'-'+scheme+'-you.png',fullPage:true});
  await go(pg,'progress');await pg.waitForTimeout(200);await pg.tap('[data-act="liftdays"]');await pg.waitForTimeout(250);await pg.tap('.sh [data-act="liftsheet"][data-day="A"]');await pg.waitForTimeout(250);await pg.tap('.sh [data-act="workout"][data-day="A"]');await pg.waitForTimeout(300);
- await pg.tap('[data-w="tick"] >> nth=1');await pg.waitForTimeout(150);await pg.tap('[data-w="finish"] >> nth=0');await pg.waitForTimeout(500);
- ok(scheme+': workout logged set by set and saved',await pg.evaluate(()=>Object.values(__store).some(v=>v&&v.status==='done'&&v.exercises)));
+ const n0=await pg.evaluate(()=>Object.values(__store).filter(v=>v&&v.status==='done'&&v.exercises).length);
+ {const k=await pg.evaluate(()=>{const x=FPX.wex();return FPX.wsteps().findIndex(st=>!x[st[0]].simple);});if(k>0){await pg.tap('[data-w="list"]');await pg.waitForTimeout(150);await pg.tap(`[data-w="goto"][data-k="${k}"]`);await pg.waitForTimeout(200);}}
+ await pg.tap('.wtr [data-w="tick"] >> nth=0');await pg.waitForTimeout(150);await pg.tap('.wtr [data-w="tick"] >> nth=1');await pg.waitForTimeout(150);await pg.tap('.wfinb');await pg.waitForTimeout(300);
+ if(await pg.$('[data-w="finishyes"]')){await pg.tap('[data-w="finishyes"]');await pg.waitForTimeout(300);}await pg.tap('[data-w="done"]');await pg.waitForFunction(()=>!document.getElementById('dlg').open,null,{timeout:8000}).catch(()=>{});await pg.waitForTimeout(300);
+ ok(scheme+': workout logged set by set and saved',await pg.evaluate(n=>Object.values(__store).filter(v=>v&&v.status==='done'&&v.exercises).length===n+1,n0));
  await go(pg,'today');await pg.waitForTimeout(200);await pg.tap('#logBtn');await pg.waitForTimeout(200);await pg.tap('.sh [data-act="logrun"]');await pg.waitForTimeout(250);
  await pg.tap('.sh [data-act="rftime"]');await pg.waitForTimeout(150);
  ok(scheme+': run time box has a keyboard with a colon',await pg.$eval('.sh .rftime',e=>e.type==='text'&&e.inputMode==='text'));
