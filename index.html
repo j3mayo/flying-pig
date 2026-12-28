@@ -2514,6 +2514,80 @@ button.card1:active{transform:scale(.985)}
 .csend svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .hbtn.icn{font-size:26px;font-weight:300;line-height:1}
 .scard.skip h3{color:var(--label-3);text-decoration:line-through}
+/* pm-b: group B screens matched to the approved prototype (Lift, saved lift, Log a past lift, workout cover, PT, Coach,
+   Settings, + menu sheets). Screen-scoped overrides only; shared tokens and components are untouched. */
+/* Lift tab (a3 VIEWS.lift): the Next card's list with hairlines above and below, bold section titles, flat rows. */
+.nextl .exl{margin:14px 0 16px;border-top:1px solid var(--hair)}
+.nextl .exl > div{min-height:0;padding:10px 0;border-bottom:1px solid var(--hair)}
+.nextl .exl > div + div{border-top:0}
+.nextl .exl span{padding:0}
+.nextl .cta{margin-top:0;width:100%}
+.lrec{margin:24px 0 4px;font:600 16px var(--disp);color:var(--tx)}
+.lflat > .row{padding:8px 0}
+.lflat > .row + .row::before{left:0;right:0}
+.lflat .empty{padding:12px 0}
+.lflat.ly .v{color:var(--tx2)}
+.lflat.ly .v.upv{color:var(--ok)}
+/* Saved lift page (a3 liftBody): quiet exercise names with the warm-up count at the right, sets as chips. */
+.lsec{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:22px 4px 10px}
+.lsec > span:first-child{font:500 13px var(--sans);color:var(--tx2);min-width:0}
+.lsec .hint{font-size:15px;color:var(--tx3);flex:none}
+.lsec + .setlist{margin-top:0}
+.g3 + .lsec{margin-top:22px}
+/* Log a past lift (a3 pastBody): the Day row, glass workout chips, bullets in the body colour, the duration field, Save lift at the end. */
+.plpick{margin-top:14px}
+.plpick .lbl{font:500 13px var(--sans);color:var(--tx2)}
+.plk button{height:44px;padding:0 16px;font:600 13px var(--sans);color:var(--tx2)}
+.plk button.on{background:var(--tx);color:var(--ink);border-color:var(--tx)}
+.pbl li,.lpbl li{color:var(--tx)}
+.fld.plmin{margin-top:22px}
+.fld.plmin label{color:var(--tx2)}
+.plbar{position:sticky;bottom:calc(12px + env(safe-area-inset-bottom,0px));margin-top:76px;z-index:3}
+.plbar::before{content:"";position:absolute;left:-20px;right:-20px;top:-28px;bottom:-30px;background:linear-gradient(to bottom,transparent,var(--bg) 28px);z-index:-1;pointer-events:none}
+.plbar .cta.plsave{position:relative;bottom:auto;box-shadow:none;width:100%}
+/* Workout cover (a3 coverSync, exHTML, app.css .cover): the sheet surface, rows that are bands of it (done rows tinted green),
+   the green Finish (owner, Dec 28), the italic 24 px title, the sky rest bar, the blurred Up next card. */
+dialog.full:has(.wk){background:var(--bg2);--rowbg:var(--bg2)}
+.wfinb{background:var(--ok);color:var(--on);padding:0 16px}
+.wexh{font:italic 700 24px var(--disp);line-height:normal;letter-spacing:-.02em;margin-top:10px}
+.wexs{line-height:1.35}
+.wth{letter-spacing:.02em}
+.wtr{background:var(--rowbg,var(--bg));border-radius:var(--r-m);font-family:var(--disp)}
+.wtr.dn{background:linear-gradient(var(--okbg),var(--okbg)),var(--rowbg,var(--bg))}
+.wtrw{border-radius:var(--r-m)}
+.wsim{border-radius:var(--r-m)}
+.wrest2{border-radius:var(--r-m)}
+.wrest2 > i{background:linear-gradient(90deg,rgba(142,201,255,.3),rgba(142,201,255,.18));border-radius:0 var(--r-m) var(--r-m) 0}
+.wnx{-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);min-height:62px}
+.wnx small{font-size:11px;letter-spacing:.14em;line-height:normal}
+.wkeys{background:var(--rowbg,var(--bg));box-shadow:0 0 0 6px var(--rowbg,var(--bg))}
+.waddset{border-radius:var(--r-m)}
+/* the Done screen (a3 finish): centred stats between hairlines, the list as a glass group */
+.wfin-wrap h3{font:400 30px var(--serif);margin:8px 0 0}
+.wfin-wrap .g3.wg3{margin:26px 0}
+.wfin-wrap .g3.wg3 > div{text-align:center}
+.wdlist{background:var(--glass);border:1px solid var(--hair);border-radius:var(--r-l);padding:2px 16px;margin:0 0 16px}
+.wdrow{min-height:54px;padding:8px 2px}
+.wdrow .r{color:var(--tx);font:500 15px var(--disp)}
+.wk.fin .bl li{color:var(--tx)}
+/* PT tab (a3 VIEWS.pt): 18 px between the day picker and the first card. */
+.ptpick{padding-bottom:10px}
+/* Coach (a2 VIEWS.coach): a pure chat; the one row to Updates, goals and milestones; the composer docked at the screen's
+   bottom over a fade, Send dimmed while the box is empty, and the attach button kept at its left (a real feature). */
+.cmore{margin-top:12px}
+.cchat .lnk.earlier{position:relative;isolation:isolate;align-self:center;color:var(--tx);font:600 13px var(--sans);background:none;border:0;cursor:pointer;height:44px;padding:0 14px;border-radius:var(--r-pill);display:inline-flex;align-items:center;white-space:nowrap}
+.cchat .lnk.earlier::before{content:"";position:absolute;inset:3px 0;border-radius:var(--r-pill);background:var(--glass2);border:1px solid var(--hair);z-index:-1}
+.cchat{padding-top:14px}
+.cspace{height:96px}
+.ccompose.cdock{position:fixed;left:max(20px,env(safe-area-inset-left,0px));right:max(20px,env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));margin:0;padding:0;z-index:6;background:none;align-items:center}
+.ccompose.cdock::before{content:"";position:absolute;left:-20px;right:-20px;top:-28px;bottom:calc(-24px - env(safe-area-inset-bottom,0px));background:linear-gradient(to bottom,transparent,var(--bg) 28px);z-index:-1;pointer-events:none}
+.cdock:has(input:placeholder-shown) .csend{opacity:.3}
+.cattach{flex:none;width:46px;height:46px;padding:0;border-radius:50%;border:1px solid var(--hair);background:rgba(30,32,38,.9);color:var(--tx2);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.cattach svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+@media (max-width:359px){.ccompose.cdock .cattach,.ccompose.cdock .csend{width:44px;height:44px}.ccompose.cdock input{padding:0 12px}}
+/* Check-in (a2 checkin): 18 px above the first scale and under each one. */
+.ckq{margin-top:18px}
+.scale.cks{margin-bottom:18px}
 </style>
 </head><body>
 
@@ -2942,7 +3016,7 @@ try{ const t = localStorage.getItem("fp_tab"); if(t) tab = t; }catch(e){}
 /* Shell: four tabs, Today, Run, Lift, PT. Plan, Coach and Settings are pages pushed over the tab from Today's header
    (a stack with Back). Old links and saved tabs land where that content lives now: Progress, Health, Fuel (no longer
    shown) and Runs are Run; Lifts is Lift; You is Coach; Schedule and Week are the Week segment of Plan. */
-const TABS = ["today","run","lift","pt"], PAGES = {plan:"Plan", coach:"Coach", settings:"Settings", level:"Level", runs:"Run history", health:"Health and trends", day:"Day", run:"Run", lifts:"Lift history", lift:"Lift", pastlift:"Log a past lift"}, TAB_TITLE = {today:"Today", run:"Run", lift:"Lift", pt:"PT"};
+const TABS = ["today","run","lift","pt"], PAGES = {plan:"Plan", coach:"Coach", settings:"Settings", level:"Level", runs:"Run history", health:"Health and trends", day:"Day", run:"Run", lifts:"Lift history", lift:"Lift", pastlift:"Log a past lift", coachmore:"Updates and goals"}, TAB_TITLE = {today:"Today", run:"Run", lift:"Lift", pt:"PT"};
 /* A page is known by its kind; a run's page carries its id ("run:<id>"). */
 const pageKind = p => p ? String(p).split(":")[0] : "";
 const pages = [], pageY = [], scrollAt = {};   /* the page stack, each page's scroll, each tab's scroll */
@@ -4074,8 +4148,8 @@ function sessCard(x, d, home) {
     );
     ctl = x.done
       ? done
-      : d === t
-        ? `<button class="startb" type="button" data-act="workout" data-day="${esc(x.day)}">${x.open ? "Resume" : "Start"}</button>`
+      : d <= t
+        ? `<button class="startb" type="button" data-act="${d === t || x.open ? "workout" : "liftask"}" data-day="${esc(x.day)}"${d < t ? ` data-d="${d}"` : ""}>${x.open ? "Resume" : "Start"}</button>`
         : "";
   } else {
     head = tx("", "");
@@ -5380,8 +5454,10 @@ function sessSheet(d, k){ const i=sessInfo(d,k); if(!i){ closeSheet(); return; }
   else if(k==="lift"&&i.done&&lid) main=b("liftpage","See workout",false,`data-id="${esc(lid)}"`);
   else if(k==="pt") main=b("sesspt", fut?"See it on the PT tab":i.done?"See it on the PT tab":"Tick it on the PT tab");
   else if(k==="soccer") main=fut?b("sessmove","Move to another day"):b("soccertick", i.done?"Mark not played":"Mark played");
+  /* pm-b: a lift on another day can be done today, as in the prototype (liftAsk saves it as today's lift). */
+  else if(fut&&k==="lift") main=`<div class="btnrow" style="margin-top:0">${b("sessmove","Move",true)}${b("liftask","Do it today",false,`data-day="${esc(i.v)}"`)}</div>`;
   else if(fut) main=b("sessmove","Move to another day");
-  else if(k==="lift") main=d===t?b("workout","Start workout",false,`data-day="${esc(i.v)}"`):b("pastfor","Log it",false,`data-day="${esc(i.v)}"`);
+  else if(k==="lift") main=d===t?b("workout","Start workout",false,`data-day="${esc(i.v)}"`):`<div class="btnrow" style="margin-top:0">${b("liftask","Do it today",true,`data-day="${esc(i.v)}"`)}${b("pastfor","Log it",false,`data-day="${esc(i.v)}"`)}</div>`;
   else main=`<div class="btnrow" style="margin-top:0">${b("logrun","Log details",true)}${canCount(d)?b("rundone","Mark done"):""}</div>`;
   const mv=!fut&&!i.skip&&!sessFixed(i)&&!(k==="soccer"&&fut)?`<button class="tbtn" type="button" data-act="sessmove" data-d="${d}" data-k="${k}">Move to another day</button>`:"";
   const sub=i.skip?"Skipped":sessLine(i);
@@ -5485,13 +5561,19 @@ function askSheet(){ openSheet(`<div class="sh-body pf"><span class="kl ttl">Ask
 /* Putting a sheet away (the backdrop, Escape): a run form with changes asks first; a check-in, weight or note with changes is saved. */
 function sheetDismiss(){ if(shIs("runform")) return rfClose(); if(shIs("checkin")) return ckSave(true); if(shIs("weight")) return wtSave(true); if(shIs("note")) return noteSave(); closeSheet(); }
 /* ---------- Settings (rebuild slice 7): a pushed page, the rows that work today ---------- */
+/* pm-b: Settings as the prototype (a3 settings): Watch, Preferences (Notifications, Everyday shoes, Check-ins), Account, Sign out.
+   The shoe list and the check-ins sit one row away in a sheet; Training paces moved to Program's Goal (A17) and stays on
+   Health and trends. Rows for things the app has nothing behind (haptics, units, default rest, export) stay out. */
+const shoeRow=g=>{ const mi=shoeMiles(g), pct=Math.min(100,Math.round(mi/500*100)); return `<button class="row" type="button" data-act="gear" data-id="${esc(g.id)}"><div class="main"><div class="t">${esc(g.name)}</div><div class="meter"><div style="width:${pct}%;background:${mi>=400?"var(--warn)":"var(--label-2)"}"></div></div><div class="s">${g.default?"Everyday pair · ":""}since ${g.since?esc(shortDate(g.since)):NA}</div></div><div class="v">${esc(String(mi))} mi</div>${CHEV}</button>`; };
+function shoesSheet(){ const gear=gearItems().filter(g=>!g.retired), def=gear.find(g=>g.default);
+  openSheet(navBar(navBtn("close","Close"),"Shoes",navBtn("gear","Add",'data-id="new"'))+`<div class="sh-body"><div class="group">${gear.map(shoeRow).join("")||'<div class="empty">No shoes yet.</div>'}</div>${def?"":gear.length?'<div class="foot">Pick an everyday pair so runs count toward it.</div>':""}</div>`, false, "shoes"); }
+function ckMenuSheet(){ openSheet(navBar(navBtn("close","Close"),"Check-ins","")+`<div class="sh-body"><div class="group">${[["checkins","All check-ins"],["logday","Add a check-in for another day"]].map(([a,t])=>`<button class="row" type="button" data-act="${a}"><div class="main"><div class="t l1">${t}</div></div>${CHEV}</button>`).join("")}</div></div>`, false, "ckmenu"); }
 function viewSettings(){ const gear=gearItems().filter(g=>!g.retired), def=gear.find(g=>g.default);
   const r=(a,ttl,s2,ex)=>`<button class="row" type="button" data-act="${a}" ${ex||""}><div class="main"><div class="t l1">${ttl}</div>${s2?`<div class="s l1"${a==="push"?' id="pushS"':""}>${esc(s2)}</div>`:""}</div>${CHEV}</button>`;
+  const shoeTxt=def?`${def.name} · ${shoeMiles(def)} mi`:gear.length?`${plural(gear.length,"pair")} · none picked`:"No shoes yet";
   return `<h1 class="large">Settings</h1>
   <div class="sec q" style="margin-top:8px"><div class="sec-h"><h2>Watch</h2></div><div class="group gl">${r("watchsync","Watch sync",syncLabel())}</div></div>
-  <div class="sec q"><div class="sec-h"><h2>Preferences</h2></div><div class="group gl">${r("push","Notifications",pushLabel())}${r("paces","Training paces",paces().ok?paces().ref.label:"Set a 5K time for pace targets")}</div></div>
-  <div class="sec q"><div class="sec-h"><h2>Shoes</h2><button class="lnk" type="button" data-act="gear" data-id="new">Add</button></div><div class="group gl">${gear.map(g=>{ const mi=shoeMiles(g), pct=Math.min(100,Math.round(mi/500*100)); return `<button class="row" type="button" data-act="gear" data-id="${esc(g.id)}"><div class="main"><div class="t">${esc(g.name)}</div><div class="meter"><div style="width:${pct}%;background:${mi>=400?"var(--warn)":"var(--label-2)"}"></div></div><div class="s">${g.default?"Everyday pair · ":""}since ${g.since?esc(shortDate(g.since)):NA}</div></div><div class="v">${esc(String(mi))} mi</div>${CHEV}</button>`; }).join("")||'<div class="empty">No shoes yet.</div>'}</div>${def?"":gear.length?'<div class="foot">Pick an everyday pair so runs count toward it.</div>':""}</div>
-  <div class="sec q"><div class="sec-h"><h2>Check-ins</h2></div><div class="group gl">${r("checkins","All check-ins","")}${r("logday","Add a check-in for another day","")}</div></div>
+  <div class="sec q"><div class="sec-h"><h2>Preferences</h2></div><div class="group gl">${r("push","Notifications",pushLabel())}${r("shoes","Everyday shoes",shoeTxt)}${r("ckmenu","Check-ins","All check-ins, or add one for another day")}</div></div>
   <div class="sec q"><div class="sec-h"><h2>Account</h2></div><div class="group gl">${r("password","Change password","")}</div></div>
   <div class="sec q"><div class="group gl"><button class="row" type="button" data-act="signout"><div class="main"><div class="t" style="color:var(--bad-ink);font-weight:600;text-align:center">Sign out</div></div></button></div><div class="foot" style="text-align:center;padding-top:10px">Healthspan · version ${esc(window.FP_VERSION||"")}</div></div>`; }
 function settingsSheet(){ if(topPage()==="settings") render(); else pushPage("settings"); refreshPush(); }
@@ -5582,15 +5664,17 @@ ${synced?stops(""):""}<div class="cap"${synced?' style="padding-top:18px"':""}>$
 let threadAll=false;
 /* Coach: the conversation, updates, goals and milestones, one builder each. */
 function coachChat(){
-  const all=[...S.requests].sort((a,b)=>String(a.created).localeCompare(String(b.created))), recent=all.slice(-3), older=all.length-recent.length, ny=needsYou().length, pend=all.filter(r=>r.status==="pending").length;
-  /* The latest messages as the prototype's thread: his on the right, the coach's reply under it; the whole conversation, attachments and the topic chips are in the thread sheet. */
-  /* The prototype's transcript: a date line where the day changes, his messages as bubbles on the right, the coach's
-     replies as plain text on the left. */
+  /* pm-b: Coach is a pure chat (prototype a2 VIEWS.coach, owner Dec 28): the last 14 days of messages, a date line where the
+     day changes, his messages as bubbles on the right, the coach's replies as plain text on the left; older ones fold behind
+     Earlier (the thread sheet, with the topic chips and attachments). The composer is pinned to the bottom of the screen. */
+  const all=[...S.requests].sort((a,b)=>String(a.created).localeCompare(String(b.created))), from=addDays(todayISO(),-14);
+  let recent=all.filter(r=>(localISO(r.created)||"")>=from); if(!recent.length) recent=all.slice(-3);
+  const older=all.length-recent.length, ny=needsYou().length;
   let lastDay="";
   const dayLine=r=>{ const d=localISO(r.created); if(!d||d===lastDay) return ""; lastDay=d; return `<div class="cday">${esc(hdDay(d))}</div>`; };
   const bub=r=>`${dayLine(r)}<div class="m u"><span class="mt">${esc(r.text)}</span>${attLinks(r)}<div class="st">${esc([shortDate(localISO(r.created)), r.kind==="pt"?"PT update":r.kind==="app"?"App change":""].filter(Boolean).join(" · "))}</div></div><div class="m c${r.reply?"":" soft"}"><span class="mt">${esc(r.reply||waitText())}</span>${r.status&&r.status!=="pending"&&r.status!=="done"?`<div class="st">${reqPill(r.status)}</div>`:""}</div>`;
-  return `<div class="sec" style="margin-top:12px"><div class="sec-h"><h2>Conversation</h2>${all.length?`<button class="lnk" type="button" data-act="thread">${ny?`${ny} needs you`:pend?`${pend} waiting`:"All messages"}</button>`:""}</div>${lateRow()?`<div class="group" style="margin-bottom:10px">${lateRow()}</div>`:""}<div class="msgs cmsgs">${older?`<button class="lnk earlier" type="button" data-act="thread">Earlier · ${older}</button>`:""}${recent.map(bub).join("")||`<div class="empty">Ask for a change, report how something felt, or send a PT update. ${esc(nextReviewText())}.</div>`}</div>
-    <div class="ccompose cpin"><input id="cMsg" maxlength="500" placeholder="Message your coach" aria-label="Message your coach" autocomplete="off" enterkeyhint="send"><button class="csend" type="button" data-act="coachsend" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg></button></div><button class="tbtn" type="button" data-act="compose">Attach a photo or PDF</button></div>`; }
+  return `${lateRow()?`<div class="group" style="margin-top:12px">${lateRow()}</div>`:""}<div class="msgs cmsgs cchat">${all.length?`<button class="lnk earlier" type="button" data-act="thread">${ny?`${ny} needs you`:older?`Earlier · ${older}`:"All messages"}</button>`:""}${recent.map(bub).join("")||`<div class="empty">Ask for a change, report how something felt, or send a PT update. ${esc(nextReviewText())}.</div>`}</div>
+    <div class="cspace" aria-hidden="true"></div><div class="ccompose cpin cdock"><button class="cattach" type="button" data-act="compose" aria-label="Attach a photo or PDF"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><input id="cMsg" maxlength="500" placeholder="Message your coach" aria-label="Message your coach" autocomplete="off" enterkeyhint="send"><button class="csend" type="button" data-act="coachsend" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg></button></div>`; }
 /* Send from the Coach page: one requests/ row (reqRow), with Undo while the coach has not taken it. */
 async function coachSend(){ const el=$("#cMsg"), text=el?el.value.trim().slice(0,500):""; if(!text){ if(el) el.focus(); return; }
   const id=newId()+Math.random().toString(36).slice(2,4), ref=db.collection("requests").doc(id), row=reqRow(text);
@@ -5608,11 +5692,17 @@ function coachMilestones(t){
   const ms=msItems().filter(x=>x.date>=t).slice(0,2);
   const when=d=>{ const n=daysBetween(t,d); return n===0?"Today":n===1?"Tomorrow":n<60?`In ${n} days`:`In ${Math.round(n/7)} weeks`; };
   return `<div class="sec"><div class="sec-h"><h2>Milestones</h2><button class="lnk" type="button" data-act="ms">Edit</button></div><div class="group">${ms.map(m=>`<div class="row ms-row">${dateBlock(m.date, !m.status&&daysBetween(t,m.date)<=14?"soon":"")}<div class="main"><div class="t">${esc(m.title)}</div><div class="s">${m.status?"":`<span class="ms-when">${when(m.date)}</span> · `}${esc(MON[parse(m.date).getMonth()])} ${parse(m.date).getFullYear()}</div></div>${m.status?spill("neutral",String(m.status).charAt(0).toUpperCase()+String(m.status).slice(1)):""}</div>`).join("")||'<div class="empty">No upcoming milestones.</div>'}</div></div>`; }
-function viewCoach(){ const t=todayISO();
+function viewCoach(){ const t=todayISO(), ups=logUpdates().length, goals=((S.goals&&S.goals.items)||[]).length, sug=sugItems().length;
+  /* The alerts stay at the top; Updates, Goals and Milestones are one row away, on their own page (coachmore). */
+  const more=`<div class="group cmore"><button class="row" type="button" data-act="coachmore"><span class="ico">${ICON.cal}</span><div class="main"><div class="t l1">Updates and goals</div><div class="s l1">${esc([plural(ups,"update"), plural(goals,"goal"), sug?plural(sug,"suggestion"):""].filter(Boolean).join(" · "))}</div></div>${CHEV}</button></div>`;
   return `<h1 class="large">Coach</h1>
   ${coachTop(t)}
   ${coachNoteCard(t,true)}
-  ${coachChat()}
+  ${more}
+  ${coachChat()}`; }
+/* Coach's second page: the coach log (Updates), Goals with Add and suggestions, Milestones with Edit, as they were on Coach. */
+function viewCoachMore(){ const t=todayISO();
+  return `<h1 class="large">Updates and goals</h1>
   ${coachUpdates()}
   ${coachGoals()}
   ${coachMilestones(t)}`; }
@@ -5650,7 +5740,7 @@ async function saveGear(id, retire){
     if(id==="new") items.push({id:"s"+newId(), name, since, base, default:def, retired:false});
     else Object.assign(items.find(x=>x.id===id)||{}, {name, since, base, default:def}); }
   /* Shoes live in Settings: back to it after a save. */
-  if(await save(db.doc("settings/gear"), {items, updated:todayISO()}, retire?"Shoes retired":"Shoes saved")) render();
+  if(await save(db.doc("settings/gear"), {items, updated:todayISO()}, retire?"Shoes retired":"Shoes saved")){ render(); if(topPage()==="settings") shoesSheet(); }
 }
 function msSheet(){
   const items=msStored().concat([{date:"",title:""}]);
@@ -5676,27 +5766,38 @@ const topPage=()=>pages[pages.length-1]||null;
 const liftRows=()=>Object.entries(S.liftlog).filter(([,l])=>l&&l.day&&l.day!=="P"&&l.status!=="in_progress"&&(!l.exercises||l.exercises.some(e=>(e.sets||[]).some(x=>x.done)))).sort((a,b)=>b[1].date.localeCompare(a[1].date)||String(b[1].finishedAt||"").localeCompare(String(a[1].finishedAt||"")));
 const workSets=l=>l.exercises?sum(l.exercises.filter(e=>!e.skip&&!e.simple).map(e=>(e.sets||[]).filter(x=>x.done&&!x.warm).length)):(Array.isArray(l.done)?l.done.length:0);
 const liftTitle=day=>LIFT_NAMES[day]||dayName(day);
-function liftRecRow(id, l){ const n=workSets(l);
-  return `<button class="row" type="button" data-act="liftpage" data-id="${esc(id)}"><span class="ico gl" style="--c:var(--lift)">${ICON.lift}</span><div class="main"><div class="t l1">${esc(liftTitle(l.day))}</div><div class="s l1">${esc(fmtDate(l.date))}${l.source==="manual"?" · By hand":""}</div></div><div class="v">${l.exercises?plural(n,"set"):plural(n,"exercise")}</div>${CHEV}</button>`; }
+/* pm-b: the prototype's recent-lift row (a3 recentRow): the barbell icon, the day and set count, the duration on the right, no chevron. */
+const LIFT_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6M7 6.5v11M17 6.5v11M20 9v6M7 12h10"/></svg>';
+function liftRecRow(id, l){ const n=workSets(l), m=liftMin(l);
+  return `<button class="row" type="button" data-act="liftpage" data-id="${esc(id)}"><span class="ico" style="--c:var(--lift)">${LIFT_IC}</span><div class="main"><div class="t l1">${esc(liftTitle(l.day))}</div><div class="s l1">${esc([fmtDate(l.date), l.exercises?plural(n,"set"):plural(n,"exercise"), l.source==="manual"?"By hand":""].filter(Boolean).join(" · "))}</div></div><div class="v">${m>0?m+" min":"No time"}</div></button>`; }
 function viewLift(){ const t=todayISO();
   const days=Object.keys(S.plan).filter(d=>d>=t&&S.plan[d]&&S.plan[d].lift).sort(), sess=d=>sessOn(d,S.plan[d].lift);
   const nx=days.find(d=>{ const l=d===t?sess(d):null; return !(l&&l.status!=="in_progress"); });
   let card=`<div class="tcard ptcard nextl"><div class="pth"><div class="ptk"><span class="kl">Next</span></div></div><h3 class="l1">Nothing planned</h3><p class="sub15">Lift days show here when the plan has one.</p></div>`;
   if(nx){ const day=S.plan[nx].lift, l=sess(nx), open=!!l&&l.status==="in_progress", list=exFor(day).filter(e=>e.scheme&&e.block!=="Prep"&&e.block!=="Finish");
+    /* Start shows on every Next card, as in the prototype: a later day's lift asks first, then starts dated today (liftAsk). */
     card=`<div class="tcard ptcard nextl"><div class="pth"><div class="ptk"><span class="kl">Next</span><span class="s2">· ${nx===t?"Today":esc(fmtDate(nx))}</span></div></div>
       <button class="nlt" type="button" data-act="liftsheet" data-day="${esc(day)}"${nx>t?` data-view="1" data-d="${nx}"`:""} aria-label="${esc(liftTitle(day))}, all exercises"><h3 class="l1">${esc(liftTitle(day))}</h3></button><p class="sub15 nxs">${nmw("exCount."+day, exText(day))}</p>
       <div class="exl">${list.map(e=>`<div><span class="cap2l">${esc(e.name)}</span><b>${nb([ptX(e.scheme), e.load&&e.load!=="BW"?lbTxt(e.load):""].filter(Boolean).join(" · "))}</b></div>`).join("")}</div>
-      ${nx===t?`<button class="cta" type="button" data-act="workout" data-day="${esc(day)}">${open?"Resume workout":"Start workout"}</button>`:""}</div>`; }
-  /* Your lifts: the four tracked lifts logged most recently (estimated max from the best set, as All lifts), then All lifts. */
+      ${nx===t?`<button class="cta" type="button" data-act="workout" data-day="${esc(day)}">${open?"Resume workout":"Start workout"}</button>`:`<button class="cta" type="button" data-act="liftask" data-day="${esc(day)}" data-d="${nx}">Start workout</button>`}</div>`; }
+  /* Your lifts (prototype a3 VIEWS.lift): the four tracked lifts logged most recently, each with its estimated max, when it was
+     last logged and how that compares with the entry before it ("Steady", "↑ 2 lb"), then All lifts. */
   const ss=strengthStatus(t), L=ss.si.lifts.slice().sort((a,b)=>b.h[b.h.length-1].d.localeCompare(a.h[a.h.length-1].d)||a.name.localeCompare(b.name));
-  const yours=L.slice(0,4).map(l=>{ const v=l.h[l.h.length-1].v, g=liftGain(ss,l,t).replace(/ vs (before|pre-break)$/,"");
-    return `<button class="row" type="button" data-act="metric" data-k="lift:${esc(l.id)}"><div class="main"><div class="t l1">${esc(l.name)}</div><div class="s l1">Est. max ${Math.round(+v)} lb</div></div><div class="v">${esc(g)}</div>${CHEV}</button>`; }).join("")+(L.length>4?`<button class="row" type="button" data-act="alllifts"><div class="main"><div class="t">All lifts</div><div class="s">${plural(L.length,"lift")}</div></div>${CHEV}</button>`:"")||'<div class="empty">Shows once main lifts are logged.</div>';
+  const when=d=>d===t?"today":monday(d)===monday(t)?DOW[parse(d).getDay()]:fmtDate(d).replace(/^\w+, /,"");
+  const yours=L.slice(0,4).map(l=>{ const a=l.h[l.h.length-1], b=l.h[l.h.length-2], up=b?Math.round(+a.v)-Math.round(+b.v):0;
+    return `<button class="row" type="button" data-act="metric" data-k="lift:${esc(l.id)}"><div class="main"><div class="t l1">${esc(l.name)}</div><div class="s l1">${nb(`Est. max ${Math.round(+a.v)} lb`)} · ${a.d===t?"today":"last "+esc(when(a.d))}</div></div><div class="v${up>0?" upv":""}">${up>0?`↑ ${up} lb`:up<0?`↓ ${-up} lb`:"Steady"}</div></button>`; }).join("")+(L.length>4?`<button class="row" type="button" data-act="alllifts"><span class="ico">${ICON.cal}</span><div class="main"><div class="t">All lifts</div><div class="s">${plural(L.length,"lift")}</div></div>${CHEV}</button>`:"")||'<div class="empty">Shows once main lifts are logged.</div>';
   const rows=liftRows();
   return `<h1 class="large">Lift</h1>${card}
-    <div class="sec"><div class="sec-h"><h2>Your lifts</h2></div><div class="group">${yours}</div></div>
-    <div class="sec"><div class="sec-h"><h2>Recent lifts</h2></div><div class="group">${rows.slice(0,3).map(([id,l])=>liftRecRow(id,l)).join("")||'<div class="empty">Finished lifts show here.</div>'}
-      <button class="row" type="button" data-act="liftsall"><span class="ico gl">${ICON.cal}</span><div class="main"><div class="t">Lift history</div><div class="s">${plural(rows.length,"lift")}</div></div>${CHEV}</button>
-      <button class="row" type="button" data-act="pastlift"><span class="ico gl">${ICON.pen}</span><div class="main"><div class="t">Log a past lift</div><div class="s">For one you forgot</div></div>${CHEV}</button></div></div>`; }
+    <div class="lrec">Your lifts</div><div class="lflat ly">${yours}</div>
+    <div class="lrec">Recent lifts</div><div class="lflat">${rows.slice(0,3).map(([id,l])=>liftRecRow(id,l)).join("")||'<div class="empty">Finished lifts show here.</div>'}
+      <button class="row" type="button" data-act="liftsall"><span class="ico">${ICON.cal}</span><div class="main"><div class="t">Lift history</div><div class="s">${plural(rows.length,"lift")}</div></div>${CHEV}</button>
+      <button class="row" type="button" data-act="pastlift"><span class="ico">${ICON.pen}</span><div class="main"><div class="t">Log a past lift</div><div class="s">For one you forgot</div></div>${CHEV}</button></div>`; }
+/* pm-b: start a lift planned for another day (the prototype's askOtherDay). It is saved as today's lift, so the plan row is
+   never written; a lift already finished today is named, and a finished row is never reopened (startWorkout gives a second
+   row its own {date}~{day}-{id}). A past day can be logged for that day instead. */
+function liftAsk(day, d){ const t=todayISO(); if(!d||d===t) return startWorkout(day);
+  const dn=longDate(d).split(",")[0], was=d<t, did=logsOn(t).find(l=>l.day&&l.day!=="P"&&l.status!=="in_progress");
+  openSheet(`<div class="sh-body pf"><span class="kl l1"><span style="color:var(--lift)">Lift</span> · ${esc(longDay(d))}</span><h3 class="l1">Do ${esc(dn)}'s lift ${did?"too":"today"}?</h3>${did?'<div class="sub15 l1 st-watch">You already lifted today</div>':""}<ul class="bl"><li class="l1">${esc(liftTitle(day))}</li>${did?`<li class="l1">Done today: ${esc(liftTitle(did.day))}</li>`:""}<li>Saved as today's lift</li><li>${was?`Did it on ${esc(dn)}? Log it for that day instead`:`${esc(dn)}'s plan stays as it is`}</li></ul><div class="btnrow"><button class="cta q" type="button" data-act="close">Not now</button><button class="cta" type="button" data-act="workout" data-day="${esc(day)}" data-close="1">Start today</button></div>${was?`<button class="tbtn" type="button" data-act="pastfor" data-day="${esc(day)}" data-d="${d}" data-close="1">Log it for ${esc(dn)}</button>`:""}</div>`, false, "liftask"); }
 function viewLifts(){ const rows=liftRows();
   return `<h1 class="large ser">Lift history</h1><div class="sub15">${plural(rows.length,"lift")}</div><div class="group" style="margin-top:14px">${rows.map(([id,l])=>liftRecRow(id,l)).join("")||'<div class="empty">Finished lifts show here.</div>'}</div>`; }
 /* A saved lift as a page: each exercise's sets as saved (warm-ups marked, a skipped exercise says so), notes, Delete. */
@@ -5708,12 +5809,13 @@ function viewLiftPage(id){ const l=S.liftlog[id];
   /* The prototype's lift page: eyebrow, Time / Sets logged / Volume, each exercise's sets as chips ("135 × 8"), the note, Add a note, Delete. */
   const vol=sum(ex.filter(e=>!e.skip).flatMap(e=>(e.sets||[]).filter(x=>x.done&&!x.warm).map(x=>{ const w=parseFloat(x.load), r=parseInt(x.reps); return w&&r?w*r:0; })));
   const chip=x=>`<span class="${x.done?"":"nd"}">${x.warm?"W ":""}${esc(setTxt(x))}${x.done?"":"<small>not done</small>"}</span>`;
-  const grp=e=>{ const wu=(e.sets||[]).filter(x=>x.warm&&x.done).length; return `<div class="sec exsec"><div class="sec-h"><h2 class="l1">${esc(e.name)}</h2>${e.skip?'<span class="lsk">Skipped</span>':wu?`<span class="lwu">${plural(wu,"warm-up set")}</span>`:""}</div>${e.skip?'<div class="sub15">Not done this time</div>':`<div class="setlist">${(e.sets||[]).map(chip).join("")||'<span class="nd">No sets</span>'}</div>`}</div>`; };
+  /* pm-b: the prototype's section (a3 liftBody): the name quiet on the left, "Skipped" or "+ 1 warm-up" quiet on the right. */
+  const grp=e=>{ const wu=(e.sets||[]).filter(x=>x.warm&&x.done).length; return `<div class="lsec"><span class="l1">${esc(e.name)}</span>${e.skip?'<span class="hint">Skipped</span>':wu?`<span class="hint">+ ${wu} warm-up</span>`:""}</div>${e.skip?"":`<div class="setlist">${(e.sets||[]).map(chip).join("")||'<span class="nd">No sets</span>'}</div>`}`; };
   const body=ex.length?ex.map(grp).join(""):`<div class="group" style="margin-top:14px">${(l.done||[]).map(d=>{ const L=S.loads.find(x=>x.id===d.id)||{}; return `<div class="row"><div class="main"><div class="t l1">${esc(L.name||d.id)}</div></div><div class="v">${esc([d.load?noS(String(d.load)):"", d.scheme].filter(Boolean).join(" · "))}</div></div>`; }).join("")||'<div class="empty">No sets saved</div>'}</div>`;
   const n=workSets(l);
   return `<div class="pk lk">Lift <span>· ${esc(longDay(l.date))}</span></div><h1 class="large ser l1">${esc(liftTitle(l.day))}</h1>${l.source==="manual"?'<div class="sub15 l1">Logged by hand</div>':""}
-    <div class="g3"><div><small>Time</small>${dur!=null?`<b>${dur}</b><u>min</u>`:`<span class="na">${NA}</span>`}</div><div><small>${l.exercises?"Sets logged":"Exercises"}</small><b>${n}</b></div><div><small>Volume</small>${l.exercises&&vol?`<b>${Math.round(vol).toLocaleString("en-US")}</b><u>lb</u>`:`<span class="na">${NA}</span>`}</div></div>
-    ${body}${l.notes?`<ul class="bl" style="margin-top:14px"><li>Note: ${esc(l.notes)}</li></ul>`:""}
+    <div class="g3">${dur!=null?`<div><small>Time</small><b>${dur}</b><u>min</u></div>`:`<button type="button" data-act="liftedit" data-id="${esc(id)}"><small>Time</small><span class="addv">+ Add time</span></button>`}<div><small>${l.exercises?"Sets logged":"Exercises"}</small><b>${n}</b></div><div><small>Volume</small>${l.exercises&&vol?`<b>${Math.round(vol).toLocaleString("en-US")}</b><u>lb</u>`:`<span class="na">${NA}</span>`}</div></div>
+    ${body}${l.notes?`<ul class="bl lpbl" style="margin-top:14px"><li class="l1">Note: ${esc(l.notes)}</li></ul>`:""}
     <div class="pgrp" style="margin-top:22px"><button class="prow" type="button" data-act="liftnote" data-id="${esc(id)}"><div><b>${l.notes?"Edit note":"Add a note"}</b></div>${CHEV}</button><button class="prow del" type="button" data-act="liftdel" data-id="${esc(id)}">Delete this workout</button></div>`; }
 /* A saved lift's note (liftlog notes): Save writes it with Undo; an unchanged note closes silently. */
 let liftNoteFor=null;
@@ -5749,13 +5851,14 @@ function plOpen(editId){ const t=todayISO();
 function viewPastLift(){ if(!PL) return `<h1 class="large ser">Log a past lift</h1><div class="group"><div class="empty">Nothing to log.</div></div>`;
   const t=todayISO(), tgt=S.plan[PL.date]&&S.plan[PL.date].lift, fills=tgt===PL.day, has=Object.entries(S.liftlog).some(([k,l])=>k!==PL.editId&&l.date===PL.date&&l.day===PL.day&&l.status!=="in_progress"), nmx=liftTitle(PL.day), dn=longDate(PL.date).split(",")[0];
   const kinds=liveLiftDays(PL.day);
-  const pick=PL.editId?`<div class="sub15 l1">${esc(longDay(PL.date))}</div>`:`<div class="ptpick">${dayPick(monday(PL.date), PL.date, "plday", "", {label:`<span class="l1">${esc(longDay(PL.date))}</span>`})}</div>`;
+  /* pm-b: the prototype's "Day" row with the week arrows at its right (a3 pastBody); the bullets name the day. */
+  const pick=PL.editId?`<div class="sub15 l1">${esc(longDay(PL.date))}</div>`:`<div class="plpick">${dayPick(monday(PL.date), PL.date, "plday", "")}</div>`;
   return `<div class="pk lk">Lift</div><h1 class="large ser">${PL.editId?"Edit lift":"Log a past lift"}</h1>${pick}
     ${PL.editId?"":`<div class="lbl">Workout</div><div class="plk" role="group" aria-label="Workout">${kinds.map(k=>`<button type="button" class="${PL.day===k?"on":""}" data-act="plkind" data-k="${k}" aria-pressed="${PL.day===k}">${esc(liftTitle(k))}</button>`).join("")}</div>`}
-    <div class="keyhost"></div><ul class="bl">${PL.editId?"":`<li class="l1${has&&!fills?" st-watch":""}">${fills&&!has?`Fills the planned ${esc(nmx)} on ${dn}`:has?`A second ${esc(nmx)} on ${dn}`:`Saved as an extra ${esc(nmx)} on ${dn}`}</li><li class="l1">Filled in as planned, not as done</li>`}<li class="l1">Change anything that differed</li><li class="l1">Untick any set you did not do</li></ul>
+    <div class="keyhost"></div><ul class="bl pbl">${PL.editId?"":`<li class="l1${has&&!fills?" st-watch":""}">${fills&&!has?`Fills the planned ${esc(nmx)} on ${dn}`:has?`A second ${esc(nmx)} on ${dn}`:`Saved as an extra ${esc(nmx)} on ${dn}`}</li><li class="l1">Filled in as planned, not as done</li>`}<li class="l1">Change anything that differed</li><li class="l1">Untick any set you did not do</li></ul>
     ${PL.exercises.map((e,ei)=>`<div class="sec exsec"><b class="l1">${esc(e.name)}</b></div>${gridHead}${setRows(e,ei,"p")}<button type="button" class="waddset" data-act="pladd" data-g="p" data-e="${ei}">Add a set</button>`).join("")||'<div class="group"><div class="empty">This workout has no exercises.</div></div>'}
-    <div class="group" style="margin-top:22px"><div class="frow"><label for="plMin">Duration</label><input id="plMin" type="number" inputmode="numeric" min="1" max="300" autocomplete="off" placeholder="optional" value="${esc(PL.min)}" aria-describedby="plErr"><small>min</small></div></div><div class="err" id="plErr" role="alert">${esc(PL.err)}</div>
-    <button class="cta plsave" type="button" data-act="plsave" style="margin-top:18px">Save lift</button>`; }
+    <div class="fld plmin"><label for="plMin">Duration</label><span class="tin"><input id="plMin" type="number" min="1" max="300" autocomplete="off" placeholder="optional" value="${esc(PL.min)}" aria-describedby="plErr"><small>min</small></span></div><div class="err" id="plErr" role="alert">${esc(PL.err)}</div>
+    <div class="plbar"><button class="cta plsave" type="button" data-act="plsave">Save lift</button></div>`; }
 const plDirty=()=>!!(PL&&(PL.dirty||String(PL.min).trim()!==String(PL.editId&&S.liftlog[PL.editId]&&S.liftlog[PL.editId].durMin||"")));
 /* Back from the form with changes asks first; with none it just goes back. */
 function plBack(){ { const m=document.getElementById("plMin"); if(m&&PL) PL.min=m.value; } if(topPage()==="pastlift"&&plDirty()) return openSheet(`<div class="sh-body pf"><h3>Save this lift?</h3><div class="sub15 l1">Your changes are not saved yet</div><div class="btnrow"><button class="cta red" type="button" data-act="pldrop" data-close="1">Discard</button><button class="cta" type="button" data-act="plsave" data-close="1">Save lift</button></div></div>`, false, "plback");
@@ -5811,17 +5914,19 @@ function viewPT(){ const t=todayISO(), d=ptDayOf(), now=d===t, fut=d>t, p=dayPla
   const pick=`<div class="ptpick">${dayPick(monday(d), d, "ptday", "", {fut:true, last:ptLastDay(), label})}</div>`;
   /* The session card: the plan row's PT session with its moves (ptFor: the day's group), else the plan's own words. */
   let sess;
-  if(p.extra&&ps.n){ const st=now?nm("ptDone",`${ps.done} of ${ps.n} done`):ps.all?"done":fut?"planned":ps.done?`${ps.done} of ${ps.n} done`:"missed";
+  /* pm-b: the prototype prints "0 of 4" (a3 VIEWS.pt); the shared value keeps its words for the hook and VoiceOver. */
+  const nmq=(k,txt)=>`<span class="vh" data-num="${k}">${esc(txt)}</span><span aria-hidden="true">${esc(String(txt).replace(/ done$/,""))}</span>`;
+  if(p.extra&&ps.n){ const st=now?nmq("ptDone",`${ps.done} of ${ps.n} done`):ps.all?"done":fut?"planned":ps.done?`${ps.done} of ${ps.n}`:"missed";
     sess=`<div class="tcard ptcard${ps.all?" done":""}" data-card="ptsess"><div class="pth"><div class="ptk"><span class="kl">Session</span><span class="s2">· ${st}</span></div><button class="gbtn" type="button" data-act="ptmenu" data-k="sess" aria-label="PT session options">${ICON.more}</button></div><h3 class="l1">PT session</h3>
       ${ps.ex.map(e=>ptMoveRow(e.name, ptAmt(e), ps.got.has(e.id), "ptmove", e.id, d, fut?"fut":"")).join("")}
       ${fut?"":`<button class="tbtn" type="button" data-act="ptmoveall" data-d="${d}">${ps.all?"Untick all":"Tick all"}</button>`}</div>`; }
   else if((sessInfo(d,"pt")||{}).skip) sess=`<div class="tcard ptcard" data-card="ptsess"><div class="pth"><div class="ptk"><span class="kl">Session</span><span class="s2">· Skipped</span></div></div><h3 class="l1">PT session</h3><p class="sub15">Skipped from the plan. Your coach sees it at the next review.</p><button class="tbtn" type="button" data-act="sess" data-d="${d}" data-k="pt">Open</button></div>`;
   else if(p.extra) sess=`<div class="tcard ptcard" data-card="ptsess"><div class="pth"><div class="ptk"><span class="kl">Session</span></div><button class="gbtn" type="button" data-act="ptmenu" data-k="sess" aria-label="PT session options">${ICON.more}</button></div><h3 class="l1">${esc(String(p.extra).replace(/^PT:\s*/,""))}</h3><p class="sub15">From your PT plan</p></div>`;
-  else sess=`<div class="tcard ptcard" data-card="ptsess"><div class="pth"><div class="ptk"><span class="kl">Session</span></div></div><h3 class="l1">No session this day</h3><p class="sub15">Sessions show on their days.</p></div>`;
+  else sess=`<div class="tcard ptcard" data-card="ptsess"><div class="pth"><div class="ptk"><span class="kl">Session</span></div></div><h3 class="l1">No session this day</h3><p class="sub15">PT sessions show here on their days.</p></div>`;
   /* PT at home: every day but race day (as on Today). */
   let home="";
   if(H.n&&!race){ const ro=fut?"fut":now?"":"past", got=(S.daily[d]&&S.daily[d].pt)||{}, cnt=`${H.done} of ${H.n} done`;
-    home=`<div class="tcard ptcard${H.all?" done":""}" data-card="pthome"><div class="pth"><div class="ptk"><span class="kl">Every day</span><span class="s2">· ${now?nm("homePT",cnt):esc(cnt)}</span></div>${now?`<button class="gbtn" type="button" data-act="ptmenu" data-k="home" aria-label="PT at home options">${ICON.more}</button>`:""}</div><h3 class="l1">PT at home</h3>
+    home=`<div class="tcard ptcard${H.all?" done":""}" data-card="pthome"><div class="pth"><div class="ptk"><span class="kl">Every day</span><span class="s2">· ${now?nmq("homePT",cnt):esc(cnt.replace(/ done$/,""))}</span></div>${now?`<button class="gbtn" type="button" data-act="ptmenu" data-k="home" aria-label="PT at home options">${ICON.more}</button>`:""}</div><h3 class="l1">PT at home</h3>
       ${H.slots.flatMap(o=>o.x.items).map(it=>ptMoveRow(it.name, ptHomeAmt(it), (got[it.id]||0)>=(+it.target||1), "pthomet", it.id, d, ro)).join("")}
       ${now?`<button class="tbtn" type="button" data-act="pthomeall" data-d="${d}">${H.all?"Untick all":"Tick all"}</button>`:""}</div>`; }
   return `<h1 class="large">PT</h1>${pick}${sess}${home}`; }
@@ -5886,7 +5991,7 @@ function render(){ planSync(); const pg=topPage(), pk=pageKind(pg), t=todayISO()
   if(pk==="coach"&&S.loaded){ const n=coachNote(t); if(n&&noteKey(n)!==noteSeen()) try{ localStorage.setItem(NOTE_SEEN, noteKey(n)); }catch(_){} }
   coachDot();
   if(!S.loaded && !Object.keys(S.plan).length){ updSync(); return; }
-  $("#view").innerHTML = pk==="plan"?viewPlan():pk==="coach"?viewCoach():pk==="settings"?viewSettings():pk==="level"?viewLevel(pg.slice(6)):pk==="runs"?viewRuns():pk==="health"?viewProgress():pk==="day"?viewDay():pk==="run"?viewRunPage(pg.slice(4)):pk==="lifts"?viewLifts():pk==="lift"?viewLiftPage(pg.slice(5)):pk==="pastlift"?viewPastLift():tab==="run"?viewRun():tab==="lift"?viewLift():tab==="pt"?viewPT():viewToday();
+  $("#view").innerHTML = pk==="plan"?viewPlan():pk==="coach"?viewCoach():pk==="coachmore"?viewCoachMore():pk==="settings"?viewSettings():pk==="level"?viewLevel(pg.slice(6)):pk==="runs"?viewRuns():pk==="health"?viewProgress():pk==="day"?viewDay():pk==="run"?viewRunPage(pg.slice(4)):pk==="lifts"?viewLifts():pk==="lift"?viewLiftPage(pg.slice(5)):pk==="pastlift"?viewPastLift():tab==="run"?viewRun():tab==="lift"?viewLift():tab==="pt"?viewPT():viewToday();
   updSync();
 }
 /* A layer change slides (prototype push and back). There is one live screen, #view: the screen that leaves is a picture of
@@ -6341,7 +6446,7 @@ function wExHTML(){ const steps=wSteps(); if(wStep>=steps.length) wStep=Math.max
   if(!e) return "";
   const nxc=(lab,s2,w,k)=>`<button type="button" class="wnx${W.exercises[s2[0]].skip?" skd":""}" data-w="${w}"${k==null?"":` data-k="${k}"`}><span class="m"><small>${lab}</small><b class="cap2l">${w==="next"?'<em class="nxp">Next: </em>':""}${esc(stepName(s2))}</b></span><span class="sh2">${esc(stepShape(s2))}</span></button>`;
   const R=W.rest, far=R&&!st.includes(R.e)?restBar(true,true):"";
-  const title=e.simple?stepName(st):e.name, sub=[W.day==="P"?"PT":`Day ${W.day}`, `Exercise ${wStep+1} of ${steps.length}`, e.skip?"skipped":ssWith(ei)].filter(Boolean).join(" · ");
+  const title=e.simple?stepName(st):e.name, sub=[W.day==="P"?"PT":dayName(W.day), `exercise ${wStep+1} of ${steps.length}`, e.skip?"skipped":ssWith(ei)].filter(Boolean).join(" · ");
   const chips=e.simple?"":`<div class="wchips">${e.skip?"":`<button type="button" data-w="restlen" aria-label="Rest length, ${fmtT(e.rest||90)}. Tap to change">${fmtT(e.rest||90)}<span class="rw"> rest</span></button>`}${S.loads.find(x=>x.id===e.id)?`<button type="button" data-w="hist">History</button>`:""}${e.skip?"":`<button type="button" data-w="swap" data-e="${ei}">Swap</button>`}${!e.skip&&barOf(e)?`<button type="button" data-w="plates" data-e="${ei}" aria-label="Plates for ${esc(e.name)}">Plates</button>`:""}<button type="button" class="more" data-w="menu" aria-label="More options for ${esc(e.name)}">${ICON.more}</button></div>`;
   const body=e.simple?st.map(i=>simpleRow(W.exercises[i],i)).join("")
     :e.skip?`<div class="wskip"><span class="l1">Skipped. Nothing from it is saved</span><button type="button" class="undob" data-w="skipex">Undo</button></div>`
@@ -7148,6 +7253,10 @@ const ACTS={
   password:()=>passwordSheet(),
   daynote:a=>noteSheet(a.dataset.d),
   workout:a=>startWorkout(a.dataset.day||"A", a.dataset.d),
+  liftask:a=>liftAsk(a.dataset.day||"A", a.dataset.d),
+  coachmore:()=>pushPage("coachmore"),
+  shoes:()=>shoesSheet(),
+  ckmenu:()=>ckMenuSheet(),
 };
 /* Tap guards (ported from the prototype's onClick and act). They run first, in the capture phase, so every click handler
    in the app sits behind them. Only real taps and clicks are judged (detail > 0), never the keyboard or a script.
@@ -7243,6 +7352,6 @@ window.addEventListener("hashchange",()=>{ const r=route(location.hash.slice(1))
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.28.2138";</script>
+<script>window.FP_VERSION="2026.12.28.2216";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>

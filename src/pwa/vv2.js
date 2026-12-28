@@ -61,7 +61,7 @@ for(const scheme of ['light','dark']){
  ok(scheme+': home-screen tags present',await pg.evaluate(()=>!!document.querySelector('link[rel=apple-touch-icon]')&&document.querySelector('meta[name=apple-mobile-web-app-capable]').content==='yes'));
  await pg.tap('#logBtn');await pg.waitForTimeout(200);
  ok(scheme+': sheet opens with no button focused',await pg.evaluate(()=>document.activeElement&&document.activeElement.id)==='sh');
- await pg.tap('.sh [data-act="close"]');await pg.waitForTimeout(500);await pg.tap('#coachBtn');await pg.waitForTimeout(500);await pg.tap('#view .sec-h [data-act="thread"]');await pg.waitForTimeout(300);
+ await pg.tap('.sh [data-act="close"]');await pg.waitForTimeout(500);await pg.tap('#coachBtn');await pg.waitForTimeout(500);await pg.tap('#view [data-act="thread"]');await pg.waitForTimeout(300);
  ok(scheme+': the Coach page opens the one coach conversation (the + menu has no New request since the rebuild)',(await pg.textContent('.sh-nav .ttl'))==='Coach'&&!!(await pg.$('#reqText')));
  await pg.tap('.sh [data-act="reqtpl"][data-k="pt"]');await pg.waitForTimeout(150);
  ok(scheme+': the PT update chip fills the box',(await pg.inputValue('#reqText')).startsWith('My PT changed'));
@@ -77,16 +77,16 @@ for(const scheme of ['light','dark']){
  ok(scheme+': PT request saved with text read from PDF and photo',req&&req.attachments.length===2&&req.attachments.some(a=>a.text.includes('Wall slides'))&&req.attachments.some(a=>a.text.includes('Side plank')),JSON.stringify(req&&req.attachments.map(a=>a.text.slice(0,20))));
  ok(scheme+': after Send the thread stays open with the message in it',(await pg.textContent('.sh-nav .ttl'))==='Coach'&&(await pg.textContent('.sh .msgs')).includes('New PT plan from today'));
  await pg.tap('.sh [data-act="close"]');await pg.waitForTimeout(200);
- await go(pg,'coach');await pg.waitForTimeout(200);await pg.tap('#view .sec-h [data-act="thread"]');await pg.waitForTimeout(300);
+ await go(pg,'coach');await pg.waitForTimeout(200);await pg.tap('#view [data-act="thread"]');await pg.waitForTimeout(300);
  ok(scheme+': the thread shows the attachments on the message',await pg.$$eval('.sh .msg.me',x=>x.length>0&&x[x.length-1].querySelectorAll('.att .a').length===2));await pg.tap('.sh [data-act="close"]');await pg.waitForTimeout(200);
- await openSettings(pg);await pg.waitForTimeout(250);await pg.tap('#view [data-act="gear"][data-id="new"]');await pg.waitForTimeout(200);await pg.fill('#gnName','Nike Pegasus 41');await pg.fill('#gnSince','2026-10-20');await pg.fill('#gnBase','10');await pg.tap('[data-act="gearsave"]');await pg.waitForTimeout(300);
+ await openSettings(pg);await pg.waitForTimeout(250);await pg.tap('#view [data-act="shoes"]');await pg.waitForTimeout(450);await pg.tap('.sh [data-act="gear"][data-id="new"]');await pg.waitForTimeout(200);await pg.fill('#gnName','Nike Pegasus 41');await pg.fill('#gnSince','2026-10-20');await pg.fill('#gnBase','10');await pg.tap('[data-act="gearsave"]');await pg.waitForTimeout(300);
  const shoeMi=String(Math.round((10+Object.entries(seed).filter(([k,v])=>k.startsWith('runs/')&&v.date>='2026-10-20'&&!v.shoe).reduce((a,[,v])=>a+(+v.miles||0),0))*10)/10)+' mi';
  ok(scheme+': shoes added with miles counted ('+shoeMi+')',(await pg.$$eval('[data-act="gear"]',x=>x.map(e=>e.textContent))).some(t=>t.includes('Pegasus')&&t.includes(shoeMi)));
  const gid=await pg.evaluate(()=>{const it=((__store['settings/gear']||{}).items||[]).find(x=>x.name==='Nike Pegasus 41');return it&&it.id;});
  if(gid){await pg.tap(`[data-act="gear"][data-id="${gid}"]`);await pg.waitForTimeout(250);await pg.tap('[data-act="gearretire"]');await pg.waitForTimeout(300);}
  await pg.evaluate(()=>{const c=document.querySelector('.sh [data-act="close"]');if(c)c.click();});await pg.waitForTimeout(200);
  ok(scheme+': retiring shoes marks them retired',!!gid&&await pg.evaluate(()=>(__store['settings/gear'].items||[]).some(x=>x.name==='Nike Pegasus 41'&&x.retired)));
- await go(pg,'coach');await pg.waitForTimeout(200);await pg.tap('[data-act="goal"][data-i="new"]');await pg.waitForTimeout(200);await pg.fill('#gT','Sub 4:00 marathon');await pg.tap('[data-act="goalsave"]');await pg.waitForTimeout(300);
+ await go(pg,'coach');await pg.waitForTimeout(200);await pg.tap('#view [data-act="coachmore"]');await pg.waitForTimeout(500);await pg.tap('[data-act="goal"][data-i="new"]');await pg.waitForTimeout(200);await pg.fill('#gT','Sub 4:00 marathon');await pg.tap('[data-act="goalsave"]');await pg.waitForTimeout(300);
  ok(scheme+': goal added',await pg.evaluate(()=>__store['settings/goals'].items.some(i=>i.title==='Sub 4:00 marathon')));
  await pg.evaluate(()=>{window.__failNext='rls';});await pg.tap('[data-act="goal"][data-i="new"]');await pg.waitForTimeout(200);await pg.fill('#gT','Should not stick');await pg.tap('[data-act="goalsave"]');await pg.waitForTimeout(300);
  ok(scheme+': failed save shows message and rolls back',((await pg.textContent('.sh [role="alert"]'))||'').includes("Couldn't save")&&!(await pg.textContent('#view')).includes('Should not stick'));
@@ -173,7 +173,7 @@ for(const scheme of ['light','dark']){
  await pg.evaluate(()=>{const c=document.querySelector('.sh [data-act="close"]');if(c)c.click();});await pg.waitForTimeout(200);
  // realtime rejoin after a gap reads everything again
  await pg.evaluate(t=>{__store['updates/'+t+'-gap']={date:t,title:'Gap test update',detail:'Made while the channel was down'};__rtStatus('CLOSED');__rtStatus('SUBSCRIBED');},TDAY);await pg.waitForTimeout(500);
- await go(pg,'coach');await pg.waitForTimeout(250);
+ await go(pg,'coach');await pg.waitForTimeout(250);await pg.tap('#view [data-act="coachmore"]');await pg.waitForTimeout(500);
  ok('a realtime rejoin reloads rows changed during the gap',(await pg.textContent('#view')).includes('Gap test update'));
  await pg.evaluate(t=>{__store['updates/'+t+'-on']={date:t,title:'Online test update',detail:'x'};window.dispatchEvent(new Event('online'));},TDAY);await pg.waitForTimeout(500);
  ok('the online event reloads too',(await pg.textContent('#view')).includes('Online test update'));
