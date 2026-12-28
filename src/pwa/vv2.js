@@ -61,8 +61,8 @@ for(const scheme of ['light','dark']){
  ok(scheme+': home-screen tags present',await pg.evaluate(()=>!!document.querySelector('link[rel=apple-touch-icon]')&&document.querySelector('meta[name=apple-mobile-web-app-capable]').content==='yes'));
  await pg.tap('#logBtn');await pg.waitForTimeout(200);
  ok(scheme+': sheet opens with no button focused',await pg.evaluate(()=>document.activeElement&&document.activeElement.id)==='sh');
- await pg.tap('.sh [data-act="newreq"]');await pg.waitForTimeout(300);
- ok(scheme+': New request opens the one coach conversation',(await pg.textContent('.sh-nav .ttl'))==='Coach'&&!!(await pg.$('#reqText')));
+ await pg.tap('.sh [data-act="close"]');await pg.waitForTimeout(500);await pg.tap('#coachBtn');await pg.waitForTimeout(500);await pg.tap('#view .sec-h [data-act="thread"]');await pg.waitForTimeout(300);
+ ok(scheme+': the Coach page opens the one coach conversation (the + menu has no New request since the rebuild)',(await pg.textContent('.sh-nav .ttl'))==='Coach'&&!!(await pg.$('#reqText')));
  await pg.tap('.sh [data-act="reqtpl"][data-k="pt"]');await pg.waitForTimeout(150);
  ok(scheme+': the PT update chip fills the box',(await pg.inputValue('#reqText')).startsWith('My PT changed'));
  await pg.fill('#reqText','New PT plan from today');
@@ -77,9 +77,9 @@ for(const scheme of ['light','dark']){
  ok(scheme+': PT request saved with text read from PDF and photo',req&&req.attachments.length===2&&req.attachments.some(a=>a.text.includes('Wall slides'))&&req.attachments.some(a=>a.text.includes('Side plank')),JSON.stringify(req&&req.attachments.map(a=>a.text.slice(0,20))));
  ok(scheme+': after Send the thread stays open with the message in it',(await pg.textContent('.sh-nav .ttl'))==='Coach'&&(await pg.textContent('.sh .msgs')).includes('New PT plan from today'));
  await pg.tap('.sh [data-act="close"]');await pg.waitForTimeout(200);
- await go(pg,'coach');await pg.waitForTimeout(200);await pg.tap('.row[data-act="thread"]');await pg.waitForTimeout(300);
+ await go(pg,'coach');await pg.waitForTimeout(200);await pg.tap('#view .sec-h [data-act="thread"]');await pg.waitForTimeout(300);
  ok(scheme+': the thread shows the attachments on the message',await pg.$$eval('.sh .msg.me',x=>x.length>0&&x[x.length-1].querySelectorAll('.att .a').length===2));await pg.tap('.sh [data-act="close"]');await pg.waitForTimeout(200);
- await openSettings(pg);await pg.waitForTimeout(250);await pg.tap('.sh [data-act="gear"][data-id="new"]');await pg.waitForTimeout(200);await pg.fill('#gnName','Nike Pegasus 41');await pg.fill('#gnSince','2026-10-20');await pg.fill('#gnBase','10');await pg.tap('[data-act="gearsave"]');await pg.waitForTimeout(300);
+ await openSettings(pg);await pg.waitForTimeout(250);await pg.tap('#view [data-act="gear"][data-id="new"]');await pg.waitForTimeout(200);await pg.fill('#gnName','Nike Pegasus 41');await pg.fill('#gnSince','2026-10-20');await pg.fill('#gnBase','10');await pg.tap('[data-act="gearsave"]');await pg.waitForTimeout(300);
  const shoeMi=String(Math.round((10+Object.entries(seed).filter(([k,v])=>k.startsWith('runs/')&&v.date>='2026-10-20'&&!v.shoe).reduce((a,[,v])=>a+(+v.miles||0),0))*10)/10)+' mi';
  ok(scheme+': shoes added with miles counted ('+shoeMi+')',(await pg.$$eval('[data-act="gear"]',x=>x.map(e=>e.textContent))).some(t=>t.includes('Pegasus')&&t.includes(shoeMi)));
  const gid=await pg.evaluate(()=>{const it=((__store['settings/gear']||{}).items||[]).find(x=>x.name==='Nike Pegasus 41');return it&&it.id;});
@@ -110,7 +110,7 @@ for(const scheme of ['light','dark']){
  // offline relaunch uses cache
  await pg.evaluate(()=>{window.supabase=undefined;});
  ok(scheme+': local cache written for fast relaunch',await pg.evaluate(()=>{const c=JSON.parse(localStorage.getItem('fp-cache')||'null');return !!c&&c.rows.length>100;}));
- await openSettings(pg);await pg.waitForTimeout(250);await pg.tap('.sh [data-act="signout"]');await pg.waitForTimeout(600);
+ await openSettings(pg);await pg.waitForTimeout(250);await pg.tap('#view [data-act="signout"]');await pg.waitForTimeout(600);
  ok(scheme+': sign out returns to sign-in screen',await pg.isVisible('.auth #auIn'));
  ok(scheme+': no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // ---- platform: expired sign-in and an empty read ----

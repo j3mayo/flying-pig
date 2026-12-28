@@ -948,7 +948,8 @@ function screensExp(t, E) {
       "progress",
       RB_END && t <= RB_END ? "phase-rebuild" : "phase-build",
     );
-    add("weekPlan", "week");
+    // The Week view's Distance is the week's miles line (done of planned), the same shared number as Today's.
+    add("weekMiles", "week");
   }
   if (inProg && (E.lifts > 0 || E.lifted > 0)) add("weekLifts", "today");
   add("readiness", "ready");
@@ -978,8 +979,8 @@ function screensExp(t, E) {
   // Today's Also card says "PT session" with the done count; the title with its move count is on the day sheet. The PT tab
   // (rebuild slice 5) shows the session's done count and the PT at home count on its cards (no PT at home on race day).
   if (E.ptTitle && p.extra) add("ptTitle", "daysheet");
-  if (E.ptDone && p.extra) add("ptDone", "today", "pt");
-  if (PTDAILY.length && t !== RACE) add("homePT", "pt");
+  if (E.ptDone && p.extra) add("ptDone", "today", "pt", "ptsess");
+  if (PTDAILY.length && t !== RACE) add("homePT", "pt", "pthome");
   if (PTDAILY.length && t !== RACE) add("homePT", "today");
   // Today's scores row: sleep, HRV and resting heart rate (a reading or "No data").
   ["sleep", "hrv", "rhr"].forEach((k) => add("metric." + k, "today"));
@@ -1245,7 +1246,7 @@ async function runDate(b, T) {
     pg = await ctx.newPage();
   await pg.clock.install({ time: new Date(`${T}T${CLOCK[T] || "10:00"}:00${offset(T)}`) });
   const errs = [];
-  pg.on("pageerror", (e) => errs.push(e.message));
+  pg.on("pageerror", (e) => errs.push(e.message + (process.env.NUMCHECK_STACK ? " @ " + String(e.stack).split("\n").slice(1, 4).join(" ") : "")));
   await pg.route("**/*", (r) => {
     const u = r.request().url();
     if (u.includes("supabase-js"))
@@ -1390,8 +1391,30 @@ async function runDate(b, T) {
   await W(300);
   await read("week");
   {
-    // the day sheet opens from today's row of the Week list (a day with no plan row has a plain row, no sheet control)
-    await open("daysheet", "daysheet", { d: T }, !!plan(T) || hasRun);
+    // The day sheet opens from a session of today's row in the Week list: its sheet, its ··· menu, then "See the whole day"
+    // (rebuild slice 7). A day with no session has no such path, and the sheet is opened directly.
+    await close();
+    const via = await pg.evaluate(async (T) => {
+      const w = (ms) => new Promise((r) => setTimeout(r, ms));
+      const s = [...document.querySelectorAll(`#view [data-act="sess"][data-d="${T}"]`)].find((x) => x.getClientRects().length);
+      if (!s) return false;
+      s.scrollIntoView({ block: "center" });
+      s.click();
+      await w(600);
+      const m = document.querySelector('#sh [data-act="sessmenu"]');
+      if (!m) return false;
+      m.click();
+      await w(600);
+      const d = document.querySelector('#sh [data-act="daysheet"]');
+      if (!d) return false;
+      d.click();
+      return true;
+    }, T);
+    if (via) await W(400);
+    else {
+      if (plan(T) && Object.keys(plan(T)).some((k) => ["run", "lift", "extra", "soccer"].includes(k))) noCtl.push("daysheet");
+      await act("daysheet", { d: T });
+    }
     const r = await read("daysheet");
     ok("screen daysheet opens", r.open && r.text.length > 20, r.text.slice(0, 60));
     await close();
@@ -1404,7 +1427,7 @@ async function runDate(b, T) {
     Object.fromEntries(
       [...document.querySelectorAll('#view [data-act="level"][data-n]')].map((e) => [
         e.dataset.n,
-        [...e.querySelectorAll(".v, .pill")].map((x) => x.textContent.trim()).join("|"),
+        [...e.querySelectorAll(".v, .pill, .tag")].map((x) => x.textContent.trim()).join("|"),
       ]),
     ),
   );
@@ -1416,14 +1439,18 @@ async function runDate(b, T) {
   await act("phase", { p: "build" });
   const ph2 = await read("phase-build");
   ok("screen phase-build opens", ph2.open);
+  // Each level is a pushed page (rebuild slice 7), opened from its card on Program and left with Back.
+  await close();
   for (const u of UPS) {
     await open("level-" + u.n, "level", { n: String(u.n) });
     const r = await read("level-" + u.n);
     ok(
       `screen level ${u.n} opens`,
-      r.open && r.text.includes("Level " + u.n),
+      !r.open && r.text.includes("Level " + u.n),
       r.text.slice(0, 60),
     );
+    await pg.evaluate(() => document.getElementById("backBtn").click());
+    await W(350);
   }
   await tab("progress");
   await read("progress");
@@ -1457,6 +1484,37 @@ async function runDate(b, T) {
   await read("lift");
   await tab("pt");
   await read("pt");
+  {
+    // The PT tab's two cards (session, PT at home) are read as their own screens, as the PT sheets were before slice 5:
+    // each must show its count from the shared number.
+    const sub = async (name, sel) => {
+      const r = await pg.evaluate((sel) => {
+        const root = document.querySelector(sel);
+        if (!root) return null;
+        return {
+          text: root.textContent.replace(/\s+/g, " "),
+          nums: [...root.querySelectorAll("[data-num]")].map((e) => ({ k: e.dataset.num, t: e.textContent.trim(), f: e.dataset.fmt || "" })),
+        };
+      }, sel);
+      if (r) {
+        texts[name] = r.text;
+        r.nums.forEach((x) => {
+          (seen[x.k] = seen[x.k] || new Set()).add(name);
+          (vals[x.k] = vals[x.k] || []).push({ s: name, t: x.t, f: x.f });
+        });
+      }
+      return r;
+    };
+    const ptP = plan(T) || {};
+    if (E.ptDone && ptP.extra) {
+      const r = await sub("ptsess", '#view [data-card="ptsess"]');
+      ok("screen ptsess opens", !!r && r.nums.some((x) => x.k === "ptDone"), r ? r.text.slice(0, 60) : "no session card");
+    } else ok("screen ptsess not shown today (n/a)", true);
+    if (PTDAILY.length && T !== RACE) {
+      const r = await sub("pthome", '#view [data-card="pthome"]');
+      ok("screen pthome opens", !!r && r.nums.some((x) => x.k === "homePT"), r ? r.text.slice(0, 60) : "no PT at home card");
+    } else ok("screen pthome not shown today (n/a)", true);
+  }
   ok(
     "every sheet opens from a control the screen shows",
     !noCtl.length,
@@ -1564,8 +1622,11 @@ async function runDate(b, T) {
             : SHEET_WORD[ph];
       if (!sw || !sheet.includes(sw))
         badSheet.push(`Level ${u.n} is "${ph}", its sheet lacks "${sw}"`);
-      if ((ph === "answer") !== sheet.includes("Your answer"))
-        badSheet.push(`Level ${u.n} is "${ph}", its sheet ${ph === "answer" ? "lacks" : "shows"} the answer buttons`);
+      // The answer buttons show while an answer is due, and after it is sent until the answer-by day (a new pick sends a new
+      // answer: owner decision, rebuild slice 7).
+      const ansOn = ph === "answer" || (ph === "sent" && !!st.by && st.by >= T);
+      if (ansOn !== sheet.includes("Your answer"))
+        badSheet.push(`Level ${u.n} is "${ph}", its sheet ${ansOn ? "lacks" : "shows"} the answer buttons`);
     });
     ok("Program shows every level row in its state", !bad.length, bad.join("; "));
     ok("each level sheet shows the level's state", !badSheet.length, badSheet.join("; "));

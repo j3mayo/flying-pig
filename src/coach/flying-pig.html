@@ -1964,6 +1964,8 @@ button.prow:active {
 .wchips button::after{content:"";position:absolute;inset:-4px 0}
 .wchips .more{width:44px;padding:0;display:flex;align-items:center;justify-content:center;margin-left:auto}
 .wchips .more svg{width:20px;height:20px}
+/* At 320 the five chips fit one row: the rest chip drops its word (its label still says rest), tighter padding. */
+@media (max-width:379px){.wchips{gap:5px}.wchips button{padding:0 9px}.wchips .rw{display:none}.wchips .more{width:38px}}
 .wnote{font-size:13px;color:var(--label-2);margin:-4px 0 10px}
 .wth,.wtr{display:grid;grid-template-columns:30px minmax(0,1fr) 74px 60px 44px;gap:10px;align-items:center;text-align:center;padding:0 8px}
 .wth{height:24px;font:500 12px var(--font);color:var(--label-3)}
@@ -2355,6 +2357,141 @@ button.fld {
 #rfEffL{display:block;font:15px var(--font);color:var(--label-2);margin:2px 0 8px}.rfeffs{gap:8px;margin:0 0 12px}.rfeffs button{min-height:48px;font-size:17px}
 /* At 320 a session name keeps its words: the card title steps down to 18 px before it would cut. */
 @media (max-width: 359px){.scard h3{font-size:18px}.scard .startb{padding:0 14px}}
+/* Plan, Coach, Settings and the + menu (rebuild slices 7 and 8, from the prototype's Plan, session sheet and menus). */
+.pseg{margin:4px 0 6px}
+.wknav{display:flex;align-items:center;justify-content:space-between;gap:10px;height:52px;margin:6px -20px 0;padding:0 20px;position:sticky;top:0;z-index:4;background:var(--bg);border-bottom:1px solid var(--hair)}
+.wknav .gbtn svg{fill:none;stroke:currentColor;stroke-width:1.8}
+.wknav .gbtn:disabled{opacity:.35}
+.wkt{min-width:0;text-align:center}
+.wkt b{display:block;font:700 17px/1.2 var(--font)}
+.wkt small{display:block;font-size:13px;color:var(--label-2)}
+.tot{display:flex;gap:24px;padding:12px 4px 14px}
+.tot>div{min-width:0}
+.tot b{display:block;font:600 20px/1.2 var(--font);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tot b u{text-decoration:none;font-size:13px;font-weight:500;color:var(--label-2);margin-left:2px}
+.tot small{font-size:13px;color:var(--label-2);font-weight:500}
+.wkdraft{font-size:13px;color:var(--label-3);padding:0 4px 10px}
+.pd{display:flex;align-items:stretch;min-height:60px;margin-bottom:8px;gap:8px;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
+.pd .dt{flex:none;width:44px;text-align:center;padding:9px 0 0;border:0;background:none;color:inherit;border-radius:var(--r-ctl);cursor:pointer;align-self:stretch}
+.pd .dt small{display:block;font:600 12px var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--label-3)}
+.pd .dt b{font:600 17px var(--font);color:var(--label-2)}
+.pd .dt i{display:block;font:500 15px/1 var(--font);color:var(--label-3);margin-top:2px;font-style:normal}
+.pd.td .dt b,.pd.td .dt small{color:var(--label)}
+.pd .its{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.it{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 14px;border-radius:18px;background:var(--glass);border:1px solid var(--hair);color:var(--label);font:inherit;text-align:left;cursor:pointer}
+button.it:active{transform:scale(.985)}
+.it .dotc{width:8px;height:8px;border-radius:50%;background:var(--c,var(--label-3));flex:none}
+.it .tx{min-width:0;flex:1}
+.it b{display:block;font-size:15px;font-weight:600}
+.it small{display:block;font-size:13px;color:var(--label-2)}
+.it .chk{width:22px;height:22px;border-radius:50%;flex:none;position:relative;background:var(--good);border:1.5px solid var(--good)}
+.it .chk::after{content:"";position:absolute;left:6.5px;top:3px;width:5px;height:10px;border:solid var(--on-mark);border-width:0 2px 2px 0;transform:rotate(42deg)}
+.it .chk.lite{background:none;border-color:transparent}
+.it .chk.lite::after{border-color:var(--good)}
+.it.restday{background:none;border-style:dashed;color:var(--label-3)}
+.it.restday b{font-weight:500;color:var(--label-3)}
+.it.skip b{color:var(--label-3);text-decoration:line-through}
+.it.skip small{color:var(--label-3)}
+.it.skip .dotc{background:none;border:1.5px solid var(--label-3)}
+.it.ghost{min-height:44px;background:none;border-color:transparent}
+.it.ghost b{font-size:13px;font-weight:600;color:var(--label-2)}
+.it.dn b{color:var(--label)}
+.it.lift-up{transform:translateY(-2px);background:var(--glass2);border-color:rgba(255,255,255,.3);box-shadow:0 14px 34px rgba(0,0,0,.5)}
+.moving .it:not(.lift-up){opacity:.6}
+.moving .pd{margin-bottom:14px;cursor:pointer}
+.moving .pd.drop .its{outline:1.5px dashed var(--label-3);outline-offset:-1.5px;border-radius:18px}
+.moving .pd.drop .dt b{color:var(--label)}
+.moving .pd.drop:active .its{background:var(--glass2)}
+.moving .pd.nodrop{opacity:.4;cursor:default}
+.movebar{position:sticky;bottom:calc(var(--bar-gap) + 74px);z-index:16;display:flex;align-items:center;justify-content:space-between;gap:10px;height:52px;margin:10px 0 0;padding:0 8px 0 20px;border-radius:999px;background:var(--toast-glass);border:1px solid var(--hair);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);font-size:15px}
+.movebar span{min-width:0}
+.movebar button{flex:none;position:relative;height:40px;padding:0 16px;border:0;border-radius:999px;background:var(--glass2);color:var(--label);font:600 15px var(--font);cursor:pointer}
+.movebar button::before{content:"";position:absolute;inset:-6px}
+.card1{display:block;width:100%;padding:16px;margin-bottom:10px;border-radius:24px;background:var(--glass);border:1px solid var(--hair);color:var(--label);font:inherit;text-align:left}
+button.card1{cursor:pointer}
+button.card1:active{transform:scale(.985)}
+.pcard{margin-top:6px}
+.pdays{display:flex;align-items:baseline;gap:8px;margin-top:6px;min-width:0}
+.num30{font:600 30px/1.1 var(--font);letter-spacing:-.02em;font-variant-numeric:tabular-nums;flex:none}
+.mchart{display:flex;align-items:flex-end;gap:4px;height:70px;margin-top:12px}
+.mchart i{flex:1;min-width:2px;border-radius:3px;background:rgba(255,255,255,.38);position:relative}
+.mchart i.old{background:rgba(255,255,255,.2)}
+.mchart i.now{background:var(--label)}
+.mchart i.now::after{content:"";position:absolute;left:0;right:0;bottom:-5px;height:2px;border-radius:1px;background:var(--label)}
+.mlab{position:relative;height:16px;margin-top:8px;font-size:12px;color:var(--label-2)}
+.mlab span{position:absolute;top:0;white-space:nowrap;transform:translateX(-50%)}
+.mlab span.lft{transform:none}
+.mlab span.rt{right:0;transform:none}
+.pcard .pstage{margin:12px -16px -16px;padding:0 16px;border-top:1px solid var(--hair);background:none;width:calc(100% + 32px)}
+/* The stage gets the whole first line (it never cuts at 320); the level and this week's miles share the second. */
+.pcard .pstage .s2{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0}
+.pcard .pstage .s2 .s{min-width:0}
+.pcard .pstage .s2 .v{flex:none;font-size:15px;color:var(--label-2);margin:0}
+.pnext.card1{display:flex;padding:12px 16px;border-radius:18px;margin:0 0 10px}
+.lv{display:flex;align-items:center;gap:14px;padding:14px 16px}
+.lv .num{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;font:600 17px var(--font);color:var(--label-2);flex:none}
+.lv.now .num{background:var(--label);border-color:var(--label);color:var(--bg)}
+.lv .mn{min-width:0;flex:1}
+.lv b{display:block;font-size:17px;font-weight:600}
+.lv small{display:block;font-size:13px;color:var(--label-2)}
+.tag{display:inline-flex;align-items:center;gap:4px;margin-left:auto;flex:none;padding:5px 10px;border-radius:999px;background:var(--glass2);color:var(--label-2);font:600 12px var(--font);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.tag.cur{background:rgba(255,255,255,.14);color:var(--label)}
+.tag.due{color:var(--warn-ink)}
+.tag svg{width:13px;height:13px}
+.pk.pgk{display:block;color:var(--label-2)}
+.ansb .seg{margin-top:4px}
+.ansb .chk{margin-left:auto;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);flex:none;position:relative}
+.ansb .chk.y{background:var(--tint);border-color:var(--tint)}
+.ansb .chk.y::after{content:"";position:absolute;left:6.5px;top:3px;width:5px;height:10px;border:solid var(--on-tint);border-width:0 2px 2px 0;transform:rotate(42deg)}
+.ansb .cta{margin-top:12px}
+.ansres .para{margin:0}
+/* Session sheet and menus */
+.ssh{display:flex;align-items:flex-start;gap:12px}
+.ssh .mn{flex:1;min-width:0}
+.ssh .gbtn{margin-top:2px}
+.ssh .gbtn svg{fill:currentColor;stroke:none}
+.sbtns{margin-top:16px}
+.sbtns .btnrow{margin-top:0}
+.pf .tbtn{margin-top:8px}
+.bl .nt{color:var(--label)}
+.mlist{margin-top:8px}
+.mrow.ic .ico{width:34px;height:34px;border-radius:10px;background:var(--glass2);color:var(--label)}
+.mrow.ic .ico svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mrow .mn{flex:1;min-width:0}
+.mrow .mn b{display:block;font-size:17px;font-weight:600}
+.mrow .mn small{display:block;font-size:13px;font-weight:400;color:var(--label-2)}
+.mrow>.l1{flex:1;min-width:0}
+.mrow svg.chev,.mrow>svg:last-child{flex:none;color:var(--label-3)}
+.quick.ql{justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:10px -20px 12px;padding:0 20px}
+.quick.ql::-webkit-scrollbar{display:none}
+.quick.ql button{flex:none}
+/* Check-in and weight */
+.ckq{margin-top:10px}
+.cklbl{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font:600 15px var(--font);margin-top:10px}
+.hint{font-size:13px;font-weight:400;color:var(--label-3);white-space:nowrap}
+.scale.cks{grid-template-columns:repeat(5,1fr)}
+.scale.cks:has(button:nth-child(6)){grid-template-columns:repeat(6,1fr)}
+.pf input.txt,.pf textarea.txt{display:block;width:100%;margin-top:8px;padding:12px 14px;border-radius:var(--r-ctl);border:1px solid var(--hair);background:var(--glass);color:var(--label);font:400 17px/1.35 var(--font);resize:none}
+.pf input.txt::placeholder,.pf textarea.txt::placeholder{color:var(--label-3)}
+.stepper.wst .smi input{width:4ch}
+.err{font-size:13px;font-weight:500;color:var(--warn-ink);margin:0 4px;text-align:center}
+.err:not(:empty){margin:-2px 4px 10px}
+/* Coach conversation */
+.cmsgs{padding:4px 0 8px}
+/* A long message on the Coach page clamps at four lines; the thread sheet has the whole text. The clamped box has no padding, so no part of a fifth line shows. */
+.cmsgs .mt{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;padding:0}
+.m{max-width:86%;padding:10px 14px;border-radius:20px;font-size:17px;line-height:1.35;white-space:normal;word-break:break-word}
+.m.u{justify-self:end;background:var(--tint);color:var(--on-tint);border-bottom-right-radius:6px}
+.m.c{justify-self:start;background:var(--glass2);color:var(--label);border-bottom-left-radius:6px}
+.m.c.soft{color:var(--label-2);background:var(--glass);border:1px dashed var(--sep)}
+.m .st{display:block;font-size:12px;opacity:.75;margin-top:4px}
+.ccompose{display:flex;align-items:flex-end;gap:8px;margin-top:6px}
+.ccompose input{flex:1;min-width:0;height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--hair);background:var(--glass);color:var(--label);font:400 17px var(--font)}
+.ccompose input::placeholder{color:var(--label-3)}
+.csend{flex:none;width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:999px;background:var(--tint);color:var(--on-tint);font:600 15px var(--font);cursor:pointer}
+.csend svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.hbtn.icn{font-size:26px;font-weight:300;line-height:1}
+.scard.skip h3{color:var(--label-3);text-decoration:line-through}
 </style>
 
 <div class="spl" id="spl" aria-hidden="true"><svg viewBox="0 0 512 512"><rect x="128" y="102" width="44" height="308" rx="22" fill="currentColor"/><rect x="340" y="102" width="44" height="308" rx="22" fill="currentColor"/><path class="pl" pathLength="1" d="M80 268H170L205 190L250 345L290 228L315 268H430" fill="none" stroke="var(--run)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
@@ -2377,7 +2514,7 @@ button.fld {
 <script>
 (function(){
 { const spl=document.getElementById("spl"); if(spl){ const gone=()=>spl.remove(); spl.addEventListener("animationend",e=>{ if(e.target===spl) gone(); }); setTimeout(gone,2500); } }
-const S = {plan:{}, runs:[], loads:[], liftlog:{}, daily:{}, settings:{}, coach:null, goals:null, goalSug:null, ptDaily:null, gear:null, milestones:null, requests:[], updates:[], notes:[], program:null, import:null, fuel:null, loaded:false, got:{}};
+const S = {plan:{}, planRaw:{}, edits:{}, runs:[], loads:[], liftlog:{}, daily:{}, settings:{}, coach:null, goals:null, goalSug:null, ptDaily:null, gear:null, milestones:null, requests:[], updates:[], notes:[], program:null, import:null, fuel:null, loaded:false, got:{}};
 let assets = null, reqDraft = {kind:"change", files:[]};
 let db = null, tab = "today", rq = false;
 try{ const t = localStorage.getItem("fp_tab"); if(t) tab = t; }catch(e){}
@@ -2385,7 +2522,7 @@ try{ const t = localStorage.getItem("fp_tab"); if(t) tab = t; }catch(e){}
    (a stack with Back). For now Run shows the Progress view and Lift and PT are short views of rows that exist elsewhere.
    Old links and saved tabs land where that content lives now: Progress, Health and Runs are Run; Lifts is Lift; You is
    Coach; Fuel is a row on Today; Schedule and Week are the Week segment of Plan. */
-const TABS = ["today","run","lift","pt"], PAGES = {plan:"Plan", coach:"Coach", runs:"Run history", health:"Health and trends", day:"Day", run:"Run", lifts:"Lift history", lift:"Lift", pastlift:"Log a past lift"}, TAB_TITLE = {today:"Today", run:"Run", lift:"Lift", pt:"PT"};
+const TABS = ["today","run","lift","pt"], PAGES = {plan:"Plan", coach:"Coach", settings:"Settings", level:"Level", runs:"Run history", health:"Health and trends", day:"Day", run:"Run", lifts:"Lift history", lift:"Lift", pastlift:"Log a past lift"}, TAB_TITLE = {today:"Today", run:"Run", lift:"Lift", pt:"PT"};
 /* A page is known by its kind; a run's page carries its id ("run:<id>"). */
 const pageKind = p => p ? String(p).split(":")[0] : "";
 const pages = [], pageY = [], scrollAt = {};   /* the page stack, each page's scroll, each tab's scroll */
@@ -2615,8 +2752,12 @@ function weekNums(m){ const days=Array.from({length:7},(_,i)=>addDays(m,i)), row
   const runOn=d=>{ const r=dayPlan(d).run; return r&&+r.miles>0?r:null; };
   const whole=days.every(d=>S.plan[d]||d===prog().race||!progSess(d).length);
   const live=rows.length&&(whole||!w)?{miles:r1(sum(days.map(d=>{ const r=runOn(d); return r?+r.miles:0; }))), long:Math.max(0,...days.map(d=>{ const r=runOn(d); return r&&r.long?+r.miles:0; }))}:null;
-  const table=w?{miles:weekMiles(w), long:+w.long||0}:null, src=live||table||{miles:0, long:0};
-  return {m, live, table, plan:src.miles, long:src.long, ran:weekRan(m), lifts:rows.filter(p=>p.lift).length, lifted:days.filter(liftDone).length}; }
+  /* A week read from the program's table takes the session edits too (ED: miles skipped, moved or added on its days), so a
+     skip shows in the week's miles at once, as it does in a week the coach has written. */
+  const table=w?{miles:weekMiles(w), long:+w.long||0}:null, src=live||(table?{miles:Math.max(0,r1(table.miles+(ED[m]||0))), long:table.long}:null)||{miles:0, long:0};
+  /* Runs planned: the days with a run, from the plan rows (edits included), else the program's sessions for the day. Done: the days with a run logged. */
+  const runsPlan=days.filter(d=>{ const r=S.plan[d]; return r?!!(dayPlan(d).run&&+dayPlan(d).run.miles>0):d===prog().race||progSess(d).some(x=>+x.miles>0); }).length;
+  return {m, live, table, plan:src.miles, long:src.long, ran:weekRan(m), lifts:rows.filter(p=>p.lift).length, lifted:days.filter(liftDone).length, runsPlan, runsDone:days.filter(d=>runsOn(d).length).length}; }
 /* The one wording of a week's miles (done of planned) and of its lifts. */
 const wkOf=(ran,plan)=>`${wkMi(ran)} of ${wkMi(plan)} mi`;
 /* A week's miles line: done of planned; with nothing planned, the miles run; with neither, nothing (never "0 of 0 mi"). */
@@ -2669,6 +2810,46 @@ function dayPlan(d){ const p=S.plan[d]||{}; if(p.run&&+p.run.miles>0) return p;
   if(d!==prog().race){ const pr=!S.plan[d]&&d>=todayISO()?progRun(d):null; return pr?{run:pr}:p; }
   const s=progSess(d).find(x=>+x.miles>=26), mi=s?+s.miles:26.2;
   return Object.assign({}, p, {run:{miles:mi, label:`Marathon ${r1(mi)} mi`, detail:String((s&&s.detail)||"").trim(), long:true}}); }
+/* ---------- session edits (rebuild slice 8) ----------
+   Skip, move, add, delete and a note on a planned session are instant. Each is one row in edits/{id}, never a plan/* row:
+   {created, kind:"skip"|"move"|"add"|"note", date, session:"run"|"lift"|"pt"|"soccer", title, status:"pending",
+    to (move: the day it goes to), run {miles, label} (add a run), lift ("A" to "D", add a lift), note (note: "" clears it)}.
+   The coach folds each pending one into the plan at its next review and then marks it handled (status "done"); the app
+   reads only pending ones. overlay() lays them over the plan rows in the order they were made, so S.plan is the plan as it
+   now stands and every screen and every shared number reads it (S.planRaw keeps the rows as the coach wrote them). A day
+   with no plan row gets a row of its own here (_ov), carrying the program's run for the day (prov) while it is today or later,
+   so it stays a draft. One session of a kind per day (the plan row's shape): an edit that no longer fits (its session is
+   gone, or the day it moves or adds to already holds one of that kind) changes nothing. */
+const EDIT_K=["run","lift","pt","soccer"];
+let ED={}, EDCH={}, planKey=null;
+const edPending=()=>Object.entries(S.edits||{}).map(([id,e])=>Object.assign({id},e)).filter(e=>e&&(!e.status||e.status==="pending")&&typeof e.date==="string"&&EDIT_K.includes(e.session)&&["skip","move","add","note"].includes(e.kind)).sort((a,b)=>String(a.created||"").localeCompare(String(b.created||""))||a.id.localeCompare(b.id));
+function overlay(raw){ const P=Object.assign({}, raw), t=todayISO(), mine=new Set(), ck=(d,k)=>d+"|"+k; ED={}; EDCH={};
+  const own=d=>{ if(!mine.has(d)){ mine.add(d); if(raw[d]) P[d]=Object.assign({}, raw[d]); else { P[d]={_ov:true}; const pr=d>=t&&d!==prog().race?progRun(d):null; if(pr) P[d].run=Object.assign({}, pr); } } return P[d]; };
+  const has=(r,k)=>k==="run"?!!(r.run&&+r.run.miles>0):k==="lift"?!!r.lift:k==="pt"?!!r.extra:!!r.soccer;
+  const dm=(d,v)=>{ const m=monday(d); ED[m]=r1((ED[m]||0)+v); };
+  const take=(r,d,k)=>{ if(!has(r,k)) return null; let v;
+    if(k==="run"){ v=r.run; r.run=null; dm(d,-(+v.miles||0)); } else if(k==="lift"){ v=r.lift; delete r.lift; }
+    else if(k==="pt"){ v={extra:r.extra, ptGroup:r.ptGroup||""}; delete r.extra; delete r.ptGroup; } else { v=true; r.soccer=false; }
+    return v; };
+  const put=(r,d,k,v)=>{ if(k==="run"){ r.run=v; dm(d,+v.miles||0); } else if(k==="lift") r.lift=v; else if(k==="pt"){ r.extra=v.extra; if(v.ptGroup) r.ptGroup=v.ptGroup; else delete r.ptGroup; } else r.soccer=true; };
+  /* What follows a session when it moves: whether the app added it, and its note. */
+  const carry=(a,b,k)=>{ ["_add","_note"].forEach(f=>{ if(a[f]&&a[f][k]!=null){ b[f]=Object.assign({}, b[f], {[k]:a[f][k]}); a[f]=Object.assign({}, a[f]); delete a[f][k]; } }); };
+  edPending().forEach(e=>{ const k=e.session, d=e.date;
+    if(k==="run"&&d===prog().race) return;
+    if(e.kind==="skip"){ const r=own(d), v=take(r,d,k); if(v==null) return;
+      const ids=(EDCH[ck(d,k)]||[]).concat(e.id); EDCH[ck(d,k)]=ids; r._skip=(r._skip||[]).concat({k, v, id:e.id}); }
+    else if(e.kind==="move"){ const to=e.to; if(typeof to!=="string"||!to||to===d||(k==="run"&&to===prog().race)) return; const r=own(d), tr=own(to); if(has(tr,k)) return; const v=take(r,d,k); if(v==null) return;
+      put(tr,to,k,v); carry(r,tr,k); EDCH[ck(to,k)]=(EDCH[ck(d,k)]||[]).concat(e.id); delete EDCH[ck(d,k)];
+      r._out=(r._out||[]).concat({k, v, to, id:e.id}); tr._in=Object.assign({}, tr._in, {[k]:{from:d, id:e.id}}); }
+    else if(e.kind==="add"){ const tr=own(d); if(has(tr,k)||(tr._skip||[]).some(x=>x.k===k)) return;
+      const mi=r1(+((e.run||{}).miles)||0), v=k==="run"?{miles:mi, label:`Easy ${mi} mi`, long:false, added:true}:k==="lift"?String(e.lift||""):k==="pt"?{extra:"PT session", ptGroup:""}:true;
+      if(k==="run"&&!(mi>0&&mi<=50)) return; if(k==="lift"&&!/^[A-D]$/.test(v)) return;
+      put(tr,d,k,v); tr._add=Object.assign({}, tr._add, {[k]:e.id}); EDCH[ck(d,k)]=[e.id]; }
+    else { const r=own(d); if(!has(r,k)&&!(r._skip||[]).some(x=>x.k===k)) return;
+      r._note=Object.assign({}, r._note, {[k]:{text:String(e.note||"").trim().slice(0,280), id:e.id}}); EDCH[ck(d,k)]=(EDCH[ck(d,k)]||[]).concat(e.id); } });
+  return P; }
+/* Re-lay the edits when the plan rows, the edits, the program or the day change (force after a snapshot). */
+function planSync(force){ const k=[S.planRaw, S.edits, S.program, todayISO()]; if(!force&&planKey&&k.every((x,i)=>x===planKey[i])) return; planKey=k; S.plan=overlay(S.planRaw||{}); }
 /* The arc: one column per week from the first known week to race week, planned as an outline, run miles as a fill. */
 function arcCard(t){ const P=prog(); if(P.shape!=="new"||!P.race) return "";
   const st=stage(t), mt=monday(t), rb=P.rebuild, b=P.build, first=monday((P.before[0]||{}).start||rb.start||t), last=monday(P.race);
@@ -2686,7 +2867,7 @@ function arcCard(t){ const P=prog(); if(P.shape!=="new"||!P.race) return "";
   return `<button class="arc" type="button" data-act="myplan" aria-label="${esc(aria)}${twv?` This week ${esc(twv)}.`:""}"><div class="arc-top"><span class="t" data-num="stage">${esc(st.label)}</span>${twv?`<span class="r" data-num="weekMiles">${esc(twv)}</span>`:""}${CHEV}</div>
     <div class="arc-cols" aria-hidden="true">${bars}</div><div class="arc-ph" aria-hidden="true">${groups.map(g=>`<span style="flex:${g.n} 1 0"${g.k===cur?' class="on"':""}>${esc(g.l)}</span>`).join("")}</div></button>`; }
 
-window.FPX={fmt:(f,t)=>NUM_FMT[f](t), runStats:(k,t)=>{ const R=runStats(k,t||todayISO()); return {from:R.from, to:R.to, n:R.n, miles:R.miles, sec:R.sec, pace:R.pace}; }, readTime:x=>readTime(x), fmtTyped:x=>fmtTyped(x), coachAlerts:t=>coachAlerts(t||todayISO()), load:d=>dayLoad(d), prev:(id,d)=>prevFor(id,d), runKind:r=>runKind(r), runTarget:r=>runTarget(r), targetRows:r=>targetRows(r), axis:(lo,hi,o)=>lineAxis(lo,hi,o), chart:(p,o)=>lineChart(p,o), prog, stage, phaseFill, weekView, nextDecision:t=>nextDecision(t||todayISO()), numbers:d=>numbers(d), week:m=>weekNums(m), metricNow:(k,t)=>metricNow(k,t||todayISO()), coachLate:()=>coachLate(), strength:t=>strengthStatus(t||todayISO()), ready:t=>readiness(t||todayISO()), metric:(k,n)=>metricPts(k,n), rchange:(k,p)=>rangeChange(k,p), pillar:l=>pillarStatus(l), unwritten:d=>unwritten(d), keySession, wsteps:()=>W?wSteps():[], wstep:()=>wStep, wex:()=>W?W.exercises.map(e=>({name:e.name, simple:!!e.simple, block:e.block||"", pt:!!e.pt, target:e.target||"", sets:e.sets.length})):[]};
+window.FPX={fmt:(f,t)=>NUM_FMT[f](t), runStats:(k,t)=>{ const R=runStats(k,t||todayISO()); return {from:R.from, to:R.to, n:R.n, miles:R.miles, sec:R.sec, pace:R.pace}; }, readTime:x=>readTime(x), fmtTyped:x=>fmtTyped(x), coachAlerts:t=>coachAlerts(t||todayISO()), load:d=>dayLoad(d), prev:(id,d)=>prevFor(id,d), runKind:r=>runKind(r), runTarget:r=>runTarget(r), targetRows:r=>targetRows(r), axis:(lo,hi,o)=>lineAxis(lo,hi,o), chart:(p,o)=>lineChart(p,o), prog, stage, phaseFill, weekView, nextDecision:t=>nextDecision(t||todayISO()), numbers:d=>{ planSync(); return numbers(d); }, edits:()=>({pending:edPending().map(e=>e.id), delta:Object.assign({},ED)}), plan:d=>{ planSync(); const r=S.plan[d]; return r?JSON.parse(JSON.stringify(r)):null; }, week:m=>weekNums(m), metricNow:(k,t)=>metricNow(k,t||todayISO()), coachLate:()=>coachLate(), strength:t=>strengthStatus(t||todayISO()), ready:t=>readiness(t||todayISO()), metric:(k,n)=>metricPts(k,n), rchange:(k,p)=>rangeChange(k,p), pillar:l=>pillarStatus(l), unwritten:d=>unwritten(d), keySession, wsteps:()=>W?wSteps():[], wstep:()=>wStep, wex:()=>W?W.exercises.map(e=>({name:e.name, simple:!!e.simple, block:e.block||"", pt:!!e.pt, target:e.target||"", sets:e.sets.length})):[]};
 
 /* ---------- coach status: settings/coach, written at the start and end of each review ---------- */
 const SENT="Sent. The coach reads it at the next review.";
@@ -3235,9 +3416,6 @@ function warmSheet(d){ const t=d||todayISO(), w=warmState(t), keep=(dlg.open&&sh
 async function warmTick(id){ const t=shDay("warm")||todayISO(), cur=Object.assign({}, S.daily[t]||{}), warm=Object.assign({}, cur.warm||{});
   if(warm[id]) delete warm[id]; else warm[id]=true;
   try{ await db.collection("daily").doc(t).update({date:t, warm}); }catch(err){ failed(err); } finally{ if(dlg.open&&shIs("warm")) warmSheet(t); } }
-function checkinSheet(){ const t=todayISO();
-  openSheet(navBar(navBtn("close","Close"),"Check-in","")+`<div class="sh-body">${feelCard(t)}
-    <div class="group" style="margin-top:14px"><button class="row" type="button" data-act="logday"><div class="main"><div class="t">Add notes, sleep or weight</div></div>${CHEV}</button></div></div>`); }
 /* ---------- PT editor: daily checklist + PT session exercises ---------- */
 function ptEditSheet(){ const items=(S.ptDaily&&S.ptDaily.items)||[], ses=exFor("P");
   const grp=k=>items.map((x,i)=>({x,i})).filter(o=>(o.x.slot||"pm")===k).map(o=>`<button class="row" type="button" data-act="ptitem" data-i="${esc(o.x.id||o.i)}"><div class="main"><div class="t">${esc(o.x.name)}</div><div class="s">${esc(o.x.dose)}${(o.x.target||1)>1?` · ${o.x.target}x a day`:""}</div></div>${CHEV}</button>`).join("");
@@ -3677,8 +3855,14 @@ function viewToday() {
       (x) => x.k === "run" || x.k === "lift" || x.k === "soc",
     ),
     also = alsoCard(t);
-  return `<h1 class="large dt1">${esc(longDay(t))}</h1>${scoresRow(t)}${readyArc(t)}<div id="tlist">${top.length ? top.map((x) => sessCard(x, t, true)).join("") : todayNone(t)}</div>${also}${weekCard(t)}`;
+  /* A session skipped today stays on Today as a quiet card (struck through) that opens its sheet, where it can be put back. */
+  const skips = ((S.plan[t] || {})._skip || []).filter((s) => !sessHas(t, s.k)).map((s) => skipCard(s, t)).join("");
+  return `<h1 class="large dt1">${esc(longDay(t))}</h1>${scoresRow(t)}${readyArc(t)}<div id="tlist">${top.length ? top.map((x) => sessCard(x, t, true)).join("") : skips ? "" : todayNone(t)}${skips}</div>${also}${weekCard(t)}`;
 }
+const skipCard = (s, d) => {
+  const title = sessTitle(s.k, s.v);
+  return `<div class="scard skip" data-k="${SK[s.k]}" style="--c:${KC[s.k]}"><button class="tx" type="button" data-act="sess" data-d="${d}" data-k="${s.k}" aria-label="${esc(title)}, skipped. Open it"><span class="sk"><i class="dotc"></i>${KIND_W[s.k]}<span class="s2">· Skipped</span></span><h3 class="l1">${esc(title)}</h3></button></div>`;
+};
 /* What the Coach button's dot stands for: the same conditions that used to print rows on Today. */
 const NOTE_SEEN = "fp-note-seen";
 /* A note is known by its date and its words, so a note the coach rewrites on the same day counts as new. */
@@ -4435,16 +4619,73 @@ function runUntick(d) {
   );
 }
 function rfAfterMi(){ const f=RF; if(f.mode==="plan"&&(!rfPlanOk(f.date)||rfMi(f)!==r1(+dayPlan(f.date).run.miles))) f.mode="extra"; f.sure=""; drawRunForm(); }
-/* ---------- Plan: schedule, runs and lifts in one tab ---------- */
-function viewPlan(){
-  const segs=[["week","Week"],["program","Program"]];
-  const inner = planSeg==="program"?viewProgram():viewSchedule();
-  return `<h1 class="large">Plan</h1><div class="seg" role="group" aria-label="Plan view" style="margin:8px 0 16px">${segs.map(([k,l])=>`<button type="button" data-pseg="${k}" aria-pressed="${k===planSeg}">${l}</button>`).join("")}</div>${inner}`; }
-function planWeeks(){ const ks=Object.keys(S.plan).sort(); if(!ks.length) return []; const out=[]; let m=monday(ks[0]); const end=monday(ks[ks.length-1]);
-  while(m<=end){ const days=Array.from({length:7},(_,i)=>S.plan[addDays(m,i)]||{}); if(days.some(p=>Object.keys(p).length)) out.push({start:m, miles:r1(sum(days.map(p=>p.run?+p.run.miles||0:0))), long:Math.max(0,...days.map(p=>p.run&&p.run.long?+p.run.miles||0:0)), lifts:days.filter(p=>p.lift).length, week:(days.find(p=>p.week!=null)||{}).week}); m=addDays(m,7); } return out; }
-function weekRan(m){ return r1(sum(weekRuns(m).map(r=>+r.miles||0))); }
-function viewProgram(){ const P=prog(), t=todayISO(), mt=monday(t), upd=P.updated?`Updated ${esc(shortDate(P.updated))}.`:"";
-  /* The plan's source line only when it is a short note written for the owner; the coach's working notes stay off screen. */
+/* ---------- Plan (rebuild slice 7): Week and Program, from the approved prototype ---------- */
+function viewPlan(){ const segs=[["week","Week"],["program","Program"]];
+  const inner=planSeg==="program"?viewProgram():viewWeek();
+  return `<h1 class="large">Plan</h1><div class="seg pseg" role="group" aria-label="Plan view">${segs.map(([k,l])=>`<button type="button" data-pseg="${k}" aria-pressed="${k===planSeg}">${l}</button>`).join("")}</div>${inner}`; }
+function viewSchedule(){ return viewWeek(); }
+/* The week on screen (its Monday) and the session being moved, if any. */
+let planWk=null, moveSel=null;
+const SK={run:"run", lift:"lift", pt:"pt", soccer:"soc"}, KIND_W={run:"Run", lift:"Lift", pt:"PT", soccer:"Soccer"};
+/* The weeks the Week view reaches: from the first plan row or program week to race week (always this week). */
+function planRange(){ const t=todayISO(), P=prog(), ks=Object.keys(S.plan).filter(d=>!(S.plan[d]||{})._ov).sort();
+  const lo=[ks[0], (P.before&&P.before[0]||{}).start, P.rebuild&&P.rebuild.start, t].filter(Boolean).sort()[0], hi=[ks[ks.length-1], P.race, t].filter(Boolean).sort().pop();
+  return {lo:monday(lo), hi:monday(hi)}; }
+/* One planned session of a day, as the session sheet, its menu and the Week list read it. k: run, lift, pt or soccer. */
+const sessHas=(d,k)=>{ const p=dayPlan(d); return k==="run"?!!(p.run&&+p.run.miles>0):k==="lift"?!!p.lift:k==="pt"?!!p.extra:!!p.soccer; };
+const sessTitle=(k,v)=>k==="run"?shortRun(v||{}):k==="lift"?dayName(v):k==="pt"?"PT session":"Soccer";
+function sessInfo(d,k){ if(!EDIT_K.includes(k)||!d) return null; const r=S.plan[d]||{}, sk=(r._skip||[]).find(x=>x.k===k), note=((r._note||{})[k]||{}).text||"", added=!!(r._add&&r._add[k]);
+  if(sk&&!sessHas(d,k)) return {d, k, skip:true, v:sk.v, title:sessTitle(k,sk.v), eid:sk.id, note, added};
+  if(!sessHas(d,k)) return null;
+  const p=dayPlan(d), v=k==="run"?p.run:k==="lift"?p.lift:k==="pt"?{extra:p.extra}:true, x=dayItems(d).find(i=>i.k===SK[k])||{};
+  return {d, k, v, x, title:x.title||sessTitle(k,v), done:!!x.done, live:!!x.open, note, added, race:k==="run"&&d===prog().race, prov:k==="run"&&!!(v&&v.prov)}; }
+/* What a session's line says in the Week list. */
+function sessLine(i){ const d=i.d, x=i.x||{};
+  if(i.k==="run"){ const R=dayRun(d); if(R) return R.wait?"Marked done · waiting for the watch":`${R.mi} mi · ${runDid(R)}`; if(i.prov) return FROM_PROG; const tg=runTarget(i.v); return tg&&tg!==GOAL_UNSET?tg:`${r1(+i.v.miles)} mi`; }
+  if(i.k==="lift") return x.done||x.open?x.sub:exText(i.v);
+  if(i.k==="pt"){ const ps=ptSess(d); return ps.n?`${ps.done} of ${ps.n} moves`:"From your PT plan"; }
+  return x.done?"Played":soccerSub(dayPlan(d)); }
+/* A day's items in the Week list: its planned sessions, a run or lift logged with nothing planned, then what was skipped, then
+   where a session moved to (a quiet line that opens it on its new day). */
+function weekIts(d){ const r=S.plan[d]||{}, out=[];
+  EDIT_K.forEach(k=>{ const i=sessInfo(d,k); if(i&&!i.skip) out.push(Object.assign(i, {sub:sessLine(i)})); });
+  const R=dayRun(d); if(R&&!sessHas(d,"run")) out.unshift({d, k:"run", title:`Run · ${R.mi} mi`, sub:runDid(R), done:true, runId:R.id, extra:true});
+  if(!sessHas(d,"lift")){ const e=Object.entries(S.liftlog).find(([,l])=>l.date===d&&l.day&&l.day!=="P"&&l.status!=="in_progress"); if(e) out.push({d, k:"lift", title:liftTitle(e[1].day), sub:"Not planned", done:true, liftId:e[0], extra:true}); }
+  (r._skip||[]).forEach(s=>{ if(!sessHas(d,s.k)) out.push({d, k:s.k, title:sessTitle(s.k,s.v), sub:"Skipped", skip:true}); });
+  (r._out||[]).forEach(o=>{ if(sessHas(o.to,o.k)&&!sessHas(d,o.k)) out.push({d:o.to, k:o.k, title:sessTitle(o.k,o.v), sub:`Moved to ${fmtDate(o.to)}`, ghost:true}); });
+  return out; }
+const KC={run:"var(--run)", lift:"var(--lift)", pt:"var(--pt)", soccer:"var(--soc)"};
+/* The Week list's short title: a lift names its session type without the Day letter, PT reads "PT session" (its line counts the moves). */
+const wkTitle=x=>x.k==="lift"?String(x.title).replace(/^Day [A-Z0-9]+ · /,""):x.k==="pt"?"PT session":x.title;
+/* While a session is moved, a day can take it unless it is the day it sits on, or it already holds one of that kind (or it is race day for a run). */
+/* A session moves to today or a later day only (a past day holds what was done). */
+const moveCan=d=>!!moveSel&&d!==moveSel.d&&d>=todayISO()&&!sessHas(d,moveSel.k)&&!(moveSel.k==="run"&&d===prog().race);
+function viewWeek(){ const t=todayISO(), R=planRange(); let m=planWk||monday(t); if(m<R.lo) m=R.lo; if(m>R.hi) m=R.hi; planWk=m;
+  const N=weekNums(m), cur=m===monday(t), days=Array.from({length:7},(_,i)=>addDays(m,i));
+  const wn=days.map(d=>(S.plan[d]||{}).week).find(x=>x!=null), pw=progWeek(m), num=wn!=null?wn:pw&&pw.n!=null?pw.n:null;
+  const title=num!=null?`Week ${num}`:`Week of ${shortDate(m)}`;
+  const ARW=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const nav=`<div class="wknav"><button class="gbtn" type="button" data-act="planwk" data-n="-1" aria-label="Previous week"${m<=R.lo?" disabled":""}>${ARW("M15 5l-7 7 7 7")}</button><div class="wkt"><b class="l1">${esc(title)}</b><small class="l1">${esc(wkRange(m))}${cur?" · this week":""}</small></div><button class="gbtn" type="button" data-act="planwk" data-n="1" aria-label="Next week"${m>=R.hi?" disabled":""}>${ARW("M9 5l7 7-7 7")}</button></div>`;
+  /* Distance is the week's miles line (wkLine, done of planned); this week's carries data-num. */
+  const wl=wkLine(N), dist=wl?`<b${cur?' data-num="weekMiles"':""}>${N.plan>0?`${esc(String(wkMi(N.ran)))}<u> of ${esc(String(wkMi(N.plan)))} mi</u>`:`${esc(String(wkMi(N.ran)))}<u> mi</u>`}</b>`:`<b>0<u> mi</u></b>`;
+  const tot=`<div class="tot">${`<div>${dist}<small>Distance</small></div>`}<div><b>${N.runsDone}<u> of ${N.runsPlan}</u></b><small>Runs</small></div><div><b>${N.lifted}<u> of ${N.lifts}</u></b><small>Lifts</small></div></div>`;
+  const draft=days.some(d=>(!S.plan[d]||S.plan[d]._ov)&&progSess(d).length)?`<div class="wkdraft">From the program, not confirmed yet</div>`:"";
+  const it=(x)=>{ const tag=moveSel?"div":"button", act=moveSel?"":x.extra?(x.runId?`data-act="rundetail" data-id="${esc(x.runId)}"`:x.liftId?`data-act="liftpage" data-id="${esc(x.liftId)}"`:""):`data-act="sess" data-d="${x.d}" data-k="${x.k}"`;
+    const lift=moveSel&&moveSel.d===x.d&&moveSel.k===x.k&&!x.ghost&&!x.skip;
+    return `<${tag} class="it${x.skip?" skip":""}${x.ghost?" ghost":""}${x.done&&x.d<t?" dn":""}${lift?" lift-up":""}"${tag==="button"?' type="button"':""} ${act} style="--c:${KC[x.k]}"><span class="dotc"></span><span class="tx"><b class="l1">${esc(wkTitle(x))}</b><small class="l1">${esc(x.sub||"")}</small></span>${x.done&&!x.ghost?`<span class="chk y${x.d<t?" lite":""}" role="img" aria-label="Done"></span>`:""}</${tag}>`; };
+  const rows=days.map(d=>{ const its=weekIts(d), td=d===t, dn=parse(d), unw=(!S.plan[d]||S.plan[d]._ov)&&!its.length;
+    const dt=`<small>${DOW[dn.getDay()]}</small><b>${dn.getDate()}</b>`;
+    const empty=its.length?"":moveSel||d<t?`<div class="it restday"><b>${unw?"Open":"Rest"}</b></div>`:`<button class="it restday" type="button" data-act="addsess" data-d="${d}" aria-label="${unw?"Open":"Rest"}. Add a session on ${esc(longDate(d))}"><b>${unw?"Open":"Rest"}</b></button>`;
+    if(moveSel){ const can=moveCan(d), here=d===moveSel.d;
+      return `<button class="pd ${td?"td ":""}${can?"drop":here?"here":"nodrop"}" type="button" data-act="movehere" data-d="${d}" aria-label="${can?"Move to":here?"Leave on":"Cannot move to"} ${esc(longDate(d))}"${can||here?"":' aria-disabled="true"'}><span class="dt">${dt}</span><span class="its">${its.map(it).join("")||empty}</span></button>`; }
+    /* Only today and later days take a new session: a past day's date is plain text. */
+    return `<div class="pd${td?" td":""}">${d<t?`<span class="dt">${dt}</span>`:`<button class="dt" type="button" data-act="addsess" data-d="${d}" aria-label="Add a session on ${esc(longDate(d))}">${dt}<i aria-hidden="true">+</i></button>`}<div class="its">${its.map(it).join("")||empty}</div></div>`; }).join("");
+  const bar=moveSel?`<div class="movebar"><span class="l1">Pick a day for ${esc(moveSel.title)}</span><button type="button" data-act="movecancel">Cancel</button></div>`:"";
+  return `${nav}${tot}${draft}<div class="days${moveSel?" moving":""}">${rows}</div>${bar}`; }
+/* Program (rebuild slice 7): the race card (days to go, the weeks to race day as bars), the next decision, the levels, the goal,
+   then the sheets the prototype does not show, tucked in one group: Your plan (stage, road back, phases and their weeks, checks)
+   and the go / no-go. */
+function viewProgram(){ const P=prog(), t=todayISO(), upd=P.updated?`Updated ${esc(shortDate(P.updated))}.`:"";
   const src=forYou(null, String(P.source||"")), foot=`<div class="foot" style="padding-top:14px">${[upd, src.length<=120?esc(src):""].filter(Boolean).join(" ")}</div>`;
   if(P.shape==="none"){ const rows=planWeeks().map(w=>progRow(w, `Week of ${shortDate(w.start)}`, w.long?`Long run ${w.long} mi`:"Easy week")).join("");
     return `<div class="sec" style="margin-top:0"><div class="sec-h"><h2>Planned so far</h2></div><div class="group">${rows||'<div class="empty">The coach writes your program here.</div>'}</div></div>`; }
@@ -4453,11 +4694,95 @@ function viewProgram(){ const P=prog(), t=todayISO(), mt=monday(t), upd=P.update
       return `<div class="sec"><div class="sec-h"><h2>${esc(ph.name||dflt)}</h2>${dates?`<span class="ms-when">${esc(dates)}</span>`:""}</div><div class="group">${ws.map(w=>progRow(w, w.n!=null?`Week ${w.n} · ${shortDate(w.start)}`:`Week of ${shortDate(w.start)}`, sub(w))).join("")||'<div class="empty">The coach adds these weeks.</div>'}</div></div>`; };
     return sec(P.p1,"Phase 1",w=>w.long?`Long run ${w.long} mi`:"Easy week").replace('class="sec"','class="sec" style="margin-top:0"')+sec(P.p2,"Phase 2 · Book plan",keySession)
       +(P.tailoring.length?`<div class="sec"><div class="group"><button class="row" type="button" data-act="myplan"><div class="main"><div class="t">How the plan is tailored to you</div><div class="s">${P.tailoring.length} adjustments to the book plan</div></div>${CHEV}</button></div></div>`:"")+foot; }
-  /* Program fits about 1.2 screens (1.4 at 320): the header with the next decision, the arc (this week's miles; it opens Your plan, whose
-     road back opens each phase's weeks, and which says when the coach last updated the plan, and the unlock date), then the levels with
-     the move-down plan as their last row. Week detail lives on the Week tab. */
-  const L=ladderInfo(), fb=P.fallback;
-  return `${progHero(t)}${arcCard(t)}${L?ladderCard(t,L,fb):fb?`<div class="sec"><div class="group">${fbRow(fb)}</div></div>`:""}`; }
+  const L=ladderInfo(), fb=P.fallback, nx=nextDecision(t);
+  const next=nx?`<button class="pnext card1" type="button" data-act="${nx.act}" ${nx.attrs}><span class="t"><span class="hl"><span>Next: ${esc(nx.title)}</span><span><i> · </i>${esc(shortDate(nx.date))}</span></span></span><span class="v">${esc(inDays(nx.date))}</span>${CHEV}</button>`:"";
+  return `${raceCard(t)}${next}${L?levelCards(t,L,fb):fb?`<div class="sec"><div class="group">${fbRow(fb)}</div></div>`:""}${goalCard(t)}${moreCard(t)}`; }
+/* The race card: the race's name (its milestone, else "Race day"), the days to go, one bar per week from the first known week to
+   race week (the week's plan miles; this week marked), then the stage and this week's miles as a row that opens Your plan. */
+function raceCard(t){ const P=prog(); if(P.shape!=="new"||!P.race) return "";
+  const st=stage(t), L=ladderInfo(), mt=monday(t), rb=P.rebuild, first=monday((P.before[0]||{}).start||rb.start||t), last=monday(P.race), n=raceDays(t);
+  const ms=msStored().find(x=>x.date===P.race), name=ms&&ms.title?ms.title:"Race day";
+  const cols=[]; for(let m=first; m<=last; m=addDays(m,7)){ const w=progWeek(m)||{start:m, miles:0}; cols.push({m, v:weekView(w)}); }
+  const max=Math.max(1,...cols.map(c=>c.v.miles)), pk=cols.reduce((a,c)=>c.v.miles>a.v.miles?c:a, cols[0]||{v:{miles:0}}), ci=cols.findIndex(c=>c.m===mt), pi=cols.indexOf(pk);
+  const bars=cols.map(c=>`<i class="${c.m===mt?"now":""}${c.m<mt?" old":""}" style="height:${Math.max(4,Math.round(c.v.miles/max*100))}%"></i>`).join("");
+  const at=i=>`left:${((i+0.5)/Math.max(1,cols.length))*100}%`, tw=cols[ci], twv=tw&&tw.v.miles>0?(tw.v.ran!=null?wkOf(tw.v.ran,tw.v.miles):`${wkMi(tw.v.miles)} mi`):"";
+  /* The labels never sit on top of one another: Now and Peak share a line only when they are far enough apart. */
+  const labs=[ci>=0?`<span class="${ci<cols.length*0.2?"lft":""}" style="${ci<cols.length*0.2?"left:0":at(ci)}">Now ${esc(String(wkMi(tw.v.miles)))} mi</span>`:"", pk&&pk.v.miles>0&&(ci<0||Math.abs(pi-ci)>cols.length*0.3)&&pi<cols.length*0.8?`<span style="${at(pi)}">Peak ${esc(String(wkMi(pk.v.miles)))} mi</span>`:"",
+    /* A peak near race week shares the right end with Race. */
+    `<span class="rt">${pk&&pk.v.miles>0&&pi>=cols.length*0.8&&(ci<0||Math.abs(pi-ci)>cols.length*0.3)?`Peak ${esc(String(wkMi(pk.v.miles)))} mi · `:""}Race</span>`].join("");
+  const days=n>0?`<b class="num30" data-num="raceDays">${n}</b><span class="sub15 l1">${n===1?"day":"days"} · ${esc(fmtDate(P.race))}</span>`:n===0?`<b class="num30" data-num="raceDays">Race day</b><span class="sub15 l1">${esc(fmtDate(P.race))}</span>`:`<b class="num30">${esc(shortDate(P.race))}</b><span class="sub15 l1">Raced</span>`;
+  return `<div class="card1 pcard"><span class="kl l1">${esc(name)}</span><div class="pdays">${days}</div><div class="mchart" aria-hidden="true">${bars}</div><div class="mlab" aria-hidden="true">${labs}</div>
+    <button class="row pstage" type="button" data-act="myplan" aria-label="${esc(st.label)}${twv?`. This week ${esc(twv)}`:""}. Your plan"><div class="main"><div class="t l1" data-num="stage">${esc(st.label)}</div>${L||twv?`<div class="s2">${L?`<span class="s l1" data-num="level">${esc(lvText(L))}</span>`:"<span></span>"}${twv?`<span class="v" data-num="weekMiles">${esc(twv)}</span>`:""}</div>`:""}</div>${CHEV}</button></div>`; }
+/* Level cards: number, name, the one line of what it changes (as the old rows), and where it stands (from levelState). */
+function levelCards(t, L, fb){ const P=prog(), lv=[{n:1}].concat(L.ups.map(u=>({n:u.n, u}))), nums=lv.map(x=>lvNums(x.u));
+  const sub=i=>{ const v=nums[i], p=nums[i-1], pk=v.peak?`Peak ${v.peak}`:v.long?`Longest run ${v.long}`:"";
+    return p&&v.lg&&p.lg&&v.pk&&p.pk&&(v.lg-p.lg)/p.lg>(v.pk-p.pk)/p.pk?`Longest run ${v.long}`:pk; };
+  const side=(n,u)=>{ if(n===L.level) return `<span class="tag cur">Now</span>`; if(!u) return ""; const s=levelState(u, L, t);
+    return s.phase==="answer"?`<span class="tag due">${GLY.attn}${esc(lvWord(s))}</span>`:s.phase==="check"?(s.check>=t?`<span class="tag">${esc(shortDate(s.check))}</span>`:""):`<span class="tag">${esc(lvWord(s))}</span>`; };
+  const card=(x,i)=>`<button class="card1 lv lvl${x.n===L.level?" now":""}" type="button" data-act="level" data-n="${x.n}"><span class="num">${x.n}</span><span class="mn"><b class="l1">Level ${x.n}</b>${sub(i)?`<small class="l1">${esc(sub(i))}</small>`:""}</span>${side(x.n,x.u)}</button>`;
+  return `<div class="sec"><div class="sec-h"><h2>Levels</h2><span class="ms-when">Earned, not automatic</span></div>${lv.map(card).join("")}${fb?`<div class="group">${fbRow(fb)}</div>`:""}</div>`; }
+/* Goal: the finish time (once the coach has set one) and the training paces; both open the paces sheet. */
+function goalCard(t){ const st=settings(), gm=goalMara(), P=paces(), L=ladderInfo(), goal=L&&L.goal||{}, res=(Array.isArray(goal.results)?goal.results:[]).filter(r=>r&&r.date);
+  /* Raised: the coach's raisedOn day, else the latest result when it beat the one before. */
+  const lastR=res[res.length-1], prevR=res[res.length-2], raised=typeof goal.raisedOn==="string"&&goal.raisedOn?goal.raisedOn:prevR&&toSec(lastR.time)&&toSec(prevR.time)&&toSec(lastR.time)<toSec(prevR.time)?lastR.date:"";
+  return `<div class="sec"><div class="sec-h"><h2>Goal</h2></div><div class="group"><button class="row" type="button" data-act="paces"><div class="main"><div class="t">Finish time</div><div class="s l1">${gm?(raised?`Raised ${esc(shortDate(raised))}`:st.ref5k?`From 5K ${esc(st.ref5k)}`:"Marathon goal"):"Not set yet"}</div></div>${gm?`<div class="v">${esc(hmm(gm))}</div>`:""}${CHEV}</button><button class="row" type="button" data-act="paces"><div class="main"><div class="t">Training paces</div><div class="s">${P.ok?`Easy ${esc(fmtRange(P.easy))} /mi`:"Easy only, no 5K yet"}</div></div>${CHEV}</button></div></div>`; }
+/* The screens the prototype does not show, kept one tap away: Your plan (where you are, what changed, the road back with each
+   phase's weeks, the checks) and the go / no-go. */
+function moreCard(t){ const P=prog(), g=P.gate, st=stage(t);
+  return `<div class="sec"><div class="sec-h"><h2>More</h2></div><div class="group"><button class="row" type="button" data-act="myplan"><div class="main"><div class="t">Your plan</div><div class="s">Phases, weeks and checks</div></div>${CHEV}</button>${g?`<button class="row" type="button" data-act="check" data-k="gate" data-i="0"><div class="main"><div class="t">${esc(g.title)}</div><div class="s">${esc(fmtDate(g.date))}${g.result?" · "+esc(verdict(g.result)):""}</div></div>${CHEV}</button>`:""}</div></div>`; }
+/* A level, as a pushed page (the prototype's Level page): the small label, the serif headline, its facts, the answer while it can
+   be given or changed, what it adds, and for and against. */
+function viewLevel(n){ const L=ladderInfo(), P=prog(), t=todayISO(); n=+n;
+  const u=L&&n>1?L.ups.find(x=>x.n===n):null; if(!L||(n>1&&!u)) return `<h1 class="large ser">Level ${n}</h1><div class="group" style="margin-top:14px"><div class="empty">${NA}</div></div>`;
+  const first=x=>{ const m=x.match(/^[\s\S]*?[.!?](?=\s+[A-Z(]|\s*$)/); return (m?m[0]:x).trim(); };
+  const tradeoffSec=txt=>{ txt=txt.trim(); if(!txt) return ""; const i=txt.search(/\bAgainst:/), sides=i>0?[txt.slice(0,i),txt.slice(i)]:[txt], short=sides.map(first);
+    const more=short.join(" ").replace(/\s+/g," ")!==txt.replace(/\s+/g," ");
+    return `<div class="sec"><div class="cap">For and against</div><div class="group tradeoff">${short.map(x=>`<p class="para">${esc(x).replace(/^(For|Against):/,"<b>$1:</b>")}</p>`).join("")}${more?`<details class="more"><summary>Read the evidence${CHEV}</summary><p class="para">${esc(txt)}</p></details>`:""}</div></div>`; };
+  const para=(h,txt)=>txt?`<div class="sec"><div class="cap">${h}</div><div class="group"><p class="para">${nb(txt)}</p></div></div>`:"";
+  const vrow=(k,v)=>v?`<div class="row"><div class="main"><div class="t">${k}</div></div><div class="v">${esc(v)}</div></div>`:"";
+  const lvn=lvNums(u), nums=vrow("Peak week", lvn.peak)+vrow("Longest run", lvn.long);
+  const st=u?levelState(u, L, t):null, due=!!st&&st.phase==="answer";
+  const ci=u&&u.decide?(P.checks||[]).findIndex(c=>c.date===u.decide):-1, link=st&&st.gate?'data-k="gate" data-i="0"':ci>=0?`data-k="check" data-i="${ci}"`:"";
+  const chk=!u||!u.decide?"":link?`<button class="row" type="button" data-act="check" ${link}><div class="main"><div class="t">Check</div>${due?`<div class="s">${hl([fmtDate(u.decide), st.gate&&st.gate.result?verdict(st.gate.result):""])}</div>`:""}</div>${due?dueV(lvWord(st)):`<div class="v">${esc(fmtDate(u.decide))}</div>`}${CHEV}</button>`:vrow("Check", fmtDate(u.decide));
+  const sub=st&&st.sent?`Sent ${shortDate(localISO(st.sent.created))}. Your coach confirms it at the next review`:st&&st.waiting?"Your coach confirms it at the next review":"";
+  const status=`<div class="row"><div class="main"><div class="t">Status</div>${sub?`<div class="s">${esc(sub)}</div>`:""}</div><div class="v">${lvWord(st, n===L.level)}</div></div>`;
+  const by=st&&(st.phase==="check"||due)&&st.by>=t&&(due||st.by!==u.decide)?vrow("Answer by", fmtDate(st.by)):"";
+  const when=u?status+chk+by+vrow("Starts", st.from&&(st.on||t<st.from)?fmtDate(st.from):""):"";
+  /* The headline says where the level stands in a few words. */
+  const head=n===L.level?"You are here":!st?"":due?`Answer by ${fmtDate(st.by)}`:st.phase==="check"&&st.check?`Check on ${fmtDate(st.check)}`:lvWord(st);
+  const ans=st&&(due||(st.phase==="sent"&&st.by>=t))?ansBlock("lv"+n, st.answers, st.sent, ansRes(st), st.by):"";
+  const body=u?`<div class="group">${when}${nums}</div>${ans}${para("What it adds",typeof u.adds==="string"?u.adds:"")}${tradeoffSec(typeof u.tradeoff==="string"?u.tradeoff:"")}`
+    :`<div class="group">${status}${vrow("Plan", P.build.name||"The plan")}${nums}</div>`;
+  return `${head?`<span class="pk pgk l1">${esc(head)}</span>`:""}<h1 class="large ser">Level ${n}</h1><div style="margin-top:14px">${body}</div>${L.rule?`<div class="foot">${esc(L.rule)}</div>`:""}`; }
+function levelSheet(n){ pushPage("level:"+(+n||1)); }
+/* The answer (level page, go / no-go and check sheets): the coach's own answer words, nothing picked until he taps one; Send shows
+   only after a pick and sends a requests/ row in those words (reqRow, as every message), with Undo while it is still pending.
+   Once sent it can be changed until the answer-by day: a new pick sends a new request (the coach takes the latest). */
+let ansSel={};
+function ansBlock(key, answers, sent, res, by){ if(!answers||!answers.length) return ""; const t=todayISO();
+  const sel=ansSel[key]!=null?ansSel[key]:sent?(answers.find(x=>ansKey(x)===ansKey(sent.text))||null):null;
+  const changed=!!sel&&(!sent||ansKey(sel)!==ansKey(sent.text));
+  const short=answers.length===2&&answers.every(x=>x.replace(/\.$/,"").length<=16);
+  const btn=x=>`<button type="button" role="radio" data-act="anspick" data-key="${key}" data-t="${esc(x)}" aria-checked="${!!sel&&ansKey(sel)===ansKey(x)}">${short?esc(x.replace(/\.$/,"")):`<span class="l1">${esc(x.replace(/\.$/,""))}</span><span class="chk${sel&&ansKey(sel)===ansKey(x)?" y pickd":""}"></span>`}</button>`;
+  const lines=sent?[`Sent: ${sent.text.replace(/\.$/,"")}`, by>=t?`You can change it until ${fmtDate(by)}`:""]:[sel?"Nothing is sent until you tap Send":"Pick one. Nothing is sent until you tap Send"];
+  return `<div class="sec ansb" data-key="${key}"><div class="cap">Your answer</div>${res?`<div class="group ansres" style="margin-bottom:10px"><div class="row"><div class="main"><div class="t">Check result</div></div><div class="v">${esc(res)}</div></div></div>`:""}<div class="${short?"seg anseg":"anrows"}" role="radiogroup" aria-label="Your answer">${answers.map(btn).join("")}</div><ul class="bl">${lines.filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join("")}</ul><button class="cta" type="button" data-act="anssend" data-key="${key}"${changed?"":" hidden"}>${sent?"Send new answer":"Send answer"}</button></div>`; }
+/* Which answers and which sent request a key stands for: "lvN" a ladder level, "gate" a plain go / no-go. */
+function ansCtx(key){ const t=todayISO(), P=prog();
+  if(/^lv\d+$/.test(key)){ const L=ladderInfo(), u=L&&L.ups.find(x=>x.n===+key.slice(2)); if(!u) return null; const st=levelState(u, L, t); return {answers:st.answers, sent:st.sent, by:st.by, open:st.phase==="answer"||(st.phase==="sent"&&st.by>=t)}; }
+  const g=P.gate; if(!g) return null; const pa=answersOf(g.answers), by=g.answerBy||g.date; return {answers:pa, sent:sentAnswer(pa, g.date), by, open:!!g.result&&!g.decision&&by>=t}; }
+function ansPick(a){ const key=a.dataset.key, c=ansCtx(key); if(!c) return; ansSel[key]=a.dataset.t;
+  const box=a.closest(".ansb"); if(!box) return; box.outerHTML=ansBlock(key, c.answers, c.sent, (box.querySelector(".ansres .v")||{}).textContent||"", c.by); }
+async function ansSend(a){ const key=a.dataset.key, c=ansCtx(key), text=ansSel[key]; if(!c||!text||!c.open){ toast("This answer can no longer be sent"); return; }
+  if(c.sent&&ansKey(c.sent.text)===ansKey(text)){ delete ansSel[key]; queue(); return; }
+  a.disabled=true; const id=newId()+Math.random().toString(36).slice(2,4), ref=db.collection("requests").doc(id), row=reqRow(text);
+  let x; try{ x=await ref.set(row); }catch(err){ a.disabled=false; failed(err); return; }
+  delete ansSel[key]; render(); if(dlg.open) closeSheet();
+  undoable(x&&x.queued?QUEUED:(c.sent?"Answer changed":"Answer sent"), c.sent?"Answer changed back":"Answer withdrawn",
+    ()=>{ const r=S.requests.find(q=>q.id===id); if(r&&r.status&&r.status!=="pending"){ toast("Your coach already took this answer"); return false; } return ref.delete(); },
+    ()=>ref.set(row)); }
+function planWeeks(){ const ks=Object.keys(S.plan).sort(); if(!ks.length) return []; const out=[]; let m=monday(ks[0]); const end=monday(ks[ks.length-1]);
+  while(m<=end){ const days=Array.from({length:7},(_,i)=>S.plan[addDays(m,i)]||{}); if(days.some(p=>Object.keys(p).length)) out.push({start:m, miles:r1(sum(days.map(p=>p.run?+p.run.miles||0:0))), long:Math.max(0,...days.map(p=>p.run&&p.run.long?+p.run.miles||0:0)), lifts:days.filter(p=>p.lift).length, week:(days.find(p=>p.week!=null)||{}).week}); m=addDays(m,7); } return out; }
+function weekRan(m){ return r1(sum(weekRuns(m).map(r=>+r.miles||0))); }
 /* The move-down plan in one row, in numbers like the level rows (its sheet says when it is used). */
 function fbRow(fb){ const n=lvNums({weeks:fb.weeks||[]}), sub=typeof fb.title==="string"&&fb.title.trim()?fb.title:n.peak?`Peak ${n.peak}`:n.long?`Longest run ${n.long}`:forYou(fb.you, "");
   return `<button class="row lvl" type="button" data-act="phase" data-p="fallback"><div class="main"><div class="t">${esc(fb.name||"Gentler plan")}</div>${sub?`<div class="s">${esc(sub)}</div>`:""}</div>${CHEV}</button>`; }
@@ -4554,31 +4879,7 @@ const sentRow=r=>`<div class="row"><div class="main"><div class="t">Answer sent<
 const sentCard=r=>`<div class="group" style="margin-top:12px">${sentRow(r)}</div>`;
 /* A go / no-go result in a few words: All met, or how many were met. */
 const verdict=r=>{ const it=(r&&r.items)||[], m=it.filter(x=>x&&x.met).length; return it.length?(m===it.length?"All met":`${m} of ${it.length} met`):r&&r.pass?"All met":"Not all met"; };
-function levelSheet(n){ const L=ladderInfo(), P=prog(); if(!L) return; const u=n>1?L.ups.find(x=>x.n===n):null; if(n>1&&!u) return;
-  /* For and against: the first sentence of each side, the coach's full evidence behind a disclosure. */
-  const first=x=>{ const m=x.match(/^[\s\S]*?[.!?](?=\s+[A-Z(]|\s*$)/); return (m?m[0]:x).trim(); };
-  const tradeoffSec=txt=>{ txt=txt.trim(); if(!txt) return ""; const i=txt.search(/\bAgainst:/), sides=i>0?[txt.slice(0,i),txt.slice(i)]:[txt], short=sides.map(first);
-    const more=short.join(" ").replace(/\s+/g," ")!==txt.replace(/\s+/g," ");
-    return `<div class="sec"><div class="cap">For and against</div><div class="group tradeoff">${short.map(x=>`<p class="para">${esc(x).replace(/^(For|Against):/,"<b>$1:</b>")}</p>`).join("")}${more?`<details class="more"><summary>Read the evidence${CHEV}</summary><p class="para">${esc(txt)}</p></details>`:""}</div></div>`; };
-  const para=(h,txt)=>txt?`<div class="sec"><div class="cap">${h}</div><div class="group"><p class="para">${nb(txt)}</p></div></div>`:"";
-  const t=todayISO(), vrow=(k,v)=>v?`<div class="row"><div class="main"><div class="t">${k}</div></div><div class="v">${esc(v)}</div></div>`:"";
-  const lvn=lvNums(u), nums=vrow("Peak week", lvn.peak)+vrow("Longest run", lvn.long);
-  const st=u?levelState(u, L, t):null, due=!!st&&st.phase==="answer";
-  /* The Check row opens what is checked that day: the go / no-go, else the check on that day. Its date shows once; while the answer is due it carries the Answer pill. */
-  const ci=u&&u.decide?(P.checks||[]).findIndex(c=>c.date===u.decide):-1, link=st&&st.gate?'data-k="gate" data-i="0"':ci>=0?`data-k="check" data-i="${ci}"`:"";
-  const chk=!u||!u.decide?"":link?`<button class="row" type="button" data-act="check" ${link}><div class="main"><div class="t">Check</div>${due?`<div class="s">${hl([fmtDate(u.decide), st.gate&&st.gate.result?verdict(st.gate.result):""])}</div>`:""}</div>${due?dueV(lvWord(st)):`<div class="v">${esc(fmtDate(u.decide))}</div>`}${CHEV}</button>`:vrow("Check", fmtDate(u.decide));
-  /* Status leads every level sheet: the Program row's own word (lvWord), with what happens next under it while his answer is with the coach. */
-  const sub=st&&st.sent?`Sent ${shortDate(localISO(st.sent.created))}. Your coach confirms it at the next review`:st&&st.waiting?"Your coach confirms it at the next review":"";
-  const status=`<div class="row"><div class="main"><div class="t">Status</div>${sub?`<div class="s">${esc(sub)}</div>`:""}</div><div class="v">${lvWord(st, n===L.level)}</div></div>`;
-  const by=st&&(st.phase==="check"||due)&&st.by>=t&&(due||st.by!==u.decide)?vrow("Answer by", fmtDate(st.by)):"";
-  /* Starts shows while the level could still start, or once it is on (its own start day, else its first week); a start day that passed with the level off is not printed. */
-  const when=u?status+chk+by+vrow("Starts", st.from&&(st.on||t<st.from)?fmtDate(st.from):""):"";
-  const body=u?`<div class="group">${when}${nums}</div>`+(due?answerBtns(st.answers, ansRes(st)):"")+para("What it adds",typeof u.adds==="string"?u.adds:"")+tradeoffSec(typeof u.tradeoff==="string"?u.tradeoff:"")
-    :`<div class="group">${status}${vrow("Plan", P.build.name||"The plan")}${nums}</div>`;
-  openSheet(navBar(navBtn("close","Close"),`Level ${n}`,"")+`<div class="sh-body">${body}${L.rule?`<div class="foot">${esc(L.rule)}</div>`:""}</div>`); }
 /* Week: this week from Monday through today plus 13 (see upcoming()). The arc and the next check live on Program only (layout pass). */
-function viewSchedule(){ const t=todayISO();
-  return upcoming(t,13); }
 function myPlanSheet(){ const P=prog(), t=todayISO(), st=stage(t), mt=monday(t), lw=addDays(mt,-7), lv=weekView(progWeek(lw)||{start:lw, miles:0});
   const rb=P.rebuild||{}, since=rb.start||"", longest=longestRun(since), ul=unlockText(), sec=(h,b)=>b?`<div class="sec"><div class="cap">${h}</div>${b}</div>`:"";
   const row=(tt,v,s,k)=>`<div class="row"><div class="main"><div class="t"${k?` data-num="${k}"`:""}>${esc(tt)}</div>${s?`<div class="s">${esc(s)}</div>`:""}</div>${v!=null&&v!==""?`<div class="v">${esc(v)}</div>`:""}</div>`;
@@ -4612,7 +4913,7 @@ function checkNote(c, st, gate){ const t=todayISO(), r=gate?gate.result:null, s=
 const checkResult=c=>{ const r=c&&c.result; return typeof r==="string"?forYou(null, r):r&&typeof r==="object"?forYou(typeof r.you==="string"?r.you:null, typeof r.text==="string"?r.text:""):""; };
 function checkSheet(kind, i){ const P=prog(); if(kind==="gate") return gateSheet(); const c0=(P.checks||[])[+i||0]; if(!c0) return; const c=checkYou(c0), st=levelOn(c0.date);
   const res=checkResult(c0);
-  openSheet(navBar(navBtn("close","Close"),esc(c0.title),"")+`<div class="sh-body">${dateRow(c0.date, checkNote(c0, st))}${st&&st.phase==="answer"?answerBtns(st.answers, ansRes(st)):st&&st.sent?sentCard(st.sent):""}${res?`<div class="sec"><div class="cap">Result</div><div class="group"><p class="para">${esc(res)}</p></div></div>`:""}
+  openSheet(navBar(navBtn("close","Close"),esc(c0.title),"")+`<div class="sh-body">${dateRow(c0.date, checkNote(c0, st))}${st&&(st.phase==="answer"||(st.phase==="sent"&&st.by>=todayISO()))?ansBlock("lv"+st.n, st.answers, st.sent, ansRes(st), st.by):st&&st.sent?sentCard(st.sent):""}${res?`<div class="sec"><div class="cap">Result</div><div class="group"><p class="para">${esc(res)}</p></div></div>`:""}
     ${c.pass?`<div class="sec"><div class="cap">To pass</div><div class="group"><p class="para">${esc(c.pass)}</p></div></div>`:""}${c.ifNot?`<div class="sec"><div class="cap">If not</div><div class="group"><p class="para">${esc(c.ifNot)}</p></div></div>`:""}</div>`); }
 /* The state of the ladder level whose check falls on day d, if any (the check sheet and the go / no-go sheet answer for it). */
 const levelOn=d=>{ const L=ladderInfo(), u=L&&d&&L.ups.find(x=>x.decide===d); return u?levelState(u, L, todayISO()):null; };
@@ -4624,7 +4925,7 @@ function gateSheet(){ const P=prog(), g=P.gate; if(!g) return; const t=todayISO(
   const st=u?levelState(u, L, t):null, open=r&&!g.decision&&(g.answerBy||g.date)>=t, pa=answersOf(g.answers);
   /* A plain gate with its result in and no answer words to offer says where it stands in one line. */
   const ps=!st&&open&&pa.length?sentAnswer(pa, g.date):null;
-  const acts=st?(st.phase==="answer"?answerBtns(st.answers, ansRes(st)):st.sent?sentCard(st.sent):""):ps?sentCard(ps):open&&pa.length?answerBtns(pa, verdict(r)):open?`<div class="group" style="margin-top:12px"><div class="row"><div class="main"><div class="t">${r.pass?"Ready":"Keep rebuilding for now"}</div><div class="s">Your coach confirms it at the next review</div></div></div></div>`:"";
+  const acts=st?(st.phase==="answer"||(st.phase==="sent"&&st.by>=t)?ansBlock("lv"+st.n, st.answers, st.sent, ansRes(st), st.by):st.sent?sentCard(st.sent):""):open&&pa.length?ansBlock("gate", pa, ps, verdict(r), g.answerBy||g.date):open?`<div class="group" style="margin-top:12px"><div class="row"><div class="main"><div class="t">${r.pass?"Ready":"Keep rebuilding for now"}</div><div class="s">Your coach confirms it at the next review</div></div></div></div>`:"";
   /* While an answer is due it comes straight after the date, above the criteria, and the result (each criterion met or not) follows it at once. */
   openSheet(navBar(navBtn("close","Close"),esc(g.title),"")+`<div class="sh-body">${dateRow(g.date, checkNote({date:g.date}, st, g))}${acts}${res}
     ${y.criteria.length?`<div class="sec"><div class="cap">What it checks</div><div class="group"><ul class="steps">${y.criteria.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div></div>`:""}
@@ -4646,6 +4947,150 @@ function pweekSheet(m, alt){ const days=Array.from({length:7},(_,i)=>addDays(m,i
   const top=(cond?`<div class="cap" style="padding-top:0">If ready</div>`:"")+(v&&v.diff?`<div class="group" style="margin-bottom:14px"><div class="row"><div class="main"><div class="t">Original target</div></div><div class="v">${esc(r1(v.table.miles))} mi${v.table.long?`, long ${esc(r1(v.table.long))}`:""}</div></div></div>`:"")
     +(v&&v.note&&v.state!=="paused"?`<div class="group wnote" style="margin-bottom:14px"><p class="para">${esc(v.note)}</p></div>`:"");
   openSheet(navBar(navBtn("close","Close"),`Week of ${esc(shortDate(m))}`,"")+`<div class="sh-body">${top}${body}</div>`); }
+/* ---------- session sheet, its menu, move, add, skip, delete, note (rebuild slice 8) ----------
+   Every change is one edits/ row (see overlay()), saved through the data layer, so it waits in the outbox offline, with Undo and
+   Redo in the toast (Undo deletes the row, Redo writes it again). A session that is done, under way, or race day's run is never
+   skipped or moved; only a session the app added can be deleted. */
+const editRef=id=>db.collection("edits").doc(id);
+const editId=()=>"e"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+async function editPut(row, msg, un){ const id=editId(), ref=editRef(id), full=Object.assign({created:new Date().toISOString()}, row, {status:"pending"});
+  let x; try{ x=await ref.set(full); }catch(err){ failed(err); return null; }
+  undoable(x&&x.queued?QUEUED:msg, un, ()=>ref.delete(), ()=>ref.set(full)); return id; }
+/* Take back pending edits (put a skipped session back, delete an added one): Undo writes them again. */
+async function editDrop(ids, msg, un){ const rows=ids.map(id=>[id, S.edits[id]?clone(S.edits[id]):null]).filter(([,v])=>v&&(!v.status||v.status==="pending"));
+  if(!rows.length){ toast("Your coach already has this change. Ask the coach to change it"); return; }
+  try{ await Promise.all(rows.map(([id])=>editRef(id).delete())); }catch(err){ failed(err); return; }
+  undoable(msg, un, ()=>Promise.all(rows.map(([id,v])=>editRef(id).set(v))), ()=>Promise.all(rows.map(([id])=>editRef(id).delete()))); }
+const sessFixed=i=>!i||i.done||i.live||i.race;
+function sessSheet(d, k){ const i=sessInfo(d,k); if(!i){ closeSheet(); return; } const t=todayISO(), fut=d>t;
+  const col=KC[k], li=x=>`<li>${esc(x)}</li>`;
+  let detail="";
+  if(k==="run"){ const v=i.v||{}, R=dayRun(d);
+    const g=R?[["Distance", String(R.mi), "mi"], ["Time", R.timeSec?fmtTime(R.timeSec):NA, ""], ["Heart rate", R.hr?String(R.hr):NA, R.hr?"bpm":""]]:[["Distance", String(r1(+v.miles||0)), "mi"]].concat(i.race?[]:(()=>{ const g0=tgt(v), h=g0&&g0.hr&&+g0.hr.max?[0,+g0.hr.max]:paces().hr[runKind(v)]; return h&&h[1]?[["Heart rate", `under ${h[1]}`, "bpm"]]:[]; })());
+    const parts=i.skip||R?[]:detailParts(v.detail||"").slice(0,4);
+    detail=`<div class="g3${g.length<3?" two":""}">${g.map(([a,b,u])=>`<div><small>${a}</small><b>${esc(b)}${u?`<u>${u}</u>`:""}</b></div>`).join("")}</div>${parts.length?`<ul class="bl">${parts.map(li).join("")}</ul>`:""}`; }
+  else if(k==="lift"){ const day=i.v, ex=mainEx(day);
+    detail=`<div class="g3 two"><div><small>Exercises</small><b>${exCount(day)}</b></div><div><small>Day</small><b>${esc(day)}</b></div></div><ul class="bl">${ex.slice(0,8).map(e=>`<li class="l1">${esc(e.name)}${e.scheme?` · ${esc(ptX(e.scheme))}`:""}</li>`).join("")}</ul>`; }
+  else if(k==="pt"){ const ex=ptFor(d), ps=ptSess(d); detail=ex.length?`<ul class="bl">${ex.map(e=>`<li class="l1">${esc(e.name)} · ${nb(ptAmt(e))}${!i.skip&&ps.got.has(e.id)?" · done":""}</li>`).join("")}</ul>`:`<ul class="bl"><li>From your PT plan</li></ul>`; }
+  else detail=`<ul class="bl"><li>${esc(soccerSub(dayPlan(d)))}</li></ul>`;
+  const note=i.note?`<ul class="bl"><li class="nt">Note: ${esc(i.note)}</li></ul>`:"";
+  const b=(a,txt,q,extra)=>`<button class="cta${q?" q":""}" type="button" data-act="${a}" data-d="${d}" data-k="${k}" ${extra||""}>${txt}</button>`;
+  const x=i.x||{}, R=k==="run"?dayRun(d):null, lid=k==="lift"?(Object.entries(S.liftlog).find(([,l])=>l.date===d&&l.day===i.v)||[])[0]:"";
+  let main;
+  if(i.skip) main=b("sessunskip","Put it back in the plan");
+  else if(i.live) main=b("workout","Resume workout",false,`data-day="${esc(i.v)}"`);
+  else if(k==="run"&&R) main=b("rundetail","See run",false,`data-id="${esc(R.id)}"`);
+  else if(k==="lift"&&i.done&&lid) main=b("liftpage","See workout",false,`data-id="${esc(lid)}"`);
+  else if(k==="pt") main=b("sesspt", fut?"See it on the PT tab":i.done?"See it on the PT tab":"Tick it on the PT tab");
+  else if(k==="soccer") main=fut?b("sessmove","Move to another day"):b("soccertick", i.done?"Mark not played":"Mark played");
+  else if(fut) main=b("sessmove","Move to another day");
+  else if(k==="lift") main=d===t?b("workout","Start workout",false,`data-day="${esc(i.v)}"`):b("pastfor","Log it",false,`data-day="${esc(i.v)}"`);
+  else main=`<div class="btnrow" style="margin-top:0">${b("logrun","Log details",true)}${canCount(d)?b("rundone","Mark done"):""}</div>`;
+  const mv=!fut&&!i.skip&&!sessFixed(i)&&!(k==="soccer"&&fut)?`<button class="tbtn" type="button" data-act="sessmove" data-d="${d}" data-k="${k}">Move to another day</button>`:"";
+  const sub=i.skip?"Skipped":sessLine(i);
+  openSheet(`<div class="sh-body pf"><div class="ssh"><div class="mn"><span class="kl l1"><span style="color:${col}">${KIND_W[k]}</span> · ${esc(longDay(d))}</span><h3 class="l1">${esc(i.title)}</h3><div class="sub15 l1">${esc(sub)}</div></div><button class="gbtn" type="button" data-act="sessmenu" data-d="${d}" data-k="${k}" aria-label="More options">${ICON.more}</button></div>${detail}${note}<div class="sbtns">${main}</div>${mv}</div>`, false, "sess", d); }
+function sessMenu(d, k){ const i=sessInfo(d,k); if(!i) return; const t=todayISO(), fut=d>t;
+  const rows=[!i.skip&&!sessFixed(i)?["sessmove","Move to another day"]:null,
+    k==="run"&&!fut&&!i.skip?(dayRun(d)?["rundetail","See the run",`data-id="${esc(dayRun(d).id)}"`]:["logrun","Log what you ran"]):null,
+    i.done||i.live||i.race?null:[i.skip?"sessunskip":"sessskip", i.skip?"Put it back in the plan":"Skip this session"],
+    ["sessask","Ask coach to change it"], ["sessnote", i.note?"Edit note":"Add a note"], ["daysheet","See the whole day"],
+    i.added&&!i.done&&!i.live?["sessdel","Delete","",true]:null].filter(Boolean);
+  openSheet(`<div class="sh-body pf"><span class="kl ttl l1">${esc(i.title)}</span><div class="mlist">${rows.map(([a,txt,ex,red])=>`<button class="mrow${red?" red":""}" type="button" data-act="${a}" data-d="${d}" data-k="${k}" ${ex||""}><span class="l1">${txt}</span></button>`).join("")}</div><div class="btnrow"><button class="cta q" type="button" data-act="close">Cancel</button></div></div>`, false, "sessmenu", d); }
+function sessSkip(d,k){ const i=sessInfo(d,k); if(!i||i.skip) return; if(sessFixed(i)){ toast(i.race?"Race day stays in the plan":"A finished session cannot be skipped"); return; }
+  closeSheet(); editPut({kind:"skip", date:d, session:k, title:i.title}, "Session skipped", "Back in the plan"); }
+function sessUnskip(d,k){ const i=sessInfo(d,k); if(!i||!i.skip) return; closeSheet(); editDrop([i.eid], "Back in the plan", "Skipped again"); }
+function sessDel(d,k){ const i=sessInfo(d,k); if(!i||!i.added) return; if(i.done||i.live){ toast("A finished session cannot be deleted"); return; } closeSheet(); editDrop(EDCH[d+"|"+k]||[], "Session deleted", "Session back"); }
+/* Move: the Week view opens on the session's own week and every day says whether it can take it; a tap on a day moves it there. */
+function sessMoveStart(d,k){ const i=sessInfo(d,k); if(!i||i.skip) return; if(sessFixed(i)){ toast(i.race?"Race day stays where it is":"A finished session cannot move"); return; }
+  closeSheet(); moveSel={d, k, title:i.title}; planWk=monday(d); planSeg="week"; if(topPage()==="plan") render(); else pushPage("plan"); }
+function sessMoveTo(to){ const m=moveSel; if(!m) return; moveSel=null;
+  if(to===m.d){ render(); toast("Left where it was"); return; }
+  if(sessHas(to,m.k)){ render(); toast(`${fmtDate(to)} already has ${m.k==="run"?"a run":m.k==="lift"?"a lift":m.k==="pt"?"a PT session":"soccer"}`); return; }
+  if(m.k==="run"&&to===prog().race){ render(); toast("Race day holds the race"); return; }
+  render(); editPut({kind:"move", date:m.d, to, session:m.k, title:m.title}, `Moved to ${fmtDate(to)}`, "Moved back"); }
+/* A note on a planned session (the coach reads it with the edit). Putting the sheet away saves a changed note; an unchanged one closes silently. */
+let noteFor=null;
+function noteSheet2(d,k){ const i=sessInfo(d,k); if(!i) return; noteFor={d, k, was:i.note||"", title:i.title};
+  openSheet(`<div class="sh-body pf"><span class="kl ttl">Note</span><h3 class="l1">${esc(i.title)}</h3><textarea class="txt" id="noteIn" maxlength="280" rows="3" placeholder="How it felt, anything odd" aria-label="Note">${esc(i.note||"")}</textarea><div class="btnrow"><button class="cta q" type="button" data-act="noteclose">Cancel</button><button class="cta" type="button" data-act="notesave">Save note</button></div></div>`, false, "note", d); }
+function noteSave(){ const n=noteFor, el=$("#noteIn"); if(!n||!el){ closeSheet(); return; } const v=el.value.trim().slice(0,280); noteFor=null; closeSheet();
+  if(v===n.was) return; editPut({kind:"note", date:n.d, session:n.k, note:v, title:n.title}, v?"Note saved":"Note removed", "Note changed back"); }
+/* Add a session: what (an easy run of a few miles, a lift day, PT, soccer) and when (a day picker on that week). */
+let AD=null;
+const addLast=()=>{ const r=prog().race, l=ptLastDay(); return r&&r>l?addDays(monday(r),6):l; };
+function addSessSheet(d){ const t=todayISO(); let dd=d||(AD&&AD.d)||addDays(t,1); if(dd<t) dd=t; if(!AD||d) AD=Object.assign({k:"run", mi:3, lift:(liveLiftDays()[0]||"A")}, AD||{}, {d:dd}); else AD.d=dd;
+  drawAdd(); }
+function drawAdd(){ const a=AD, t=todayISO(), lifts=liveLiftDays().filter(x=>exFor(x).length), full=sessHas(a.d,a.k)||(a.k==="run"&&a.d===prog().race);
+  const chip=(act,v,txt,on)=>`<button type="button" data-act="${act}" data-v="${v}" aria-pressed="${on}">${txt}</button>`;
+  const what=`<div class="quick ql">${[["run","Easy run"],["lift","Lift"],["pt","PT"],["soccer","Soccer"]].map(([k,txt])=>chip("addk",k,txt,a.k===k)).join("")}</div>`;
+  const more=a.k==="run"?`<div class="quick ql">${[2,3,4,5,6].map(v=>chip("addmi",v,`${v} mi`,a.mi===v)).join("")}</div>`:a.k==="lift"?`<div class="quick ql">${lifts.map(x=>chip("addlift",x,`Day ${x}`,a.lift===x)).join("")}</div>`:"";
+  const kw=a.k==="run"?"a run":a.k==="lift"?"a lift":a.k==="pt"?"a PT session":"soccer";
+  openSheet(`<div class="sh-body pf"><span class="kl ttl">Add a session</span><h3>What and when</h3>${what}${more}${dayPick(monday(a.d), a.d, "addd", "", {fut:true, last:addLast()})}<ul class="bl">${full?`<li>${esc(fmtDate(a.d))} already has ${kw}</li>`:""}<li>It counts in that week's plan</li><li>Your coach sees it at the next review</li></ul><button class="cta" type="button" data-act="addsave"${full?" disabled":""}>Add to ${esc(fmtDate(a.d))}</button></div>`, false, "addsess", a.d); }
+function addSave(){ const a=AD; if(!a) return; if(sessHas(a.d,a.k)){ drawAdd(); return; }
+  const row={kind:"add", date:a.d, session:a.k};
+  if(a.k==="run"){ row.run={miles:a.mi, label:`Easy ${a.mi} mi`}; row.title=`Easy ${a.mi} mi`; } else if(a.k==="lift"){ row.lift=a.lift; row.title=dayName(a.lift); } else row.title=a.k==="pt"?"PT session":"Soccer";
+  const d=a.d; AD=null; closeSheet(); editPut(row, `Added to ${fmtDate(d)}`, "Session removed"); }
+function plOpenFor(d, day){ PL={date:d, day, exercises:plFill(day,d), min:"", err:"", dirty:false, editId:null, notes:""}; closeSheet(); pushPage("pastlift"); }
+/* ---------- the + menu and its sheets (rebuild slice 8) ---------- */
+function chooser(){ const t=todayISO(), w=wLocal&&wLocal(), open=w&&w.status==="in_progress"&&w.date>=addDays(t,-1)?w:null;
+  const ahead=Object.keys(S.plan).filter(d=>d>=t&&(S.plan[d]||{}).lift).sort()[0], tl=(S.plan[t]||{}).lift, nl=tl||(ahead?S.plan[ahead].lift:"");
+  const lastW=Object.values(S.daily).filter(x=>x&&x.date&&isFinite(+x.weight)&&+x.weight>0).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
+  const r=(a,ic,ttl,s2,ex)=>`<button class="mrow ic" type="button" data-act="${a}" ${ex||""}><span class="ico">${ic}</span><span class="mn"><b class="l1">${ttl}</b><small class="l1">${esc(s2)}</small></span>${CHEV}</button>`;
+  const lift=open?r("workout", ICON.lift, "Resume workout", liftTitle(open.day), `data-day="${esc(open.day)}" data-d="${esc(open.date)}"`)
+    :nl?r("workout", ICON.lift, tl?`Start ${esc(liftTitle(tl))}`:"Start a lift", tl?"Today's lift":`Next up: ${liftTitle(nl)} · ${fmtDate(ahead)}`, `data-day="${esc(nl)}"`):"";
+  openSheet(`<div class="sh-body pf"><h3>Add or log</h3><div class="mlist">${r("logrun", ICON.run, "Log a run", "Distance, with time and effort if you like")}${lift}${r("pastlift", ICON.lift, "Log a past lift", "For one you forgot. Pick the day")}${r("checkin", ICON.heart, "Check-in", "Energy, soreness, mood")}${r("addsess", ICON.extra, "Add a session", "Put something extra in the week")}${r("weight", ICON.body, "Log weight", lastW?`Last: ${(+lastW.weight).toFixed(1)} lb`:"Body weight in pounds")}${r("ask", ICON.note, "Ask the coach", "Change the plan or flag a problem")}</div><div class="btnrow"><button class="cta q" type="button" data-act="close">Cancel</button></div></div>`, false, "chooser"); }
+/* Check-in: energy, soreness and mood (the daily fields energy 1 to 5, soreness 0 to 10 in steps of 2, motivation 1 to 5) and a
+   note (daily.note). Picks fill a draft; Save writes them; putting the sheet away saves a changed draft, with Undo; an unchanged
+   sheet closes silently; Not now keeps the draft for later today. A pick tapped again is unpicked. */
+const CK_Q=[["energy","Energy","flat","great",[1,2,3,4,5]],["soreness","Soreness","none","very sore",[0,2,4,6,8,10]],["motivation","Mood","low","great",[1,2,3,4,5]]];
+let CK=null;
+const ckWas=()=>{ const d=S.daily[todayISO()]||{}; return {energy:d.energy??null, soreness:d.soreness??null, motivation:d.motivation??null, note:typeof d.note==="string"?d.note:""}; };
+function checkinSheet(){ const t=todayISO(); if(!CK||CK.date!==t) CK=Object.assign({date:t}, ckWas());
+  const sc=([k,lab,lo,hi,vals])=>`<div class="cklbl"><span>${lab}</span><span class="hint">${lo} to ${hi}</span></div><div class="scale cks" role="group" aria-label="${lab}">${vals.map(v=>`<button type="button" data-act="ckpick" data-k="${k}" data-v="${v}" aria-pressed="${CK[k]===v}">${v}</button>`).join("")}</div>`;
+  openSheet(`<div class="sh-body pf"><span class="kl ttl">Check-in</span><h3>How are you today?</h3><div class="ckq">${CK_Q.map(sc).join("")}</div><input class="txt" id="ckNote" maxlength="280" placeholder="Note for the coach (optional)" aria-label="Note for the coach" value="${esc(CK.note||"")}" autocomplete="off"><div class="btnrow"><button class="cta q" type="button" data-act="cknot">Not now</button><button class="cta" type="button" data-act="cksave">Save check-in</button></div></div>`, false, "checkin"); }
+function ckPick(a){ if(!CK) return; const k=a.dataset.k, v=+a.dataset.v; CK[k]=CK[k]===v?null:v;
+  a.parentElement.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", +b.dataset.v===CK[k])); }
+async function ckSave(dismiss){ const t=todayISO(); if(!CK||CK.date!==t){ closeSheet(); return; } const el=$("#ckNote"); if(el) CK.note=el.value.slice(0,280);
+  const was=ckWas(), now={energy:CK.energy, soreness:CK.soreness, motivation:CK.motivation, note:String(CK.note||"").trim()};
+  const same=["energy","soreness","motivation"].every(k=>now[k]===was[k])&&now.note===String(was.note||"").trim(), empty=now.energy==null&&now.soreness==null&&now.motivation==null&&!now.note;
+  if(same){ CK=null; closeSheet(); return; }
+  const had=was.energy!=null||was.soreness!=null||was.motivation!=null||!!was.note;
+  if(empty&&!had){ if(dismiss){ CK=null; closeSheet(); return; } toast("Pick a number or write a note first"); return; }
+  const patch={date:t}, back={date:t}; ["energy","soreness","motivation","note"].forEach(k=>{ const nv=k==="note"?now.note:now[k], ov=k==="note"?was.note:was[k]; if(nv!==ov){ patch[k]=k==="note"?nv:nv; back[k]=ov===undefined?null:ov; } });
+  CK=null; closeSheet(); const ref=db.collection("daily").doc(t);
+  let x; try{ x=await ref.update(patch); }catch(err){ failed(err); return; }
+  undoable(x&&x.queued?QUEUED:empty?"Check-in cleared":had?"Check-in updated":"Check-in saved", "Check-in changed back", ()=>ref.update(back), ()=>ref.update(patch)); }
+/* Weight: a stepper in half pounds and a typed box (80 to 400 lb), into daily/{today}.weight. It starts at the last weight logged
+   (blank until there is one). Save, or putting the sheet away, writes a changed weight with Undo; an unchanged one closes silently. */
+let WT=null;
+const lastWeight=()=>{ const x=Object.values(S.daily).filter(d=>d&&d.date&&isFinite(+d.weight)&&+d.weight>0).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]; return x?+x.weight:null; };
+function weightSheet(){ const t=todayISO(), cur=(S.daily[t]||{}).weight; if(!WT||WT.date!==t) WT={date:t, v:isFinite(+cur)&&+cur>0?+cur:lastWeight(), was:isFinite(+cur)&&+cur>0?+cur:null};
+  openSheet(`<div class="sh-body pf"><span class="kl ttl">Body weight</span><h3>Log weight</h3><div class="stepper wst"><button class="gbtn" type="button" data-act="wtstep" data-n="-0.5" aria-label="Less">&minus;</button><span class="smi"><input id="wtIn" type="number" step="0.1" min="80" max="400" value="${WT.v!=null?(+WT.v).toFixed(1):""}" placeholder="Weight" aria-label="Weight in pounds"><u>lb</u></span><button class="gbtn" type="button" data-act="wtstep" data-n="0.5" aria-label="More">+</button></div><div class="err" id="wtErr" role="alert"></div><div class="btnrow"><button class="cta q" type="button" data-act="close">Cancel</button><button class="cta" type="button" data-act="wtsave">Save</button></div></div>`, false, "weight"); }
+const wtRead=()=>{ const el=$("#wtIn"); if(!el) return WT&&WT.v; const s=String(el.value).trim(); return s===""?null:+s; };
+function wtStep(a){ if(!WT) return; const v=wtRead(); if(v==null||!isFinite(v)){ const e=$("#wtErr"); if(e) e.textContent="Type your weight first"; return; }
+  WT.v=Math.min(400, Math.max(80, Math.round((v+(+a.dataset.n))*10)/10)); const el=$("#wtIn"); if(el) el.value=WT.v.toFixed(1); }
+async function wtSave(dismiss){ const t=todayISO(); if(!WT||WT.date!==t){ closeSheet(); return; } const v=wtRead(), e=$("#wtErr");
+  if(v==null){ if(dismiss||WT.was==null){ WT=null; closeSheet(); return; } if(e) e.textContent="Type your weight first"; return; }
+  if(!isFinite(v)||v<80||v>400){ if(e) e.textContent="Weight must be 80 to 400 lb"; return; }
+  const nv=Math.round(v*10)/10; if(nv===WT.was){ WT=null; closeSheet(); return; }
+  const was=WT.was; WT=null; closeSheet(); const ref=db.collection("daily").doc(t);
+  let x; try{ x=await ref.update({date:t, weight:nv}); }catch(err){ failed(err); return; }
+  undoable(x&&x.queued?QUEUED:`${was!=null?"Weight updated":"Weight saved"}: ${nv.toFixed(1)} lb`, "Weight changed back", ()=>ref.update({date:t, weight:was}), ()=>ref.update({date:t, weight:nv})); }
+/* Ask the coach: a few starting points; each opens the conversation with the words filled in, and nothing is sent until Send. */
+const ASK_Q=["I feel sick or run down","Something hurts","Change my goal","I will be travelling","Something else"];
+function askSheet(){ openSheet(`<div class="sh-body pf"><span class="kl ttl">Ask the coach</span><h3>What do you need?</h3><div class="mlist">${ASK_Q.map(q=>`<button class="mrow" type="button" data-act="askq" data-t="${esc(q)}"><span class="l1">${esc(q)}</span>${CHEV}</button>`).join("")}</div><div class="btnrow"><button class="cta q" type="button" data-act="close">Cancel</button></div></div>`, false, "ask"); }
+/* Putting a sheet away (the backdrop, Escape): a run form with changes asks first; a check-in, weight or note with changes is saved. */
+function sheetDismiss(){ if(shIs("runform")) return rfClose(); if(shIs("checkin")) return ckSave(true); if(shIs("weight")) return wtSave(true); if(shIs("note")) return noteSave(); closeSheet(); }
+/* ---------- Settings (rebuild slice 7): a pushed page, the rows that work today ---------- */
+function viewSettings(){ const gear=gearItems().filter(g=>!g.retired), def=gear.find(g=>g.default);
+  const r=(a,ttl,s2,ex)=>`<button class="row" type="button" data-act="${a}" ${ex||""}><div class="main"><div class="t l1">${ttl}</div>${s2?`<div class="s l1"${a==="push"?' id="pushS"':""}>${esc(s2)}</div>`:""}</div>${CHEV}</button>`;
+  return `<h1 class="large">Settings</h1>
+  <div class="sec" style="margin-top:8px"><div class="sec-h"><h2>Watch</h2></div><div class="group">${r("watchsync","Watch sync",syncLabel())}</div></div>
+  <div class="sec"><div class="sec-h"><h2>Preferences</h2></div><div class="group">${r("push","Notifications",pushLabel())}${r("paces","Training paces",paces().ok?paces().ref.label:"Set a 5K time for pace targets")}</div></div>
+  <div class="sec"><div class="sec-h"><h2>Shoes</h2><button class="lnk" type="button" data-act="gear" data-id="new">Add</button></div><div class="group">${gear.map(g=>{ const mi=shoeMiles(g), pct=Math.min(100,Math.round(mi/500*100)); return `<button class="row" type="button" data-act="gear" data-id="${esc(g.id)}"><div class="main"><div class="t">${esc(g.name)}</div><div class="meter"><div style="width:${pct}%;background:${mi>=400?"var(--warn)":"var(--label-2)"}"></div></div><div class="s">${g.default?"Everyday pair · ":""}since ${g.since?esc(shortDate(g.since)):NA}</div></div><div class="v">${esc(String(mi))} mi</div>${CHEV}</button>`; }).join("")||'<div class="empty">No shoes yet.</div>'}</div>${def?"":gear.length?'<div class="foot">Pick an everyday pair so runs count toward it.</div>':""}</div>
+  <div class="sec"><div class="sec-h"><h2>Check-ins</h2></div><div class="group">${r("checkins","All check-ins","")}${r("logday","Add a check-in for another day","")}</div></div>
+  <div class="sec"><div class="sec-h"><h2>Account</h2></div><div class="group">${r("password","Change password","")}</div></div>
+  <div class="sec"><div class="group"><button class="row" type="button" data-act="signout"><div class="main"><div class="t" style="color:var(--bad-ink);font-weight:600">Sign out</div></div></button></div><div class="foot" style="text-align:center;padding-top:10px">Healthspan · version ${esc(window.FP_VERSION||"")}</div></div>`; }
+function settingsSheet(){ if(topPage()==="settings") render(); else pushPage("settings"); refreshPush(); }
 /* ---------- Lifts ---------- */
 const e1rm = (w,r) => r>0&&r<=12 ? w*(1+r/30) : null;
 /* Lift history on Progress; each lift day's exercises open in a sheet (targets also show in the day sheet and workout). */
@@ -4806,9 +5251,17 @@ ${synced?stops(""):""}<div class="cap"${synced?' style="padding-top:18px"':""}>$
 let threadAll=false;
 /* Coach: the conversation, updates, goals and milestones, one builder each. */
 function coachChat(){
-  const all=[...S.requests].sort((a,b)=>String(a.created).localeCompare(String(b.created))), last=all[all.length-1], pend=all.filter(r=>r.status==="pending").length, ny=needsYou().length;
-  const bub=last?`<div class="msgs cprev" data-act="thread">${msgPair(last)}</div>`:`<div class="empty">Ask for a change, report how something felt, or send a PT update. ${esc(nextReviewText())}.</div>`;
-  return `<div class="sec" style="margin-top:0"><div class="group cthread">${lateRow()}${bub}<button class="cmsg" type="button" data-act="compose"><span>Message the coach</span></button>${all.length?`<button class="row" type="button" data-act="thread"><div class="main"><div class="t">Conversation</div><div class="s">${all.length} message${all.length===1?"":"s"}</div></div>${ny?spill("attn",`${ny} needs you`):pend?spill("neutral",`${pend} waiting`):""}${CHEV}</button>`:""}</div></div>`; }
+  const all=[...S.requests].sort((a,b)=>String(a.created).localeCompare(String(b.created))), recent=all.slice(-3), older=all.length-recent.length, ny=needsYou().length, pend=all.filter(r=>r.status==="pending").length;
+  /* The latest messages as the prototype's thread: his on the right, the coach's reply under it; the whole conversation, attachments and the topic chips are in the thread sheet. */
+  const bub=r=>`<div class="m u"><span class="mt">${esc(r.text)}</span>${attLinks(r)}<div class="st">${esc([shortDate(localISO(r.created)), r.kind==="pt"?"PT update":r.kind==="app"?"App change":""].filter(Boolean).join(" · "))}</div></div><div class="m c${r.reply?"":" soft"}"><span class="mt">${esc(r.reply||waitText())}</span>${r.status&&r.status!=="pending"&&r.status!=="done"?`<div class="st">${reqPill(r.status)}</div>`:""}</div>`;
+  return `<div class="sec" style="margin-top:12px"><div class="sec-h"><h2>Conversation</h2>${all.length?`<button class="lnk" type="button" data-act="thread">${ny?`${ny} needs you`:pend?`${pend} waiting`:"All messages"}</button>`:""}</div>${lateRow()?`<div class="group" style="margin-bottom:10px">${lateRow()}</div>`:""}<div class="msgs cmsgs">${older?`<button class="lnk earlier" type="button" data-act="thread">Earlier · ${older}</button>`:""}${recent.map(bub).join("")||`<div class="empty">Ask for a change, report how something felt, or send a PT update. ${esc(nextReviewText())}.</div>`}</div>
+    <div class="ccompose"><input id="cMsg" maxlength="500" placeholder="Message your coach" aria-label="Message your coach" autocomplete="off" enterkeyhint="send"><button class="csend" type="button" data-act="coachsend" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg></button></div><button class="tbtn" type="button" data-act="compose">Attach a photo or PDF</button></div>`; }
+/* Send from the Coach page: one requests/ row (reqRow), with Undo while the coach has not taken it. */
+async function coachSend(){ const el=$("#cMsg"), text=el?el.value.trim().slice(0,500):""; if(!text){ if(el) el.focus(); return; }
+  const id=newId()+Math.random().toString(36).slice(2,4), ref=db.collection("requests").doc(id), row=reqRow(text);
+  let x; try{ x=await ref.set(row); }catch(err){ failed(err); return; }
+  if(el){ el.value=""; el.blur(); } queue();
+  undoable(x&&x.queued?QUEUED:SENT, "Message withdrawn", ()=>{ const r=S.requests.find(q=>q.id===id); if(r&&r.status&&r.status!=="pending"){ toast("Your coach already read it"); return false; } return ref.delete(); }, ()=>ref.set(row)); }
 function coachUpdates(){
   const rp=prog().replan;
   const ups=[...logUpdates()].sort((a,b)=>String(b.date+b.id).localeCompare(String(a.date+a.id))).slice(0,3).map(u=>`<button class="row" type="button" data-act="upd" data-id="${esc(u.id)}"><div class="main"><div class="t">${esc(u.title)}</div><div class="s">${esc(shortDate(u.date))}${u.detail?" · "+esc(u.detail):""}</div></div>${CHEV}</button>`).join("");
@@ -4834,15 +5287,6 @@ function goalsSheet(){ const goals=(S.goals&&S.goals.items)||[];
   openSheet(navBar(navBtn("close","Close"),"Goals",navBtn("goal","Add",'data-i="new"'))+`<div class="sh-body"><div class="group">${goals.map((it,i)=>goalRow(it,i)).join("")||'<div class="empty">No goals yet.</div>'}</div></div>`); }
 function sugsSheet(){ const sug=sugItems().map(x=>`<div class="row sug"><button type="button" class="main sugm" data-act="sug" data-id="${esc(x.id)}"><div class="t">${esc(x.title)}</div>${x.why||x.detail?`<div class="s">${esc(x.why||x.detail)}</div>`:""}</button><div class="sugbtns"><button type="button" data-act="sugno" data-id="${esc(x.id)}" aria-label="Dismiss ${esc(x.title)}">No</button><button type="button" class="yes" data-act="sugadd" data-id="${esc(x.id)}">Add</button></div></div>`).join("");
   openSheet(navBar(navBtn("close","Close"),"Suggested goals","")+`<div class="sh-body"><div class="group">${sug||'<div class="empty">No suggestions right now.</div>'}</div><div class="foot">From the weekly review of your progress</div></div>`); }
-function settingsSheet(){ openSheet(navBar(navBtn("close","Close"),"Settings","")+`<div class="sh-body">${settingsBody()}</div>`); refreshPush(); }
-/* Ends with the check-in rows: port.py appends Sign out and the version line after them. */
-function settingsBody(){
-  const gear=gearItems().filter(g=>!g.retired);
-  return `<div class="group" style="margin-top:0"><button class="row" type="button" data-act="push"><div class="main"><div class="t">Notifications</div><div class="s" id="pushS">${esc(pushLabel())}</div></div>${CHEV}</button><button class="row" type="button" data-act="paces"><div class="main"><div class="t">Training paces</div><div class="s">${paces().ok?esc(paces().ref.label):"Set a 5K time for pace targets"}</div></div>${CHEV}</button><button class="row" type="button" data-act="watchsync"><div class="main"><div class="t">Watch sync</div><div class="s">${esc(syncLabel())}</div></div>${CHEV}</button><button class="row" type="button" data-act="password"><div class="main"><div class="t">Change password</div></div>${CHEV}</button></div>
-  <div class="sec"><div class="sec-h"><h2>Shoes</h2><button class="lnk" type="button" data-act="gear" data-id="new">Add</button></div><div class="group">${gear.map(g=>{ const mi=shoeMiles(g), pct=Math.min(100,Math.round(mi/500*100)); return `<button class="row" type="button" data-act="gear" data-id="${esc(g.id)}"><div class="main"><div class="t">${esc(g.name)}</div><div class="meter"><div style="width:${pct}%;background:${mi>=400?"var(--warn)":"var(--label-2)"}"></div></div><div class="s">${g.default?"Default · ":""}since ${g.since?esc(shortDate(g.since)):"?"}</div></div><div class="v" style="color:${mi>=400?"var(--warn-ink)":"var(--label)"};font-weight:600">${mi} mi</div>${CHEV}</button>`; }).join("")||'<button class="row" type="button" data-act="gear" data-id="new"><div class="main"><div class="t">Add your running shoes</div><div class="s">Tracks miles so you know when to replace them</div></div></button>'}</div>${gear.length?'<div class="foot">Replace around 300 to 500 mi</div>':""}</div>
-  <div class="sec"><div class="sec-h"><h2>Check-ins</h2></div><div class="group"><button class="row" type="button" data-act="checkins"><div class="main"><div class="t">All check-ins</div></div>${CHEV}</button><button class="row" type="button" data-act="logday"><div class="main"><div class="t">Add a check-in for another day</div></div>${CHEV}</button></div></div>
-  <div class="sec"><div class="group"><button class="row" type="button" data-act="signout"><div class="main"><div class="t" style="color:var(--bad-ink);font-weight:600">Sign out</div></div></button></div><div class="foot" style="text-align:center;padding-top:10px">Healthspan · version ${esc(window.FP_VERSION||"")}</div></div>`;
-}
 const msStored=()=>[...((S.milestones&&S.milestones.items)||[])].filter(x=>x&&x.date).sort((a,b)=>a.date.localeCompare(b.date));
 /* Stored milestones plus the go / no-go from the program when no milestone sits within a day of it. */
 const msItems=()=>{ const it=msStored(), g=prog().gate; if(g&&g.date&&!it.some(x=>Math.abs(daysBetween(x.date,g.date))<=1)) it.push({date:g.date, title:g.title, auto:true}); return it.sort((a,b)=>a.date.localeCompare(b.date)); };
@@ -4868,7 +5312,7 @@ async function saveGear(id, retire){
     if(id==="new") items.push({id:"s"+newId(), name, since, base, default:def, retired:false});
     else Object.assign(items.find(x=>x.id===id)||{}, {name, since, base, default:def}); }
   /* Shoes live in Settings: back to it after a save. */
-  if(await save(db.doc("settings/gear"), {items, updated:todayISO()}, retire?"Shoes retired":"Shoes saved")) settingsSheet();
+  if(await save(db.doc("settings/gear"), {items, updated:todayISO()}, retire?"Shoes retired":"Shoes saved")) render();
 }
 function msSheet(){
   const items=msStored().concat([{date:"",title:""}]);
@@ -5009,20 +5453,22 @@ function ptMoveRow(name, amt, on, act, id, d, ro){
   return `<div class="ptrow${on?" y":""}">${nm}${ck}</div>`; }
 function viewPT(){ const t=todayISO(), d=ptDayOf(), now=d===t, fut=d>t, p=dayPlan(d), ps=ptSess(d), H=ptHome(d), race=d===prog().race;
   /* The day in full, or its short form under 380 px, so the date is never cut beside the week switcher. */
-  const tail=now?" · today":fut?" · view only":"", label=`<span class="dlg">${esc(longDay(d))}${tail}</span><span class="dsm">${esc(fmtDate(d))}${tail}</span>`;
+  /* Under 380 px the short form is one word for today ("Today") and a later day ("View only"); the picked chip shows its date. */
+  const tail=now?" · today":fut?" · view only":"", label=`<span class="dlg">${esc(longDay(d))}${tail}</span><span class="dsm">${now?"Today":fut?"View only":esc(fmtDate(d))}</span>`;
   const pick=`<div class="ptpick">${dayPick(monday(d), d, "ptday", "", {fut:true, last:ptLastDay(), label})}</div>`;
   /* The session card: the plan row's PT session with its moves (ptFor: the day's group), else the plan's own words. */
   let sess;
   if(p.extra&&ps.n){ const st=now?nm("ptDone",`${ps.done} of ${ps.n} done`):ps.all?"done":fut?"planned":ps.done?`${ps.done} of ${ps.n} done`:"missed";
-    sess=`<div class="tcard ptcard${ps.all?" done":""}"><div class="pth"><div class="ptk"><span class="kl">Session</span><span class="s2">· ${st}</span></div><button class="gbtn" type="button" data-act="ptmenu" data-k="sess" aria-label="PT session options">${ICON.more}</button></div><h3 class="l1">PT session</h3>
+    sess=`<div class="tcard ptcard${ps.all?" done":""}" data-card="ptsess"><div class="pth"><div class="ptk"><span class="kl">Session</span><span class="s2">· ${st}</span></div><button class="gbtn" type="button" data-act="ptmenu" data-k="sess" aria-label="PT session options">${ICON.more}</button></div><h3 class="l1">PT session</h3>
       ${ps.ex.map(e=>ptMoveRow(e.name, ptAmt(e), ps.got.has(e.id), "ptmove", e.id, d, fut?"fut":"")).join("")}
       ${fut?"":`<button class="tbtn" type="button" data-act="ptmoveall" data-d="${d}">${ps.all?"Untick all":"Tick all"}</button>`}</div>`; }
-  else if(p.extra) sess=`<div class="tcard ptcard"><div class="pth"><div class="ptk"><span class="kl">Session</span></div><button class="gbtn" type="button" data-act="ptmenu" data-k="sess" aria-label="PT session options">${ICON.more}</button></div><h3 class="l1">${esc(String(p.extra).replace(/^PT:\s*/,""))}</h3><p class="sub15">From your PT plan</p></div>`;
-  else sess=`<div class="tcard ptcard"><div class="pth"><div class="ptk"><span class="kl">Session</span></div></div><h3 class="l1">No session this day</h3><p class="sub15">PT sessions show here on their days.</p></div>`;
+  else if((sessInfo(d,"pt")||{}).skip) sess=`<div class="tcard ptcard" data-card="ptsess"><div class="pth"><div class="ptk"><span class="kl">Session</span><span class="s2">· Skipped</span></div></div><h3 class="l1">PT session</h3><p class="sub15">Skipped from the plan. Your coach sees it at the next review.</p><button class="tbtn" type="button" data-act="sess" data-d="${d}" data-k="pt">Open</button></div>`;
+  else if(p.extra) sess=`<div class="tcard ptcard" data-card="ptsess"><div class="pth"><div class="ptk"><span class="kl">Session</span></div><button class="gbtn" type="button" data-act="ptmenu" data-k="sess" aria-label="PT session options">${ICON.more}</button></div><h3 class="l1">${esc(String(p.extra).replace(/^PT:\s*/,""))}</h3><p class="sub15">From your PT plan</p></div>`;
+  else sess=`<div class="tcard ptcard" data-card="ptsess"><div class="pth"><div class="ptk"><span class="kl">Session</span></div></div><h3 class="l1">No session this day</h3><p class="sub15">PT sessions show here on their days.</p></div>`;
   /* PT at home: every day but race day (as on Today). */
   let home="";
   if(H.n&&!race){ const ro=fut?"fut":now?"":"past", got=(S.daily[d]&&S.daily[d].pt)||{}, cnt=`${H.done} of ${H.n} done`;
-    home=`<div class="tcard ptcard${H.all?" done":""}"><div class="pth"><div class="ptk"><span class="kl">Every day</span><span class="s2">· ${now?nm("homePT",cnt):esc(cnt)}</span></div>${now?`<button class="gbtn" type="button" data-act="ptmenu" data-k="home" aria-label="PT at home options">${ICON.more}</button>`:""}</div><h3 class="l1">PT at home</h3>
+    home=`<div class="tcard ptcard${H.all?" done":""}" data-card="pthome"><div class="pth"><div class="ptk"><span class="kl">Every day</span><span class="s2">· ${now?nm("homePT",cnt):esc(cnt)}</span></div>${now?`<button class="gbtn" type="button" data-act="ptmenu" data-k="home" aria-label="PT at home options">${ICON.more}</button>`:""}</div><h3 class="l1">PT at home</h3>
       ${H.slots.flatMap(o=>o.x.items).map(it=>ptMoveRow(it.name, ptHomeAmt(it), (got[it.id]||0)>=(+it.target||1), "pthomet", it.id, d, ro)).join("")}
       ${now?`<button class="tbtn" type="button" data-act="pthomeall" data-d="${d}">${H.all?"Untick all":"Tick all"}</button>`:""}</div>`; }
   return `<h1 class="large">PT</h1>${pick}${sess}${home}`; }
@@ -5066,7 +5512,7 @@ async function ptHomeTick(d, id, all){ const t=todayISO(); if(d!==t) return; con
 /* The sliding highlight behind the selected tab. */
 function moveInd(){ const t=document.querySelector('.tab[aria-current="page"]'), ind=$("#ind"); if(!t||!ind) return; ind.style.width=t.offsetWidth+"px"; ind.style.transform=`translateX(${t.offsetLeft}px)`; }
 window.addEventListener("resize", moveInd);
-function render(){ const pg=topPage(), pk=pageKind(pg), t=todayISO();
+function render(){ planSync(); const pg=topPage(), pk=pageKind(pg), t=todayISO();
   document.body.dataset.tab=tab; document.body.classList.toggle("deep", !!pg);
   document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-current", b.dataset.tab===tab?"page":"false")); moveInd();
   /* The bar slides away under a page; it is then out of reach of the keyboard and screen readers too. */
@@ -5077,8 +5523,9 @@ function render(){ const pg=topPage(), pk=pageKind(pg), t=todayISO();
   const home=tab==="today"&&!pg; for(const id of ["planBtn","setBtn","coachBtn"]){ const b=document.getElementById(id); if(b) b.hidden=!home; }
   { const b=document.getElementById("backBtn"); if(b) b.hidden=!pg; }
   /* The header's worded button: Log run on the Run tab, Edit on a run's page (the run form for a hand entry, effort and notes for a watch run). */
-  { const b=document.getElementById("pageBtn"), r=pk==="run"?S.runs.find(x=>x.id===pg.slice(4)):null, ptOff=!pg&&tab==="pt"&&!!ptSel&&ptSel!==t, lp=pk==="lift"&&S.liftlog[pg.slice(5)]?pg.slice(5):""; if(b){ b.hidden=!((!pg&&tab==="run")||r||ptOff||lp);
-      if(lp){ b.dataset.act="liftedit"; b.dataset.id=lp; b.textContent="Edit"; }
+  { const b=document.getElementById("pageBtn"), r=pk==="run"?S.runs.find(x=>x.id===pg.slice(4)):null, ptOff=!pg&&tab==="pt"&&!!ptSel&&ptSel!==t, lp=pk==="lift"&&S.liftlog[pg.slice(5)]?pg.slice(5):"", pl=pk==="plan"&&!moveSel; if(b){ b.hidden=!((!pg&&tab==="run")||r||ptOff||lp||pl); b.classList.toggle("icn", pl); if(!pl) b.removeAttribute("aria-label");
+      if(pl){ b.dataset.act="addsess"; delete b.dataset.id; delete b.dataset.d; b.setAttribute("aria-label","Add a session"); b.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>'; }
+      else if(lp){ b.dataset.act="liftedit"; b.dataset.id=lp; b.textContent="Edit"; }
       else if(ptOff){ b.dataset.act="pttoday"; delete b.dataset.id; b.textContent="Back to today"; }
       else if(!pg&&tab==="run"){ b.dataset.act="logrun"; delete b.dataset.id; b.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Log run'; }
       else if(r){ b.dataset.act=r.source==="watch"?"runedit":"runform"; b.dataset.id=r.id; b.textContent="Edit"; } } }
@@ -5086,7 +5533,7 @@ function render(){ const pg=topPage(), pk=pageKind(pg), t=todayISO();
   if(pk==="coach"&&S.loaded){ const n=coachNote(t); if(n&&noteKey(n)!==noteSeen()) try{ localStorage.setItem(NOTE_SEEN, noteKey(n)); }catch(_){} }
   coachDot();
   if(!S.loaded && !Object.keys(S.plan).length){ updSync(); return; }
-  $("#view").innerHTML = pk==="plan"?viewPlan():pk==="coach"?viewCoach():pk==="runs"?viewRuns():pk==="health"?viewProgress():pk==="day"?viewDay():pk==="run"?viewRunPage(pg.slice(4)):pk==="lifts"?viewLifts():pk==="lift"?viewLiftPage(pg.slice(5)):pk==="pastlift"?viewPastLift():tab==="run"?viewRun():tab==="lift"?viewLift():tab==="pt"?viewPT():viewToday();
+  $("#view").innerHTML = pk==="plan"?viewPlan():pk==="coach"?viewCoach():pk==="settings"?viewSettings():pk==="level"?viewLevel(pg.slice(6)):pk==="runs"?viewRuns():pk==="health"?viewProgress():pk==="day"?viewDay():pk==="run"?viewRunPage(pg.slice(4)):pk==="lifts"?viewLifts():pk==="lift"?viewLiftPage(pg.slice(5)):pk==="pastlift"?viewPastLift():tab==="run"?viewRun():tab==="lift"?viewLift():tab==="pt"?viewPT():viewToday();
   updSync();
 }
 /* A layer change slides (prototype push and back). There is one live screen, #view: the screen that leaves is a picture of
@@ -5114,7 +5561,7 @@ function pushPage(p){ if(!PAGES[pageKind(p)]) return; if(topPage()===p){ render(
   setHash(p); render(); window.scrollTo(0,y); slide(g,dir); }
 /* Back pops one page. Just after a page leaves, a second tap does nothing (quietUntil). */
 let quietUntil=0;
-function backPage(){ if(!pages.length) return; const g=ghostOf(); pages.pop(); pageY.pop(); quietUntil=performance.now()+220;
+function backPage(){ if(!pages.length) return; if(topPage()==="plan") moveSel=null; const g=ghostOf(); pages.pop(); pageY.pop(); quietUntil=performance.now()+220;
   setHash(topPage()||tab); render(); window.scrollTo(0, pages.length?pageY[pages.length-1]||0:scrollAt[tab]||0); slide(g,-1); }
 /* Offline and unsynced state (D9): one small pill under the large title on every tab, shown only when it matters.
    "Offline" at once with no connection; "2 changes waiting" at once when the outbox holds changes; "Updated 2 h ago"
@@ -5166,17 +5613,6 @@ function openSheet(html, full, kind, date){ const was=dlg.open?sh.dataset.key:nu
 function closeSheet(){ feelFlush(); if(dlg.open){ dlg.querySelectorAll(".toast").forEach(t=>document.body.appendChild(t)); dlg.close(); } }
 const navBar=(l,title,r)=>`<div class="sh-nav"><div class="l">${l||""}</div><div class="ttl">${title}</div><div class="r">${r||""}</div></div>`;
 const navBtn=(act,label,extra)=>`<button class="nav-btn${/save$/.test(act)?" pri":""}" type="button" data-act="${act}" ${extra||""}>${label}</button>`;
-function chooser(){
-  const lift=(S.plan[todayISO()]&&S.plan[todayISO()].lift)||"A";
-  openSheet(navBar(navBtn("close","Close"),"Log","")+`<div class="sh-body"><div class="group">
-    <button class="row" type="button" data-act="workout" data-day="${lift}"><span class="ico lift">${ICON.lift}</span><div class="main"><div class="t">Start Day ${lift} workout</div><div class="s">Set by set</div></div>${CHEV}</button>
-    <button class="row" type="button" data-act="logrun"><span class="ico run">${ICON.run}</span><div class="main"><div class="t">Log a run</div><div class="s">Only if the watch missed it</div></div>${CHEV}</button>
-    <button class="row" type="button" data-act="newreq"><span class="ico neu">${ICON.note}</span><div class="main"><div class="t">Request a change</div><div class="s">Or add a PT update</div></div>${CHEV}</button>
-    <button class="row" type="button" data-act="checkin"><span class="ico neu">${ICON.heart}</span><div class="main"><div class="t">Check-in</div><div class="s">Energy, legs, motivation</div></div>${CHEV}</button>
-    <button class="row" type="button" data-act="logday"><span class="ico neu">${ICON.extra}</span><div class="main"><div class="t">Detailed check-in</div><div class="s">Notes, sleep, weight</div></div>${CHEV}</button>
-    <button class="row" type="button" data-act="loglift"><span class="ico lift">${ICON.lift}</span><div class="main"><div class="t">Log a past lift</div><div class="s">For one you forgot</div></div>${CHEV}</button>
-  </div></div>`);
-}
 function liftSheet(day, viewOnly, d){
   const ex=d?dayEx(d, day):exFor(day);
   openSheet(navBar(navBtn("close","Close"),day==="P"?"PT":`Day ${esc(day)}<small>${esc(LIFT_NAMES[day]||"")}</small>`,"")+`<div class="sh-body"><div class="group">${ex.map(exRow).join("")}</div>${viewOnly?'<div class="foot">You can start this on the day it is planned.</div>':day==="P"?`<div style="margin-top:14px"><button class="btn-big" type="button" data-act="ptsess" data-d="${todayISO()}">Check off today's PT</button></div>`:`<div style="margin-top:14px"><button class="btn-big" type="button" data-act="workout" data-day="${esc(day)}">Start workout</button></div>`}</div>`);
@@ -5603,7 +6039,7 @@ function wExHTML(){ const steps=wSteps(); if(wStep>=steps.length) wStep=Math.max
   const nxc=(lab,s2,w,k)=>`<button type="button" class="wnx${W.exercises[s2[0]].skip?" skd":""}" data-w="${w}"${k==null?"":` data-k="${k}"`}><span class="m"><small>${lab}</small><b class="l1">${w==="next"?'<em class="nxp">Next: </em>':""}${esc(stepName(s2))}</b></span><span class="sh2">${esc(stepShape(s2))}</span></button>`;
   const R=W.rest, far=R&&!st.includes(R.e)?restBar(true,true):"";
   const title=e.simple?stepName(st):e.name, sub=[W.day==="P"?"PT":`Day ${W.day}`, `Exercise ${wStep+1} of ${steps.length}`, e.skip?"skipped":ssWith(ei)].filter(Boolean).join(" · ");
-  const chips=e.simple?"":`<div class="wchips">${e.skip?"":`<button type="button" data-w="restlen" aria-label="Rest length, ${fmtT(e.rest||90)}. Tap to change">${fmtT(e.rest||90)} rest</button>`}${S.loads.find(x=>x.id===e.id)?`<button type="button" data-w="hist">History</button>`:""}${e.skip?"":`<button type="button" data-w="swap" data-e="${ei}">Swap</button>`}${!e.skip&&barOf(e)?`<button type="button" data-w="plates" data-e="${ei}" aria-label="Plates for ${esc(e.name)}">Plates</button>`:""}<button type="button" class="more" data-w="menu" aria-label="More options for ${esc(e.name)}">${ICON.more}</button></div>`;
+  const chips=e.simple?"":`<div class="wchips">${e.skip?"":`<button type="button" data-w="restlen" aria-label="Rest length, ${fmtT(e.rest||90)}. Tap to change">${fmtT(e.rest||90)}<span class="rw"> rest</span></button>`}${S.loads.find(x=>x.id===e.id)?`<button type="button" data-w="hist">History</button>`:""}${e.skip?"":`<button type="button" data-w="swap" data-e="${ei}">Swap</button>`}${!e.skip&&barOf(e)?`<button type="button" data-w="plates" data-e="${ei}" aria-label="Plates for ${esc(e.name)}">Plates</button>`:""}<button type="button" class="more" data-w="menu" aria-label="More options for ${esc(e.name)}">${ICON.more}</button></div>`;
   const body=e.simple?st.map(i=>simpleRow(W.exercises[i],i)).join("")
     :e.skip?`<div class="wskip"><span class="l1">Skipped. Nothing from it is saved</span><button type="button" class="undob" data-w="skipex">Undo</button></div>`
     :`${e.swappedFrom?`<div class="wnote l1">Instead of ${esc(e.swappedFrom)}</div>`:""}${gridHead}${setRows(e,ei,"w")}<button type="button" class="waddset" data-w="add" data-g="w" data-e="${ei}">Add a set</button>`;
@@ -5835,7 +6271,7 @@ sh.addEventListener("click", e=>{
   if(w==="add"){ gridAdd("w", ei); return; }
   if(w==="tick"){ gridTick("w", ei, +b.dataset.s); return; }
 });
-document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible"&&!W) queue(); if(document.visibilityState==="hidden"){ if(W){ grabNotes(); persistWorkout(); } else { draftSave(); feelFlush(); } } });
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible"&&!W) queue(); if(document.visibilityState==="hidden"){ if(W){ grabNotes(); persistWorkout(); } else { draftSave(); feelFlush(); if(shIs("checkin")||shIs("weight")||shIs("note")) sheetDismiss(); } } });
 
 /* ---------- personal bests and plate math ---------- */
 /* A set is a best when its estimated max beats every earlier logged set of the same exercise (needs at least one earlier set, reps 12 or fewer). */
@@ -6212,7 +6648,7 @@ function draftClear(key){ try{ if(key!==undefined){ const d=JSON.parse(localStor
 
 /* ---------- events ---------- */
 /* One handler per data-act (each gets the tapped element), one entry per line. */
-const SHELL_ACTS=["back","toplan","tocoach","totab","tohealth","allruns","rundetail","dayopen"];
+const SHELL_ACTS=["back","toplan","tocoach","totab","tohealth","allruns","rundetail","dayopen","level","planwk","movecancel","settings"];
 const ACTS={
   back:()=>plBack(),
   toplan:()=>pushPage("plan"),
@@ -6223,7 +6659,42 @@ const ACTS={
   goals:()=>goalsSheet(),
   sugs:()=>sugsSheet(),
   liftdays:()=>liftDaysSheet(),
-  level:a=>levelSheet(+a.dataset.n||1),
+  level:a=>{ closeSheet(); pushPage("level:"+(+a.dataset.n||1)); },
+  planwk:a=>{ const R=planRange(); let m=addDays(planWk||monday(todayISO()), 7*(+a.dataset.n||0)); if(m<R.lo||m>R.hi) return; planWk=m; render(); },
+  sess:a=>sessSheet(a.dataset.d, a.dataset.k),
+  sessmenu:a=>sessMenu(a.dataset.d, a.dataset.k),
+  sessskip:a=>sessSkip(a.dataset.d, a.dataset.k),
+  sessunskip:a=>sessUnskip(a.dataset.d, a.dataset.k),
+  sessdel:a=>sessDel(a.dataset.d, a.dataset.k),
+  sessmove:a=>sessMoveStart(a.dataset.d, a.dataset.k),
+  movehere:a=>{ if(a.getAttribute("aria-disabled")==="true"){ toast(sessHas(a.dataset.d, moveSel?moveSel.k:"")?`${fmtDate(a.dataset.d)} already has one`:"That day cannot take it"); return; } sessMoveTo(a.dataset.d); },
+  movecancel:()=>{ moveSel=null; render(); },
+  sessnote:a=>noteSheet2(a.dataset.d, a.dataset.k),
+  notesave:()=>noteSave(),
+  noteclose:()=>{ noteFor=null; closeSheet(); },
+  sessask:a=>{ const i=sessInfo(a.dataset.d, a.dataset.k); coachThread(i?`Can we change ${i.title} on ${fmtDate(a.dataset.d)}?`:""); },
+  sesspt:a=>{ closeSheet(); ptSel=a.dataset.d===todayISO()?null:a.dataset.d; if(pages.length){ pages.length=0; pageY.length=0; } tab="pt"; setHash("pt"); render(); window.scrollTo(0,0); },
+  pastfor:a=>plOpenFor(a.dataset.d, a.dataset.day),
+  addsess:a=>addSessSheet(a.dataset.d||null),
+  addk:a=>{ if(!AD) return; AD.k=a.dataset.v; drawAdd(); },
+  addmi:a=>{ if(!AD) return; AD.mi=+a.dataset.v; drawAdd(); },
+  addlift:a=>{ if(!AD) return; AD.lift=a.dataset.v; drawAdd(); },
+  /* A session is added to today or a later day only. */
+  addd:a=>{ if(!AD) return; if(a.dataset.d<todayISO()){ toast("Pick today or a later day"); return; } AD.d=a.dataset.d; drawAdd(); },
+  adddwk:a=>{ if(!AD) return; let d=addDays(AD.d, 7*(+a.dataset.n)); if(monday(d)>monday(addLast())||monday(d)<monday(todayISO())) return; if(d<todayISO()) d=todayISO(); AD.d=d; drawAdd(); },
+  addsave:()=>addSave(),
+  anspick:a=>ansPick(a),
+  anssend:a=>ansSend(a),
+  coachsend:()=>coachSend(),
+  ckpick:a=>ckPick(a),
+  cksave:()=>ckSave(false),
+  /* Not now keeps a real draft for later today; a draft with nothing picked, or the same as the saved one, is dropped (r21). */
+  cknot:()=>{ const el=$("#ckNote"); if(CK&&el) CK.note=el.value; if(CK){ const w=ckWas(), same=["energy","soreness","motivation"].every(k=>CK[k]===w[k])&&String(CK.note||"").trim()===String(w.note||"").trim(), none=CK.energy==null&&CK.soreness==null&&CK.motivation==null&&!String(CK.note||"").trim(); if(same||none) CK=null; } closeSheet(); },
+  weight:()=>weightSheet(),
+  wtstep:a=>wtStep(a),
+  wtsave:()=>wtSave(false),
+  ask:()=>askSheet(),
+  askq:a=>coachThread(a.dataset.t==="Something else"?"":a.dataset.t+". "),
   threadall:()=>{ threadAll=true; coachThread(); },
   compose:()=>coachThread(null,true),
   chipsall:()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; chipsAll=true; coachThread(); },
@@ -6407,7 +6878,7 @@ window.FPG={left:el=>{ const now=performance.now(); let ms=Math.max(0, quietUnti
 document.addEventListener("keydown", e=>{ if(e.key==="Escape"&&!dlg.open&&pages.length&&!typing()){ e.preventDefault(); backPage(); } });
 document.addEventListener("click", e=>{
   const tb=e.target.closest(".tab"); if(tb){ showTab(tb.dataset.tab); return; }
-  const ps=e.target.closest("[data-pseg]"); if(ps){ planSeg=ps.dataset.pseg==="program"?"program":"week"; render(); return; }
+  const ps=e.target.closest("[data-pseg]"); if(ps){ planSeg=ps.dataset.pseg==="program"?"program":"week"; if(planSeg==="program") moveSel=null; render(); return; }
   const rs=e.target.closest("[data-rseg]"); if(rs){ runSeg=["w","m","y"].includes(rs.dataset.rseg)?rs.dataset.rseg:"w"; render(); return; }
   const sd=e.target.closest("[data-sday]"); if(sd){ selDay=sd.dataset.sday===todayISO()?null:sd.dataset.sday; render(); return; }
   const ef=e.target.closest("[data-eff]"); if(ef){ const g=ef.closest(".eff"), box=g&&g.querySelector("#rEff"); if(box) box.value=ef.dataset.eff; ef.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", x===ef)); draftSave(); return; }
@@ -6429,8 +6900,8 @@ $("#fileIn").addEventListener("change",e=>{ const fs=[...e.target.files]; e.targ
 $("#logBtn").addEventListener("click",()=>{ if(!db){ toast("Saving isn't available here"); return; } chooser(); });
 $("#setBtn").addEventListener("click",()=>{ if(!db){ toast("Saving isn't available here"); return; } settingsSheet(); });
 /* A run form with unsaved changes asks before it closes (backdrop, Escape, Cancel). */
-dlg.addEventListener("click",e=>{ if(e.target===dlg&&!W){ if(shIs("runform")) rfClose(); else closeSheet(); } });
-dlg.addEventListener("cancel",e=>{ if(W){ e.preventDefault(); grabNotes(); wPause(); persistWorkout(); endWorkout("Paused and saved"); } else if(shIs("runform")&&rfDirty()){ e.preventDefault(); rfClose(); } });
+dlg.addEventListener("click",e=>{ if(e.target===dlg&&!W) sheetDismiss(); });
+dlg.addEventListener("cancel",e=>{ if(W){ e.preventDefault(); grabNotes(); wPause(); persistWorkout(); endWorkout("Paused and saved"); } else if(shIs("runform")&&rfDirty()){ e.preventDefault(); rfClose(); } else if(shIs("checkin")||shIs("weight")||shIs("note")){ e.preventDefault(); sheetDismiss(); } });
 window.addEventListener("hashchange",()=>{ const r=route(location.hash.slice(1)); if(!r) return; if(r[1]) pushPage(r[1]); else if(r[0]!==tab||pages.length) showTab(r[0]); else render(); });
 
 /* ---------- data ---------- */
@@ -6452,7 +6923,9 @@ window.addEventListener("hashchange",()=>{ const r=route(location.hash.slice(1))
     if(!reopened&&S.loaded&&S.loads.length){ reopened=true; let d=null; try{ d=localStorage.getItem("fp-w-open"); }catch(_){} const loc=wLocal(); if(d&&loc&&loc.date>=addDays(todayISO(),-1)&&loc.status==="in_progress"&&!W) setTimeout(()=>startWorkout(d, loc.date),50); } };
   const err=()=>{ S.loaded=true; clearTimeout(timer); queue(); };
   const byDate=(s,k)=>{ S[k]={}; s.docs.forEach(d=>{ const v=d.data(); S[k][v.date||d.id]=v; }); };
-  db.collection("plan").onSnapshot(s=>{ byDate(s,"plan"); if(!s.metadata.fromCache) S.got.plan=true; mark(s); },err);
+  db.collection("plan").onSnapshot(s=>{ byDate(s,"planRaw"); planSync(true); if(!s.metadata.fromCache) S.got.plan=true; mark(s); },err);
+  /* The app's own session edits (skip, move, add, note): laid over the plan rows by overlay(), never written to plan/*. */
+  db.collection("edits").onSnapshot(s=>{ S.edits={}; s.docs.forEach(d=>{ S.edits[d.id]=d.data(); }); planSync(true); queue(); },()=>{});
   db.collection("runs").onSnapshot(s=>{ S.runs=s.docs.map(d=>Object.assign({id:d.id},d.data())); mark(s); },err);
   db.collection("loads").onSnapshot(s=>{ S.loads=s.docs.map(d=>{ const v=Object.assign({id:d.id},d.data()); v.load=noS(v.load); if(Array.isArray(v.history)) v.history=v.history.map(h=>Object.assign({},h,{load:noS(h.load)})); return v; }); mark(s); },err);
   db.collection("liftlog").onSnapshot(s=>{ S.liftlog={}; s.docs.forEach(d=>{ const v=d.data(); (v.exercises||[]).forEach(e=>(e.sets||[]).forEach(x=>{ x.load=noS(x.load); })); (v.done||[]).forEach(x=>{ x.load=noS(x.load); }); S.liftlog[d.id]=Object.assign({date:d.id.split("~")[0]}, v); }); mark(s); },err);
