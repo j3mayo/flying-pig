@@ -249,7 +249,8 @@ dialog{border:0;padding:0;background:var(--bg);color:var(--label);max-width:none
 dialog::backdrop{background:var(--scrim)}
 dialog.sheet{margin:auto auto 0;width:100%;max-width:560px;border-radius:var(--r-sheet) var(--r-sheet) 0 0;background:var(--bg2);border-top:1px solid var(--hair);box-shadow:none;max-height:min(760px,92dvh);overflow:hidden}
 dialog.sheet[open]{animation:shUp var(--d-slow) var(--push)}
-dialog.sheet[open]::backdrop{animation:scrimIn var(--d-mid) linear}
+dialog.sheet[open]::backdrop{animation:scrimIn var(--d-mid) linear;opacity:var(--shfade,1)}
+dialog.sheet.shdrag{-webkit-user-select:none;user-select:none}
 @keyframes shUp{from{transform:translateY(103%)}}
 @keyframes scrimIn{from{opacity:0}}
 /* sheet close: the sheet that leaves is a picture of itself (closeSheet), sliding down in 380 ms while its scrim fades */
@@ -3151,9 +3152,10 @@ const exFor = day => S.loads.filter(l=>l.day===day).sort((a,b)=>(a.order||0)-(b.
 /* One count of a lift day everywhere (Today, Lift days, the day sheet): its exercises, not the warm-up or cool-down blocks. */
 const mainEx = day => exFor(day).filter(e=>e.block!=="Prep"&&e.block!=="Finish");
 const exCount = day => mainEx(day).length;
-/* What a lift day holds, in the one wording every screen prints: its exercises, then the warm-up and cool-down moves that count leaves out ("7 exercises + 2 cool-down"). */
-const sideN=(day, b)=>exFor(day).filter(e=>e.block===b).reduce((n,e)=>n+splitSimple(e).length,0);
-const exText=day=>{ const w=sideN(day,"Prep"), c=sideN(day,"Finish"); return `${exCount(day)} exercises${w?` + ${w} warm-up`:""}${c?` + ${c} cool-down`:""}`; };
+/* What a lift day holds, in the one wording every screen prints (the prototype's "4 exercises · 12 sets"): its exercises, then
+   their planned working sets. Warm-up and cool-down moves are in neither count. */
+const setCount = day => mainEx(day).filter(e=>e.scheme).reduce((n,e)=>n+parseScheme(e.scheme).sets.length,0);
+const exText=day=>`${plural(exCount(day),"exercise")} · ${plural(setCount(day),"set")}`;
 /* The PT moves for a date: the plan row's ptGroup picks its group; a move with no ptGroup (or a day with none) shows every PT day. */
 const ptFor = (d, grp) => { const g=grp!=null?grp:(S.plan[d]||{}).ptGroup, all=exFor("P"); return g?all.filter(e=>!e.ptGroup||e.ptGroup===g):all; };
 
@@ -5780,9 +5782,12 @@ function viewLift(){ const t=todayISO();
       <button class="nlt" type="button" data-act="liftsheet" data-day="${esc(day)}"${nx>t?` data-view="1" data-d="${nx}"`:""} aria-label="${esc(liftTitle(day))}, all exercises"><h3 class="l1">${esc(liftTitle(day))}</h3></button><p class="sub15 nxs">${nmw("exCount."+day, exText(day))}</p>
       <div class="exl">${list.map(e=>`<div><span class="cap2l">${esc(e.name)}</span><b>${nb([ptX(e.scheme), e.load&&e.load!=="BW"?lbTxt(e.load):""].filter(Boolean).join(" · "))}</b></div>`).join("")}</div>
       ${nx===t?`<button class="cta" type="button" data-act="workout" data-day="${esc(day)}">${open?"Resume workout":"Start workout"}</button>`:`<button class="cta" type="button" data-act="liftask" data-day="${esc(day)}" data-d="${nx}">Start workout</button>`}</div>`; }
-  /* Your lifts (prototype a3 VIEWS.lift): the four tracked lifts logged most recently, each with its estimated max, when it was
-     last logged and how that compares with the entry before it ("Steady", "↑ 2 lb"), then All lifts. */
-  const ss=strengthStatus(t), L=ss.si.lifts.slice().sort((a,b)=>b.h[b.h.length-1].d.localeCompare(a.h[a.h.length-1].d)||a.name.localeCompare(b.name));
+  /* Your lifts (prototype a3 VIEWS.lift): the main lifts, so accessories never push them out. The four tracked lifts with the
+     highest current estimated max among those logged in the last 6 weeks (filled from the rest, highest first, when fewer than
+     four were), each with its estimated max, when it was last logged and how that compares with the entry before it
+     ("Steady", "↑ 2 lb"), then All lifts. */
+  const ss=strengthStatus(t), cut=addDays(t,-41), last=l=>l.h[l.h.length-1], rec=l=>last(l).d>=cut?0:1;
+  const L=ss.si.lifts.slice().sort((a,b)=>rec(a)-rec(b)||(+last(b).v)-(+last(a).v)||a.name.localeCompare(b.name));
   const when=d=>d===t?"today":monday(d)===monday(t)?DOW[parse(d).getDay()]:fmtDate(d).replace(/^\w+, /,"");
   const yours=L.slice(0,4).map(l=>{ const a=l.h[l.h.length-1], b=l.h[l.h.length-2], up=b?Math.round(+a.v)-Math.round(+b.v):0;
     return `<button class="row" type="button" data-act="metric" data-k="lift:${esc(l.id)}"><div class="main"><div class="t l1">${esc(l.name)}</div><div class="s l1">${nb(`Est. max ${Math.round(+a.v)} lb`)} · ${a.d===t?"today":"last "+esc(when(a.d))}</div></div><div class="v${up>0?" upv":""}">${up>0?`↑ ${up} lb`:up<0?`↓ ${-up} lb`:"Steady"}</div></button>`; }).join("")+(L.length>4?`<button class="row" type="button" data-act="alllifts"><span class="ico">${ICON.cal}</span><div class="main"><div class="t">All lifts</div><div class="s">${plural(L.length,"lift")}</div></div>${CHEV}</button>`:"")||'<div class="empty">Shows once main lifts are logged.</div>';
@@ -5814,7 +5819,7 @@ function viewLiftPage(id){ const l=S.liftlog[id];
   const body=ex.length?ex.map(grp).join(""):`<div class="group" style="margin-top:14px">${(l.done||[]).map(d=>{ const L=S.loads.find(x=>x.id===d.id)||{}; return `<div class="row"><div class="main"><div class="t l1">${esc(L.name||d.id)}</div></div><div class="v">${esc([d.load?noS(String(d.load)):"", d.scheme].filter(Boolean).join(" · "))}</div></div>`; }).join("")||'<div class="empty">No sets saved</div>'}</div>`;
   const n=workSets(l);
   return `<div class="pk lk">Lift <span>· ${esc(longDay(l.date))}</span></div><h1 class="large ser l1">${esc(liftTitle(l.day))}</h1>${l.source==="manual"?'<div class="sub15 l1">Logged by hand</div>':""}
-    <div class="g3">${dur!=null?`<div><small>Time</small><b>${dur}</b><u>min</u></div>`:`<button type="button" data-act="liftedit" data-id="${esc(id)}"><small>Time</small><span class="addv">+ Add time</span></button>`}<div><small>${l.exercises?"Sets logged":"Exercises"}</small><b>${n}</b></div><div><small>Volume</small>${l.exercises&&vol?`<b>${Math.round(vol).toLocaleString("en-US")}</b><u>lb</u>`:`<span class="na">${NA}</span>`}</div></div>
+    <div class="g3">${dur!=null?`<div><small>Time</small><b>${dur}</b><u>min</u></div>`:l.exercises?`<button type="button" data-act="liftedit" data-id="${esc(id)}"><small>Time</small><span class="addv">+ Add time</span></button>`:`<div><small>Time</small><span class="na">${NA}</span></div>`}<div><small>${l.exercises?"Sets logged":"Exercises"}</small><b>${n}</b></div><div><small>Volume</small>${l.exercises&&vol?`<b>${Math.round(vol).toLocaleString("en-US")}</b><u>lb</u>`:`<span class="na">${NA}</span>`}</div></div>
     ${body}${l.notes?`<ul class="bl lpbl" style="margin-top:14px"><li class="l1">Note: ${esc(l.notes)}</li></ul>`:""}
     <div class="pgrp" style="margin-top:22px"><button class="prow" type="button" data-act="liftnote" data-id="${esc(id)}"><div><b>${l.notes?"Edit note":"Add a note"}</b></div>${CHEV}</button><button class="prow del" type="button" data-act="liftdel" data-id="${esc(id)}">Delete this workout</button></div>`; }
 /* A saved lift's note (liftlog notes): Save writes it with Undo; an unchanged note closes silently. */
@@ -5981,7 +5986,7 @@ function render(){ planSync(); const pg=topPage(), pk=pageKind(pg), t=todayISO()
   const home=tab==="today"&&!pg; for(const id of ["planBtn","setBtn","coachBtn"]){ const b=document.getElementById(id); if(b) b.hidden=!home; }
   { const b=document.getElementById("backBtn"); if(b) b.hidden=!pg; }
   /* The header's worded button: Log run on the Run tab, Edit on a run's page (the run form for a hand entry, effort and notes for a watch run). */
-  { const b=document.getElementById("pageBtn"), r=pk==="run"?S.runs.find(x=>x.id===pg.slice(4)):null, ptOff=!pg&&tab==="pt"&&!!ptSel&&ptSel!==t, lp=pk==="lift"&&S.liftlog[pg.slice(5)]?pg.slice(5):"", pl=pk==="plan"&&!moveSel; if(b){ b.hidden=!((!pg&&tab==="run")||r||ptOff||lp||pl); b.classList.toggle("icn", pl); if(!pl) b.removeAttribute("aria-label");
+  { const b=document.getElementById("pageBtn"), r=pk==="run"?S.runs.find(x=>x.id===pg.slice(4)):null, ptOff=!pg&&tab==="pt"&&!!ptSel&&ptSel!==t, lp=pk==="lift"&&S.liftlog[pg.slice(5)]&&S.liftlog[pg.slice(5)].exercises?pg.slice(5):"", pl=pk==="plan"&&!moveSel; if(b){ b.hidden=!((!pg&&tab==="run")||r||ptOff||lp||pl); b.classList.toggle("icn", pl); if(!pl) b.removeAttribute("aria-label");
       if(pl){ b.dataset.act="addsess"; delete b.dataset.id; delete b.dataset.d; b.setAttribute("aria-label","Add a session"); b.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>'; }
       else if(lp){ b.dataset.act="liftedit"; b.dataset.id=lp; b.textContent="Edit"; }
       else if(ptOff){ b.dataset.act="pttoday"; delete b.dataset.id; b.textContent="Back to today"; }
@@ -7192,7 +7197,6 @@ const ACTS={
   rftm:()=>{ if(!RF) return; RF.tm=!RF.tm; drawRunForm(); },
   rfsave:()=>rfSave(),
   rfkeep:()=>rfSave(),
-  rfclose:()=>rfClose(),
   rfdrop:()=>rfDrop(),
   rundelask:a=>runDelAsk(a.dataset.id),
   rundelyes:a=>runDelYes(a.dataset.id),
@@ -7311,6 +7315,40 @@ $("#logBtn").addEventListener("click",()=>{ if(!db){ toast("Saving isn't availab
 $("#setBtn").addEventListener("click",()=>{ if(!db){ toast("Saving isn't available here"); return; } settingsSheet(); });
 /* A run form with unsaved changes asks before it closes (backdrop, Escape, Cancel). */
 dlg.addEventListener("click",e=>{ if(e.target===dlg&&!W) sheetDismiss(); });
+/* Drag a sheet down to put it away, as on iPhone. It starts on the grabber or the header, or anywhere once what is under
+   the finger is scrolled to the top; a sideways or upward move is left to the page (scrolling, chips). The sheet follows the
+   finger; on release it goes past a quarter of its height or on a quick flick down, through sheetDismiss (the backdrop's
+   path, so a changed run form asks "Save this run?" and nothing typed is lost), else it springs back on the sheet easing.
+   Inputs and the quick keys never start one. The workout cover is not a sheet, so it never drags. */
+let shDrag=null, shDragEnd=-1e9;
+const shScrolled=el=>{ for(let e=el; e&&e!==dlg; e=e.parentElement) if(e.scrollTop>0) return true; return false; };
+const shDragOk=()=>dlg.open&&!W&&dlg.classList.contains("sheet");
+function shDragClear(){ dlg.classList.remove("shdrag"); dlg.style.removeProperty("--shfade"); dlg.style.transition=""; dlg.style.transform=""; }
+function shDragSet(dy){ dlg.style.transform=dy>0?`translateY(${dy}px)`:""; const h=dlg.offsetHeight||1; dlg.style.setProperty("--shfade", String(Math.max(0, 1-dy/h))); }
+function shDragBack(){ if(calm()||!dlg.open) return shDragClear();
+  dlg.classList.remove("shdrag"); dlg.style.removeProperty("--shfade"); dlg.style.transition="transform var(--d-mid) var(--push)"; dlg.style.transform="";
+  const done=()=>{ dlg.removeEventListener("transitionend", done); if(!shDrag) dlg.style.transition=""; }; dlg.addEventListener("transitionend", done); setTimeout(done, 420); }
+/* Whether a move takes the sheet: the first clear move decides (8 px), down and more down than sideways, nothing scrolled. */
+function shDragMove(x, y, t){ const d=shDrag; if(!d) return false;
+  if(!d.on){ const dx=x-d.x, dy=y-d.y; if(Math.abs(dx)<8&&Math.abs(dy)<8) return false;
+    if(dy<=0||Math.abs(dx)>=Math.abs(dy)||shScrolled(d.el)||sheetTok!==d.tok||!shDragOk()){ shDrag=null; return false; }
+    d.on=true; dlg.classList.add("shdrag"); dlg.style.transition="none"; try{ dlg.setPointerCapture(d.id); }catch(_){ /* a pointer that already ended: the moves still come to the dialog */ } }
+  d.dy=Math.max(0, y-d.y); d.pts.push([y, t]); while(d.pts.length>2&&t-d.pts[0][1]>100) d.pts.shift(); shDragSet(d.dy); return true; }
+function shDragUp(cancel){ const d=shDrag; shDrag=null; if(!d||!d.on) return; shDragEnd=performance.now();
+  const a=d.pts[0], b=d.pts[d.pts.length-1], v=b[1]>a[1]?(b[0]-a[0])/(b[1]-a[1]):0, h=dlg.offsetHeight||1;
+  if(!cancel&&shDragOk()&&sheetTok===d.tok&&(d.dy>h*.25||(v>.5&&d.dy>30))){ sheetDismiss(); if(!dlg.open) return shDragClear(); }
+  shDragBack(); }
+dlg.addEventListener("pointerdown", e=>{ if(shDrag||!shDragOk()||e.target===dlg||!e.isPrimary||e.button>0||e.target.closest("input,textarea,select,[contenteditable],.wkeys")) return;
+  shDrag={id:e.pointerId, el:e.target, x:e.clientX, y:e.clientY, on:false, dy:0, pts:[[e.clientY, e.timeStamp]], tok:sheetTok}; }, true);
+dlg.addEventListener("pointermove", e=>{ if(shDrag&&e.pointerId===shDrag.id) shDragMove(e.clientX, e.clientY, e.timeStamp); });
+dlg.addEventListener("pointerup", e=>{ if(shDrag&&e.pointerId===shDrag.id) shDragUp(false); });
+dlg.addEventListener("pointercancel", e=>{ if(shDrag&&e.pointerId===shDrag.id) shDragUp(true); });
+/* On iPhone the page would take a downward pan for its own scroll or bounce: once the move can be the sheet's, it keeps it. */
+dlg.addEventListener("touchmove", e=>{ const d=shDrag, p=e.touches[0]; if(!d||!p||!e.cancelable) return;
+  if(d.on||(p.clientY>d.y&&Math.abs(p.clientY-d.y)>=Math.abs(p.clientX-d.x)&&!shScrolled(d.el))) e.preventDefault(); }, {passive:false});
+/* The click a drag ends with (on the sheet, or on the backdrop after a capture) is not a tap. */
+window.addEventListener("click", e=>{ if(performance.now()-shDragEnd<400){ e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+dlg.addEventListener("close", ()=>{ shDrag=null; shDragClear(); });
 dlg.addEventListener("cancel",e=>{ if(W){ e.preventDefault(); grabNotes(); wPause(); persistWorkout(); endWorkout("Paused and saved"); } else if(shIs("runform")&&rfDirty()){ e.preventDefault(); rfClose(); } else if(shIs("checkin")||shIs("weight")||shIs("note")){ e.preventDefault(); sheetDismiss(); } });
 window.addEventListener("hashchange",()=>{ const r=route(location.hash.slice(1)); if(!r) return; if(r[1]) pushPage(r[1]); else if(r[0]!==tab||pages.length) showTab(r[0]); else render(); });
 
@@ -7352,6 +7390,6 @@ window.addEventListener("hashchange",()=>{ const r=route(location.hash.slice(1))
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.28.2216";</script>
+<script>window.FP_VERSION="2026.12.29.0318";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>

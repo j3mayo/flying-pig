@@ -757,17 +757,19 @@ function expected(t) {
           ? goalPaceExp()
           : "All out, even pacing, no HR cap";
   }
+  // A lift day's count: its exercises (warm-up and cool-down blocks left out) and their planned working sets, read from
+  // each scheme here ("4 x 6" is 4 sets, "8/6/4" is 3, any other written scheme 1; no scheme, no sets).
+  const setsOf = (sc) => {
+    const s = String(sc || "").trim(),
+      m = /^(\d+)\s*x/i.exec(s);
+    return !s ? 0 : m ? +m[1] : /^\d+(\s*\/\s*\d+)+$/.test(s) ? s.split("/").length : 1;
+  };
+  const pl = (n, w) => `${n} ${n === 1 ? w : w + "s"}`;
   ["A", "B", "C", "D"].forEach((x) => {
-    const of = (b) =>
-        LOADS.filter((l) => l.day === x && l.block === b).reduce(
-          (n, l) => n + String(l.name).split(",").filter((s) => s.trim()).length,
-          0,
-        ),
-      n = LOADS.filter((l) => l.day === x && l.block !== "Prep" && l.block !== "Finish").length,
-      w = of("Prep"),
-      c = of("Finish");
+    const main = LOADS.filter((l) => l.day === x && l.block !== "Prep" && l.block !== "Finish"),
+      sets = main.reduce((n, l) => n + setsOf(l.scheme), 0);
     if (LOADS.some((l) => l.day === x))
-      e["exCount." + x] = `${n} exercises${w ? ` + ${w} warm-up` : ""}${c ? ` + ${c} cool-down` : ""}`;
+      e["exCount." + x] = `${pl(main.length, "exercise")} · ${pl(sets, "set")}`;
   });
   const pt = ptExp(t);
   ["ptTitle", "ptDone", "homePT"].forEach((k) => {
@@ -998,6 +1000,12 @@ const gold = (raceDays, stage, weekPlan, next, l2, l3, readiness, more) => {
     "level.3": l3,
     readiness,
     level: "Level 1 of 3",
+    // The lift days' counts, worked out from the fixture's loads: A has 7 exercises, 4 x 6 then six of 3 sets (22);
+    // B 5 of 3 sets (15); C 5 x 3, 3, 4 x 5, 3, 3 (18); D 6 of 3 sets (18). Warm-up and cool-down blocks are in neither.
+    "exCount.A": "7 exercises · 22 sets",
+    "exCount.B": "5 exercises · 15 sets",
+    "exCount.C": "5 exercises · 18 sets",
+    "exCount.D": "6 exercises · 18 sets",
   };
   return Object.assign(g, more || {});
 };

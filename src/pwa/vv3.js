@@ -2271,13 +2271,13 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   await put('plan/'+TDAY,{date:TDAY,lift:'D',liftNote:'Full sets',note:'Day D only, no run today; full sets (upper body felt fine last week)',extra:'PT'});
   await pg.setViewportSize({width:320,height:568});await tab('today');const c=await nextCard();
   ok('critic2: at 320 x 568 the Day page\'s Up next primary ends above y 512 (the coach note left Today and the Day page in the rebuild)',!!c&&c.gob<=512&&!(await pg.$('#view .cnote')),JSON.stringify(c));
-  ok('critic2: the lift subtitle drops the lift note when the day note already says it',!!c&&/^\d+ exercises$/.test(c.s),c&&c.s);
+  ok('critic2: the lift subtitle drops the lift note when the day note already says it',!!c&&/^\d+ exercises? · \d+ sets?$/.test(c.s),c&&c.s);
   await pg.setViewportSize({width:390,height:844});await W(200);await put('coachnote/'+TDAY,null);}
  // 3. one exercise count: Today's lift card and Lift days agree for every day; the workout labels its steps
  {const want=await pg.evaluate(()=>Object.fromEntries(['A','B','C','D'].map(d=>[d,Object.values(__store).filter(x=>x&&x.day===d&&x.name&&x.block!=='Prep'&&x.block!=='Finish').length])));
   await tab('progress');await act('liftdays');const ld=await pg.evaluate(()=>Object.fromEntries([...document.querySelectorAll('.sh [data-act="liftsheet"]')].map(b=>[b.dataset.day,b.querySelector('.s').textContent])));await shClose(pg);
   const td={};for(const d of Object.keys(ld).filter(d=>d!=='P')){await put('plan/'+TDAY,{date:TDAY,lift:d});await tab('today');td[d]=(await nextCard()||{}).s;}
-  ok('critic2: Today and Lift days give the same exercise count for each lift day (warm-up and cool-down moves named apart, not counted as exercises)',Object.keys(td).length>0&&Object.keys(td).every(d=>td[d]===ld[d]&&new RegExp('^'+want[d]+' exercises( \\+ \\d+ warm-up)?( \\+ \\d+ cool-down)?$').test(ld[d])),JSON.stringify({td,ld,want}));}
+  ok('critic2: Today and Lift days give the same exercise count for each lift day (warm-up and cool-down moves not counted)',Object.keys(td).length>0&&Object.keys(td).every(d=>td[d]===ld[d]&&new RegExp('^'+want[d]+' exercises? · \\d+ sets?$').test(ld[d])),JSON.stringify({td,ld,want}));}
  // 4. workout at 320 x 568: an exercise opens with its first set's tick in view
  {await pg.setViewportSize({width:320,height:568});await startDay(pg,'A');const k=await wToSS(pg);await wToLift(pg);
   const lg=await pg.evaluate(()=>{const b=document.querySelector('.wtr .wck');if(!b)return null;const r=b.getBoundingClientRect();return {top:r.top,bottom:r.bottom,vh:innerHeight,lab:document.querySelector('[data-w="list"]').textContent};});
@@ -2762,10 +2762,10 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
   const bad=card.filter(c=>!all[c.k]||all[c.k].n!==c.n||all[c.k].d!==c.d||c.n!==names[c.k]);
   ok('round 3b: a lift has its own name and one change text on the Strength card and in All lifts',card.length>0&&!bad.length&&card.every(c=>/( vs (pre-break|before)$|^Last |^No baseline$)/.test(c.d)),JSON.stringify([card,bad.map(c=>all[c.k])]));await shClose(pg);}
  // C: the exercise count says what it leaves out, in one wording.
- {const want=await pg.evaluate(()=>{const L=Object.keys(__store).filter(k=>k.startsWith('loads/')).map(k=>__store[k]),o={};['A','B','C','D'].forEach(x=>{const d=L.filter(l=>l.day===x);if(!d.length)return;const of=b=>d.filter(l=>l.block===b).reduce((n,l)=>n+String(l.name).split(',').filter(s=>s.trim()).length,0),w=of('Prep'),c=of('Finish');
-    o[x]=`${d.filter(l=>l.block!=='Prep'&&l.block!=='Finish').length} exercises${w?` + ${w} warm-up`:''}${c?` + ${c} cool-down`:''}`;});return o;});
+ {const want=await pg.evaluate(()=>{const L=Object.keys(__store).filter(k=>k.startsWith('loads/')).map(k=>__store[k]),o={},pl=(n,w)=>`${n} ${n===1?w:w+'s'}`,so=sc=>{const s=String(sc||'').trim(),m=/^(\d+)\s*x/i.exec(s);return !s?0:m?+m[1]:/^\d+(\s*\/\s*\d+)+$/.test(s)?s.split('/').length:1;};['A','B','C','D'].forEach(x=>{const d=L.filter(l=>l.day===x);if(!d.length)return;const m=d.filter(l=>l.block!=='Prep'&&l.block!=='Finish');
+    o[x]=`${pl(m.length,'exercise')} · ${pl(m.reduce((n,l)=>n+so(l.scheme),0),'set')}`;});return o;});
   await act('liftdays');const got=await pg.evaluate(()=>Object.fromEntries([...document.querySelectorAll('.sh-body [data-num^="exCount."]')].map(e=>[e.dataset.num.slice(8),e.textContent])));
-  const days=Object.keys(got);ok('round 3b: a lift day\'s count names the warm-up and cool-down moves it leaves out ("7 exercises + 2 cool-down")',days.length>0&&days.every(d=>got[d]===want[d])&&Object.values(want).some(x=>/\+ \d+ (warm-up|cool-down)/.test(x)),JSON.stringify([got,want]));await shClose(pg);}
+  const days=Object.keys(got);ok('s13: a lift day\'s count is its exercises and their working sets, as in the prototype ("4 exercises · 12 sets"); warm-up and cool-down moves are in neither',days.length>0&&days.every(d=>got[d]===want[d])&&Object.values(want).every(x=>/^\d+ exercises? · \d+ sets?$/.test(x)),JSON.stringify([got,want]));await shClose(pg);}
  // C: the steps change is the 7-day headline against the 28 days before it, on the row and in the sheet.
  {const want=await pg.evaluate(T=>{const add=(s,n)=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
     const D=Object.keys(__store).filter(k=>k.startsWith('daily/')).map(k=>__store[k]).filter(d=>d.steps!=null&&d.steps!==''&&!isNaN(+d.steps)),first=D.map(d=>d.date).sort()[0],end=add(T,-1),ok=D.filter(d=>d.date<=end&&d.date!==first);
@@ -3717,6 +3717,89 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
     ok("run form: Save run from the question saves the run (a hand entry with no time has timeSec null and is not waiting for the watch)", !!row && row.miles === 2.5 && row.timeSec === null && row.source === "manual" && !row.awaitWatch && !(await dlgOpen()), JSON.stringify(row));
     if (nk[0]) await put(nk[0], null);
     await noToast();
+    // s13: a sheet drags down to close, with real mouse moves (pointer events): a small slow drag springs back, a quarter of
+    // its height or a quick flick closes it through the backdrop's path, so a changed run form asks and keeps its draft.
+    {
+      const box = () => pg.evaluate(() => { const r = document.getElementById("dlg").getBoundingClientRect(), h = document.querySelector("#sh .pf h3"), q = h && h.getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top, h: r.height, hx: q ? q.left + 20 : 0, hy: q ? q.top + q.height / 2 : 0 }; });
+      const tf = () => pg.evaluate(() => document.getElementById("dlg").style.transform);
+      // a slow drag: steps of the same size 25 ms apart (about 0.2 px a ms, under the flick speed), reading the sheet half way
+      const drag = async (x, y, dy, steps = 8, gap = 25) => {
+        let mid = "";
+        await pg.mouse.move(x, y);
+        await pg.mouse.down();
+        for (let i = 1; i <= steps; i++) {
+          await pg.mouse.move(x, y + (dy * i) / steps);
+          if (gap) await W(gap);
+          if (i === Math.ceil(steps / 2)) mid = await tf();
+        }
+        await pg.mouse.up();
+        await W(600);
+        return mid;
+      };
+      const ty = (t) => +((/translateY\(([\d.]+)px\)/.exec(t || "") || [])[1] || 0);
+      await noToast();
+      await pg.tap("#pageBtn");
+      await W(600);
+      let b = await box();
+      const small = await drag(b.x, b.top + 12, 40);
+      const sm = { mid: ty(small), open: await dlgOpen(), kind: await pg.evaluate(() => document.getElementById("sh").dataset.kind), tf: await tf() };
+      b = await box();
+      const big = await drag(b.x, b.top + 12, b.h * 0.4);
+      const bg = { mid: ty(big), open: await dlgOpen(), runs: (await fresh()).filter((k) => k !== handKey).length };
+      ok(
+        "s13 drag: on the run form a small slow drag from the grabber follows the finger and springs back (still open, no question); a drag past a quarter of its height closes an unchanged form with no question and saves nothing",
+        sm.mid >= 15 && sm.open && sm.kind === "runform" && sm.tf === "" && bg.mid > 0 && !bg.open && bg.runs === 0,
+        JSON.stringify([sm, bg]),
+      );
+      // changed: a drag from the title (the content is at its top) asks Save this run?; the draft is still there afterwards
+      await pg.tap("#pageBtn");
+      await W(600);
+      await pg.fill(".sh .rfmi", "3.5");
+      await pg.click(".sh .pf h3");
+      await W(500);
+      b = await box();
+      await drag(b.hx, b.hy, b.h * 0.4);
+      const ask = await pg.evaluate(() => ({ t: (document.querySelector(".sh .pf h3") || {}).textContent, b: [...document.querySelectorAll(".sh .btnrow button")].map((e) => e.textContent).join("|"), open: document.getElementById("dlg").open, kind: document.getElementById("sh").dataset.kind, tf: document.getElementById("dlg").style.transform }));
+      await pg.evaluate(() => document.getElementById("dlg").close());
+      await W(300);
+      await pg.tap("#pageBtn");
+      await W(600);
+      const kept = await pg.inputValue(".sh .rfmi");
+      // a quick flick (80 px in 4 moves with no wait) closes it too, and asks again; Discard saves nothing
+      b = await box();
+      await drag(b.x, b.top + 12, 80, 4, 0);
+      const flick = await pg.evaluate(() => ({ t: (document.querySelector(".sh .pf h3") || {}).textContent, open: document.getElementById("dlg").open }));
+      if (flick.open && flick.t === "Save this run?") await pg.tap('.sh [data-act="rfdrop"]');
+      await W(400);
+      const gone = { open: await dlgOpen(), runs: (await fresh()).filter((k) => k !== handKey).length };
+      ok(
+        "s13 drag: a changed run form dragged down from its content asks Save this run? (Discard, Save run) and keeps the draft; a quick short flick down asks too; Discard then saves nothing",
+        ask.t === "Save this run?" && ask.b === "Discard|Save run" && ask.open && ask.kind === "rfask" && ask.tf === "" && kept === "3.5" && flick.t === "Save this run?" && flick.open && !gone.open && gone.runs === 0,
+        JSON.stringify([ask, kept, flick, gone]),
+      );
+      // another sheet (a lift day's exercises at 320 x 568, where it scrolls): no drag once scrolled, the nav bar still drags
+      const vp = pg.viewportSize();
+      await pg.setViewportSize({ width: 320, height: 568 });
+      await W(300);
+      await pg.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "liftsheet"; b.dataset.day = "A"; document.getElementById("view").appendChild(b); b.click(); b.remove(); });
+      await W(700);
+      const sc = await pg.evaluate(() => { const s = document.querySelector("#sh .sh-body"); s.scrollTop = 80; const r = s.getBoundingClientRect(); return { top: s.scrollTop, x: r.left + r.width / 2, y: r.top + 60 }; });
+      await drag(sc.x, sc.y, 200);
+      const scr = { open: await dlgOpen(), tf: await tf() };
+      b = await box();
+      await drag(b.x, b.top + 12, 30);
+      const nav0 = await dlgOpen();
+      b = await box();
+      await drag(b.x, b.top + 40, b.h * 0.4);
+      const nav1 = await dlgOpen();
+      await pg.setViewportSize(vp);
+      await W(300);
+      ok(
+        "s13 drag: on a lift day sheet a downward drag in scrolled content does not move or close it; a small drag on its header springs back; a long one closes it",
+        sc.top > 0 && scr.open && scr.tf === "" && nav0 && !nav1,
+        JSON.stringify([sc, scr, nav0, nav1]),
+      );
+    }
     // the planned run saved with no time is the watch placeholder, exactly as the one-tap tick writes it
     const Y = addD(TDAY, -1),
       py = await get("plan/" + Y);
