@@ -16,6 +16,8 @@ if [ ${#DATES[@]} -eq 0 ]; then
     2027-03-15T10:00:00-04:00 # Monday after the switch to daylight time
     2027-03-22T10:00:00-04:00
     2027-05-01T10:00:00-04:00 # day before the race
+    2027-05-02T10:00:00-04:00 # race day
+    2027-05-10T10:00:00-04:00 # after the race
   )
 fi
 [ -f src/pwa/app.html ] || { echo "No src/pwa/app.html: run bash src/build.sh first"; exit 1; }

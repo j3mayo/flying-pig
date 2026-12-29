@@ -10,12 +10,15 @@ const html = fs.readFileSync(path.join(ROOT, "src/coach/flying-pig.html"), "utf8
 const bg = html.match(/--bg:(#[0-9A-Fa-f]{6})/)[1];
 (async () => {
   const b = await chromium.launch();
-  fs.mkdirSync(path.join(ROOT, "splash"), { recursive: true });
-  for (const [w, h, dpr] of SPLASH) {
-    const pg = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: dpr });
-    await pg.setContent(`<body style="margin:0;background:${bg};display:flex;align-items:center;justify-content:center;height:100vh"></body>`);
-    await pg.screenshot({ path: path.join(ROOT, "splash", `${w * dpr}x${h * dpr}.png`) });
-    await pg.close();
+  // The app is dark only: one set, in splash/ (port.py links each size).
+  for (const [dir, colour] of [["splash", bg]]) {
+    fs.mkdirSync(path.join(ROOT, dir), { recursive: true });
+    for (const [w, h, dpr] of SPLASH) {
+      const pg = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: dpr });
+      await pg.setContent(`<body style="margin:0;background:${colour};display:flex;align-items:center;justify-content:center;height:100vh"></body>`);
+      await pg.screenshot({ path: path.join(ROOT, dir, `${w * dpr}x${h * dpr}.png`) });
+      await pg.close();
+    }
   }
   await b.close();
   console.log("wrote", SPLASH.length, "launch images");

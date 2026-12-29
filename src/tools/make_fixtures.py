@@ -37,8 +37,15 @@ def default_today():
 ap = argparse.ArgumentParser(description="Write synthetic test fixtures.")
 ap.add_argument("--out", default=str(pathlib.Path(__file__).resolve().parent.parent / "export"))
 ap.add_argument("--today", type=datetime.date.fromisoformat, default=None)
+ap.add_argument("--numcheck", action="store_true",
+                help="shape for src/pwa/numcheck.js: the program as the real one is laid out (rebuild starts this week, race 18 weeks on), "
+                     "coach targets on most runs, 60 days of watch data, a race week written without its race row")
+ap.add_argument("--ladder", choices=["taken", "held"], default="",
+                help="with --numcheck, a second seed for the level states the main one never reaches: "
+                     "taken = Level 2 answered yes (on) and a Level 3 answer sent; held = Level 2 on hold and Level 3 switched on")
 ap.add_argument("rows_json", nargs="?")
 ARGS = ap.parse_args()
+NUMCHECK = ARGS.numcheck
 OUT = pathlib.Path(ARGS.out)
 T = ARGS.today or default_today()
 iso = datetime.date.isoformat
@@ -75,6 +82,8 @@ for i in range(START, 35):
             "detail": "HR under 143",
             "long": False,
         }
+        if NUMCHECK:
+            p["run"]["target"] = {"kind": "easy", "label": "9:20 to 10:10/mi, HR under 143"}
         p["extra"] = "PT: T/Y, row, shrug"
         p["ptGroup"] = "MWF"
     elif wd == 3:
@@ -91,9 +100,12 @@ for i in range(START, 35):
         p["run"] = {
             "miles": long_mi,
             "label": f"Long run {long_mi} mi",
-            "detail": "Easy, HR under 143",
+            # the long-run cap is the easy cap + 5 (143 + 5), as the app's paces() and the coach's target say
+            "detail": "Easy, HR under 148",
             "long": True,
         }
+        if NUMCHECK:
+            p["run"]["target"] = {"kind": "long", "label": "9:10 to 10:00/mi, HR under 148"}
     else:
         p["soccer"] = True
     row("plan", iso(d), p)
@@ -346,6 +358,40 @@ for i in range(-14, 0):
         },
     )
 
+if NUMCHECK:
+    # Sixty days of watch data with a trend, ending yesterday (the older days are the check-ins above, which the update below keeps).
+    for i in range(-60, -14):
+        d = iso(day(i))
+        row("daily", d, {"date": d, "sleep": round(7.4 - (i % 3) * 0.2, 1), "hrv": 68 + i // 8, "rhr": 52 - i // 10, "steps": 9000 + i * 10,
+                         "weight": round(182 + i * 0.03, 1), "vo2": round(46 + i * 0.03, 1)})
+    # The watch numbers are irregular on purpose, so a wrong window, a wrong minimum or a part day counted as a full one
+    # changes what a screen prints (numcheck.js GOLD, "WK1", holds each value worked out by hand; flat data hid all three):
+    # - the 28 baseline days before yesterday's week (days -35 to -8) vary day to day, and the 7 days before them
+    #   (days -42 to -36) sit far off (HRV 90, resting HR 44), so a baseline one week too long gives another number;
+    # - days -4, -3 and -2 have no heart readings and days -4 and -3 no sleep, so two days from now the week holds one
+    #   heart reading and three nights (under the minimum: the latest reading shows, with no baseline sentence);
+    # - day -4 has no steps (a missing day inside the window) and yesterday's steps are a part day far below the rest.
+    for i in range(-42, -14):
+        r = next(x for x in rows if x["coll"] == "daily" and x["id"] == iso(day(i)))["data"]
+        r["hrv"], r["rhr"] = (90, 44) if i <= -36 else ([57, 61, 63, 59, 65, 60, 62][(i + 35) % 7], [55, 57, 54, 56, 58, 55, 57][(i + 35) % 7])
+    WATCH = {  # day: (hrv, resting HR, sleep, steps); None is a reading the watch did not send
+        -14: (54, 58, 7.3, 10000), -13: (64, 56, 7.3, 8600), -12: (60, 53, 7.3, 9400), -11: (66, 55, 7.3, 9000),
+        -10: (58, 57, 7.3, 9600), -9: (62, 54, 7.3, 8800), -8: (56, 56, 7.3, 9200),
+        -7: (50, 59, 7.7, 9900), -6: (44, 60, 6.9, 8100), -5: (52, 56, 8.0, 10300),
+        -4: (None, None, None, None), -3: (None, None, None, 7000), -2: (None, None, 6.1, 12400), -1: (48, 58, 7.3, 1500),
+    }
+    for i, vals in WATCH.items():
+        r = next(x for x in rows if x["coll"] == "daily" and x["id"] == iso(day(i)))["data"]
+        for k, v in zip(("hrv", "rhr", "sleep", "steps"), vals):
+            if v is None:
+                r.pop(k, None)
+            else:
+                r[k] = v
+    # VO2 max: three readings in the week ending yesterday (so the 7-day figure and its change against the 28 days
+    # before show yesterday), two of them in the week ending two days from now (under the minimum of 3: the latest shows).
+    for i, v in ((-6, 46.6), (-4, 47.0), (-1, 47.2)):
+        next(x for x in rows if x["coll"] == "daily" and x["id"] == iso(day(i)))["data"]["vo2"] = v
+
 # ---- settings and updates
 row("settings", "main", {"maxHR": 188, "easyCap": 143, "ref5k": "24:30"})
 row(
@@ -438,7 +484,7 @@ for n, (off, title, detail) in enumerate(
     d = iso(day(off))
     row("updates", f"{d}-{n}", {"date": d, "title": title, "detail": detail})
 
-# ---- milestones around the test day: one just past, five ahead (the You tab lists at most five)
+# ---- milestones around the test day: one just past, five ahead (more than the two Coach shows)
 row(
     "settings",
     "milestones",
@@ -468,7 +514,7 @@ for x in rows:
         if x["data"]["run"].get("long"):
             w[1] = max(w[1], x["data"]["run"]["miles"])
 MON0 = T - datetime.timedelta(days=T.weekday())
-RB = MON0 - datetime.timedelta(days=7)
+RB = MON0 - datetime.timedelta(days=0 if NUMCHECK else 7)
 RB_END = RB + datetime.timedelta(days=48)
 B_START = RB_END + datetime.timedelta(days=1)
 race = B_START + datetime.timedelta(days=83)
@@ -486,7 +532,7 @@ for n in range(1, 8):
         mi, lg = mi + 4, lg + 1
     rb_weeks.append(wk(n, m, mi, lg, note="Restart: easy runs" if n == 1 else f"{n + 2} easy runs", sessions=[
         {"day": "Wed", "type": "Easy run", "miles": 3, "detail": "Easy"},
-        {"day": "Fri", "type": "Easy run", "miles": 3, "detail": "Easy"},
+        {"day": "Fri", "type": "Easy run", "miles": 3, "detail": "Easy; yesterday was the time trial"},
         {"day": "Sat", "type": "Long run", "miles": lg, "detail": "Easy"}]))
 before = []
 for k, note in [(3, None), (2, "Sick: virus"), (1, None)]:
@@ -501,6 +547,13 @@ def book(n, start):
                                                 {"day": "Thu", "type": "Dress rehearsal", "miles": 5, "detail": "2 mi at marathon pace"},
                                                 {"day": "Sun", "type": "Goal marathon", "miles": 26.2, "detail": "Marathon race day"}])
     lg = 12 + min(n, 8)
+    if NUMCHECK and n == 3:
+        # One build week with a hill session short enough (6 mi, 64 min) that only its type makes it a hard day
+        # (numcheck.js GOLD, FW_HILL): read as an easy run it would be a moderate day.
+        return wk(n, start, 30 + 2 * n, lg, sessions=[{"day": "Tue", "type": "Lactate threshold", "miles": 8, "detail": "4 mi at threshold pace"},
+                                                      {"day": "Wed", "type": "Hill repeats", "miles": 6, "detail": "8 x 60 s uphill"},
+                                                      {"day": "Thu", "type": "Medium-long run", "miles": 11, "detail": "Steady"},
+                                                      {"day": "Sat", "type": "Long run", "miles": lg, "detail": "Easy"}])
     return wk(n, start, 30 + 2 * n, lg, sessions=[{"day": "Tue", "type": "Lactate threshold", "miles": 8, "detail": "4 mi at threshold pace"},
                                                   {"day": "Thu", "type": "Medium-long run", "miles": 11, "detail": "Steady"},
                                                   {"day": "Sat", "type": "Long run", "miles": lg, "detail": "Easy"}])
@@ -531,21 +584,84 @@ row("settings", "program", {
         {"date": iso(RB_END), "title": "Safety check", "pass": "See gonogo", "ifNot": "The fallback or a recheck",
          "you": {"pass": "All clear: the book build starts as planned", "ifNot": "The gentle backup or a recheck a week later"}},
     ],
-    "gonogo": {"date": iso(RB_END), "kind": "safety", "criteria": [{"n": 1, "kind": "medical", "text": "No illness in the last 14 days"},
+    "gonogo": {"date": iso(RB_END), "kind": "level2", "answerBy": iso(RB_END + datetime.timedelta(days=14)), "criteria": [{"n": 1, "kind": "medical", "text": "No illness in the last 14 days"},
                                                                     {"n": 2, "kind": "medical", "text": "No pain that changes how he runs"},
                                                                     {"n": 3, "kind": "missed", "text": "Not more than one week lost"}],
                "pass": "The book build starts as planned. Ask nothing; say so in that run's notify.",
                "you": {"criteria": ["No illness in the last 14 days", "No pain that changes how you run", "Not more than one week lost"],
-                       "pass": "The book build starts on its first Monday. Nothing to decide.", "fail": "You choose the gentle backup or a recheck a week later."},
+                       "pass": "All met and you want it: Level 2 adds a Thursday medium-long run.", "fail": "You stay on Level 1. Nothing else changes."},
                "fail": {"missed": "More than a week lost: the gentler plan or a recheck.", "medical": "Illness or pain: easy running and a recheck."},
-               "result": None, "decision": "", "answers": {"fallback": "Yes, switch me to the gentle backup.", "recheck": "Recheck next Sunday."}},
-    "phase2": {"name": "Book plan 12/55", "plan": "12/55", "source": "Synthetic book plan, 12 weeks", "start": iso(B_START), "race": iso(race), "confirmed": False, "weeks": p2},
+               "result": None, "decision": "", "answers": {"no": "Stay on Level 1.", "yes": "Yes, move me up to Level 2."}},
+    "phase2": {"name": "Book plan 12/55", "plan": "12/55", "source": "Synthetic book plan, 12 weeks", "start": iso(B_START), "race": iso(race), "confirmed": NUMCHECK, "weeks": p2},
     "fallback": {"name": "Gentle backup", "plan": "Gentle build", "start": iso(B_START), "race": iso(race), "confirmed": False, "use": "Only if the safety check fails and he says yes (see gonogo).", "you": "Used only if you are not ready at the safety check and say yes.", "weeks": fb},
     "replan": {"date": iso(day(-1)), "title": "Plan changed", "sub": "A rebuild leads into the book plan", "changes": [{"what": "Main plan", "was": "Old plan", "now": "Book plan"},
                                                                                                           {"what": "This week", "was": "6 mi", "now": "9 mi"}],
                "why": ["Legs feel fine", "Lifting stays gentle"]},
+    "ladder": {"level": 1, "rule": "Earned, never automatic: each level needs its check met and your yes.",
+               "goal": {"time": "", "from": "", "setOn": "", "results": []},
+               "level2": {"adds": "Thursday medium-long run of 8 to 10 mi; peak about 47 mi", "from": iso(B_START + datetime.timedelta(days=14)), "decide": iso(RB_END), "answerBy": iso(RB_END + datetime.timedelta(days=14))},
+               "level3": {"on": False, "adds": "Long runs up to 20 mi before the taper", "decide": iso(race - datetime.timedelta(days=49)), "answerBy": iso(race - datetime.timedelta(days=42)),
+                          "answers": {"no": "Keep the longest run as planned.", "yes": "Yes, build to 20 mi."}, "tradeoff": "For: a longer longest run. Against: bigger weekly steps."}},
     "tailoring": ["Long runs on Saturday", "Sunday soccer counts as a hard day", "Lifting on Days A, B (trimmed) and D", "Key runs before lifting"],
 })
+if NUMCHECK:
+    # Level 3 has no "from": the first week it would add (the Monday 34 days before the race) is its start day, so an
+    # unanswered Level 3 reads "waiting" after its answer window and "not taken" from that Monday on.
+    l3 = next(r for r in rows if r["coll"] == "settings" and r["id"] == "program")["data"]["ladder"]["level3"]
+    l3["weeksL1"] = [{"start": iso(race - datetime.timedelta(days=34 - 7 * k)), "miles": 48 + 2 * k, "long": 19 + k} for k in range(2)]
+    # Race week written Monday to Saturday with no row for the race itself, and no later week written at all.
+    rw = race - datetime.timedelta(days=6)
+    for k, (lift, mi, kind, label) in enumerate([("A", 0, "", ""), ("", 6, "easy", "Easy 6 mi"), ("B", 0, "", ""), ("", 4, "tempo", "Dress rehearsal 4 mi"), ("", 0, "", ""), ("", 3, "easy", "Shakeout 3 mi")]):
+        d = rw + datetime.timedelta(days=k)
+        p = {"date": iso(d), "phase": "Taper", "week": 18, "note": ""}
+        if lift:
+            p["lift"] = lift
+        if mi:
+            p["run"] = {"miles": mi, "label": label, "detail": "", "long": False, "target": {"kind": kind, "label": f"{label}, coach target"}}
+        row("plan", iso(d), p)
+    # A build week the coach has written only part of (Monday to Wednesday, 48 days before the race): its planned miles
+    # stay the program table's until every day with a program session has a row.
+    pw = race - datetime.timedelta(days=48)
+    for k, (lift, mi) in enumerate([("A", 0), ("", 8), ("B", 0)]):
+        d = pw + datetime.timedelta(days=k)
+        p = {"date": iso(d), "phase": "Build", "week": 12, "note": ""}
+        if lift:
+            p["lift"] = lift
+        if mi:
+            p["run"] = {"miles": mi, "label": f"Easy {mi} mi", "detail": "", "long": False, "target": {"kind": "easy", "label": f"Easy {mi} mi, coach target"}}
+        row("plan", iso(d), p)
+    # A second hand-worked week inside the build (numcheck.js GOLD, "WK2"), around the partly written week's Monday (pw):
+    # watch rows from 20 days before it to 5 days after, flat (HRV 60, resting HR 55, sleep 7.5 h, 8,000 steps) except the
+    # seven days ending that Monday (HRV 60 62 64 66 68 70 90, resting HR 54 then 51 on the Monday, 8.2 h of sleep on the
+    # Monday, 9,400 steps the day before); a 17 mi long run two days before, an unplanned 4 mi run on the Monday and a
+    # 5 mi run the Sunday after; a check-in with soreness 8 on the Saturday. No weight or VO2 max, so those stay as they were.
+    for k in range(-20, 6):
+        d = iso(pw + datetime.timedelta(days=k))
+        w = {"date": d, "hrv": 60, "rhr": 55, "sleep": 7.5, "steps": 8000}
+        if -6 <= k <= 0:
+            w["hrv"] = [60, 62, 64, 66, 68, 70, 90][k + 6]
+            w["rhr"] = 51 if k == 0 else 54
+        if k == 0:
+            w["sleep"] = 8.2
+        if k == -1:
+            w["steps"] = 9400
+        if k == 5:
+            w.update({"energy": 3, "soreness": 8, "motivation": 3})
+        row("daily", d, w)
+    for k, mi, sec, hr, lg in [(-2, 17, 10370, 140, True), (0, 4, 2400, 136, False), (6, 5, 3050, 137, False)]:
+        d = iso(pw + datetime.timedelta(days=k))
+        row("runs", f"hae-{d}-0700", {"date": d, "miles": mi, "timeSec": sec, "avgHR": hr, "maxHR": hr + 14, "elevFt": 60, "long": lg, "notes": "", "source": "watch"})
+    # The level states the main seed never reaches (numcheck.js runs each as its own short pass).
+    PGM = next(r for r in rows if r["coll"] == "settings" and r["id"] == "program")["data"]
+    if ARGS.ladder == "taken":
+        # Level 2 answered yes at its gate and switched on; a Level 3 answer sent two days after its check, still pending.
+        PGM["gonogo"]["decision"] = "yes"
+        PGM["ladder"]["level"] = 2
+        row("requests", "r2", {"created": f"{iso(race - datetime.timedelta(days=47))}T16:00:00.000Z", "text": l3["answers"]["yes"], "kind": "answer", "status": "pending", "attachments": []})
+    elif ARGS.ladder == "held":
+        # Level 2 held at its gate (wait); Level 3 switched on by the coach on its own fields.
+        PGM["gonogo"]["decision"] = "wait"
+        l3["on"] = True
 row("requests", "r1", {"created": f"{iso(day(-2))}T18:10:00.000Z", "text": "Swap Smith bench for barbell bench going forward. Equipment: full gym.", "kind": "change",
                        "status": "applied", "reply": "Done. Day A now has barbell bench at 135 for 4 x 6; Smith bench history kept.", "resolvedAt": iso(day(-1)), "attachments": []})
 

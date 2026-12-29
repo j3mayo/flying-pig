@@ -1,14 +1,85 @@
 name: Build and test
 
+# Every push on every branch, pull requests, and once a week so a date-dependent break (a Sunday, the daylight time
+# switch, the race) shows up even when nobody pushes.
 on:
   push:
-    branches: [main]
   pull_request:
+  schedule:
+    - cron: "17 11 * * 1" # Mondays 11:17 UTC
+  workflow_dispatch:
+
+# A newer run of the same event on the same branch cancels the older one (a quick second push does not queue a
+# second 30-minute build). Push and pull_request runs keep separate groups so neither cancels the other's jobs.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
+    # A pull request from a branch of this repo already got this job from its push: run it there only, so each push
+    # builds once. Pull requests from forks, the weekly run and manual runs still build here.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Playwright's own image (same version as package.json): its fonts and browser deps are fixed, so the 320 px
+    # text-fit checks measure the same widths on every run (the plain runner's fonts made "12.5 mi" overflow).
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      options: --ipc=host
+    # The suites grew with the rebuild (vv3 about 1370 checks): about 35 minutes on a runner.
+    timeout-minutes: 60
+    steps:
+      - name: unzip for setup-deno (not in the Playwright image)
+        run: apt-get update -qq && apt-get install -y -qq unzip
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: npm ci
+      - name: Build, edge function checks, both Playwright suites on synthetic fixtures, check-count floor
+        run: bash src/build.sh
+      - name: Generated index.html matches the committed one (apart from the version stamps)
+        # The container runs as root over a workspace owned by the runner user: without safe.directory git does not
+        # treat it as a repo, and "git diff -- a b" silently compares the two files instead.
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git rev-parse --is-inside-work-tree
+          git diff --stat -- index.html sw.js
+          test "$(git diff -- index.html sw.js | grep '^[-+]' | grep -v '^[-+][-+]' | grep -vc 'FP_VERSION\|fp-shell-')" = "0"
+      - name: Crawl every control on synthetic fixtures (errors=0 bad=0)
+        run: |
+          node src/tools/crawl.js "$PWD" "$RUNNER_TEMP/crawl" | tee "$RUNNER_TEMP/crawl.out"
+          grep -q 'errors=0 bad=0' "$RUNNER_TEMP/crawl.out"
+
+  dates:
+    # The same suites at several pinned clocks, one job per date so they run side by side (about 20 minutes each).
+    # Each job saves its check counts; dates-compare fails when a count differs between dates (a check that silently
+    # skipped), as src/tools/datematrix.sh does locally. Weekly, on pull requests and on demand, not on every push.
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    # Playwright's own image (same version as package.json): its fonts and browser deps are fixed, so the 320 px
+    # text-fit checks measure the same widths on every run (the plain runner's fonts made "12.5 mi" overflow).
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      options: --ipc=host
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        when:
+          - 2026-12-15T10:00:00-05:00 # Tuesday: the default clock
+          - 2026-12-20T10:00:00-05:00 # Sunday: soccer only
+          - 2026-12-21T10:00:00-05:00 # Monday
+          - 2027-01-05T10:00:00-05:00
+          - 2027-03-15T10:00:00-04:00 # Monday after the switch to daylight time
+          - 2027-03-22T10:00:00-04:00
+          - 2027-05-01T10:00:00-04:00 # day before the race
+          - 2027-05-02T10:00:00-04:00 # race day
+          - 2027-05-10T10:00:00-04:00 # after the race
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -16,10 +87,46 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - name: Build and run both Playwright suites on synthetic fixtures
-        run: bash src/build.sh
-      - name: Generated index.html matches the committed one (apart from the version stamps)
+      - name: Build the app
+        run: cd src/pwa && python3 port.py
+      - name: Suites at ${{ matrix.when }}
+        shell: bash
         run: |
-          git diff --stat -- index.html sw.js
-          test "$(git diff -- index.html sw.js | grep '^[-+]' | grep -v '^[-+][-+]' | grep -vc 'FP_VERSION\|fp-shell-')" = "0"
+          set -o pipefail
+          bash src/tools/datematrix.sh "${{ matrix.when }}" | tee dm.out
+          grep '^20' dm.out | sed -E 's/.*vv2: ([0-9]+) pass, ([0-9]+) fail \| vv3: ([0-9]+) pass, ([0-9]+) fail.*/\1+\2 \3+\4/' > counts.txt
+          cat counts.txt
+      - name: Save the check counts
+        uses: actions/upload-artifact@v4
+        with:
+          name: counts-${{ strategy.job-index }}
+          path: counts.txt
+
+  dates-compare:
+    if: github.event_name != 'push'
+    needs: dates
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: counts-*
+      - name: Every date ran the same checks
+        run: |
+          cat counts-*/counts.txt
+          n=$(cat counts-*/counts.txt | sort -u | wc -l)
+          [ "$(ls -d counts-* | wc -l)" = "9" ] || { echo "expected 9 dates"; exit 1; }
+          [ "$n" = "1" ] || { echo "check counts differ between dates"; exit 1; }
+
+  sri:
+    # The CDN libraries' integrity hashes (LIBS in src/pwa/platform.js) against the live files: the suites swap in
+    # the mock files' own hashes, so only this catches a wrong hash after a version bump. Needs the network.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node src/tools/check_sri.js
