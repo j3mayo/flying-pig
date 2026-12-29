@@ -46,7 +46,7 @@
   --r-s:12px; --r-m:18px; --r-l:24px;
   --sans:-apple-system,"SF Pro Text","Helvetica Neue",sans-serif;
   --disp:-apple-system,"SF Pro Display","Helvetica Neue",sans-serif;
-  --serif:ui-serif,"New York","Iowan Old Style",Georgia,serif;
+  --serif:"Iowan Old Style",ui-serif,"New York",Georgia,serif;  /* Iowan first: the approved prototype shots rendered in it; ui-serif (New York) on iPhone is wider */
   /* the app's names, on the prototype's values. --card and --card-2 are the glass fills as solid colours, for the places that
      cannot be see-through (reduced transparency, colour mixes). */
   --card:#17191c; --card-2:#232427;
@@ -506,6 +506,18 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .spl{animation:splOut .2s linear .3s forwards!important}.spl .pl{stroke-dashoffset:0}}
 /* ===== Shell (rebuild slice 2, from the approved prototype): sky, round glass header buttons, pushed pages. ===== */
 .sky{position:fixed;inset:0 0 auto 0;height:470px;overflow:hidden;pointer-events:none;z-index:0;transition:opacity var(--d-fast)}
+/* The prototype's top edge: on the tabs the header scrolls away with the page and content fades out under the status
+   bar over the same sky, never a solid bar. The cap is the page background plus a copy of the sky, clipped to the
+   status bar and a 14px fade. Deep pages keep the pinned bar with their Back button. */
+.skycap{position:fixed;inset:0 0 auto 0;height:calc(env(safe-area-inset-top,0px) + 14px);z-index:4;pointer-events:none;background:var(--bg);overflow:hidden;-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
+.skycap .sky{position:absolute}
+body.deep .skycap{display:none}
+body:not(.deep) .nav{position:relative;top:auto;z-index:3}
+body:not(.deep) .nav.scrolled{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;border-bottom-color:transparent}
+body:not(.deep) .nav.scrolled .nav-title{opacity:0}
+body:not(.deep).scr::before{background:transparent}
+/* no sideways drift: nothing is wider than the screen, so iOS should not pan or bounce horizontally */
+html,body{overflow-x:clip;overscroll-behavior-x:none}
 .sky i{position:absolute;border-radius:50%;filter:blur(60px);opacity:.55}
 .sky i:nth-child(1){width:340px;height:300px;left:-90px;top:-120px;background:#2f6f8f;animation:drift 18s ease-in-out infinite alternate}
 .sky i:nth-child(2){width:300px;height:280px;right:-110px;top:-60px;background:#4b3f8f;animation:drift 22s ease-in-out infinite alternate-reverse}
@@ -838,6 +850,10 @@ button.tmore{width:100%;border:0;background:none;padding:0;text-align:left;font:
   font: 400 30px/1.1 var(--serif);
   letter-spacing: -0.01em;
   white-space: nowrap;
+}
+/* longer verdicts ("Take it easy today") step down so they sit inside the arc, not on it */
+.arcw .h.lg {
+  font-size: 26px;
 }
 .arcw .p {
   position: absolute;
@@ -2595,7 +2611,7 @@ dialog.full:has(.wk){background:var(--bg2);--rowbg:var(--bg2)}
 <div class="spl" id="spl" aria-hidden="true"><svg viewBox="0 0 512 512"><rect x="128" y="102" width="44" height="308" rx="22" fill="currentColor"/><rect x="340" y="102" width="44" height="308" rx="22" fill="currentColor"/><path class="pl" pathLength="1" d="M80 268H170L205 190L250 345L290 228L315 268H430" fill="none" stroke="var(--run)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
 <script>/* Center the launch mark on the physical screen like the iOS launch image. In the home-screen app the page can start below the status bar (no top safe area) or end above the home indicator, and iOS can settle that size after the first frame; stretch the cover by the missing height on that side, again on every resize. */
 (function(){var s=document.getElementById("spl");if(!s)return;function fit(){if(!s.isConnected){removeEventListener("resize",fit);return;}var p=document.createElement("div");p.style.cssText="position:fixed;top:0;padding-top:env(safe-area-inset-top,0px);visibility:hidden";document.body.appendChild(p);var t=p.offsetHeight;p.remove();var d=screen.height-innerHeight;s.style.top=s.style.bottom="";if(d>4&&d<120){if(t>0)s.style.bottom=-d+"px";else s.style.top=-d+"px";}}fit();addEventListener("resize",fit);})();</script>
-<div class="sky" id="sky" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="sky" id="sky" aria-hidden="true"><i></i><i></i><i></i></div><div class="skycap" aria-hidden="true"><div class="sky"><i></i><i></i><i></i></div></div>
 <header class="nav" id="nav"><div class="nav-in"><div class="nav-l"><button class="gbtn" id="planBtn" type="button" data-act="toplan" aria-label="Plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg></button><button class="gbtn" id="backBtn" type="button" data-act="back" aria-label="Back" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div><span class="nav-title" id="navTitle">Today</span><div class="nav-r"><button class="hbtn" id="pageBtn" type="button" hidden></button><button class="gbtn" id="setBtn" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/></svg></button><button class="gbtn" id="coachBtn" type="button" data-act="tocoach" aria-label="Coach"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z"/></svg></button></div></div></header>
 <div id="stage"><div class="wrap"><main id="view"><h1 class="large dt1">Today</h1><div class="sub">Loading your plan…</div></main></div></div>
 
@@ -4085,7 +4101,7 @@ function readyArc(t) {
       : r.s,
     f = ARC_LEN[r.lvl] || 0,
     d = "M10 148A140 140 0 0 1 290 148";
-  return `<button class="arcw${behind ? " behind" : ""}" type="button" data-act="ready" data-ready="${r.lvl}" aria-label="Readiness: ${esc(r.t)}. ${esc(sub)}"><svg viewBox="0 0 300 150" aria-hidden="true"><defs><linearGradient id="arcg" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--arc-a)"/><stop offset=".55" style="stop-color:var(--arc-b)"/><stop offset="1" style="stop-color:var(--arc-c)"/></linearGradient></defs><path class="trk" d="${d}"/>${f ? `<path class="rarc" d="${d}" stroke-dasharray="${Math.round(440 * f)} 440"/>` : ""}</svg><span class="kl">${r.lvl === "good" ? "" : `<i class="rglyph" data-ready="${r.lvl}" aria-hidden="true"></i>`}${ARC_WORD[r.lvl] || "Readiness"}</span><span class="h" data-num="readiness">${esc(r.t)}</span><span class="p l1">${behind ? '<i class="wtri" aria-hidden="true"></i>' : ""}${esc(sub)}</span></button>`;
+  return `<button class="arcw${behind ? " behind" : ""}" type="button" data-act="ready" data-ready="${r.lvl}" aria-label="Readiness: ${esc(r.t)}. ${esc(sub)}"><svg viewBox="0 0 300 150" aria-hidden="true"><defs><linearGradient id="arcg" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--arc-a)"/><stop offset=".55" style="stop-color:var(--arc-b)"/><stop offset="1" style="stop-color:var(--arc-c)"/></linearGradient></defs><path class="trk" d="${d}"/>${f ? `<path class="rarc" d="${d}" stroke-dasharray="${Math.round(440 * f)} 440"/>` : ""}</svg><span class="kl">${r.lvl === "good" ? "" : `<i class="rglyph" data-ready="${r.lvl}" aria-hidden="true"></i>`}${ARC_WORD[r.lvl] || "Readiness"}</span><span class="h${r.t.length > 14 ? " lg" : ""}" data-num="readiness">${esc(r.t)}</span><span class="p l1">${behind ? '<i class="wtri" aria-hidden="true"></i>' : ""}${esc(sub)}</span></button>`;
 }
 /* One session card (a run, a lift, soccer) from dayItems(). The text is one control and the tick or Start another. On Today the
    text goes to the session's tab; on the Run tab it opens the run (its page once logged, else the run sheet).
@@ -7390,6 +7406,6 @@ window.addEventListener("hashchange",()=>{ const r=route(location.hash.slice(1))
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.29.0318";</script>
+<script>window.FP_VERSION="2026.12.29.2242";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>
