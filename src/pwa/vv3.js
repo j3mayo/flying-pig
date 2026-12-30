@@ -552,7 +552,7 @@ for(const scheme of ['light','dark']){
  const openGate=async()=>{await pg.tap('#view [data-act="check"][data-k="gate"]');await W(300);};
  // Program is the header, the arc and the levels (about 1.2 screens); each phase's weeks open from the road back in Your plan.
  const openPhase=async p=>{await pg.tap('#view .pstage');await W(250);await pg.tap(`.sh [data-act="phase"][data-p="${p}"] >> nth=0`);await W(250);};
- ok(P+'Program: race card, the next decision, levels, goal and the tucked More group (no week rows, no Other phases)',(await pg.$$eval('#view .sec-h h2',x=>x.map(e=>e.textContent).join('|')))==='Levels|Goal|More'&&(await pg.textContent('#view .pnext')).includes('Next: ')&&!(await pg.$('#view [data-act="pweek"]'))&&!(await pg.$('#view .phd')),await pg.$$eval('#view .sec-h h2',x=>x.map(e=>e.textContent).join('|')));
+ ok(P+'Program: race card, This block (stage and the next decision; r28 L4), levels, goal and the tucked More group (no week rows, no Other phases)',(await pg.$$eval('#view .sec-h h2',x=>x.map(e=>e.textContent).join('|')))==='This block|Levels|Goal|More'&&(await pg.textContent('#view .pnext')).includes('Next: ')&&!(await pg.$('#view [data-act="pweek"]'))&&!(await pg.$('#view .phd')),await pg.$$eval('#view .sec-h h2',x=>x.map(e=>e.textContent).join('|')));
  {const r=await pg.evaluate(()=>{const e=document.querySelector('#view .lvl[data-act="phase"][data-p="fallback"]'),sec=e&&e.closest('.sec');return e?{more:!!sec&&(sec.querySelector('.sec-h h2')||{}).textContent==='More',first:!e.previousElementSibling,inLv:!!sec.querySelector('[data-act="level"]'),s:(e.querySelector('.s')||{}).textContent}:null;});
   ok(P+'the move-down plan is a row under More, first (prototype: Levels holds only the levels; tucked, never stacked), in numbers like the level rows',!!r&&r.more&&r.first&&!r.inLv&&/^Peak [\d.]+ mi$/.test(r.s),JSON.stringify(r));}
  {const v=await pg.textContent('#view .pstage [data-num="weekMiles"]').catch(()=>'');const tbl=RBW.find(w=>w.start===MON0);
@@ -1003,11 +1003,11 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   ok(P+'Today leads with the scores row, whose last cell is the race countdown counted from the program race date',!!h&&+h.n===dBetween(TDAY,race)&&h.i<=2&&/Days? to go/.test(h.t)&&h.act==='toprogram',JSON.stringify(h));}
  await pg.tap('#view .scores [data-act="toprogram"]');await W(300);
  await settled(pg);ok(P+'tapping the hero opens Plan > Program (the Plan page, pushed over Today)',(await shell(pg)).pages.join()==='plan'&&(await pg.getAttribute('[data-pseg="program"]','aria-pressed'))==='true'&&!!(await pg.$('#view .pcard')));
- {const ph=await pg.evaluate(()=>[(document.querySelector('#view .pcard [data-num="raceDays"]')||{}).textContent,(document.querySelector('#view .pcard [data-num="level"]')||{}).textContent]);ok(P+'Program race card: the days to the race and the level',ph[0]===String(dBetween(TDAY,race))&&(ph[1]||'')===`Level ${lad.level} of ${nLev}`,JSON.stringify(ph));}
+ {const ph=await pg.evaluate(()=>[(document.querySelector('#view .pcard [data-num="raceDays"]')||{}).textContent,(document.querySelector('#view .pblock [data-num="level"]')||{}).textContent]);ok(P+'Program: the days to the race on the race card and the level under the stage (This block, r28 L4)',ph[0]===String(dBetween(TDAY,race))&&(ph[1]||'')===`Level ${lad.level} of ${nLev}`,JSON.stringify(ph));}
  {const want=await pg.evaluate(t=>{const P=FPX.prog(),L=__store['settings/program'].ladder,c=[],ks=Object.keys(L).filter(k=>/^level\d+$/.test(k)),own=d=>ks.some(k=>L[k].decide===d);(P.checks||[]).forEach(x=>{if(x.date>=t&&!own(x.date))c.push([x.date,x.title]);});if(P.gate&&!P.gate.decision&&P.gate.date>=t&&!own(P.gate.date))c.push([P.gate.date,P.gate.title]);
     ks.forEach(k=>{const n=+k.slice(5);if(n>L.level&&L[k].decide>=t)c.push([L[k].decide,'Level '+n+' check']);});c.sort((a,b)=>a[0].localeCompare(b[0]));return c[0];},TDAY);
-  const nx=await pg.evaluate(()=>{const e=document.querySelector('#view .pnext');return e?{t:e.querySelector('.t').textContent,h:e.getBoundingClientRect().height,card:!!e.closest('.group')}:null;});
-  ok(P+'the next decision is one 44 px line under the race card (not in a group): the earliest open check, gate or level check, a gate or check on a level day counted once as that level',!!want&&!!nx&&nx.t==='Next: '+want[1]+' · '+sd(want[0])&&nx.h>=44&&!nx.card,JSON.stringify(nx)+' want '+JSON.stringify(want));
+  const nx=await pg.evaluate(()=>{const e=document.querySelector('#view .pnext');return e?{t:e.querySelector('.t').textContent,h:e.getBoundingClientRect().height,card:!!e.closest('.pcard'),blk:!!e.closest('.pblock .group')}:null;});
+  ok(P+'the next decision is a 44 px row in This block (r28 L4: out of the race card): the earliest open check, gate or level check, a gate or check on a level day counted once as that level',!!want&&!!nx&&nx.t==='Next: '+want[1]+' · '+sd(want[0])&&nx.h>=44&&!nx.card&&nx.blk,JSON.stringify(nx)+' want '+JSON.stringify(want));
   ok(P+'with a ladder the go / no-go row shows once, under More (owner decision: tucked screens kept)',(await pg.$$('#view [data-act="check"][data-k="gate"]')).length===1);}
  {const rows=await pg.$$eval('#view [data-act="level"]',x=>x.map(e=>({n:e.dataset.n,t:e.querySelector('.mn b').textContent,now:!!e.querySelector('.tag.cur')})));
   ok(P+'Levels card: one row per level, Now on the current one, read from the ladder',rows.length===nLev&&rows.filter(r=>r.now).length===1&&rows.find(r=>r.now).n===String(lad.level)&&rows[1].t==='Level 2',JSON.stringify(rows));}
@@ -1060,7 +1060,7 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   // Levels are taken on their own fields: Level 2 refused and Level 3 on.
   for(const set of [1,3]){const q=JSON.parse(JSON.stringify(seed['settings/program']));q.ladder.level=set;q.ladder.level2.decision='no';q.ladder.level2.decide=addD(TDAY,-40);q.ladder.level2.answerBy=addD(TDAY,-30);q.ladder.level3.on=set===1;q.ladder.level3.decide=addD(TDAY,-8);q.ladder.level3.answerBy=addD(TDAY,-1);
    if(q.gonogo)q.gonogo.decision='no';await put('settings/program',q);await W(250);
-   const rows=await pg.$$eval('#view .lvl',x=>x.map(e=>e.textContent));const ph=await pg.textContent('#view .pcard [data-num="level"]');
+   const rows=await pg.$$eval('#view .lvl',x=>x.map(e=>e.textContent));const ph=await pg.textContent('#view .pblock [data-num="level"]');
    ok(P+`Level 2 not taken and Level 3 on (ladder.level ${set}): Level 2 reads Not taken, Level 3 is where you are, the header names Level 3`,rows[1].includes('Not taken')&&!rows[1].includes('On')&&rows[2].includes('Now')&&ph.includes(`Level 3 of ${nLev}`)&&!rows[0].includes('Now'),JSON.stringify([rows,ph]));}
   await put('settings/program',seed['settings/program']);await W(250);
   // A level answer due beats a sooner check (the 5K time trial two days before the Level 3 answer-by day).
@@ -1255,7 +1255,8 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   await put('plan/'+TDAY,t0);if(l0)await put(lk,l0);else await pg.evaluate(k=>{delete __store[k];__rt({eventType:'DELETE',old:{coll:'liftlog',id:k.slice(8)}});},lk);if(p2)await put('plan/'+d2,p2);await put('daily/'+TDAY,d0);
   await go(pg,'plan');await W(200);await pg.tap('[data-pseg="program"]');await W(300);
   {const lv=await pg.$$eval('#view [data-act="level"] small',x=>x.map(e=>({t:e.textContent,h:Math.round(e.getBoundingClientRect().height)})));
-   ok(P+"Levels at 320 (r24: a level with no weeks says what it adds, 2 lines before a cut): every row subtitle is a peak, a longest run or the first clause of the level's adds",lv.length>=1&&lv.every(r=>(/^(Peak|Longest run) [\d.]+( to [\d.]+)? mi$/.test(r.t)||Object.values(((seed['settings/program']||{}).ladder)||{}).some(u=>u&&typeof u.adds==='string'&&u.adds.split(/;|\.(?:\s|$)/)[0].trim()===r.t))&&r.h<=40),JSON.stringify(lv));}
+   // r28 L5 (owner approved): the adds clause is shortened to one line (a trailing "before ..." and "medium-long" go; the numbers stay).
+   ok(P+"Levels at 320 (r24: a level with no weeks says what it adds; r28: one line): every row subtitle is a peak, a longest run or the level's adds clause, shortened",lv.length>=1&&lv.every(r=>(/^(Peak|Longest run) [\d.]+( to [\d.]+)? mi$/.test(r.t)||Object.values(((seed['settings/program']||{}).ladder)||{}).some(u=>u&&typeof u.adds==='string'&&u.adds.split(/;|\.(?:\s|$)/)[0].trim().replace(/\s+(?:before|after|until|during)\s.*$/i,'').replace(/\b(?:medium|mid)-long\s+(?=runs?\b)/i,'').trim()===r.t))&&r.h<=20),JSON.stringify(lv));}
   await go(pg,'today');await W(300);}
  await startDay(pg,'B');await wToLift(pg);
  {const r=await pg.evaluate(()=>{const W0=innerWidth,cut=[...document.querySelectorAll('.wtr > *')].filter(e=>e.getBoundingClientRect().right>W0+0.5||e.getBoundingClientRect().left<-0.5).length,p=[...document.querySelectorAll('.wtr .p')].map(e=>({t:e.textContent,cut:e.scrollWidth>e.clientWidth+1}));return {cut,p};});
@@ -1718,11 +1719,13 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
  const pr=await pg.evaluate(()=>{const s=[...document.querySelectorAll('#view .row .s, #view .row .t')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.textContent);const t=document.querySelector('#view .pstage .t'),h=document.querySelector('#view .pcard');
   const hangOf=box=>{const sp=box?[...box.querySelectorAll('.hl>span')]:[],bb=box&&box.getBoundingClientRect();return sp.slice(1).filter((e,i)=>{const r=e.getBoundingClientRect(),q=sp[i].getBoundingClientRect(),dot=e.querySelector('i').getBoundingClientRect();return Math.abs(r.top-q.top)>2&&dot.right>bb.left+1;}).map(e=>e.textContent);};
   const hb=h&&h.getBoundingClientRect(),nb=document.querySelector('#view .pnext .t'),hang=hangOf(nb),inC=e=>{const r=e.getBoundingClientRect();return r.left>=hb.left-0.5&&r.right<=hb.right+0.5;};
-  const fit=h?[...h.querySelectorAll('.pdays > *, .mlab > span, .pstage .t, .pstage .s, .pstage .v')].map(e=>({t:e.textContent,in:inC(e),cut:e.scrollWidth>e.clientWidth+1})):null;
+  // r28 L4: the stage row moved to This block; it must fit inside that group as it did inside the card.
+  const bk=document.querySelector('#view .pblock .group'),kb=bk&&bk.getBoundingClientRect(),inB=e=>{const r=e.getBoundingClientRect();return !!kb&&r.left>=kb.left-0.5&&r.right<=kb.right+0.5;};
+  const fit=h?[...h.querySelectorAll('.pdays > *, .mlab > span')].map(e=>({t:e.textContent,in:inC(e),cut:e.scrollWidth>e.clientWidth+1})).concat([...document.querySelectorAll('#view .pblock .pstage .t, #view .pblock .pstage .s')].filter(e=>e.getClientRects().length).map(e=>({t:e.textContent,in:inB(e),cut:e.scrollWidth>e.clientWidth+1}))):null;
   return {clip:s,n:document.querySelectorAll('#view .row').length,t:!!t&&t.scrollWidth<=t.clientWidth+1,side:document.documentElement.scrollWidth>innerWidth,fit,hang,next:!!nb};});
  ok('320: no Program row text is cut off and the race card stage fits',pr.n>0&&!pr.clip.length&&pr.t&&!pr.side,JSON.stringify(pr));
  ok('320: the Next line wraps between whole parts and never leaves a separator dot hanging or starting a line',pr.next&&!pr.hang.length,JSON.stringify(pr.hang));
- ok('320: the race card keeps the days, the chart labels and the stage row inside the card, none cut (it replaced the Program header)',!!pr.fit&&pr.fit.length>=4&&pr.fit.every(x=>x.in&&!x.cut),JSON.stringify(pr.fit));
+ ok('320: the race card keeps the days and the chart labels inside the card, and the stage row fits This block, none cut (it replaced the Program header)',!!pr.fit&&pr.fit.length>=4&&pr.fit.every(x=>x.in&&!x.cut),JSON.stringify(pr.fit));
  // The race card and Next fit the first screen at 320 on every date (the date matrix runs this), also when a long Next title wraps under the two-line header.
  {const fold=()=>pg.evaluate(()=>{const n=document.querySelector('#view .pnext .t'),lh=n?parseFloat(getComputedStyle(n).lineHeight):20,tb=document.querySelector('.tabs').getBoundingClientRect().top;return {sc:+(document.documentElement.scrollHeight/innerHeight).toFixed(3),next:n?n.textContent:'',lines:n?Math.round(n.getBoundingClientRect().height/lh):0,first:n?n.closest('.pnext').getBoundingClientRect().bottom<=tb+1:false};});
   const f0=await fold();
@@ -2229,8 +2232,9 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   await put('runs/zz-hot',null);}
  // 9. goals: watch carries its triangle pill; PT loads that are numbers carry lb; Not finished only today
  {await put('settings/goals',{items:[{title:'Sleep 7 h',detail:'7-day average',status:'watch'},{title:'Run 3 times a week',status:'on track'}]});await tab('coachmore');
-  const gp=await pg.evaluate(()=>[...document.querySelectorAll('#view [data-act="goal"] .pill')].map(p=>p.className+':'+!!p.querySelector('svg')+':'+p.textContent));
-  ok('critic1: goal status is a pill with its glyph (triangle for Watch, check for On track), never colour alone',gp.includes('pill attn:true:Watch')&&gp.includes('pill ok:true:On track'),gp.join());
+  // r28 L3 (owner approved): the chip became a coloured status word leading the subtitle; the word itself carries the meaning.
+  const gp=await pg.evaluate(()=>[...document.querySelectorAll('#view [data-act="goal"] .s .st')].map(p=>p.className+':'+p.textContent));
+  ok('critic1: goal status is a word (Watch orange, On track green), never colour alone',gp.includes('st warn:Watch')&&gp.includes('st good:On track'),gp.join());
   const lp=Object.assign({},await pg.evaluate(()=>__store['loads/p1']),{load:'40'});await put('loads/p1',lp);await W(200);await act('ptsess',{d:TDAY});
   const ps=await pg.evaluate(()=>document.querySelector('.sh-body').innerText);ok('critic1: a PT load that is a number shows its unit',/40 lb/.test(ps),ps.slice(0,200));await shClose(pg);
   const y=addD(TDAY,-2);await put('liftlog/'+y+'~A',{date:y,day:'A',status:'in_progress',exercises:[{id:'a1',name:'Smith bench',sets:[{load:'95',reps:'5',done:true}]}]});await put('liftlog/'+TDAY+'~B',{date:TDAY,day:'B',status:'in_progress',exercises:[{id:'b1',name:'Squat',sets:[{load:'95',reps:'5',done:false}]}]});await tab('progress');
@@ -2317,8 +2321,9 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
  {const g0=await get('settings/goals'),long='A long goal detail that keeps going for several lines so the two-line clamp would cut off anything that came after it at the end';
   await put('settings/goals',{items:[{title:'Run the race',status:'watch',detail:long},{title:'Race day injury free',status:'on track',detail:long},{title:'Faster easy pace',status:'in progress',detail:'Short'}]});
   await pg.setViewportSize({width:320,height:568});await tab('coachmore');
-  const r=await pg.evaluate(()=>[...document.querySelectorAll('#view [data-act="goal"]:not([data-i="new"])')].slice(0,3).map(b=>{const p=b.querySelector(':scope > .pill'),s=b.querySelector('.s'),pr=p&&p.getBoundingClientRect(),br=b.getBoundingClientRect();return {pill:p?p.textContent:'',vis:!!pr&&pr.width>0&&pr.right<=br.right&&pr.left>=br.left,inSub:!!(s&&s.querySelector('.pill')),dangle:!!s&&/·\s*$/.test(s.textContent)};}));
-  ok('critic3: at 320 every goal shows its status pill in the trailing slot, never inside the clamped subtitle',r.length===3&&r.every(x=>x.vis&&!x.inSub&&!x.dangle)&&r.map(x=>x.pill.trim()).join()==='Watch,On track,In progress',JSON.stringify(r));
+  // r28 L3 (owner approved): the status is the subtitle's first word, so the clamp can never cut it; the title has the whole row.
+  const r=await pg.evaluate(()=>[...document.querySelectorAll('#view [data-act="goal"]:not([data-i="new"])')].slice(0,3).map(b=>{const s=b.querySelector('.s'),p=s&&s.querySelector('.st'),pr=p&&p.getBoundingClientRect(),sr=s&&s.getBoundingClientRect();return {pill:p?p.textContent:'',vis:!!pr&&pr.width>0&&pr.right<=sr.right+0.5&&pr.left>=sr.left-0.5,first:!!s&&s.firstElementChild===p,chip:!!b.querySelector('.pill'),dangle:!!s&&/·\s*$/.test(s.textContent)};}));
+  ok('critic3: at 320 every goal shows its status word first in the subtitle, whole, with no chip and no dangling separator',r.length===3&&r.every(x=>x.vis&&x.first&&!x.chip&&!x.dangle)&&r.map(x=>x.pill.trim()).join()==='Watch,On track,In progress',JSON.stringify(r));
   await pg.setViewportSize({width:390,height:844});await put('settings/goals',g0);}
  // 2. Today done card: the pill on its own line above the title, no second Done, the note chevron centred on the tick
  {const p0=await get('plan/'+TDAY);await put('plan/'+TDAY,{date:TDAY,run:{miles:3,label:'Easy 3 mi'},note:'Easy 3 mi, then PT'});await put('runs/zz-c3',{date:TDAY,miles:3,timeSec:1800,awaitWatch:true,source:'manual',effort:3});await tab('today');
@@ -2788,6 +2793,12 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
   await sel(X);const td=await pg.evaluate(()=>(document.querySelector('#view .tlc .s.tmore')||{}).textContent||''),tdAll=await pg.evaluate(()=>(document.querySelector('#view .tfoc')||document.getElementById('view')).textContent);
   ok('round 3b: a marathon with no coach target shows the goal pace as its target, the program\'s paragraph as details, and with no goal the run sheet row is "Set a goal pace" (opens Paces) while the Today card prints no "not set" line',(set?/^Goal pace \d+:\d\d\/mi$/.test(a.lab||''):a.lab==='Goal pace not set')&&a.para.includes(det)&&b.lab==='Goal pace not set'&&b.act==='paces'&&b.ttl==='Set a goal pace'&&b.para.includes(det)&&td===det&&!/not set/i.test(tdAll),JSON.stringify([a,b,td]));
   await shClose(pg);await put('settings/main',m0);await put('plan/'+X,p0);await W(300);await sel(TDAY);}
+ // Increase Contrast: Today's header buttons turn solid (the fallback used to sit before the base rule and never applied)
+ {await go0(pg,'today');await pg.emulateMedia({contrast:'more'});await W(150);const r=await pg.evaluate(()=>{const b=getComputedStyle(document.getElementById('planBtn')),t=document.createElement('i');t.style.color='var(--card)';document.body.appendChild(t);const c=getComputedStyle(t).color;t.remove();return {bg:b.backgroundColor,card:c,bf:b.backdropFilter||b.webkitBackdropFilter};});await pg.emulateMedia({contrast:'no-preference'});await W(100);
+  ok('Increase Contrast: Today\'s header buttons are solid card colour with no blur',r.bg===r.card&&(!r.bf||r.bf==='none'),JSON.stringify(r));}
+ // The status-bar cover sits only over the status bar: it never lies over Today's header buttons or date (they looked faded on the phone)
+ {await go0(pg,'today');await W(200);const r=await pg.evaluate(()=>{const c=document.querySelector('.skycap').getBoundingClientRect(),b=document.getElementById('planBtn').getBoundingClientRect(),d=document.querySelector('#view h1.dt1').getBoundingClientRect();const pad=parseFloat(getComputedStyle(document.body).paddingTop);const css=[...document.styleSheets].flatMap(x=>{try{return [...x.cssRules];}catch(_){return [];}}).find(x=>x.selectorText==='.skycap');return {cap:c.bottom,btn:b.top,date:d.top,pad,h:css&&css.style.height};});
+  ok('Today: the status-bar cover is exactly the status bar (the same height as the page\'s top padding) and ends above the header buttons and the date',(r.h||'').replace(/\s/g,'')==='env(safe-area-inset-top,0px)'&&Math.abs(r.cap-r.pad)<.5&&r.cap<=r.btn+.5&&r.cap<=r.date+.5,JSON.stringify(r));}
  // F: Add effort reads as an action: since r27 a small semibold capsule under the pace, and the row keeps the height of the others.
  {const FD=addD(TDAY,-5),fk=await pg.evaluate(d=>Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===d).map(k=>[k,__store[k]]),FD);for(const [k] of fk)await put(k,null);
   await put('runs/r3f',{date:FD,miles:3,timeSec:1800,avgHR:140,maxHR:150,long:false,source:'watch'});await W(300);
@@ -3960,14 +3971,15 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
         id: r.dataset.id,
         cut: [...r.querySelectorAll(".m b, .m small, .r")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent),
         r: r.querySelector(".r").innerText.replace(/\s+/g, " "),
+        nil: ((r.querySelector('.r .pc.nil [aria-hidden="true"]') || {}).textContent || "") + "|" + ((r.querySelector(".r .pc.nil .vh") || {}).textContent || ""),
         sub: r.querySelector(".m small").textContent,
       })),
     );
     const hc = rows.find((x) => x.id === "s4-c"),
       hd = rows.find((x) => x.id === "s4-d");
     ok(
-      "run at 320: hand-entered runs with no time print their whole date line beside No time, the one trailing value (r27 item 6: no second line)",
-      !!hc && !!hd && rows.every((x) => !x.cut.length) && hc.r === "No time" && hd.r === "No time" && /^\w{3}, \w{3} \d+ · 4\.0 mi$/.test(hc.sub),
+      "run at 320: hand-entered runs with no time print their whole date line beside the one trailing value, -- (VoiceOver: No time; r28 L6) (r27 item 6: no second line)",
+      !!hc && !!hd && rows.every((x) => !x.cut.length) && hc.nil === "--|No time" && hd.nil === "--|No time" && /^\w{3}, \w{3} \d+ · 4\.0 mi$/.test(hc.sub),
       JSON.stringify(rows),
     );
     const big = await pg.evaluate(() => {
@@ -4154,8 +4166,8 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
   await go0(pg, "lift"); await W(300);
   const lt = await pg.evaluate(() => { const v = document.getElementById("view"); return { next: !!v.querySelector(".nextl h3"), past: !!v.querySelector('[data-act="pastlift"]'), hist: !!v.querySelector('[data-act="liftsall"]'), yours: v.querySelectorAll('[data-act="metric"]').length }; });
   ok("Lift tab: the Next card, Your lifts, Recent lifts with Lift history and Log a past lift", lt.next && lt.past && lt.hist && lt.yours > 0, JSON.stringify(lt));
-  const lf = await pg.evaluate(() => { const v = document.getElementById("view"), ys = [...v.querySelectorAll('.lflat.ly [data-act="metric"]')], rs = [...v.querySelectorAll('.lflat [data-act="liftpage"]')]; return { heads: [...v.querySelectorAll(".lrec")].map((e) => e.textContent + ":" + getComputedStyle(e).fontWeight + ":" + getComputedStyle(e).fontSize), ys: ys.map((e) => e.querySelector(".v").textContent), ysub: ys.map((e) => e.querySelector(".s").textContent), rs: rs.map((e) => e.querySelector(".v").textContent), chev: [...ys, ...rs].some((e) => e.querySelector(".chev")), grp: !!v.querySelector(".group [data-act=\"liftpage\"], .group [data-act=\"metric\"]") }; });
-  ok("Lift tab (prototype): bold Your lifts and Recent lifts titles over flat rows with no chevrons; Your lifts say Steady or the change in lb, Recent lifts their minutes", lf.heads.join() === "Your lifts:600:16px,Recent lifts:600:16px" && lf.ys.length > 0 && lf.ys.every((t) => /^(Steady|[↑↓] \d+ lb)$/.test(t)) && lf.ysub.every((t) => /^Est\.\smax\s\d+\slb\s·\s(last\s\S|today$)/.test(t)) && lf.rs.length > 0 && lf.rs.every((t) => /^(\d+ min|No time)$/.test(t)) && !lf.chev && !lf.grp, JSON.stringify(lf));
+  const lf = await pg.evaluate(() => { const v = document.getElementById("view"), ys = [...v.querySelectorAll('.lflat.ly [data-act="metric"]')], rs = [...v.querySelectorAll('.lflat [data-act="liftpage"]')]; return { heads: [...v.querySelectorAll(".lrec")].map((e) => e.textContent + ":" + getComputedStyle(e).fontWeight + ":" + getComputedStyle(e).fontSize), ys: ys.map((e) => e.querySelector(".v").textContent), ysub: ys.map((e) => e.querySelector(".s").textContent), rs: rs.map((e) => { const v = e.querySelector(".v"), s = v.querySelector('[aria-hidden="true"]'); return s ? s.textContent + "|" + (v.querySelector(".vh") || {}).textContent : v.textContent; }), chev: [...ys, ...rs].some((e) => e.querySelector(".chev")), grp: !!v.querySelector(".group [data-act=\"liftpage\"], .group [data-act=\"metric\"]") }; });
+  ok("Lift tab (prototype): bold Your lifts and Recent lifts titles over flat rows with no chevrons; Your lifts say Steady or the change in lb, Recent lifts their minutes (no time: -- on screen, No time to VoiceOver; r28 L6)", lf.heads.join() === "Your lifts:600:16px,Recent lifts:600:16px" && lf.ys.length > 0 && lf.ys.every((t) => /^(Steady|[↑↓] \d+ lb)$/.test(t)) && lf.ysub.every((t) => /^Est\.\smax\s\d+\slb\s·\s(last\s\S|today$)/.test(t)) && lf.rs.length > 0 && lf.rs.every((t) => /^(\d+ min|--\|No time)$/.test(t)) && !lf.chev && !lf.grp, JSON.stringify(lf));
   await pg.tap('#view [data-act="pastlift"]'); await W(400);
   const pd = await pg.evaluate(() => document.querySelector('#view [data-act="plday"][aria-pressed="true"]').dataset.d);
   // Back with nothing changed just goes back
@@ -4226,7 +4238,7 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
     await put(tid0, doneRow); await W(400);
     await go0(pg, "today"); await W(300); await pg.tap("#logBtn"); await W(450);
     const ch = await pg.evaluate(() => [...document.querySelectorAll('#sh .mrow[data-act="workout"]')].map((b) => b.innerText.replace(/\n/g, " ")));
-    ok("r24 code 2: with today's lift finished, the + menu has no Start for today's lift", !ch.some((t) => /Today's lift|Resume/.test(t)), JSON.stringify(ch));
+    ok("r24 code 2: with today's lift finished, the + menu has no Start for today's lift", !ch.some((t) => /Today's lift|Today: |Resume/.test(t)), JSON.stringify(ch));
     await pg.evaluate(() => { const d = document.getElementById("dlg"); if (d.open) d.close(); });
     await pg.evaluate((day) => { const b = document.createElement("button"); b.dataset.act = "workout"; b.dataset.day = day; document.getElementById("view").appendChild(b); b.click(); b.remove(); }, ld); await W(900);
     const rows = await pg.evaluate((p) => Object.entries(__store).filter(([k]) => k.startsWith(p)).map(([k, v]) => [k, v.status]), "liftlog/" + TDAY + "~" + ld);
@@ -4493,6 +4505,96 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
     await pg.setViewportSize({ width: 390, height: 844 });
   }
   ok("rebuild slices 7 and 8: no script errors", errs.length === 0, errs.join("|"));
+  await ctx.close();
+}
+// ---- r28 design reviews (owner approved Dec 29): colour (WCAG/APCA) and layout fixes ----
+{
+  const { ctx, pg, errs } = await openAt0(FP_NOW);
+  const rgb = (c) => (String(c).match(/[\d.]+/g) || []).map(Number);
+  await go0(pg, "today"); await W(400);
+  // colour 5: the Ready arc is greens only; Caution and Rest draw in --warn
+  const arc = await pg.evaluate(() => { const st = [...document.querySelectorAll("#arcg stop")].map((s) => getComputedStyle(s).stopColor); const a = document.querySelector(".arcw"), r = a && a.querySelector(".rarc"); let warn = null; if (a && r) { const o = a.dataset.ready; a.dataset.ready = "watch"; warn = [getComputedStyle(r).stroke, getComputedStyle(document.documentElement).getPropertyValue("--warn").trim()]; a.dataset.ready = o; } const trk = document.querySelector(".arcw .trk"); return { st, warn, trk: trk && getComputedStyle(trk).stroke }; });
+  ok("r28 colour 5: the readiness arc's gradient is three greens (green the largest channel in each stop)", arc.st.length === 3 && arc.st.every((c) => { const [r, g, b] = rgb(c); return g > r && g > b; }), JSON.stringify(arc.st));
+  ok("r28 colour 5: Caution draws the arc in --warn, not the green gradient", !!arc.warn && rgb(arc.warn[0]).slice(0, 3).join() === "255,164,92", JSON.stringify(arc.warn));
+  ok("r28 colour 6: the arc track is white at 16 percent", rgb(arc.trk).join() === "255,255,255,0.16", arc.trk);
+  // colour 1: Today's header buttons carry a .12 fill and .16 rim, icons at 1.8
+  const hb = await pg.evaluate(() => [...document.querySelectorAll("#nav .gbtn")].filter((b) => b.getClientRects().length).map((b) => { const s = getComputedStyle(b), v = b.querySelector("svg"); return [s.backgroundColor, s.borderTopColor, v ? getComputedStyle(v).strokeWidth : ""]; }));
+  ok("r28 colour 1: Today's header buttons are filled (white .12, rim .16, icon stroke 1.8)", hb.length >= 2 && hb.every(([bg, bd, sw]) => rgb(bg).join() === "255,255,255,0.12" && rgb(bd).join() === "255,255,255,0.16" && sw === "1.8px"), JSON.stringify(hb));
+  // colour 2, 3, 4, 7, 10: tokens and the labels on the sky
+  const tk = await pg.evaluate(() => { const r = getComputedStyle(document.documentElement), v = (k) => r.getPropertyValue(k).trim(), c = (sel) => { const e = document.querySelector(sel); return e ? getComputedStyle(e).color : ""; }; return { tx2: v("--tx2"), sky: v("--sky-tx"), sep: v("--sep"), hair: v("--hair"), dot: v("--dot"), badf: v("--bad-fill"), date: c("#view .large.dt1"), small: c("#view .scores small"), p: c("#view .arcw .p") }; });
+  ok("r28 colour 4: --tx2 is #b4b7bf and the sky labels use it (--sky-tx)", tk.tx2 === "#b4b7bf" && tk.sky === "var(--tx2)" || (tk.tx2 === "#b4b7bf" && /b4b7bf|var\(--tx2\)/.test(tk.sky)), JSON.stringify(tk));
+  ok("r28 colour 3: the scores labels and the readiness line sit in the sky text colour (180,183,191)", rgb(tk.small).join() === "180,183,191" && rgb(tk.p).join() === "180,183,191", JSON.stringify([tk.small, tk.p]));
+  ok("r28 colour 2: Today's date is the primary text colour", rgb(tk.date).join() === "243,244,246", tk.date);
+  ok("r28 colour 7: separators (--sep) are white .12 and rims (--hair) stay .085", tk.sep.replace(/\s/g, "") === "rgba(255,255,255,.12)" && tk.hair.replace(/\s/g, "") === "rgba(255,255,255,.085)", JSON.stringify([tk.sep, tk.hair]));
+  ok("r28 colour 10: the alert dot is the primary text colour, not the lift gold", tk.dot === "var(--tx)" || tk.dot === "#f3f4f6", tk.dot);
+  // colour 8, 9, 11, 12: drawn on stand-in elements so they are read whatever the screen
+  const sw = await pg.evaluate(() => { const h = document.createElement("div"); h.innerHTML = '<span class="sw on"><i></i></span><button class="wrmb" style="visibility:visible">Remove</button><div class="cmsgs"><div class="cday">Mon</div></div><div class="seg segp rseg"><button aria-pressed="true">W</button></div>'; document.getElementById("view").appendChild(h); const i = h.querySelector(".sw i"), w = h.querySelector(".wrmb"), c = h.querySelector(".cday"), sb = h.querySelector(".rseg button"); const out = { knob: getComputedStyle(i).backgroundColor, sh: getComputedStyle(i).boxShadow, rm: getComputedStyle(w).backgroundColor, rmc: getComputedStyle(w).color, cday: getComputedStyle(c).color, l2: getComputedStyle(document.documentElement).getPropertyValue("--tx2").trim(), seg: getComputedStyle(sb, "::before").backgroundColor }; h.remove(); return out; });
+  ok("r28 colour 11: the switch knob stays white when on, with a shadow", rgb(sw.knob).join() === "243,244,246" && sw.sh !== "none", JSON.stringify([sw.knob, sw.sh]));
+  ok("r28 colour 8: the red swipe button fills with --bad-fill #c9372c under white text", rgb(sw.rm).join() === "201,55,44" && rgb(sw.rmc).join() === "255,255,255" && tk.badf === "#c9372c", JSON.stringify([sw.rm, sw.rmc]));
+  ok("r28 colour 9: the Coach day line is in the second label colour", rgb(sw.cday).join() === "180,183,191", sw.cday);
+  ok("r28 colour 12: the Run segment's selected thumb is white .16", rgb(sw.seg).join() === "255,255,255,0.16", sw.seg);
+  // colour 13: long runs take --long in the week bars and the Run chart (when the week has one)
+  const LONGC = `window.__longc=()=>{const p=document.createElement("i");p.style.cssText="position:absolute;background:var(--long);outline:1px dashed color-mix(in srgb, var(--long) 60%, transparent)";document.body.appendChild(p);const o={bg:getComputedStyle(p).backgroundColor,ol:getComputedStyle(p).outlineColor};p.remove();return o;};`;
+  await pg.evaluate(LONGC);
+  const lg = await pg.evaluate(() => { const L = __longc(), g = [...document.querySelectorAll("#view .wkbars i.lg")]; return { n: g.length, ok: g.every((i) => i.classList.contains("t") ? getComputedStyle(i).outlineColor === L.ol : getComputedStyle(i).backgroundColor === L.bg), L }; });
+  const wkLong = planDays.filter((d) => d >= MON0 && d <= addD(MON0, 6) && seed["plan/" + d].run && seed["plan/" + d].run.long && d >= TDAY).length + Object.keys(seed).filter((k) => k.startsWith("runs/") && seed[k] && seed[k].long && seed[k].date >= MON0 && seed[k].date <= addD(MON0, 6)).length;
+  ok("r28 colour 13: Today's week bars mark the week's long run in --long", wkLong ? lg.n >= 1 && lg.ok : lg.n === 0, JSON.stringify([wkLong, lg]));
+  await go0(pg, "run"); await W(400);
+  await pg.evaluate(LONGC);
+  const rl = await pg.evaluate(() => { const L = __longc(), g = [...document.querySelectorAll("#view .rchart i.lg")]; return { n: g.length, ok: g.every((i) => i.classList.contains("p") ? getComputedStyle(i).outlineColor === L.ol : getComputedStyle(i).backgroundColor === L.bg) }; });
+  ok("r28 colour 13: the Run chart's week bars mark the long run in --long", wkLong ? rl.n >= 1 && rl.ok : rl.n === 0, JSON.stringify([wkLong, rl]));
+  // L13: section header to first row is 8 px under Recent runs and Your lifts
+  const rech = await pg.evaluate(() => { const e = document.querySelector("#view .rech"); return e ? getComputedStyle(e).marginBottom : ""; });
+  await go0(pg, "lift"); await W(400);
+  const lf = await pg.evaluate(() => { const lr = document.querySelector("#view .lrec"), nb = document.querySelector("#view .nextl .nlt"), rows = [...document.querySelectorAll("#view .lflat .row")].filter((r) => r.dataset.act === "liftpage"), all = document.querySelector('#view [data-act="alllifts"]');
+    return { lrec: lr && getComputedStyle(lr).marginBottom, nlt: nb && [getComputedStyle(nb).position, getComputedStyle(nb, "::before").top, getComputedStyle(nb, "::before").bottom], nil: rows.filter((r) => r.querySelector(".v.nil")).map((r) => { const v = r.querySelector(".v.nil"); return [v.querySelector('[aria-hidden="true"]').textContent, (v.querySelector(".vh") || {}).textContent, getComputedStyle(v).color]; }), timed: rows.filter((r) => !r.querySelector(".v.nil")).map((r) => r.querySelector(".v").textContent), all: all && [all.querySelector(".t").textContent, all.querySelector(".s").textContent, !!all.querySelector(".ico svg")], l3: getComputedStyle(document.documentElement).getPropertyValue("--tx3").trim() }; });
+  ok("r28 L13: 8 px from the Recent runs and Your lifts headers to their first row", rech === "8px" && lf.lrec === "8px", JSON.stringify([rech, lf.lrec]));
+  ok("r28 L12: the Lift card's title has a taller hit area (6 px above and below)", !!lf.nlt && lf.nlt[0] === "relative" && lf.nlt[1] === "-6px" && lf.nlt[2] === "-6px", JSON.stringify(lf.nlt));
+  ok("r28 L6: a recent lift with no time shows -- in the third label colour, and VoiceOver hears No time", lf.nil.length > 0 && lf.nil.every(([s, vh, c]) => s === "--" && vh === "No time" && rgb(c).join() === "142,146,156") && lf.timed.every((x) => /^\d+ min$/.test(x)), JSON.stringify(lf));
+  ok("r28 L7: the lifts list row is All exercises with an exercise count and the lift icon (when there are more than four)", lf.all ? lf.all[0] === "All exercises" && /^\d+ exercises?$/.test(lf.all[1]) && lf.all[2] : true, JSON.stringify(lf.all));
+  // L8: the PT date line is 500 13px
+  await go0(pg, "pt"); await W(400);
+  const pt = await pg.evaluate(() => { const e = document.querySelector("#view .ptpick .lbl"); return e ? [getComputedStyle(e).fontWeight, getComputedStyle(e).fontSize] : null; });
+  ok("r28 L8: the PT date line is 500 13px", !!pt && pt[0] === "500" && pt[1] === "13px", JSON.stringify(pt));
+  // L1, L2, L3: Updates and goals
+  await go0(pg, "coachmore"); await W(500);
+  const ug = await pg.evaluate(() => { const ln = [...document.querySelectorAll("#view .sec-h .lnk")]; return { pills: ln.map((b) => { const s = b.closest(".sec"), g = s.querySelector(".group"), br = b.getBoundingClientRect(), bf = getComputedStyle(b, "::before"); return { t: b.textContent, before: bf.display, h: br.height, color: getComputedStyle(b).color, inkGap: g ? g.getBoundingClientRect().top - (br.top + br.height / 2 + 9) : 99 }; }), upd: [...document.querySelectorAll('#view [data-act="upd"] .s')].map((s) => ({ l1: s.classList.contains("l1"), one: s.getBoundingClientRect().height <= 20 })), goals: [...document.querySelectorAll('#view .row.grow[data-act="goal"]')].map((r) => ({ pill: !!r.querySelector(".pill"), st: (r.querySelector(".s .st") || {}).textContent || "", stc: r.querySelector(".s .st") ? getComputedStyle(r.querySelector(".s .st")).color : "", cut: r.querySelector(".t").scrollWidth > r.querySelector(".t").clientWidth + 1, t: r.querySelector(".t").textContent })) }; });
+  ok("r28 L1: section header actions are plain secondary text (no capsule), 44 px tall, clear of the card under them", ug.pills.length >= 3 && ug.pills.every((p) => p.before === "none" && p.h >= 44 && rgb(p.color).join() === "180,183,191" && p.inkGap >= 0), JSON.stringify(ug.pills));
+  ok("r28 L2: Updates rows' subtitles take one line (l1)", ug.upd.length > 0 && ug.upd.every((u) => u.l1 && u.one), JSON.stringify(ug.upd));
+  const gs = ((seed["settings/goals"] || {}).items || []).slice(0, 3);
+  ok("r28 L3: goal rows carry no status chip; the status leads the subtitle as a coloured word (on track green, watch orange) and the name is whole", ug.goals.length === gs.length && ug.goals.every((g, i) => !g.pill && (!gs[i].status || (g.st.toLowerCase() === gs[i].status && (gs[i].status === "on track" ? rgb(g.stc).join() === "127,224,167" : gs[i].status === "watch" ? rgb(g.stc).join() === "255,164,92" : true)))), JSON.stringify([ug.goals, gs.map((g) => g.status)]));
+  await pg.tap('#view [data-act="updates"]'); await W(500);
+  const cl = await pg.evaluate(() => [...document.querySelectorAll('#sh [data-act="upd"] .s')].map((s) => s.classList.contains("l1") && s.getBoundingClientRect().height <= 20));
+  ok("r28 L2: the Coach log sheet's subtitles take one line", cl.length > 0 && cl.every(Boolean), JSON.stringify(cl));
+  await pg.evaluate(() => document.getElementById("dlg").close()); await W(300);
+  // L4, L5, L9: Program
+  await go0(pg, "plan"); await W(300); await pg.tap('[data-pseg="program"]'); await W(400);
+  const pr = await pg.evaluate(() => { const c = document.querySelector("#view .pcard"), sg = document.querySelector("#view .pseg"), blk = document.querySelector("#view .pblock"), st = blk && blk.querySelector(".pstage"), v = st && st.querySelector(".v"), ctr = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
+    return { heads: [...document.querySelectorAll("#view .sec-h h2")].map((h) => h.textContent).join("|"), gap: c && sg ? Math.round(c.getBoundingClientRect().top - sg.getBoundingClientRect().bottom) : null, inCard: c ? !!c.querySelector(".pstage, .pnext") : null, blk: blk ? [!!st, !!blk.querySelector(".pnext"), !!blk.closest(".sec") && !!blk.querySelector(".group")] : null, vmid: v ? Math.abs(ctr(v) - ctr(st)) : null, pad: c ? getComputedStyle(c).paddingLeft : "", subs: [...document.querySelectorAll("#view .lvl .mn small")].map((s) => ({ l1: s.classList.contains("l1"), one: s.getBoundingClientRect().height <= 20, t: s.textContent })) }; });
+  ok("r28 L4: Program puts the stage and the next decision in their own This block group, out of the race card", pr.heads.startsWith("This block|") && pr.inCard === false && !!pr.blk && pr.blk.every(Boolean), JSON.stringify(pr));
+  ok("r28 L4: 16 px from the segment control to the race card", pr.gap === 16, String(pr.gap));
+  ok("r28 L4: this week's miles sit vertically centred on the stage row", pr.vmid != null && pr.vmid <= 1, String(pr.vmid));
+  ok("r28 L9: the race card's text is inset 19 px", pr.pad === "19px", pr.pad);
+  ok("r28 L5: level subtitles take one line, numbers from the plan", pr.subs.length > 0 && pr.subs.every((s) => s.l1 && s.one), JSON.stringify(pr.subs));
+  // L9: Health cards are inset 19 px
+  await go0(pg, "health"); await W(400);
+  const hc = await pg.evaluate(() => [...document.querySelectorAll("#view .hcard")].map((e) => getComputedStyle(e).paddingLeft));
+  ok("r28 L9: Health cards are inset 19 px", hc.length > 0 && hc.every((p) => p === "19px"), hc.join());
+  // L10: the + sheet's Start row
+  await go0(pg, "today"); await W(300); await pg.tap("#logBtn"); await W(500);
+  const pl = await pg.evaluate(() => { const r = document.querySelector('#sh [data-act="workout"]'); return r ? [r.querySelector("b").textContent, r.querySelector("small").textContent] : null; });
+  const tl = (seed["plan/" + TDAY] || {}).lift;
+  ok("r28 L10: the + sheet's lift row says Start a lift, with today's day under it", !pl || (pl[0] === "Start a lift" && (tl ? /^Today: Day /.test(pl[1]) : /^Next up: /.test(pl[1]))), JSON.stringify(pl));
+  await pg.evaluate(() => document.getElementById("dlg").close()); await W(300);
+  // L11: the workout's warm-up moves are one grouped card with hairlines, 11 px above Up next, written "1 × 5"
+  await go0(pg, "lift"); await W(300);
+  const sb = await pg.$('#view [data-act="workout"]');
+  if (sb) {
+    await sb.tap(); await W(800);
+    const wu = await pg.evaluate(() => { const g = document.querySelector(".wsimg"); if (!g) return null; const rows = [...g.querySelectorAll(".wsim")], nx = g.nextElementSibling; return { n: rows.length, line: rows.slice(1).every((r) => getComputedStyle(r, "::before").height === "1px"), gap: nx ? Math.round(nx.getBoundingClientRect().top - g.getBoundingClientRect().bottom) : null, x: rows.map((r) => (r.querySelector("small") || {}).textContent || "").filter((t) => /\d\s*x\s*\d/.test(t)) }; });
+    ok("r28 L11: warm-up moves are one grouped card with hairlines between, 11 px above Up next, doses written with ×", !wu || (wu.n >= 1 && wu.line && (wu.gap === 11 || wu.gap === null) && !wu.x.length), JSON.stringify(wu));
+  } else ok("r28 L11: (no lift to start in the fixtures, n/a)", true);
+  ok("r28 checks: no script errors", errs.length === 0, errs.join("|"));
   await ctx.close();
 }
 ok('no em dashes',!html.includes('\u2014'));

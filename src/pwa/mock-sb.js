@@ -42,13 +42,19 @@ function mockSupabase() {
     window.__failNext = false;
     if (f === "portal")
       return {
-        error: { message: "SyntaxError: Unexpected token '<', \"<html>\" is not valid JSON", code: "" },
+        error: {
+          message:
+            "SyntaxError: Unexpected token '<', \"<html>\" is not valid JSON",
+          code: "",
+        },
         status: 0,
         data: null,
       };
     if (typeof f === "number")
       return {
-        error: { message: f === 520 ? "" : "<html><body>Bad gateway</body></html>" },
+        error: {
+          message: f === 520 ? "" : "<html><body>Bad gateway</body></html>",
+        },
         status: f,
         data: null,
       };
@@ -73,7 +79,11 @@ function mockSupabase() {
     window.__writeN = (window.__writeN || 0) + 1;
     const st = window.__failAll || (window.__failKey || {})[k];
     return st
-      ? { error: { code: "XX000", message: "internal error" }, status: st, data: null }
+      ? {
+          error: { code: "XX000", message: "internal error" },
+          status: st,
+          data: null,
+        }
       : null;
   };
   window.__ver = {};
@@ -150,7 +160,12 @@ function mockSupabase() {
           // __pwErr = message: updateUser({password}) returns that error; __pwSet holds the last password set
           updateUser: async ({ password }) => {
             if (isOff())
-              return { error: { name: "AuthRetryableFetchError", message: "Failed to fetch" } };
+              return {
+                error: {
+                  name: "AuthRetryableFetchError",
+                  message: "Failed to fetch",
+                },
+              };
             if (window.__pwErr) return { error: { message: window.__pwErr } };
             window.__pwSet = password;
             return { data: { user: sess && sess.user }, error: null };
@@ -166,7 +181,12 @@ function mockSupabase() {
           return {
             select() {
               const f = {};
+              const nf = [];
               const b = {
+                neq(k, v) {
+                  nf.push([k, v]);
+                  return b;
+                },
                 range: async (a, z) => {
                   if (window.__authEnded)
                     return new Promise((r) =>
@@ -175,7 +195,13 @@ function mockSupabase() {
                   const res = offline() || {
                     data: LS.getItem("mock-empty")
                       ? []
-                      : JSON.parse(JSON.stringify(rows().slice(a, z + 1))),
+                      : JSON.parse(
+                          JSON.stringify(
+                            rows()
+                              .filter((r) => !nf.some(([k, v]) => r[k] === v))
+                              .slice(a, z + 1),
+                          ),
+                        ),
                     error: null,
                   };
                   const d = window.__rangeDelay;
@@ -250,7 +276,10 @@ function mockSupabase() {
                   if (d) await new Promise((r) => setTimeout(r, d));
                   before();
                   const k = f.coll + "/" + f.id;
-                  if (!(k in window.__store) || ("version" in f && f.version !== ver(k)))
+                  if (
+                    !(k in window.__store) ||
+                    ("version" in f && f.version !== ver(k))
+                  )
                     return { data: [], error: null, status: 200 };
                   window.__store[k] = JSON.parse(JSON.stringify(patch.data));
                   window.__bump(k);
