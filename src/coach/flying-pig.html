@@ -10,12 +10,13 @@
   /* the prototype's tokens */
   --ink:#0a0c0f; --bg:#0a0c0f; --bg2:#13151a;                                /* page, sheets */
   --glass:rgba(255,255,255,.055); --glass2:rgba(255,255,255,.1); --hair:rgba(255,255,255,.085);
-  --tx:#f3f4f6; --tx2:#a4a7b0; --tx3:#8e929c;
+  --tx:#f3f4f6; --tx2:#b4b7bf; --tx3:#8e929c;
   --tx4:#6b6f7a;          /* glyphs: chevrons, empty ticks, rings */
-  --sky-tx:#b4b7bf;       /* small labels that sit on the sky */
+  --sky-tx:var(--tx2);    /* small labels that sit on the sky */
   --neutral:#e9eaee;      /* chart lines */
   --run:#8ec9ff; --long:#b9a8ff; --lift:#ecd28f; --pt:#ff9db0; --other:#74d7d2;
   --ok:#7fe0a7; --okbg:rgba(127,224,167,.12); --watch:#ffa45c; --bad:#ff6a5c;
+  --bad-fill:#c9372c;     /* red fills under white text (5.16:1); --bad stays for red text */
   --on:#06140c;           /* text on green */
   --ease:cubic-bezier(.22,1,.36,1); --push:cubic-bezier(.32,.72,0,1);
   --d-fast:180ms; --d-mid:320ms; --d-slow:480ms;                            /* fades and press; indicators and toast; pages and sheets */
@@ -26,7 +27,7 @@
   /* the app's names, on the prototype's values. --card and --card-2 are the glass fills as solid colours, for the places that
      cannot be see-through (reduced transparency, colour mixes). */
   --card:#17191c; --card-2:#232427;
-  --fill:var(--glass); --fill-2:var(--glass2); --sep:var(--hair);
+  --fill:var(--glass); --fill-2:var(--glass2); --sep:rgba(255,255,255,.12);   /* --hair (.085) stays for rims and button borders */
   --line:var(--tx4);      /* boundaries that must be seen (set check, plan outline, empty bar edge) */
   --label:var(--tx); --label-2:var(--tx2); --label-3:var(--tx3);
   --glyph-off:#3A3D43;    /* glyph inside an empty set check, under 2:1 so empty never reads as done */
@@ -77,6 +78,9 @@ button{font:inherit;color:inherit;touch-action:manipulation;-webkit-user-select:
 .sec-h .lnk,.lnk.back,.crow .lnk,.row.cpy .lnk{position:relative;isolation:isolate;color:var(--label);font:600 13px var(--font);background:none;border:0;cursor:pointer;height:44px;min-height:44px;margin:0;padding:0 14px;border-radius:var(--r-pill);display:inline-flex;align-items:center;gap:4px;flex:none;white-space:nowrap}
 .sec-h .lnk::before,.lnk.back::before,.crow .lnk::before,.row.cpy .lnk::before{content:"";position:absolute;inset:3px 0;border-radius:var(--r-pill);background:var(--glass2);border:1px solid var(--hair);z-index:-1}
 .sec-h .lnk{margin:-14px 0}
+/* r28: a section header's action is plain secondary text (no capsule), so it never touches the card under it; 44 px hit height kept. */
+.sec-h .lnk::before{display:none}
+.sec-h .lnk{color:var(--label-2);font:600 13px var(--font);padding:0 4px;margin:-14px -4px -14px 0}
 .cap{color:var(--label-2);font-size:13px;padding:0 18px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cap2l{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .foot{color:var(--label-2);font-size:13px;padding:7px 16px 0;line-height:1.4}
@@ -148,7 +152,6 @@ button.row:active{opacity:.6}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .row.grow .t,.row.grow .s{display:block;white-space:nowrap;text-overflow:ellipsis}
 /* Settings and Program group their rows under quiet labels, as the prototype does. */
-@media (max-width:359px){.row.grow .pill .pw{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.row.grow .pill{padding:4px 8px}}
 .hot{color:var(--warn-ink);font-weight:600;white-space:nowrap}.hot svg{width:12px;height:12px;margin-left:3px;vertical-align:-1px}
 .rrow .rlink{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer}.rrow .rlink::after{content:"";position:absolute;inset:0}
 /* "Add effort" names its action and carries a chevron (the pattern of "Count it late"): label colour, semibold, under the miles at every width, 44 px hit area. A 32 px capsule there would make these rows taller than the others, and run rows keep one height. */
@@ -421,15 +424,15 @@ div.rlist.card .rr{padding:8px 2px}
 @media (max-height:700px){.tli.next .tlc{gap:12px;padding-top:10px}.tli.next .main > .k{margin-bottom:4px}}
 .tl:not(.focusbox) .tli:not(.next) .tlc{min-height:52px;padding:8px 12px 8px 14px}.tl:not(.focusbox) .tli:not(.next) .t{font-size:15px}.tl:not(.focusbox) .tli:not(.next) .go{padding:0 12px;font-size:14px}
 .bars{margin-top:12px;background:var(--card);border-radius:var(--r-card);padding:14px 16px;display:grid;gap:12px}
-.hcard{background:var(--card);border-radius:var(--r-card);padding:16px;margin-top:12px}
+.hcard{background:var(--card);border-radius:var(--r-card);padding:16px 19px;margin-top:12px}
 .hh{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.hh h2{margin:0;font:600 17px/1.294 var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.hh span{flex:none;font-size:13px;color:var(--label-2);white-space:nowrap}
 .hs3{display:grid;gap:10px;margin:12px 0 10px;grid-template-columns:repeat(3,minmax(0,1fr))}
 .hs{min-width:0}.hs .k{font-size:12px;color:var(--label-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hs .v{font:700 22px var(--font);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}.hs .v small{font-size:13px;color:var(--label-2);font-weight:500}
 .hs .d{font-size:12px;color:var(--label-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 button.hs{background:none;border:0;padding:0;text-align:left;color:inherit;cursor:pointer;min-height:44px}button.hs:active{opacity:.6}
-.hcard .hrow{margin:10px -16px -16px;width:calc(100% + 32px);border-top:.5px solid var(--sep)}
-.hcard svg[role="img"]{display:block;width:100%;height:auto;overflow:visible}.hcap{font-size:13px;color:var(--label-2);margin-top:6px}
+.hcard .hrow{margin:10px -19px -16px;width:calc(100% + 38px);border-top:.5px solid var(--sep)}
+.hcard svg[role="img"]{display:block;width:calc(100% + 6px);margin:0 -3px;height:auto;overflow:visible}  /* r28: the 19 px inset leaves charts their old width, so chart text stays at 11 px */.hcap{font-size:13px;color:var(--label-2);margin-top:6px}
 .wd .dl{display:block;max-width:100%;font-size:12px;font-weight:600;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 /* Under 360 px the strip loses its gaps and side padding and the 12 px words tighten so Missed, Paused, Not set and 12.5 mi fit a column whole. */
 .wd .dl.lead{visibility:hidden}.wd .dl.cont{min-height:14px}.ws>.wd{grid-row:1}.wspan{grid-row:1;align-self:end;margin-bottom:6px;min-width:0;z-index:1;pointer-events:none;display:flex;align-items:center;gap:6px;padding:0 6px;font-size:12px;font-weight:600;line-height:14px;white-space:nowrap}.wspan::before,.wspan::after{content:"";flex:1;height:1px;background:currentColor;opacity:.5}
@@ -520,11 +523,13 @@ body.sheet-open .sky i,body.deep .sky i{animation-play-state:paused}
 /* Round glass button: 40 px to the eye, 48 px to the finger. */
 .gbtn{width:40px;height:40px;flex:none;position:relative;border-radius:50%;background:var(--glass);border:1px solid var(--hair);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);display:flex;align-items:center;justify-content:center;padding:0;color:var(--label);cursor:pointer;transition:opacity .15s}
 .gbtn::before{content:"";position:absolute;inset:-5px}
-.gbtn svg{width:19px;height:19px}
+.gbtn svg{width:19px;height:19px;stroke-width:1.8}
+/* On Today's sky the header buttons carry a lighter fill and rim so they read as buttons. */
+body[data-tab="today"]:not(.deep) .nav .gbtn{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.16)}
 .gbtn[hidden]{display:none}
 .gbtn:active,.addb:active{opacity:.6;transition:opacity .05s}
 /* Today's date is the header's middle label, between Plan and the Settings and Coach buttons (centred on the screen where it fits). */
-body[data-tab="today"]:not(.deep) .large.dt1{font:600 12px/1.3 var(--font);letter-spacing:.14em;text-transform:uppercase;color:#d4d6dc;justify-content:center;padding:0 96px;white-space:nowrap}
+body[data-tab="today"]:not(.deep) .large.dt1{font:600 12px/1.3 var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--tx);justify-content:center;padding:0 96px;white-space:nowrap}
 @media (max-width:374px){body[data-tab="today"]:not(.deep) .large.dt1{padding:0 96px 0 48px}}
 /* A pushed page (Plan, Coach) covers the tab it came from: Back sits where Plan was, the title beside it. */
 body.deep .wrap{background:var(--bg)}
@@ -641,10 +646,11 @@ button.tmore{width:100%;border:0;background:none;padding:0;text-align:left;font:
    Type (owner's rule): screen names and session card titles bold sans; small tracked labels (.kl, .sk) name a card or a state;
    heavy italic only on the big Run number; serif on the readiness line and on sheet and pushed-page titles. */
 :root {
-  --arc-a: #8ec9ff;
-  --arc-b: #8fe3c0;
-  --arc-c: #f0cf8e;
-  --dot: var(--lift);
+  /* the Ready arc is greens only, so the arc means readiness (Caution and Rest draw in --warn) */
+  --arc-a: #4fae7c;
+  --arc-b: #7fe0a7;
+  --arc-c: #c2f2d6;
+  --dot: var(--tx);
   --ring: rgba(255, 255, 255, 0.38);
 }
 .l1 {
@@ -748,7 +754,7 @@ button.tmore{width:100%;border:0;background:none;padding:0;text-align:left;font:
 .scores b u {
   text-decoration: none;
   font-size: 11px;
-  color: var(--label-2);
+  color: var(--sky-tx);
   margin-left: 1px;
 }
 .scores b .na,
@@ -757,11 +763,11 @@ button.tmore{width:100%;border:0;background:none;padding:0;text-align:left;font:
   line-height: 24px;
 }
 .scores b .na {
-  color: var(--label-2);
+  color: var(--sky-tx);
 }
 .scores small {
   display: block;
-  color: var(--label-2);
+  color: var(--sky-tx);
   font-size: 12px;
   font-weight: 500;
   line-height: 16.2px;
@@ -795,7 +801,7 @@ button.tmore{width:100%;border:0;background:none;padding:0;text-align:left;font:
   fill: none;
 }
 .arcw .trk {
-  stroke: var(--sep);
+  stroke: rgba(255, 255, 255, 0.16);
   stroke-width: 3;
   stroke-linecap: round;
 }
@@ -850,7 +856,7 @@ button.tmore{width:100%;border:0;background:none;padding:0;text-align:left;font:
   top: 113px;
   font-size: 13px;
   line-height: 18px;
-  color: var(--label-2);
+  color: var(--sky-tx);
 }
 .arcw .p .wtri {
   display: inline-block;
@@ -1019,7 +1025,7 @@ span.doneb svg {
 @keyframes fillin {
   from {
     background: transparent;
-    border-color: rgba(255, 255, 255, 0.38);
+    border-color: var(--ring);
   }
 }
 @keyframes fillout {
@@ -1237,6 +1243,16 @@ button.t2.wk:active {
   outline: 1px dashed color-mix(in srgb, var(--run) 60%, transparent);
   outline-offset: -1px;
 }
+/* long runs take the long-run hue, as on Plan */
+.wkbars i.d.lg,
+.rchart i.lg {
+  background: var(--long);
+}
+.wkbars i.t.lg,
+.rchart i.p.lg {
+  background: none;
+  outline-color: color-mix(in srgb, var(--long) 60%, transparent);
+}
 .wkdays {
   display: flex;
   gap: 8px;
@@ -1364,7 +1380,7 @@ button.t2.wk:active {
   min-width: 0;
 }
 .rech {
-  margin: 24px 0 4px;
+  margin: 24px 0 8px;
   font: 600 16px var(--font);
 }
 .rr {
@@ -1640,6 +1656,7 @@ button.prow:active {
   height: 24px;
   border-radius: 50%;
   background: var(--label);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   transition: transform var(--d-mid) var(--push);
 }
 .sw.on {
@@ -1647,7 +1664,6 @@ button.prow:active {
 }
 .sw.on i {
   transform: translateX(20px);
-  background: var(--on-mark);
 }
 /* Sheets drawn like the prototype's: a small label, a serif title, then the form. */
 .pf {
@@ -1767,7 +1783,7 @@ button.prow:active {
   margin-top: 6px;
 }
 .ptpick .lbl {
-  font: 400 15px var(--font);
+  font: 500 13px var(--font);
   color: var(--label-2);
   min-width: 0;
 }
@@ -2016,11 +2032,11 @@ button.prow:active {
 .wck svg{width:16px;height:16px;fill:none;stroke:color-mix(in srgb,var(--label) 20%,transparent);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .wck[aria-checked="true"]{background:var(--good);border-color:var(--good)}
 .wck[aria-checked="true"] svg{stroke:var(--on-mark,#000)}
-.wrmb{position:absolute;right:0;top:0;bottom:0;width:88px;border:0;background:var(--bad);color:#fff;font:600 15px var(--font);visibility:hidden}
+.wrmb{position:absolute;right:0;top:0;bottom:0;width:88px;border:0;background:var(--bad-fill);color:#fff;font:600 15px var(--font);visibility:hidden}
 .wrest2{height:0;margin:0;padding:0 6px;overflow:hidden;opacity:0;visibility:hidden;border-radius:var(--r-ctl);background:var(--glass);position:relative;display:grid;grid-template-columns:52px minmax(0,1fr) 52px 60px;gap:4px;align-items:center}
 .wrest2.on{height:56px;opacity:1;visibility:visible;margin:2px 0 6px}
 .wrest2.far.on{margin:0 0 10px}
-.wrest2 > i{position:absolute;left:0;top:0;bottom:0;width:100%;background:linear-gradient(90deg,color-mix(in srgb,var(--rest,#8ec9ff) 30%,transparent),color-mix(in srgb,var(--rest,#8ec9ff) 18%,transparent));transition:transform .5s linear;pointer-events:none}
+.wrest2 > i{position:absolute;left:0;top:0;bottom:0;width:100%;transition:transform .5s linear;pointer-events:none}
 .wrest2 .lab{position:relative;text-align:center;font:600 15px var(--font);color:#fff;pointer-events:none;min-width:0;font-variant-numeric:tabular-nums}
 .wrest2 .lab.two{display:flex;flex-direction:column;line-height:1.2}
 .wrest2 .lab small{font:500 12px var(--font);color:var(--label-2)}
@@ -2089,7 +2105,8 @@ button.prow:active {
 .wexnav{flex:none;display:flex;gap:10px;padding:10px 20px calc(env(safe-area-inset-bottom,0px) + 20px)}
 .wexnav .cta{flex:1}
 @media (max-width:360px){ .wth,.wtr{grid-template-columns:24px minmax(0,1fr) 64px 50px 44px;gap:6px;padding:0 6px} .wexh{font-size:24px} }
-.nextl .nlt{display:block;width:100%;border:0;background:none;padding:0;text-align:left;color:inherit;cursor:pointer;min-width:0}
+.nextl .nlt{display:block;width:100%;border:0;background:none;padding:0;text-align:left;color:inherit;cursor:pointer;min-width:0;position:relative}
+.nextl .nlt::before{content:"";position:absolute;inset:-6px 0}
 .nextl h3{font:italic 700 24px/1.2 var(--disp);letter-spacing:-.02em;margin:2px 0 2px}
 /* "Day X · Name" (r27 item 13) is longer: at narrow widths it takes a second line before any ellipsis (wrap before truncate). */
 @media (max-width:359px){.it .tx .dlet{display:none}}
@@ -2112,7 +2129,7 @@ button.prow:active {
 .plk button.on{background:var(--label);color:var(--bg);border-color:transparent}
 .lrow.no .t,.lrow.no .v{color:var(--label-3)}
 #view .row .main{min-width:0}
-#view .row .t.l1,#view .row .s.l1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#view .row .t.l1,#view .row .s.l1,#sh .row .t.l1,#sh .row .s.l1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #view .row .v{flex:none}
 .lsk{color:var(--warn);font-size:13px;font-weight:600}
 /* Saved lift page (the prototype's): eyebrow in the lift hue, sets as chips; a set not done is dashed and says so. */
@@ -2413,7 +2430,7 @@ button.fld {
 .seg.segp button[aria-checked="true"]{background:none;color:var(--on-tint)}
 .seg.segp button[aria-checked="true"]:before{content:"";position:absolute;inset:6px 0;border-radius:999px;background:var(--tint);z-index:-1}
 .seg.segp.rseg button[aria-pressed="true"]{color:var(--label)}
-.seg.segp.rseg button[aria-pressed="true"]:before{background:var(--glass2)}
+.seg.segp.rseg button[aria-pressed="true"]:before{background:rgba(255,255,255,.16)}
 /* The run form's effort: a label, then two rows of five 44 pt keys (the prototype). */
 #rfEffL{display:block;font:15px var(--font);color:var(--label-2);margin:2px 0 8px}.rfeffs{gap:8px;margin:0 0 12px}.rfeffs button{min-height:48px;font-size:17px}
 /* At 320 a session name keeps its words: the card title steps down to 18 px before it would cut. */
@@ -2471,7 +2488,11 @@ button.it:active{transform:scale(.985)}
 .card1{display:block;width:100%;padding:16px;margin-bottom:10px;border-radius:24px;background:var(--glass);border:1px solid var(--hair);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);color:var(--label);font:inherit;text-align:left}
 button.card1{cursor:pointer}
 button.card1:active{transform:scale(.985)}
-.pcard{margin-top:6px}
+.pcard{margin-top:16px;padding:16px 19px}
+.pblock .pnext{margin:0;padding:8px 18px;min-height:54px;width:100%}
+.pblock .pstage .pnw{display:none}
+.pblock .row .v{color:var(--label-2);font:15px var(--font)}
+@media (max-width:359px){.pblock .pstage .v{display:none}.pblock .pstage .pnw{display:inline}}
 .pdays{display:flex;align-items:baseline;gap:8px;margin-top:6px;min-width:0}
 .num30{font:600 30px/1.1 var(--font);letter-spacing:-.02em;font-variant-numeric:tabular-nums;flex:none}
 .mchart{display:flex;align-items:flex-end;gap:4px;height:70px;margin-top:12px}
@@ -2557,7 +2578,7 @@ button.card1:active{transform:scale(.985)}
 /* Coach page transcript (the prototype): date lines, his bubbles in glass on the right, the coach's words plain on the left;
    the composer stays pinned at the bottom while the conversation is on screen, then scrolls on with it. */
 .cmsgs{display:flex;flex-direction:column;gap:10px}
-.cmsgs .cday{align-self:center;font:600 12px/1.3 var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--label-3);margin:8px 0 2px}
+.cmsgs .cday{align-self:center;font:600 12px/1.3 var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--label-2);margin:8px 0 2px}
 .cmsgs .m{max-width:86%;font-size:15px;line-height:1.4}
 .cmsgs .m.u{align-self:flex-end;background:var(--glass2);color:var(--label);border-radius:20px 20px 6px 20px;padding:10px 14px}
 .cmsgs .m.c{align-self:flex-start;background:none;border:0;padding:0;color:var(--label)}
@@ -2579,8 +2600,10 @@ button.card1:active{transform:scale(.985)}
 .nextl .exl > div + div{border-top:0}
 .nextl .exl span{padding:0}
 .nextl .cta{margin-top:0;width:100%}
-.lrec{margin:24px 0 4px;font:600 16px var(--disp);color:var(--tx)}
+.lrec{margin:24px 0 8px;font:600 16px var(--disp);color:var(--tx)}
 .lflat > .row{padding:8px 0}
+/* No time: "--" in the third label colour, as the Run trio does (VoiceOver still reads "No time"). */
+.row .v.nil,.rr .pc.nil{color:var(--label-3)}
 .lflat > .row + .row::before{left:0;right:0}
 .lflat .empty{padding:12px 0}
 .lflat.ly .v{color:var(--tx2)}
@@ -2613,8 +2636,14 @@ dialog.full:has(.wk){background:var(--bg2);--rowbg:var(--bg2)}
 .wtr.dn{background:linear-gradient(var(--okbg),var(--okbg)),var(--rowbg,var(--bg))}
 .wtrw{border-radius:var(--r-m)}
 .wsim{border-radius:var(--r-m)}
+/* r28: a step's warm-up or cool-down moves are one grouped card with hairlines between, 11 px above Up next. */
+.wsimg{border-radius:var(--r-m);background:var(--card);overflow:hidden}
+.wsimg .wsim{position:relative;margin:0;border-radius:0;background:none}
+.wsimg .wsim.dn{background:color-mix(in srgb,var(--good) 14%,var(--card))}
+.wsimg .wsim + .wsim::before{content:"";position:absolute;top:0;left:14px;right:0;height:1px;background:var(--sep)}
+.wsimg + .wnx{margin-top:11px}
 .wrest2{border-radius:var(--r-m)}
-.wrest2 > i{background:linear-gradient(90deg,rgba(142,201,255,.3),rgba(142,201,255,.18));border-radius:0 var(--r-m) var(--r-m) 0}
+.wrest2 > i{background:linear-gradient(90deg,color-mix(in srgb,var(--run) 30%,transparent),color-mix(in srgb,var(--run) 18%,transparent));border-radius:0 var(--r-m) var(--r-m) 0}
 .wnx{-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);min-height:62px}
 
 .wkeys{background:var(--rowbg,var(--bg));box-shadow:0 0 0 6px var(--rowbg,var(--bg))}
@@ -3964,10 +3993,11 @@ function weekCard(t) {
   const days = wk.map((x) => {
       const R = dayRun(x.date),
         pr = x.date >= t ? dayPlan(x.date).run : null;
+      /* a long run (ran, else planned) takes the long-run hue, as Plan does */
       return R
-        ? { v: R.miles, c: "d" }
+        ? { v: R.miles, c: runsOn(x.date).some((r) => r.long) ? "d lg" : "d" }
         : pr && +pr.miles > 0
-          ? { v: +pr.miles, c: "t" }
+          ? { v: +pr.miles, c: pr.long ? "t lg" : "t" }
           : { v: 0, c: "" };
     }),
     max = Math.max(1, ...days.map((x) => x.v));
@@ -4143,6 +4173,7 @@ function runChart(k, t) {
         l: DOW[parse(d).getDay()][0],
         v: v || (pr ? +pr.miles || 0 : 0),
         p: !v && !!pr,
+        lg: v ? S.runs.some((r) => r.date === d && r.long) : !!(pr && pr.long),
       };
     });
   else if (k === "m") {
@@ -4169,7 +4200,7 @@ function runChart(k, t) {
   const step = top > 40 ? 20 : top > 20 ? 10 : top > 8 ? 4 : 2,
     hi = Math.ceil(top / step) * step,
     many = bars.length > 7 ? " many" : "";
-  return `<div class="rchart${many}" role="img" aria-label="Miles ${k === "w" ? "by day" : k === "m" ? "by week" : "by month"}: ${bars.map((b) => `${b.l} ${b.v}${b.p ? " planned" : ""}`).join(", ")}"><span class="grid" style="bottom:100%"></span><span class="grid" style="bottom:50%"></span><span class="ax" style="bottom:100%">${hi}</span><span class="ax" style="bottom:50%">${hi / 2}</span>${bars.map((b) => `<i${b.p ? ' class="p"' : ""} style="height:${b.v ? Math.max(2, Math.round((b.v / hi) * 100)) : 0}%">${b.v && !many && !b.p ? `<em>${ranMi(b.v)}</em>` : ""}</i>`).join("")}</div><div class="rcx${many}" aria-hidden="true">${bars.map((b) => `<span>${b.l}</span>`).join("")}</div>`;
+  return `<div class="rchart${many}" role="img" aria-label="Miles ${k === "w" ? "by day" : k === "m" ? "by week" : "by month"}: ${bars.map((b) => `${b.l} ${b.v}${b.p ? " planned" : ""}`).join(", ")}"><span class="grid" style="bottom:100%"></span><span class="grid" style="bottom:50%"></span><span class="ax" style="bottom:100%">${hi}</span><span class="ax" style="bottom:50%">${hi / 2}</span>${bars.map((b) => `<i${b.p || b.lg ? ` class="${[b.p ? "p" : "", b.lg ? "lg" : ""].filter(Boolean).join(" ")}"` : ""} style="height:${b.v ? Math.max(2, Math.round((b.v / hi) * 100)) : 0}%">${b.v && !many && !b.p ? `<em>${ranMi(b.v)}</em>` : ""}</i>`).join("")}</div><div class="rcx${many}" aria-hidden="true">${bars.map((b) => `<span>${b.l}</span>`).join("")}</div>`;
 }
 /* A recent run (r27 item 6): one trailing value, the pace, vertically centred. The newest run that still needs its effort
    also carries a small "Add effort" capsule under the pace and opens the effort sheet; every other row opens the run's page.
@@ -4182,7 +4213,7 @@ function recRow(r, effId) {
     pc = pace(r);
   const right = r.awaitWatch
     ? `<span class="r">Waiting<small>for the watch</small></span>`
-    : `<span class="r${eff ? " has-eff" : ""}"><span class="pc">${pc ? fmtPace(pc) + " /mi" : "No time"}${hot ? `<span class="hot">${GLY.attn}<span class="vh"> HR ${r.avgHR} over cap</span></span>` : ""}</span>${eff ? `<small class="effs">Add effort</small>` : ""}</span>`;
+    : `<span class="r${eff ? " has-eff" : ""}"><span class="pc${pc ? "" : " nil"}">${pc ? fmtPace(pc) + " /mi" : '<span aria-hidden="true">--</span><span class="vh">No time</span>'}${hot ? `<span class="hot">${GLY.attn}<span class="vh"> HR ${r.avgHR} over cap</span></span>` : ""}</span>${eff ? `<small class="effs">Add effort</small>` : ""}</span>`;
   return `<button class="rr" type="button" data-act="${eff ? "runedit" : "rundetail"}" data-id="${esc(r.id)}"><span class="ic run" aria-hidden="true">${ICON.run}</span><span class="m"><b class="l1">${esc(runName(r))}</b><small class="l1">${esc(fmtDate(r.date))} · ${ranMi(r.miles)} mi</small></span>${right}</button>`;
 }
 const runsNewest = () =>
@@ -4844,9 +4875,10 @@ function viewProgram(){ const P=prog(), t=todayISO(), upd=P.updated?`Updated ${e
   const L=ladderInfo(), fb=P.fallback, nx=nextDecision(t);
   /* Prototype order: race card, Levels, Goal. The next decision is the race card's last row (folded in, never a card of its own);
      the backup plan is a row under More (owner rule: real screens the prototype lacks are tucked, never stacked). */
-  const next=nx?`<button class="pnext" type="button" data-act="${nx.act}" ${nx.attrs}><span class="t"><span class="hl"><span>Next: ${esc(nx.title)}</span><span><i> · </i>${esc(shortDate(nx.date))}</span></span></span><span class="v">${esc(inDays(nx.date))}</span>${CHEV}</button>`:"";
-  const rc=raceCard(t);
-  return `${rc?rc.replace(/<\/div>$/, next+"</div>"):next}${L?levelCards(t,L):""}${goalCard(t)}${moreCard(t, fb)}`; }
+  const next=nx?`<button class="row pnext" type="button" data-act="${nx.act}" ${nx.attrs}><span class="t"><span class="hl"><span>Next: ${esc(nx.title)}</span><span><i> · </i>${esc(shortDate(nx.date))}</span></span></span><span class="v">${esc(inDays(nx.date))}</span>${CHEV}</button>`:"";
+  /* r28: the stage and the next decision are their own group under "This block", not rows inside the race card. */
+  const rc=raceCard(t), sr=stageRow(t), blk=sr||next?`<div class="sec q pblock"><div class="sec-h"><h2>This block</h2></div><div class="group">${sr}${next}</div></div>`:"";
+  return `${rc}${blk}${L?levelCards(t,L):""}${goalCard(t)}${moreCard(t, fb)}`; }
 /* The race card: the race's name (its milestone, else "Race day"), the days to go, one bar per week from the first known week to
    race week (the week's plan miles; this week marked), then the stage and this week's miles as a row that opens Your plan. */
 function raceCard(t){ const P=prog(); if(P.shape!=="new"||!P.race) return "";
@@ -4861,17 +4893,24 @@ function raceCard(t){ const P=prog(); if(P.shape!=="new"||!P.race) return "";
     /* A peak near race week shares the right end with Race. */
     `<span class="rt">${pk&&pk.v.miles>0&&pi>=cols.length*0.8&&(ci<0||Math.abs(pi-ci)>cols.length*0.3)?`Peak ${esc(String(wkMi(pk.v.miles)))} mi · `:""}Race</span>`].join("");
   const days=n>0?`<b class="num30" data-num="raceDays">${n}</b><span class="sub15 l1">${n===1?"day":"days"} · ${esc(fmtDate(P.race))}</span>`:n===0?`<b class="num30" data-num="raceDays">Race day</b><span class="sub15 l1">${esc(fmtDate(P.race))}</span>`:`<b class="num30">${esc(shortDate(P.race))}</b><span class="sub15 l1">Raced</span>`;
-  return `<div class="card1 pcard"><span class="kl l1">${esc(name)}</span><div class="pdays">${days}</div><div class="mchart" aria-hidden="true">${bars}</div><div class="mlab" aria-hidden="true">${labs}</div>
-    <button class="row pstage" type="button" data-act="myplan" aria-label="${esc(st.label)}${twv?`. This week ${esc(twv)}`:""}. Your plan"><div class="main"><div class="t l1" data-num="stage">${esc(st.label)}</div>${L||twv?`<div class="s2">${L?`<span class="s l1" data-num="level">${esc(lvText(L))}</span>`:"<span></span>"}${twv?`<span class="v" data-num="weekMiles">${esc(twv)}</span>`:""}</div>`:""}</div>${CHEV}</button></div>`; }
+  return `<div class="card1 pcard"><span class="kl l1">${esc(name)}</span><div class="pdays">${days}</div><div class="mchart" aria-hidden="true">${bars}</div><div class="mlab" aria-hidden="true">${labs}</div></div>`; }
+/* The stage row (This block): the stage, the level under it, this week's miles centred on the right; opens Your plan. Under
+   360 px the miles move into the subtitle, so the stage keeps its whole line. */
+function stageRow(t){ const P=prog(); if(P.shape!=="new"||!P.race) return "";
+  const st=stage(t), L=ladderInfo(), mt=monday(t), w=progWeek(mt), v=w?weekView(w):null, twv=v&&v.miles>0?(v.ran!=null?wkOf(v.ran,v.miles):`${wkMi(v.miles)} mi`):"";
+  const sub=[L?`<span data-num="level">${esc(lvText(L))}</span>`:"", twv?`<span class="pnw">${L?" · ":""}${esc(twv)}</span>`:""].join("");
+  return `<button class="row pstage" type="button" data-act="myplan" aria-label="${esc(st.label)}${twv?`. This week ${esc(twv)}`:""}. Your plan"><div class="main"><div class="t l1" data-num="stage">${esc(st.label)}</div>${sub?`<div class="s l1">${sub}</div>`:""}</div>${twv?`<div class="v" data-num="weekMiles">${esc(twv)}</div>`:""}${CHEV}</button>`; }
 /* Level cards: number, name, the one line of what it changes (as the old rows), and where it stands (from levelState). */
 function levelCards(t, L){ const P=prog(), lv=[{n:1}].concat(L.ups.map(u=>({n:u.n, u}))), nums=lv.map(x=>lvNums(x.u));
   /* A level with no weeks of its own says what it adds instead (the first clause of the coach's adds), never a blank row. */
-  const addsLine=u=>{ const a=u&&typeof u.adds==="string"?u.adds.trim():""; return a?a.split(/;|\.(?:\s|$)/)[0].trim():""; };
+  /* r28: shortened to fit one line: the qualifier before "run" ("medium-long") and a trailing "before ..." clause go; the
+     numbers stay the coach's. */
+  const addsLine=u=>{ const a=u&&typeof u.adds==="string"?u.adds.trim():""; return a?a.split(/;|\.(?:\s|$)/)[0].trim().replace(/\s+(?:before|after|until|during)\s.*$/i,"").replace(/\b(?:medium|mid)-long\s+(?=runs?\b)/i,"").trim():""; };
   const sub=i=>{ const v=nums[i], p=nums[i-1], pk=v.peak?`Peak ${v.peak}`:v.long?`Longest run ${v.long}`:"";
     return p&&v.lg&&p.lg&&v.pk&&p.pk&&(v.lg-p.lg)/p.lg>(v.pk-p.pk)/p.pk?`Longest run ${v.long}`:pk||addsLine(lv[i].u); };
   const side=(n,u)=>{ if(n===L.level) return `<span class="tag cur">Now</span>`; if(!u) return ""; const s=levelState(u, L, t);
     return s.phase==="answer"?`<span class="tag due">${GLY.attn}${esc(lvWord(s))}</span>`:s.phase==="check"?(s.check>=t?`<span class="tag">${esc(shortDate(s.check))}</span>`:""):`<span class="tag">${esc(lvWord(s))}</span>`; };
-  const card=(x,i)=>`<button class="card1 lv lvl${x.n===L.level?" now":""}" type="button" data-act="level" data-n="${x.n}"><span class="num">${x.n}</span><span class="mn"><b class="l1">Level ${x.n}</b>${sub(i)?`<small class="cap2l">${esc(sub(i))}</small>`:""}</span>${side(x.n,x.u)}</button>`;
+  const card=(x,i)=>`<button class="card1 lv lvl${x.n===L.level?" now":""}" type="button" data-act="level" data-n="${x.n}"><span class="num">${x.n}</span><span class="mn"><b class="l1">Level ${x.n}</b>${sub(i)?`<small class="l1">${esc(sub(i))}</small>`:""}</span>${side(x.n,x.u)}</button>`;
   return `<div class="sec q"><div class="sec-h"><h2>Levels</h2></div>${lv.map(card).join("")}</div>`; }
 /* Goal: the finish time (once the coach has set one) and the training paces; both open the paces sheet. */
 function goalCard(t){ const st=settings(), gm=goalMara(), P=paces(), L=ladderInfo(), goal=L&&L.goal||{}, res=(Array.isArray(goal.results)?goal.results:[]).filter(r=>r&&r.date);
@@ -5184,7 +5223,7 @@ function chooser(){ const t=todayISO(), w=wLocal&&wLocal(), open=w&&w.status==="
   const lastW=Object.values(S.daily).filter(x=>x&&x.date&&isFinite(+x.weight)&&+x.weight>0).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
   const r=(a,ic,ttl,s2,ex)=>`<button class="mrow ic" type="button" data-act="${a}" ${ex||""}><span class="ico">${ic}</span><span class="mn"><b class="l1">${ttl}</b><small class="l1">${esc(s2)}</small></span>${CHEV}</button>`;
   const lift=open?r("workout", ICON.lift, "Resume workout", liftTitle(open.day), `data-day="${esc(open.day)}" data-d="${esc(open.date)}"`)
-    :nl?r("workout", ICON.lift, tl?`Start ${esc(liftTitle(tl))}`:"Start a lift", tl?"Today's lift":`Next up: ${liftTitle(nl)} · ${fmtDate(ahead)}`, `data-day="${esc(nl)}"`):"";
+    :nl?r("workout", ICON.lift, "Start a lift", tl?`Today: ${liftTitle(tl)}`:`Next up: ${liftTitle(nl)} · ${fmtDate(ahead)}`, `data-day="${esc(nl)}"`):"";
   openSheet(`<div class="sh-body pf"><h3>Add or log</h3><div class="mlist">${r("logrun", ICON.run, "Log a run", "Distance, with time and effort if you like")}${lift}${r("pastlift", ICON.pen, "Log a past lift", "For one you forgot. Pick the day")}${r("checkin", ICON.smile, "Check-in", "Energy, soreness, mood")}${r("addsess", ICON.calplus, "Add a session", "Put something extra in the week")}${r("weight", ICON.scale, "Log weight", lastW?`Last: ${(+lastW.weight).toFixed(1)} lb`:"Body weight in pounds")}${r("ask", ICON.askq, "Ask the coach", "Change the plan or flag a problem")}</div><div class="btnrow"><button class="cta q" type="button" data-act="close">Cancel</button></div></div>`, false, "chooser"); }
 /* Check-in: energy, soreness and mood (the daily fields energy 1 to 5, soreness 0 to 10 in steps of 2, motivation 1 to 5) and a
    note (daily.note). Picks fill a draft; Save writes them; putting the sheet away saves a changed draft, with Undo; an unchanged
@@ -5353,7 +5392,7 @@ async function coachSend(){ const el=$("#cMsg"), text=el?el.value.trim().slice(0
   undoable(x&&x.queued?QUEUED:SENT, "Message withdrawn", ()=>{ const r=S.requests.find(q=>q.id===id); if(r&&r.status&&r.status!=="pending"){ toast("Your coach already read it"); return false; } return ref.delete(); }, ()=>ref.set(row)); }
 function coachUpdates(){
   const rp=prog().replan;
-  const ups=[...logUpdates()].sort((a,b)=>String(b.date+b.id).localeCompare(String(a.date+a.id))).slice(0,3).map(u=>`<button class="row" type="button" data-act="upd" data-id="${esc(u.id)}"><div class="main"><div class="t">${esc(u.title)}</div><div class="s sfull">${esc(shortDate(u.date))}${u.detail?" · "+esc(u.detail):""}</div></div>${CHEV}</button>`).join("");
+  const ups=[...logUpdates()].sort((a,b)=>String(b.date+b.id).localeCompare(String(a.date+a.id))).slice(0,3).map(u=>`<button class="row" type="button" data-act="upd" data-id="${esc(u.id)}"><div class="main"><div class="t">${esc(u.title)}</div><div class="s l1">${esc(shortDate(u.date))}${u.detail?" · "+esc(u.detail):""}</div></div>${CHEV}</button>`).join("");
   return `<div class="sec"><div class="sec-h"><h2>Updates</h2><button class="lnk" type="button" data-act="updates">Coach log</button></div><div class="group">${rp?`<button class="row" type="button" data-act="myplan"><div class="main"><div class="t">${esc(rp.title||"Plan changed")}</div>${rp.sub?`<div class="s">${esc(rp.sub)}</div>`:""}</div>${CHEV}</button>`:""}${ups||(rp?"":'<div class="empty">Plan changes and the reasons show here.</div>')}</div></div>`; }
 function coachGoals(){
   const goals=(S.goals&&S.goals.items)||[], sug=sugItems();
@@ -5376,11 +5415,11 @@ function viewCoachMore(){ const t=todayISO();
   ${coachUpdates()}
   ${coachGoals()}
   ${coachMilestones(t)}`; }
-/* A goal's status is the row's trailing pill (as a level's "Now"), never inside the clamped subtitle. The row never wraps
-   (owner rule): the title and the detail take one line each, and under 360 px a pill with a glyph shows the glyph alone (its
-   word stays for VoiceOver), so the title keeps its room at 320. */
-const goalPill=st=>{ const k=st==="on track"?"ok":st==="watch"?"attn":"neutral", w=esc(st.charAt(0).toUpperCase()+st.slice(1)); return `<span class="pill ${k}">${GLY[k]?`${GLY[k]}<span class="pw">${w}</span>`:w}</span>`; };
-const goalRow=(it,i)=>`<button class="row grow" type="button" data-act="goal" data-i="${i}"><div class="main"><div class="t">${esc(it.title)}</div>${it.detail?`<div class="s">${esc(it.detail)}</div>`:""}</div>${it.status?goalPill(it.status):""}${CHEV}</button>`;
+/* The row never wraps (owner rule): the title and the subtitle take one line each. */
+/* r28: the status leads the subtitle as a coloured word ("On track · May 2027"), so the goal's name has the whole row. */
+const goalSt=st=>{ const k=st==="on track"?"good":st==="watch"?"warn":"", w=esc(st.charAt(0).toUpperCase()+st.slice(1)); return `<span class="st${k?" "+k:""}">${w}</span>`; };
+const goalRow=(it,i)=>{ const s=[it.status?goalSt(it.status):"", it.detail?esc(it.detail):""].filter(Boolean).join(" · ");
+  return `<button class="row grow" type="button" data-act="goal" data-i="${i}"><div class="main"><div class="t">${esc(it.title)}</div>${s?`<div class="s">${s}</div>`:""}</div>${CHEV}</button>`; };
 function goalsSheet(){ const goals=(S.goals&&S.goals.items)||[];
   openSheet(navBar(navBtn("close","Close"),"Goals",navBtn("goal","Add",'data-i="new"'))+`<div class="sh-body"><div class="group">${goals.map((it,i)=>goalRow(it,i)).join("")||'<div class="empty">No goals yet.</div>'}</div></div>`); }
 function sugsSheet(){ const sug=sugItems().map(x=>`<div class="row sug"><button type="button" class="main sugm" data-act="sug" data-id="${esc(x.id)}"><div class="t">${esc(x.title)}</div>${x.why||x.detail?`<div class="s">${esc(x.why||x.detail)}</div>`:""}</button><div class="sugbtns"><button type="button" data-act="sugno" data-id="${esc(x.id)}" aria-label="Dismiss ${esc(x.title)}">No</button><button type="button" class="yes" data-act="sugadd" data-id="${esc(x.id)}">Add</button></div></div>`).join("");
@@ -5440,7 +5479,7 @@ const liftTitle=day=>dayName(day);
 /* pm-b: the prototype's recent-lift row (a3 recentRow): the barbell icon, the day and set count, the duration on the right, no chevron. */
 const LIFT_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6M7 6.5v11M17 6.5v11M20 9v6M7 12h10"/></svg>';
 function liftRecRow(id, l){ const n=workSets(l), m=liftMin(l);
-  return `<button class="row" type="button" data-act="liftpage" data-id="${esc(id)}"><span class="ico" style="--c:var(--lift)">${LIFT_IC}</span><div class="main"><div class="t l1">${esc(liftTitle(l.day))}</div><div class="s l1">${esc([fmtDate(l.date), l.exercises?plural(n,"set"):plural(n,"exercise"), l.source==="manual"?"By hand":""].filter(Boolean).join(" · "))}</div></div><div class="v">${m>0?m+" min":"No time"}</div></button>`; }
+  return `<button class="row" type="button" data-act="liftpage" data-id="${esc(id)}"><span class="ico" style="--c:var(--lift)">${LIFT_IC}</span><div class="main"><div class="t l1">${esc(liftTitle(l.day))}</div><div class="s l1">${esc([fmtDate(l.date), l.exercises?plural(n,"set"):plural(n,"exercise"), l.source==="manual"?"By hand":""].filter(Boolean).join(" · "))}</div></div>${m>0?`<div class="v">${m} min</div>`:`<div class="v nil"><span aria-hidden="true">--</span><span class="vh">No time</span></div>`}</button>`; }
 function viewLift(){ const t=todayISO();
   const days=Object.keys(S.plan).filter(d=>d>=t&&S.plan[d]&&S.plan[d].lift).sort(), sess=d=>sessOn(d,S.plan[d].lift);
   const nx=days.find(d=>{ const l=d===t?sess(d):null; return !(l&&l.status!=="in_progress"); });
@@ -5459,7 +5498,7 @@ function viewLift(){ const t=todayISO();
   const L=ss.si.lifts.slice().sort((a,b)=>rec(a)-rec(b)||(+last(b).v)-(+last(a).v)||a.name.localeCompare(b.name));
   const when=d=>d===t?"today":monday(d)===monday(t)?DOW[parse(d).getDay()]:fmtDate(d).replace(/^\w+, /,"");
   const yours=L.slice(0,4).map(l=>{ const a=l.h[l.h.length-1], b=l.h[l.h.length-2], up=b?Math.round(+a.v)-Math.round(+b.v):0;
-    return `<button class="row" type="button" data-act="metric" data-k="lift:${esc(l.id)}"><div class="main"><div class="t l1">${esc(l.name)}</div><div class="s l1">${nb(`Est. max ${Math.round(+a.v)} lb`)} · ${a.d===t?"today":"last "+esc(when(a.d))}</div></div><div class="v${up>0?" upv":""}">${up>0?`↑ ${up} lb`:up<0?`↓ ${-up} lb`:"Steady"}</div></button>`; }).join("")+(L.length>4?`<button class="row" type="button" data-act="alllifts"><span class="ico">${ICON.cal}</span><div class="main"><div class="t">All lifts</div><div class="s">${plural(L.length,"lift")}</div></div>${CHEV}</button>`:"")||'<div class="empty">Shows once main lifts are logged.</div>';
+    return `<button class="row" type="button" data-act="metric" data-k="lift:${esc(l.id)}"><div class="main"><div class="t l1">${esc(l.name)}</div><div class="s l1">${nb(`Est. max ${Math.round(+a.v)} lb`)} · ${a.d===t?"today":"last "+esc(when(a.d))}</div></div><div class="v${up>0?" upv":""}">${up>0?`↑ ${up} lb`:up<0?`↓ ${-up} lb`:"Steady"}</div></button>`; }).join("")+(L.length>4?`<button class="row" type="button" data-act="alllifts"><span class="ico">${ICON.lift}</span><div class="main"><div class="t">All exercises</div><div class="s">${plural(L.length,"exercise")}</div></div>${CHEV}</button>`:"")||'<div class="empty">Shows once main lifts are logged.</div>';
   const rows=liftRows();
   return `<h1 class="large">Lift</h1>${card}
     <div class="lrec">Your lifts</div><div class="lflat ly">${yours}</div>
@@ -5860,7 +5899,7 @@ function updSheet(id){ const u=S.updates.find(x=>x.id===id); if(!u) return;
   openSheet(navBar(navBtn("close","Close"),"Update","")+`<div class="sh-body"><div class="hero"><div class="big" style="font-size:22px">${esc(u.title)}</div><div class="pills"><span class="pill">${esc(fmtDate(u.date))}</span></div></div><div class="cap">Why</div><div class="group"><p class="para">${esc(u.detail||"")}</p></div></div>`); }
 function updList(){ const ups=[...logUpdates()].sort((a,b)=>String(b.date+b.id).localeCompare(String(a.date+a.id)));
   const byDay=[]; ups.forEach(u=>{ const g=byDay.find(x=>x.d===u.date); if(g) g.items.push(u); else byDay.push({d:u.date, items:[u]}); });
-  openSheet(navBar(navBtn("close","Close"),"Coach log","")+`<div class="sh-body">${byDay.map((g,i)=>`<div class="cap"${i?' style="padding-top:18px"':""}>${esc(fmtDate(g.d))}</div><div class="group">${g.items.map(u=>`<button class="row" type="button" data-act="upd" data-id="${esc(u.id)}"><div class="main"><div class="t">${esc(u.title)}</div>${u.detail?`<div class="s">${esc(u.detail)}</div>`:""}</div>${CHEV}</button>`).join("")}</div>`).join("")||'<div class="group"><div class="empty">No updates yet. The coach logs every change it makes here.</div></div>'}<div class="foot" style="padding-top:14px">One entry per change the coach makes, with the reason.</div></div>`); }
+  openSheet(navBar(navBtn("close","Close"),"Coach log","")+`<div class="sh-body">${byDay.map((g,i)=>`<div class="cap"${i?' style="padding-top:18px"':""}>${esc(fmtDate(g.d))}</div><div class="group">${g.items.map(u=>`<button class="row" type="button" data-act="upd" data-id="${esc(u.id)}"><div class="main"><div class="t">${esc(u.title)}</div>${u.detail?`<div class="s l1">${esc(u.detail)}</div>`:""}</div>${CHEV}</button>`).join("")}</div>`).join("")||'<div class="group"><div class="empty">No updates yet. The coach logs every change it makes here.</div></div>'}<div class="foot" style="padding-top:14px">One entry per change the coach makes, with the reason.</div></div>`); }
 function checkinList(){ const ds=Object.values(S.daily).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30);
   openSheet(navBar(navBtn("close","Close"),"Check-ins","")+`<div class="sh-body"><div class="group">${ds.map(d=>`<div class="row"><div class="main"><div class="t">${esc(fmtDate(d.date))}</div><div class="s">${[d.energy!=null?"Energy "+d.energy:"", d.soreness!=null?"Sore "+d.soreness:"", d.sleep!=null?d.sleep+" h":"", d.hrv!=null?"HRV "+d.hrv:"", d.rhr!=null?"RHR "+d.rhr:""].filter(Boolean).join(" · ")||NA}</div></div></div>`).join("")||'<div class="empty">No check-ins yet.</div>'}</div></div>`); }
 function goalSheet(i){
@@ -6115,7 +6154,7 @@ function setRows(e, ei, g){ const prev=prevSets(e, gridDate(g)), R=g==="w"&&W?W.
   return e.sets.map((x,i)=>{ const p=prevAt(e,i,prev), live=!!(R&&R.e===ei&&R.s===i);
     return `<div class="wtrw" data-e="${ei}" data-s="${i}"><div class="wtr${x.done?" dn":""}"><span class="${x.warm?"w":""}">${x.warm?"W":workIdx(e,i)+1}</span><span class="p l1">${x.warm?"Warm-up":p?esc(setTxt(p)):"First time"}</span>${cellHTML(e,ei,i,"load",g,prev)}${cellHTML(e,ei,i,"reps",g,prev)}<button type="button" class="wck" ${gAttr(g,"tick")} data-g="${g}" data-e="${ei}" data-s="${i}" role="checkbox" aria-checked="${!!x.done}" aria-label="${setNo(e,i)} done">${W_TICK}</button></div><button type="button" class="wrmb" ${gAttr(g,"delset")} data-g="${g}" data-e="${ei}" data-s="${i}" aria-label="Remove ${setNo(e,i)}">Remove</button></div>${g==="w"&&live?restBar(true,false):""}`; }).join(""); }
 /* One warm-up or cool-down move: one tick. */
-const simpleRow=(e,ei)=>`<div class="wsim${e.sets[0].done?" dn":""}"><div class="m"><b class="cap2l">${esc(e.name)}${e.pt?PTTAG:""}</b>${e.target||homeMatch(e).length?`<small class="l1">${nb([e.target, homeMatch(e).length?"Counts for home PT":""].filter(Boolean).join(" · "))}</small>`:""}</div><button type="button" class="wck" data-w="tick" data-g="w" data-e="${ei}" data-s="0" role="checkbox" aria-checked="${!!e.sets[0].done}" aria-label="${esc(e.name)} done">${W_TICK}</button></div>`;
+const simpleRow=(e,ei)=>`<div class="wsim${e.sets[0].done?" dn":""}"><div class="m"><b class="cap2l">${esc(e.name)}${e.pt?PTTAG:""}</b>${e.target||homeMatch(e).length?`<small class="l1">${nb([ptX(e.target), homeMatch(e).length?"Counts for home PT":""].filter(Boolean).join(" · "))}</small>`:""}</div><button type="button" class="wck" data-w="tick" data-g="w" data-e="${ei}" data-s="0" role="checkbox" aria-checked="${!!e.sets[0].done}" aria-label="${esc(e.name)} done">${W_TICK}</button></div>`;
 function wExHTML(){ const steps=wSteps(); if(wStep>=steps.length) wStep=Math.max(0,steps.length-1);
   const st=steps[wStep]||[], e=W.exercises[st[0]], ei=st[0], nx=steps[wStep+1], nn=steps[wStep+2], pv=steps[wStep-1], last=!nx;
   if(!e) return "";
@@ -6123,7 +6162,7 @@ function wExHTML(){ const steps=wSteps(); if(wStep>=steps.length) wStep=Math.max
   const R=W.rest, far=R&&!st.includes(R.e)?restBar(true,true):"";
   const title=e.simple?stepName(st):e.name, sub=[W.day==="P"?"PT":dayName(W.day), `exercise ${wStep+1} of ${steps.length}`, e.skip?"skipped":ssWith(ei)].filter(Boolean).join(" · ");
   const chips=e.simple?"":`<div class="wchips">${e.skip?"":`<button type="button" data-w="restlen" aria-label="Rest length, ${fmtT(e.rest||90)}. Tap to change">${fmtT(e.rest||90)}<span class="rw"> rest</span></button>`}${S.loads.find(x=>x.id===e.id)?`<button type="button" data-w="hist">History</button>`:""}${e.skip?"":`<button type="button" data-w="swap" data-e="${ei}">Swap</button>`}${!e.skip&&barOf(e)?`<button type="button" data-w="plates" data-e="${ei}" aria-label="Plates for ${esc(e.name)}">Plates</button>`:""}<button type="button" class="more" data-w="menu" aria-label="More options for ${esc(e.name)}">${ICON.more}</button></div>`;
-  const body=e.simple?st.map(i=>simpleRow(W.exercises[i],i)).join("")
+  const body=e.simple?`<div class="wsimg">${st.map(i=>simpleRow(W.exercises[i],i)).join("")}</div>`
     :e.skip?`<div class="wskip"><span class="l1">Skipped. Nothing from it is saved</span><button type="button" class="undob" data-w="skipex">Undo</button></div>`
     :`${e.swappedFrom?`<div class="wnote l1">Instead of ${esc(e.swappedFrom)}</div>`:""}${gridHead}${setRows(e,ei,"w")}<button type="button" class="waddset" data-w="add" data-g="w" data-e="${ei}">Add a set</button>`;
   return `<div class="wexh"><span class="l1">${esc(title)}</span></div><button type="button" class="wexs" data-w="list" aria-label="${esc(sub)}. All exercises"><span class="cap2l">${esc(sub)}</span></button>${!e.simple&&e.target?`<div class="ex-cue wcue">${nb(ptX(e.target))}${e.pt?PTTAG:""}</div>`:""}<div class="keyhost"></div>${chips}${far}${body}${nx?nxc("Up next",nx,"next"):'<button type="button" class="wnx wfinx" data-w="finish"><b>Finish workout</b></button>'}${nn?nxc("Then",nn,"goto",wStep+2):""}${pv?nxc("Before",pv,"prev"):""}`; }
