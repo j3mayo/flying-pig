@@ -275,9 +275,9 @@ dialog.sheet .sh-nav + .sh-body{padding-top:12px}
 .sh-nav .ttl{font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .sh-nav .ttl small{display:block;font-weight:400;font-size:13px;color:var(--label-2);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
 .sh-nav .l{justify-self:start}.sh-nav .r{justify-self:end;font-weight:600}
-.sh-body{overflow-y:auto;padding:0 max(22px,env(safe-area-inset-right,0px)) calc(34px + env(safe-area-inset-bottom,0px)) max(22px,env(safe-area-inset-left,0px));flex:1;-webkit-overflow-scrolling:touch}
+.sh-body{overflow-y:auto;padding:0 max(22px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(22px,env(safe-area-inset-left,0px));flex:1;-webkit-overflow-scrolling:touch}
 .frow{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 16px;position:relative}
-.frow + .frow::before{content:"";position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--sep)}
+.frow + .frow::before{content:"";position:absolute;top:0;left:16px;right:16px;height:1px;background:var(--hair)}
 .frow label{flex:1;font-size:17px}
 .frow input,.frow select{flex:0 0 46%;text-align:right;border:0;background:none;color:var(--label);font:600 17px var(--font);padding:8px 0;min-width:0}
 /* Selects draw their own chevron with room to clear it, so a long option ends in an ellipsis, never under the arrow. */
@@ -638,7 +638,8 @@ button.tmore{width:100%;border:0;background:none;padding:0;text-align:left;font:
 /* Under 360 px the run time gives way (it is in the run sheet) so the facts stay on one line beside the miles and Add effort. */
 .fsave{margin-top:24px}
 /* Form fields show a box (Add run, Edit run, Quick lift log, Change password, PT editor); .stack puts the label above its box. */
-.frow input,.frow select{background-color:var(--card-2);border-radius:10px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--line) 55%,transparent);padding:8px 10px;min-height:36px}
+.frow input,.frow select{background-color:var(--card-2);border-radius:10px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--line) 55%,transparent);padding:8px 10px;min-height:44px}
+.frow input::placeholder{color:var(--label-3);font-weight:400;opacity:1}
 .frow select{padding-right:24px;background-position:right 8px center}
 .frow textarea{background:var(--card-2);border-radius:10px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--line) 55%,transparent);padding:8px 10px;margin:4px 0}
 .group.stack .frow{flex-direction:column;align-items:stretch;gap:6px;padding:10px 16px 12px}.group.stack .frow label{flex:none;font-size:15px;color:var(--label-2)}.group.stack .frow input{flex:none;width:100%;text-align:left;min-height:44px}
@@ -1609,6 +1610,39 @@ body.deep .pk + .large.ser {
 .g3 .na {
   font: 400 15px/24px var(--font);
   color: var(--label-2);
+}
+/* r29: an empty cell's action sits on the same 24 px line as a number or "--". */
+.g3 button {
+  align-self: start;
+}
+.g3 .addv {
+  display: block;
+  font: 600 15px/24px var(--font);
+  color: var(--label-2);
+}
+/* r29: a read-only fact on the run page: label left, value right, one line. */
+.prow.kv {
+  min-height: 44px;
+  justify-content: space-between;
+}
+.prow.kv b {
+  font-weight: 400;
+  flex: none;
+}
+.prow.kv span {
+  font-size: 15px;
+  color: var(--label-2);
+  text-align: right;
+  min-width: 0;
+}
+/* r29: the run page's waiting note is glass with a hairline and 15 px text, as the callouts in the sheets (.pf .callout). */
+.pk ~ .callout {
+  background: var(--glass);
+  border: 1px solid var(--hair);
+  padding: 16px 18px;
+}
+.pk ~ .callout p {
+  font-size: 15px;
 }
 .pgrp {
   margin-top: 12px;
@@ -2582,7 +2616,8 @@ button.card1:active{transform:scale(.985)}
 .quick.ql button{flex:none}
 /* Check-in and weight */
 .ckq{margin-top:10px}
-.cklbl{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font:500 13px var(--font);color:var(--label-2);margin-top:4px}
+.cklbl{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font:600 15px var(--font);color:var(--label);margin-top:4px}
+.feel .cklbl{margin:0 0 8px}
 .hint{font-size:13px;font-weight:400;color:var(--label-3);white-space:nowrap}
 .scale.cks{grid-template-columns:repeat(5,1fr)}
 .scale.cks:has(button:nth-child(6)){grid-template-columns:repeat(6,1fr)}
@@ -4059,7 +4094,6 @@ let feelDraft = {}, feelDate = ""; try{ const f=JSON.parse(localStorage.getItem(
 /* The quick check-in taps belong to today only: a draft left from yesterday is dropped. */
 function feel(){ const t=todayISO(); if(feelDate!==t){ feelDraft={}; feelDate=t; } return feelDraft; }
 function feelClear(){ feelDraft={}; feelDate=todayISO(); try{ localStorage.removeItem("fp-feel"); }catch(_){} }
-const FEEL_Q={energy:["Energy","low → high",[1,2,3,4,5]], soreness:["Leg soreness","none → very",[0,2,4,6,8,10]], motivation:["Motivation","low → high",[1,2,3,4,5]]};
 
 /* ---------- Runs ---------- */
 /* Effort (1 to 10) and the optional workout fields live on the run row: effort, segPaceSec, inclinePct, speedMph, reps.
@@ -4701,21 +4735,23 @@ function viewRunPage(id) {
     pc = pace(r),
     ask = effortRunId(r.date);
   const cell = (k, v, u) =>
-    `<div><small>${k}</small>${v == null ? `<span class="na">${r.awaitWatch ? "Waiting" : NA}</span>` : `<b>${v}</b>${u ? `<u>${u}</u>` : ""}`}</div>`;
+    `<div><small>${k}</small>${v == null ? `<span class="na" aria-hidden="true">--</span><span class="vh">No data</span>` : `<b>${v}</b>${u ? `<u>${u}</u>` : ""}`}</div>`;
   const row = (k, v, act, right) =>
     `<${act ? `button type="button" data-act="${act}" data-id="${esc(r.id)}"` : "div"} class="prow"><div><b>${k}</b>${v ? `<small>${v}</small>` : ""}</div>${right || (act ? CHEV : "")}</${act ? "button" : "div"}>`;
+  /* A read-only fact is a label and its value on one line (r29): not an action row, so it carries no second line and no chevron. */
+  const fact = (k, v) => `<div class="prow kv"><b>${k}</b><span class="l1">${v}</span></div>`;
   const ex = [
-    r.elevFt != null ? row("Elevation gain", Math.round(r.elevFt) + " ft") : "",
-    r.segPaceSec ? row("Segment pace", paceMi(+r.segPaceSec)) : "",
+    r.elevFt != null ? fact("Elevation gain", Math.round(r.elevFt) + " ft") : "",
+    r.segPaceSec ? fact("Segment pace", paceMi(+r.segPaceSec)) : "",
     r.inclinePct != null && r.inclinePct !== ""
-      ? row("Incline", esc(String(r.inclinePct)) + "%")
+      ? fact("Incline", esc(String(r.inclinePct)) + "%")
       : "",
-    r.speedMph ? row("Speed", esc(String(r.speedMph)) + " mph") : "",
-    r.reps ? row("Reps", esc(String(r.reps))) : "",
+    r.speedMph ? fact("Speed", esc(String(r.speedMph)) + " mph") : "",
+    r.reps ? fact("Reps", esc(String(r.reps))) : "",
   ].join("");
   const plan =
     p.run && +p.run.miles > 0
-      ? row(
+      ? fact(
           "Plan",
           `${esc(String(p.run.miles))} mi${hot ? " · Above easy HR" : h ? " · Easy heart rate" : ""}`,
         )
@@ -4733,11 +4769,12 @@ function viewRunPage(id) {
             : `planned ${nb(pmi + " mi")}`,
     clk = /[ T](\d{1,2}):(\d{2})/.exec(String(r.startedAt || "")),
     at = clk ? ` · ${+clk[1] % 12 || 12}:${clk[2]} ${+clk[1] < 12 ? "AM" : "PM"}` : "";
-  return `<div class="pk"${r.long ? ' style="color:var(--long)"' : ""}>${r.long ? "Long run" : "Run"} <span>· ${how}</span></div><h1 class="large ser">${esc(runName(r))}</h1><div class="sub15">${r.source === "watch" ? "From your watch" : "Logged by hand"}${at}</div>
+  return `<div class="pk"${r.long ? ' style="color:var(--long)"' : ""}>${r.long ? "Long run" : "Run"} <span>· ${how}</span></div><h1 class="large ser">${runName(r) === "Run" ? `${ranMi(r.miles)} mi run` : esc(runName(r))}</h1><div class="sub15">${esc(fmtDate(r.date))}${at} · ${r.source === "watch" ? "From your watch" : "Logged by hand"}</div>
   ${r.awaitWatch ? `<div class="callout" style="margin-top:14px"><div class="h">${ICON.run} Waiting for your watch</div><p>Time, pace and heart rate arrive with the next sync. The planned distance is counted now.</p></div>` : ""}
-  <div class="g3"><div><small>Distance</small><b>${ranMi(r.miles)}</b><u>mi</u></div>${cell("Time", r.timeSec ? fmtTime(r.timeSec) : null)}${cell("Avg pace", pc ? fmtPace(pc) + " /mi" : null)}${cell("Avg HR", r.avgHR ? (hot ? `<span class="hot">${r.avgHR}${GLY.attn}<span class="vh"> over cap</span></span>` : r.avgHR) : null, r.avgHR ? "bpm" : "")}${cell("Max HR", r.maxHR || null, r.maxHR ? "bpm" : "")}<button type="button" data-act="runedit" data-id="${esc(r.id)}" aria-label="Effort${eff ? ` ${eff} out of 10` : ", add"}"><small>Effort</small>${eff ? `<b>${eff}</b><u>of 10</u>` : `<span class="addv">${ask === r.id ? "Add effort" : "+ Add"}</span>`}</button></div>
-  ${hot ? `<div class="foot" style="padding-top:0">Easy runs stay under ${h.cap} bpm. Slow down or walk the hills next time.</div>` : ""}
-  <div class="pgrp">${row("Day", esc(longDay(r.date)), hand ? "runday" : "")}${row("Notes", r.notes ? esc(r.notes) : "None yet", "runedit")}${row("Shoes", g ? esc(g.name) : NA, gearItems().some((x) => !x.retired) ? "runshoe" : "")}${row("Treadmill", "", "runtm", `<span class="sw${r.treadmill ? " on" : ""}" aria-hidden="true"><i></i></span>`).replace('class="prow"', `class="prow" role="switch" aria-checked="${!!r.treadmill}"`)}${plan}${ex}</div>
+  <div class="g3"><div><small>Distance</small><b>${ranMi(r.miles)}</b><u>mi</u></div>${cell("Time", r.timeSec ? fmtTime(r.timeSec) : null)}${cell("Avg pace", pc ? fmtPace(pc) : null, pc ? "/mi" : "")}${cell("Avg HR", r.avgHR ? (hot ? `<span class="hot">${r.avgHR}${GLY.attn}<span class="vh"> over cap</span></span>` : r.avgHR) : null, r.avgHR ? "bpm" : "")}${cell("Max HR", r.maxHR || null, r.maxHR ? "bpm" : "")}<button type="button" data-act="runedit" data-id="${esc(r.id)}" aria-label="Effort${eff ? ` ${eff} out of 10` : ", add"}"><small>Effort</small>${eff ? `<b>${eff}</b><u>of 10</u>` : `<span class="addv">Add effort</span>`}</button></div>
+  ${hot ? `<div class="foot" style="padding:0">Easy runs stay under ${h.cap} bpm. Slow down or walk the hills next time.</div>` : ""}
+  <div class="pgrp">${hand ? row("Day", esc(longDay(r.date)), "runday") : ""}${row("Notes", r.notes ? esc(r.notes) : "None yet", "runedit")}${row("Shoes", g ? esc(g.name) : "None set", gearItems().some((x) => !x.retired) ? "runshoe" : "")}${row("Treadmill", "", "runtm", `<span class="sw${r.treadmill ? " on" : ""}" aria-hidden="true"><i></i></span>`).replace('class="prow"', `class="prow" role="switch" aria-checked="${!!r.treadmill}"`)}</div>
+  ${plan || ex ? `<div class="pgrp facts">${plan}${ex}</div>` : ""}
   ${hand ? `<div class="pgrp"><button class="prow del" type="button" data-act="rundelask" data-id="${esc(r.id)}">Delete this run</button></div>` : ""}`;
 }
 /* A run row's stored fields (the id rides on S.runs, never inside the row). */
@@ -5576,9 +5613,10 @@ const sessFixed=i=>!i||i.done||i.live||i.race;
 function sessSheet(d, k){ const i=sessInfo(d,k); if(!i){ closeSheet(); return; } const t=todayISO(), fut=d>t;
   const col=kcOf(i), lg=k==="run"&&i.v&&i.v.long, li=x=>`<li>${esc(x)}</li>`;
   let detail="";
-  if(k==="run"){ const v=i.v||{}, R=dayRun(d);
-    const g=R?[["Distance", String(R.mi), "mi"], ["Time", R.timeSec?fmtTime(R.timeSec):NA, ""], ["Heart rate", R.hr?String(R.hr):NA, R.hr?"bpm":""]]:[["Distance", String(r1(+v.miles||0)), "mi"]].concat(i.race?[]:(()=>{ const g0=tgt(v), h=g0&&g0.hr&&+g0.hr.max?[0,+g0.hr.max]:paces().hr[runKind(v)]; const e=g0&&Array.isArray(g0.effort)&&g0.effort.length===2&&g0.effort.every(n=>+n>=1&&+n<=10)?[["Effort", `${+g0.effort[0]} to ${+g0.effort[1]}`, "of 10"]]:[]; /* the prototype's Effort stat, only when the coach's target has one */ return (h&&h[1]?[["Heart rate", `under ${h[1]}`, "bpm"]]:[]).concat(e); })());
-    const parts=i.skip||R?[]:detailParts(v.detail||"").slice(0,4);
+  if(k==="run"){ const v=i.v||{}, R=dayRun(d); let capN=0;
+    const g=R?[["Distance", ranMi(R.mi), "mi"], ["Time", R.timeSec?fmtTime(R.timeSec):NA, ""], ["Heart rate", R.hr?String(R.hr):NA, R.hr?"bpm":""]]:[["Distance", String(r1(+v.miles||0)), "mi"]].concat(i.race?[]:(()=>{ const g0=tgt(v), h=g0&&g0.hr&&+g0.hr.max?[0,+g0.hr.max]:paces().hr[runKind(v)]; const e=g0&&Array.isArray(g0.effort)&&g0.effort.length===2&&g0.effort.every(n=>+n>=1&&+n<=10)?[["Effort", `${+g0.effort[0]} to ${+g0.effort[1]}`, "of 10"]]:[]; /* the prototype's Effort stat, only when the coach's target has one */ if(h&&h[1]) capN=+h[1]; return (capN?[["HR cap", String(capN), "bpm"]]:[]).concat(e); })());
+    /* The cap is the stat above: a bullet that only repeats that number ("Easy, HR under 143", "HR under 143") is left out (r29). */
+    const parts=i.skip||R?[]:detailParts(v.detail||"").filter(x=>{ const m=/^(?:easy,? )?hr under (\d+)$/i.exec(x.trim()); return !(m&&+m[1]===capN); }).slice(0,4);
     detail=`<div class="g3${g.length<3?" two":""}">${g.map(([a,b,u])=>`<div><small>${a}</small><b>${esc(b)}${u?`<u>${u}</u>`:""}</b></div>`).join("")}</div>${parts.length?`<ul class="bl">${parts.map(li).join("")}</ul>`:""}`; }
   else if(k==="lift"){ const day=i.v, ex=mainEx(day);
     detail=`<div class="g3 two"><div><small>Exercises</small><b>${exCount(day)}</b></div><div><small>Day</small><b>${esc(day)}</b></div></div><ul class="bl">${ex.slice(0,8).map(e=>`<li class="l1">${esc(e.name)}${e.scheme?` · ${esc(ptX(e.scheme))}`:""}</li>`).join("")}</ul>`; }
@@ -5663,21 +5701,27 @@ function chooser(){ const t=todayISO(), w=wLocal&&wLocal(), open=w&&w.status==="
    sheet closes silently; Not now keeps the draft for later today. A pick tapped again is unpicked. */
 const CK_Q=[["energy","Energy","flat","great",[1,2,3,4,5]],["soreness","Soreness","none","very sore",[0,2,4,6,8,10]],["motivation","Mood","low","great",[1,2,3,4,5]]];
 let CK=null;
+/* The note box also rides in the typed-text draft (fp-draft), so it survives the app closing. Once the check-in is saved or
+   dropped that copy goes too, and a copy typed on an earlier day is never put into today's box: a saved note used to come
+   back in the next day's empty check-in (r29). */
+const ckDraftDrop=()=>{ try{ const d=JSON.parse(localStorage.getItem(DRAFT)||"null"); if(d&&d.v&&"ckNote" in d.v) localStorage.removeItem(DRAFT); }catch(_){} };
 const ckWas=(day)=>{ const d=S.daily[day||todayISO()]||{}; return {energy:d.energy??null, soreness:d.soreness??null, motivation:d.motivation??null, note:typeof d.note==="string"?d.note:""}; };
 function checkinSheet(){ const t=todayISO(); if(!CK||CK.date!==t) CK=Object.assign({date:t}, ckWas());
   const sc=([k,lab,lo,hi,vals])=>`<div class="cklbl"><span>${lab}</span><span class="hint">${lo} to ${hi}</span></div><div class="scale cks" role="group" aria-label="${lab}">${vals.map(v=>`<button type="button" data-act="ckpick" data-k="${k}" data-v="${v}" aria-pressed="${CK[k]===v}">${v}</button>`).join("")}</div>`;
-  openSheet(`<div class="sh-body pf"><span class="kl ttl">Check-in</span><h3>How are you today?</h3><div class="ckq">${CK_Q.map(sc).join("")}</div><input class="txt" id="ckNote" maxlength="280" placeholder="Note for the coach (optional)" aria-label="Note for the coach" value="${esc(CK.note||"")}" autocomplete="off"><div class="btnrow"><button class="cta q" type="button" data-act="cknot">Not now</button><button class="cta" type="button" data-act="cksave">Save check-in</button></div></div>`, false, "checkin"); }
+  openSheet(`<div class="sh-body pf"><span class="kl ttl">Check-in</span><h3>How are you today?</h3><div class="ckq">${CK_Q.map(sc).join("")}</div><textarea class="txt" id="ckNote" rows="2" maxlength="280" placeholder="Note for the coach (optional)" aria-label="Note for the coach" autocomplete="off">${esc(CK.note||"")}</textarea><div class="btnrow"><button class="cta q" type="button" data-act="cknot">Not now</button><button class="cta" type="button" data-act="cksave">Save check-in</button></div></div>`, false, "checkin");
+  { let d=null; try{ d=JSON.parse(localStorage.getItem(DRAFT)||"null"); }catch(_){} const el=$("#ckNote"); if(el&&d&&d.v&&"ckNote" in d.v&&localISO(d.at)!==t){ el.value=CK.note||""; ckDraftDrop(); } } }
 function ckPick(a){ if(!CK) return; const k=a.dataset.k, v=+a.dataset.v; CK[k]=CK[k]===v?null:v;
   a.parentElement.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", +b.dataset.v===CK[k])); }
 async function ckSave(dismiss){ if(!CK){ closeSheet(); return; } const t=CK.date, late=t!==todayISO()?` to ${fmtDate(t)}`:""; const el=$("#ckNote"); if(el) CK.note=el.value.slice(0,280);
   const was=ckWas(t), now={energy:CK.energy, soreness:CK.soreness, motivation:CK.motivation, note:String(CK.note||"").trim()};
   const same=["energy","soreness","motivation"].every(k=>now[k]===was[k])&&now.note===String(was.note||"").trim(), empty=now.energy==null&&now.soreness==null&&now.motivation==null&&!now.note;
-  if(same){ CK=null; closeSheet(); return; }
+  if(same){ CK=null; ckDraftDrop(); closeSheet(); return; }
   const had=was.energy!=null||was.soreness!=null||was.motivation!=null||!!was.note;
-  if(empty&&!had){ if(dismiss){ CK=null; closeSheet(); return; } toast("Pick a number or write a note first"); return; }
+  if(empty&&!had){ if(dismiss){ CK=null; ckDraftDrop(); closeSheet(); return; } toast("Pick a number or write a note first"); return; }
   const patch={date:t}, back={date:t}; ["energy","soreness","motivation","note"].forEach(k=>{ const nv=k==="note"?now.note:now[k], ov=k==="note"?was.note:was[k]; if(nv!==ov){ patch[k]=k==="note"?nv:nv; back[k]=ov===undefined?null:ov; } });
   CK=null; closeSheet(); const ref=db.collection("daily").doc(t);
   let x; try{ x=await ref.update(patch); }catch(err){ failed(err); return; }
+  ckDraftDrop();
   undoable(x&&x.queued?QUEUED:(empty?"Check-in cleared":had?"Check-in updated":"Check-in saved")+late, "Check-in changed back", ()=>ref.update(back), ()=>ref.update(patch)); }
 /* Weight: a stepper in half pounds and a typed box (80 to 400 lb), into daily/{today}.weight. It starts at the last weight logged
    (blank until there is one). Save, or putting the sheet away, writes a changed weight with Undo; an unchanged one closes silently. */
@@ -6333,8 +6377,13 @@ function updSheet(id){ const u=S.updates.find(x=>x.id===id); if(!u) return;
 function updList(){ const ups=[...logUpdates()].sort((a,b)=>String(b.date+b.id).localeCompare(String(a.date+a.id)));
   const byDay=[]; ups.forEach(u=>{ const g=byDay.find(x=>x.d===u.date); if(g) g.items.push(u); else byDay.push({d:u.date, items:[u]}); });
   openSheet(navBar(navBtn("close","Close"),"Coach log","")+`<div class="sh-body">${byDay.map((g,i)=>`<div class="cap"${i?' style="padding-top:18px"':""}>${esc(fmtDate(g.d))}</div><div class="group">${g.items.map(u=>`<button class="row" type="button" data-act="upd" data-id="${esc(u.id)}"><div class="main"><div class="t">${esc(u.title)}</div>${u.detail?`<div class="s l1">${esc(u.detail)}</div>`:""}</div>${CHEV}</button>`).join("")}</div>`).join("")||'<div class="group"><div class="empty">No updates yet. The coach logs every change it makes here.</div></div>'}<div class="foot" style="padding-top:14px">One entry per change the coach makes, with the reason.</div></div>`); }
+/* A check-in row: the three answers on line 1 (the + sheet's words), then the note when there is one, else the watch's night
+   (r29). Nothing on line 1 prints two hyphens, read out as "No data". */
+const CK_NIL='<span aria-hidden="true">--</span><span class="vh">No data</span>';
+const ckFacts=d=>CK_Q.map(([k,lab])=>d[k]!=null?`${lab} ${esc(String(d[k]))}`:"").filter(Boolean).join(" · ");
+const ckLine2=d=>{ const n=typeof d.note==="string"?d.note.trim():"", w=[d.sleep!=null?`Sleep ${esc(String(d.sleep))} h`:"", d.hrv!=null?`HRV ${esc(String(d.hrv))}`:"", d.rhr!=null?`RHR ${esc(String(d.rhr))}`:""].filter(Boolean).join(" · "); return n||w?`<div class="s l1">${n?esc(n):w}</div>`:""; };
 function checkinList(){ const ds=Object.values(S.daily).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30);
-  openSheet(navBar(navBtn("close","Close"),"Check-ins","")+`<div class="sh-body"><div class="group">${ds.map(d=>`<div class="row"><div class="main"><div class="t">${esc(fmtDate(d.date))}</div><div class="s">${[d.energy!=null?"Energy "+d.energy:"", d.soreness!=null?"Sore "+d.soreness:"", d.sleep!=null?d.sleep+" h":"", d.hrv!=null?"HRV "+d.hrv:"", d.rhr!=null?"RHR "+d.rhr:""].filter(Boolean).join(" · ")||NA}</div></div></div>`).join("")||'<div class="empty">No check-ins yet.</div>'}</div></div>`); }
+  openSheet(navBar(navBtn("close","Close"),"Check-ins","")+`<div class="sh-body"><div class="group">${ds.map(d=>`<div class="row"><div class="main"><div class="t">${esc(fmtDate(d.date))}</div><div class="s l1">${ckFacts(d)||CK_NIL}</div>${ckLine2(d)}</div></div>`).join("")||'<div class="empty">No check-ins yet.</div>'}</div></div>`); }
 function goalSheet(i){
   const items=(S.goals&&S.goals.items)||[], it=i==="new"?{title:"",detail:""}:items[+i]||{title:"",detail:""};
   openSheet(navBar(navBtn("close","Cancel"),i==="new"?"New goal":"Goal",navBtn("goalsave","Save",`data-i="${esc(i)}"`))+`<div class="sh-body"><div class="group">
@@ -6375,10 +6424,10 @@ const DAYF=[["dEn","energy"],["dSo","soreness"],["dMo","motivation"],["dSl","sle
 const rowAt=d=>({date:d, v:JSON.parse(JSON.stringify(S.daily[d]||{}))});
 function dayForm(){
   const t=todayISO(), c=dayVals(t);
-  const num=(id,lab,v)=>frow(`<span id="${id}L">${lab}</span>`,`<input id="${id}" type="number" step="any" placeholder="Optional" aria-labelledby="${id}L" value="${v??""}">`);
+  const num=(id,lab,v)=>frow(`<span id="${id}L">${lab}</span>`,`<input id="${id}" type="number" step="any" aria-labelledby="${id}L" value="${v??""}">`);
   openSheet(navBar(navBtn("close","Cancel"),"Check-in","")+`<div class="sh-body"><form id="fDay"><input type="hidden" id="dWas" value="${esc(JSON.stringify(rowAt(t)))}"><div class="group">
     ${frow('<span id="dDL">Date</span>',`<input id="dDate" type="date" value="${t}" aria-labelledby="dDL">`)}
-  </div><div class="group feel" id="dScales" style="margin-top:12px">${[["dEn","energy"],["dSo","soreness"],["dMo","motivation"]].map(([id,k])=>`<div><div class="q" id="${id}L">${FEEL_Q[k][0]} <span>${FEEL_Q[k][1]}</span></div><div class="scale" role="group" aria-labelledby="${id}L" style="grid-template-columns:repeat(${FEEL_Q[k][2].length>6?6:FEEL_Q[k][2].length},1fr)">${FEEL_Q[k][2].map(v=>`<button type="button" data-dsc="${id}" data-v="${v}" aria-pressed="false">${v}</button>`).join("")}</div><input id="${id}" type="hidden" value="${c[k]??""}"></div>`).join("")}
+  </div><div class="group feel" id="dScales" style="margin-top:12px">${CK_Q.map(([k,lab,lo,hi,vals])=>{ const id=DAYF.find(x=>x[1]===k)[0]; /* the same three questions, words and label style as the + sheet's check-in (r29) */ return `<div><div class="cklbl"><span>${lab}</span><span class="hint">${lo} to ${hi}</span></div><div class="scale" role="group" aria-label="${lab}" style="grid-template-columns:repeat(${vals.length>6?6:vals.length},1fr)">${vals.map(v=>`<button type="button" data-dsc="${id}" data-v="${v}" aria-pressed="false">${v}</button>`).join("")}</div><input id="${id}" type="hidden" value="${c[k]??""}"></div>`; }).join("")}
   </div><div class="cap" style="margin-top:22px">From your watch (optional)</div><div class="group">
     ${num("dSl","Sleep (h)",c.sleep)}${num("dHrv","HRV (ms)",c.hrv)}${num("dRhr","Resting HR",c.rhr)}${num("dWt","Weight (lb)",c.weight)}
   </div><div class="sec group"><div class="frow"><textarea id="dNote" placeholder="Anything sore, sick or stressful" aria-label="Note">${esc(c.note||"")}</textarea></div></div></form>${formSave("fDay")}</div>`);
@@ -7251,7 +7300,7 @@ const ACTS={
   ckpick:a=>ckPick(a),
   cksave:()=>ckSave(false),
   /* Not now keeps a real draft for later today; a draft with nothing picked, or the same as the saved one, is dropped (r21). */
-  cknot:()=>{ const el=$("#ckNote"); if(CK&&el) CK.note=el.value; if(CK){ const w=ckWas(CK.date), same=["energy","soreness","motivation"].every(k=>CK[k]===w[k])&&String(CK.note||"").trim()===String(w.note||"").trim(), none=CK.energy==null&&CK.soreness==null&&CK.motivation==null&&!String(CK.note||"").trim(); if(same||none) CK=null; } closeSheet(); },
+  cknot:()=>{ const el=$("#ckNote"); if(CK&&el) CK.note=el.value; if(CK){ const w=ckWas(CK.date), same=["energy","soreness","motivation"].every(k=>CK[k]===w[k])&&String(CK.note||"").trim()===String(w.note||"").trim(), none=CK.energy==null&&CK.soreness==null&&CK.motivation==null&&!String(CK.note||"").trim(); if(same||none){ CK=null; ckDraftDrop(); } } closeSheet(); },
   weight:()=>weightSheet(),
   wtstep:a=>wtStep(a),
   wtsave:()=>wtSave(false),
@@ -7532,6 +7581,6 @@ window.addEventListener("hashchange",()=>{ const r=route(location.hash.slice(1))
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.30.1214";</script>
+<script>window.FP_VERSION="2026.12.30.1329";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>
