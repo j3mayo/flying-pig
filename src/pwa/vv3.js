@@ -2807,6 +2807,17 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
   ok('Today scrolled: the status-bar cover comes in, so content never shows through the clock',r1.cap&&r1.op===1,JSON.stringify(r1));
   await pg.evaluate(()=>window.scrollTo(0,0));await W(400);const r2=await q();
   ok('Today back at the top: the cover is gone again',!r2.cap&&r2.op===0,JSON.stringify(r2));}
+ // iOS 26 draws its own blur over the top of a Home Screen app; the installed app pins a solid strip to the top edge and starts the header 40 px lower
+ {await go0(pg,'today');await pg.evaluate(()=>window.scrollTo(0,0));await W(200);
+  const q=()=>pg.evaluate(()=>{const e=document.querySelector('.topedge'),cs=getComputedStyle(e),r=e.getBoundingClientRect(),hit=document.elementFromPoint(innerWidth/2,4);return {disp:cs.display,pos:cs.position,w:r.width,h:r.height,top:r.top,bg:cs.backgroundColor,body:getComputedStyle(document.body).backgroundColor,bf:cs.backdropFilter||cs.webkitBackdropFilter||'none',pe:cs.pointerEvents,hit:hit===e,vw:innerWidth,btn:document.getElementById('planBtn').getBoundingClientRect().top,pad:parseFloat(getComputedStyle(document.body).paddingTop),cap:getComputedStyle(document.querySelector('.skycap')).display};});
+  const a0=await q();
+  ok('In a browser tab there is no top strip and the header keeps its 8 px gap',a0.disp==='none'&&a0.btn<a0.pad+20,JSON.stringify(a0));
+  await pg.evaluate(()=>document.documentElement.classList.add('hsapp'));await W(200);const a1=await q();
+  ok('Installed app: a solid strip in the page colour is pinned across the whole top edge, at least 12 px tall, and is what sits at the top centre',a1.disp==='block'&&a1.pos==='fixed'&&a1.top===0&&a1.w>=a1.vw*.99&&a1.h>=12&&a1.bg===a1.body&&!/rgba\(.*, 0\)|transparent/.test(a1.bg)&&a1.bf==='none'&&a1.pe!=='none'&&a1.hit,JSON.stringify(a1));
+  ok('Installed app: the header buttons start at least 40 px below the status bar, clear of the system blur, and the old cover is off',a1.btn>=a1.pad+40&&a1.cap==='none',JSON.stringify(a1));
+  const d1=await pg.evaluate(()=>{const b=document.getElementById('planBtn').getBoundingClientRect(),d=document.querySelector('#view h1.dt1').getBoundingClientRect();return Math.abs((b.top+b.height/2)-(d.top+d.height/2));});
+  ok('Installed app: the date still sits on the same line as the header buttons',d1<=2,String(d1));
+  await pg.evaluate(()=>document.documentElement.classList.remove('hsapp'));await W(100);}
  // F: Add effort reads as an action: since r27 a small semibold capsule under the pace, and the row keeps the height of the others.
  {const FD=addD(TDAY,-5),fk=await pg.evaluate(d=>Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===d).map(k=>[k,__store[k]]),FD);for(const [k] of fk)await put(k,null);
   await put('runs/r3f',{date:FD,miles:3,timeSec:1800,avgHR:140,maxHR:150,long:false,source:'watch'});await W(300);
@@ -4661,7 +4672,7 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
   ok("r29 fix 6: at 375 and 320 a fact stays on one line inside its row with 12 px or more from its label; the plan and elevation print whole and a long value ends in an ellipsis", fits.length === 6 && fits.every((f) => f.one && f.inRow && f.gap >= 12 && f.label && (f.k === "Reps" ? f.cut : !f.cut)), JSON.stringify(fits));
   // the hand entry on a day with no planned run
   const h = await page("r29h");
-  ok("r29 fix 5: a run with no name of its own is titled by its distance; a hand entry says Logged by hand and keeps its Day row", h.h1 === "3.2 mi run" && SUB.test(h.sub) && h.sub === `${dayTxt(D2)} · Logged by hand` && h.rows.some((r) => r.k === "Day" && r.act === "runday" && r.tag === "BUTTON"), JSON.stringify([h.h1, h.sub, h.rows.map((r) => r.k + ":" + r.act)]));
+  ok("r29 fix 5: a run with no name of its own is titled by its distance; a hand entry says Logged by hand and its day row is the action Change day (the date is said once, in the header)", h.h1 === "3.2 mi run" && SUB.test(h.sub) && h.sub === `${dayTxt(D2)} · Logged by hand` && h.rows.some((r) => r.k === "Change day" && r.act === "runday" && r.tag === "BUTTON") && !h.rows.some((r) => r.k === "Day"), JSON.stringify([h.h1, h.sub, h.rows.map((r) => r.k + ":" + r.act)]));
   ok("r29 fix 4: with no shoes the Shoes row says None set, and a missing reading is two quiet hyphens read out as No data", h.rows.find((r) => r.k === "Shoes").small === "None set" && ["Avg HR", "Max HR"].every((k) => h.cells[k].na === "--" && h.cells[k].naHid && h.cells[k].vh === "No data"), JSON.stringify([h.rows.find((r) => r.k === "Shoes"), h.cells["Avg HR"], h.cells["Max HR"]]));
   // the run still waiting for the watch
   const a = await page("r29a"), empt = ["Time", "Avg pace", "Avg HR", "Max HR"];
@@ -4741,9 +4752,9 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
   await W(300); await act("checkins");
   const cl = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll("#sh .sh-body .row")].map((r) => [r.querySelector(".t").textContent, [...r.querySelectorAll(".s")].map((e) => ({ t: e.textContent, l1: e.classList.contains("l1"), one: e.getBoundingClientRect().height <= 20, cut: e.scrollWidth > e.clientWidth + 1, hid: (e.querySelector('[aria-hidden="true"]') || {}).textContent || "", vh: (e.querySelector(".vh") || {}).textContent || "" }))])));
   const c1 = cl[dayTxt(D1)] || [], c2 = cl[dayTxt(D2)] || [], c3 = cl[dayTxt(D3)] || [];
-  ok("r29 fix 3: a check-in row prints Energy, Soreness and Mood on line 1 and the night (sleep, HRV, resting HR) on line 2", c1.length === 2 && c1[0].t === "Energy 4 · Soreness 2 · Mood 3" && c1[1].t === "Sleep 7.3 h · HRV 48 · RHR 58" && c1.every((x) => x.l1 && x.one && !x.cut), JSON.stringify(c1));
+  ok("r29 fix 3: a check-in row with no note is two lines: the date, then Energy, Soreness and Mood", c1.length === 1 && c1[0].t === "Energy 4 · Soreness 2 · Mood 3" && c1.every((x) => x.l1 && x.one && !x.cut), JSON.stringify(c1));
   ok("r29 fix 3: with a note, line 2 is the note on one line ending in an ellipsis", c2.length === 2 && c2[0].t === "Energy 3" && c2[1].t === LNOTE && c2[1].l1 && c2[1].one && c2[1].cut, JSON.stringify(c2));
-  ok("r29 fix 3: a day with no answers shows -- (read out as No data) on line 1, never the words at text size", c3.length === 2 && c3[0].hid === "--" && c3[0].vh === "No data" && c3[1].t === "Sleep 7.1 h", JSON.stringify(c3));
+  ok("r29 fix 3: a day with no answers shows the night's numbers in their place, on one line", c3.length === 1 && c3[0].t === "Sleep 7.1 h" && c3[0].l1 && c3[0].one, JSON.stringify(c3));
   await shClose(pg);
   ok("r29 checks: no script errors", errs.length === 0, errs.join("|"));
   await ctx.close();
