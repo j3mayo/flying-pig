@@ -2674,6 +2674,9 @@ dialog.full:has(.wk){background:var(--bg2);--rowbg:var(--bg2)}
 /* Check-in (a2 checkin): 18 px above the first scale and under each one. */
 .ckq{margin-top:18px}
 .scale.cks{margin-bottom:18px}
+/* Solid header buttons for Reduce Transparency and Increase Contrast: placed last so they win over the base .gbtn rule and Today's brighter glass. */
+@media (prefers-reduced-transparency:reduce){.gbtn,body[data-tab="today"]:not(.deep) .nav .gbtn{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--card)}}
+@media (prefers-contrast:more){.gbtn,body[data-tab="today"]:not(.deep) .nav .gbtn{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--card);border-color:var(--line)}}
 </style>
 
 <div class="spl" id="spl" aria-hidden="true"><svg viewBox="0 0 512 512"><rect x="128" y="102" width="44" height="308" rx="22" fill="currentColor"/><rect x="340" y="102" width="44" height="308" rx="22" fill="currentColor"/><path class="pl" pathLength="1" d="M80 268H170L205 190L250 345L290 228L315 268H430" fill="none" stroke="var(--run)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/></svg></div>

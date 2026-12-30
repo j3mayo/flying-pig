@@ -2698,6 +2698,9 @@ dialog.full:has(.wk){background:var(--bg2);--rowbg:var(--bg2)}
 /* Check-in (a2 checkin): 18 px above the first scale and under each one. */
 .ckq{margin-top:18px}
 .scale.cks{margin-bottom:18px}
+/* Solid header buttons for Reduce Transparency and Increase Contrast: placed last so they win over the base .gbtn rule and Today's brighter glass. */
+@media (prefers-reduced-transparency:reduce){.gbtn,body[data-tab="today"]:not(.deep) .nav .gbtn{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--card)}}
+@media (prefers-contrast:more){.gbtn,body[data-tab="today"]:not(.deep) .nav .gbtn{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--card);border-color:var(--line)}}
 </style>
 </head><body>
 
@@ -7526,6 +7529,6 @@ window.addEventListener("hashchange",()=>{ const r=route(location.hash.slice(1))
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.30.0420";</script>
+<script>window.FP_VERSION="2026.12.30.0456";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>
