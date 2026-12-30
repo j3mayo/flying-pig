@@ -528,6 +528,15 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .skycap{opacity:0;transition:opacity .12s}
 body.capon .skycap{opacity:1}
 body.deep .skycap{display:none}
+/* iOS 26 Home Screen app: the system draws its own blur over the status bar and about 40 pt below it whenever the page
+   runs under the status bar and nothing solid is pinned to the top edge. It cannot be seen in any emulation. Two guards:
+   a solid full-width strip pinned to the top edge (WebKit reads its colour and skips the blur), and the header row moved
+   40 px down, clear of the blur's reach if the strip is ignored. Only in the installed app (html.hsapp, set at launch). */
+.topedge{display:none}
+html.hsapp .topedge{display:block;position:fixed;top:0;left:0;right:0;height:max(12px,env(safe-area-inset-top,0px));z-index:2147483000;background-color:var(--bg)}
+html.hsapp .topedge::after{content:"";position:absolute;left:0;right:0;top:100%;height:40px;background:linear-gradient(var(--bg),transparent);pointer-events:none}
+html.hsapp .nav{padding-top:40px}
+html.hsapp .skycap{display:none}
 body:not(.deep) .nav{position:relative;top:auto;z-index:3}
 body:not(.deep) .nav.scrolled{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;border-bottom-color:transparent}
 body:not(.deep) .nav.scrolled .nav-title{opacity:0}
@@ -2744,8 +2753,8 @@ dialog.full:has(.wk){background:var(--bg2);--rowbg:var(--bg2)}
 
 <div class="spl" id="spl" aria-hidden="true"><svg viewBox="0 0 512 512"><rect x="128" y="102" width="44" height="308" rx="22" fill="currentColor"/><rect x="340" y="102" width="44" height="308" rx="22" fill="currentColor"/><path class="pl" pathLength="1" d="M80 268H170L205 190L250 345L290 228L315 268H430" fill="none" stroke="var(--run)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
 <script>/* Center the launch mark on the physical screen like the iOS launch image. In the home-screen app the page can start below the status bar (no top safe area) or end above the home indicator, and iOS can settle that size after the first frame; stretch the cover by the missing height on that side, again on every resize. */
-(function(){var s=document.getElementById("spl");if(!s)return;function fit(){if(!s.isConnected){removeEventListener("resize",fit);return;}var p=document.createElement("div");p.style.cssText="position:fixed;top:0;padding-top:env(safe-area-inset-top,0px);visibility:hidden";document.body.appendChild(p);var t=p.offsetHeight;p.remove();var d=screen.height-innerHeight;s.style.top=s.style.bottom="";if(d>4&&d<120){if(t>0)s.style.bottom=-d+"px";else s.style.top=-d+"px";}}fit();addEventListener("resize",fit);})();</script>
-<div class="sky" id="sky" aria-hidden="true"><i></i><i></i><i></i></div><div class="skycap" aria-hidden="true"><div class="sky"><i></i><i></i><i></i></div></div>
+if(navigator.standalone===true)document.documentElement.classList.add("hsapp");(function(){var s=document.getElementById("spl");if(!s)return;function fit(){if(!s.isConnected){removeEventListener("resize",fit);return;}var p=document.createElement("div");p.style.cssText="position:fixed;top:0;padding-top:env(safe-area-inset-top,0px);visibility:hidden";document.body.appendChild(p);var t=p.offsetHeight;p.remove();var d=screen.height-innerHeight;s.style.top=s.style.bottom="";if(d>4&&d<120){if(t>0)s.style.bottom=-d+"px";else s.style.top=-d+"px";}}fit();addEventListener("resize",fit);})();</script>
+<div class="sky" id="sky" aria-hidden="true"><i></i><i></i><i></i></div><div class="skycap" aria-hidden="true"><div class="sky"><i></i><i></i><i></i></div></div><div class="topedge" aria-hidden="true"></div>
 <header class="nav" id="nav"><div class="nav-in"><div class="nav-l"><button class="gbtn" id="planBtn" type="button" data-act="toplan" aria-label="Plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg></button><button class="gbtn" id="backBtn" type="button" data-act="back" aria-label="Back" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div><span class="nav-title" id="navTitle">Today</span><div class="nav-r"><button class="hbtn" id="pageBtn" type="button" hidden></button><button class="gbtn" id="setBtn" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/></svg></button><button class="gbtn" id="coachBtn" type="button" data-act="tocoach" aria-label="Coach"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z"/></svg></button></div></div></header>
 <div id="stage"><div class="wrap"><main id="view"><h1 class="large dt1">Today</h1><div class="sub">Loading your plan…</div></main></div></div>
 
@@ -4105,7 +4114,7 @@ function effortRunId(d){ const rr=runsOn(d), t=todayISO(); if(d>t||d<addDays(t,-
   return rr.slice().sort((a,b)=>(+b.miles||0)-(+a.miles||0))[0].id; }
 /* Effort is a 1 to 10 scale (one tap, like the check-in); the pick rides in a hidden box so the forms read it like any field. */
 function effortScale(r, sec){ const e=r&&+r.effort>=1?+r.effort:null;
-  return `<div class="${sec?"sec ":""}group feel one eff"><div><div class="q" id="lE">Effort <span>easy → all out</span></div><div class="scale" role="group" aria-labelledby="lE">${[1,2,3,4,5,6,7,8,9,10].map(v=>`<button type="button" data-eff="${v}" aria-pressed="${e===v}">${v}</button>`).join("")}</div></div><input id="rEff" type="hidden" value="${e||""}"></div>`; }
+  return `<div class="${sec?"sec ":""}group feel one eff"><div><div class="cklbl" id="lE">Effort<span class="hint">easy to all out</span></div><div class="scale" role="group" aria-labelledby="lE">${[1,2,3,4,5,6,7,8,9,10].map(v=>`<button type="button" data-eff="${v}" aria-pressed="${e===v}">${v}</button>`).join("")}</div></div><input id="rEff" type="hidden" value="${e||""}"></div>`; }
 const OPT_EFF=["segPaceSec","inclinePct","speedMph","reps"];
 /* The workout-detail boxes show only when the run asks for them: a planned session that is not easy, long or recovery (or whose
    target says what to log), or a run that already carries one of the values. */
@@ -4773,7 +4782,7 @@ function viewRunPage(id) {
   ${r.awaitWatch ? `<div class="callout" style="margin-top:14px"><div class="h">${ICON.run} Waiting for your watch</div><p>Time, pace and heart rate arrive with the next sync. The planned distance is counted now.</p></div>` : ""}
   <div class="g3"><div><small>Distance</small><b>${ranMi(r.miles)}</b><u>mi</u></div>${cell("Time", r.timeSec ? fmtTime(r.timeSec) : null)}${cell("Avg pace", pc ? fmtPace(pc) : null, pc ? "/mi" : "")}${cell("Avg HR", r.avgHR ? (hot ? `<span class="hot">${r.avgHR}${GLY.attn}<span class="vh"> over cap</span></span>` : r.avgHR) : null, r.avgHR ? "bpm" : "")}${cell("Max HR", r.maxHR || null, r.maxHR ? "bpm" : "")}<button type="button" data-act="runedit" data-id="${esc(r.id)}" aria-label="Effort${eff ? ` ${eff} out of 10` : ", add"}"><small>Effort</small>${eff ? `<b>${eff}</b><u>of 10</u>` : `<span class="addv">Add effort</span>`}</button></div>
   ${hot ? `<div class="foot" style="padding:0">Easy runs stay under ${h.cap} bpm. Slow down or walk the hills next time.</div>` : ""}
-  <div class="pgrp">${hand ? row("Day", esc(longDay(r.date)), "runday") : ""}${row("Notes", r.notes ? esc(r.notes) : "None yet", "runedit")}${row("Shoes", g ? esc(g.name) : "None set", gearItems().some((x) => !x.retired) ? "runshoe" : "")}${row("Treadmill", "", "runtm", `<span class="sw${r.treadmill ? " on" : ""}" aria-hidden="true"><i></i></span>`).replace('class="prow"', `class="prow" role="switch" aria-checked="${!!r.treadmill}"`)}</div>
+  <div class="pgrp">${hand ? row("Change day", "", "runday") : ""}${row("Notes", r.notes ? esc(r.notes) : "None yet", "runedit")}${row("Shoes", g ? esc(g.name) : "None set", gearItems().some((x) => !x.retired) ? "runshoe" : "")}${row("Treadmill", "", "runtm", `<span class="sw${r.treadmill ? " on" : ""}" aria-hidden="true"><i></i></span>`).replace('class="prow"', `class="prow" role="switch" aria-checked="${!!r.treadmill}"`)}</div>
   ${plan || ex ? `<div class="pgrp facts">${plan}${ex}</div>` : ""}
   ${hand ? `<div class="pgrp"><button class="prow del" type="button" data-act="rundelask" data-id="${esc(r.id)}">Delete this run</button></div>` : ""}`;
 }
@@ -6381,9 +6390,11 @@ function updList(){ const ups=[...logUpdates()].sort((a,b)=>String(b.date+b.id).
    (r29). Nothing on line 1 prints two hyphens, read out as "No data". */
 const CK_NIL='<span aria-hidden="true">--</span><span class="vh">No data</span>';
 const ckFacts=d=>CK_Q.map(([k,lab])=>d[k]!=null?`${lab} ${esc(String(d[k]))}`:"").filter(Boolean).join(" · ");
-const ckLine2=d=>{ const n=typeof d.note==="string"?d.note.trim():"", w=[d.sleep!=null?`Sleep ${esc(String(d.sleep))} h`:"", d.hrv!=null?`HRV ${esc(String(d.hrv))}`:"", d.rhr!=null?`RHR ${esc(String(d.rhr))}`:""].filter(Boolean).join(" · "); return n||w?`<div class="s l1">${n?esc(n):w}</div>`:""; };
+/* Two lines a day (the date, then the answers), a third only for a note. The night's numbers stand in when no question was answered. */
+const ckNight=d=>[d.sleep!=null?`Sleep ${esc(String(d.sleep))} h`:"", d.hrv!=null?`HRV ${esc(String(d.hrv))}`:"", d.rhr!=null?`RHR ${esc(String(d.rhr))}`:""].filter(Boolean).join(" · ");
+const ckLine2=d=>{ const n=typeof d.note==="string"?d.note.trim():""; return n?`<div class="s l1">${esc(n)}</div>`:""; };
 function checkinList(){ const ds=Object.values(S.daily).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30);
-  openSheet(navBar(navBtn("close","Close"),"Check-ins","")+`<div class="sh-body"><div class="group">${ds.map(d=>`<div class="row"><div class="main"><div class="t">${esc(fmtDate(d.date))}</div><div class="s l1">${ckFacts(d)||CK_NIL}</div>${ckLine2(d)}</div></div>`).join("")||'<div class="empty">No check-ins yet.</div>'}</div></div>`); }
+  openSheet(navBar(navBtn("close","Close"),"Check-ins","")+`<div class="sh-body"><div class="group">${ds.map(d=>`<div class="row"><div class="main"><div class="t">${esc(fmtDate(d.date))}</div><div class="s l1">${ckFacts(d)||ckNight(d)||CK_NIL}</div>${ckLine2(d)}</div></div>`).join("")||'<div class="empty">No check-ins yet.</div>'}</div></div>`); }
 function goalSheet(i){
   const items=(S.goals&&S.goals.items)||[], it=i==="new"?{title:"",detail:""}:items[+i]||{title:"",detail:""};
   openSheet(navBar(navBtn("close","Cancel"),i==="new"?"New goal":"Goal",navBtn("goalsave","Save",`data-i="${esc(i)}"`))+`<div class="sh-body"><div class="group">
@@ -7581,6 +7592,6 @@ window.addEventListener("hashchange",()=>{ const r=route(location.hash.slice(1))
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.30.1329";</script>
+<script>window.FP_VERSION="2026.12.30.2133";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>
