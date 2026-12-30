@@ -684,7 +684,8 @@ for(const scheme of ['light','dark']){
  await pg.evaluate(o=>{__store['requests/r1']=o;__rt({eventType:'UPDATE',new:{coll:'requests',id:'r1',data:o}});},seed['requests/r1']);await W(200);
  await pg.tap('#view [data-act="compose"]');await W(300);
  ok(P+'Message the coach opens the thread with four one-tap messages and More',(await pg.textContent('.sh-nav .ttl'))==='Coach'&&(await pg.$$eval('.sh [data-act="reqtpl"]',x=>x.map(e=>e.textContent).sort().join('|')))==='PT update|Something hurts|Swap an exercise|Tired today'&&!!(await pg.$('.sh [data-act="chipsall"]')));
- ok(P+'thread chips, Attach and Send are at least 44 px tall',await pg.evaluate(()=>[...document.querySelectorAll('.sh .chip, .sh [data-act="threadsend"], .sh [data-act="attach"], .sh label[for="fileIn"]')].every(e=>e.getBoundingClientRect().height>=44)));
+ // Heights are rounded to 0.01 px: while the sheet is still rising the browser reports 43.99997 or 44.00006 for a 44 px chip (float error under the transform).
+ ok(P+'thread chips, Attach and Send are at least 44 px tall',await pg.evaluate(()=>[...document.querySelectorAll('.sh .chip, .sh [data-act="threadsend"], .sh [data-act="attach"], .sh label[for="fileIn"]')].every(e=>Math.round(e.getBoundingClientRect().height*100)/100>=44)));
  ok(P+'the compose box is focused',await pg.evaluate(()=>document.activeElement&&document.activeElement.id==='reqText'));
  await pg.tap('.sh [data-act="chipsall"]');await W(200);ok(P+'More shows every template',(await pg.$$('.sh [data-act="reqtpl"]')).length>=6);
  await pg.fill('#reqText','');await pg.tap('[data-act="reqtpl"] >> nth=0');await W(150);ok(P+'a one-tap message fills the box ready to send',(await pg.inputValue('#reqText'))==='Tired today. Please ease the next few days.');
@@ -4595,6 +4596,149 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
     ok("r28 L11: warm-up moves are one grouped card with hairlines between, 11 px above Up next, doses written with ×", !wu || (wu.n >= 1 && wu.line && (wu.gap === 11 || wu.gap === null) && !wu.x.length), JSON.stringify(wu));
   } else ok("r28 L11: (no lift to start in the fixtures, n/a)", true);
   ok("r28 checks: no script errors", errs.length === 0, errs.join("|"));
+  await ctx.close();
+}
+// ---- r29 design review (owner approved Dec 30): the run page, the check-in sheets and lists, the planned-run sheet, sheet padding ----
+// Every check runs on every date: the runs, plan rows and check-ins it reads are put here, on days counted back from today.
+{
+  const { ctx, pg, errs } = await openAt0(FP_NOW);
+  const put = (k, v) => pg.evaluate(([k, v]) => { const [c, ...r] = k.split("/"), id = r.join("/"); if (v === null) { delete __store[k]; __rt({ eventType: "DELETE", old: { coll: c, id } }); } else { __store[k] = v; __rt({ eventType: "UPDATE", new: { coll: c, id, data: v } }); } }, [k, v]);
+  const get = (k) => pg.evaluate((k) => (__store[k] === undefined ? null : JSON.parse(JSON.stringify(__store[k]))), k);
+  const act = async (a, ds) => { await shClose(pg); await pg.evaluate(([a, ds]) => { const b = document.createElement("button"); b.dataset.act = a; Object.assign(b.dataset, ds || {}); document.getElementById("view").appendChild(b); b.click(); b.remove(); }, [a, ds]); await W(350); };
+  // a token's colour as the browser computes it (as text colour, or as a background)
+  const tok = (k, bg) => pg.evaluate(([k, bg]) => { const t = document.createElement("i"); t.style[bg ? "backgroundColor" : "color"] = `var(${k})`; document.body.appendChild(t); const c = getComputedStyle(t)[bg ? "backgroundColor" : "color"]; t.remove(); return c; }, [k, bg]);
+  const LABEL = await tok("--label"), LABEL3 = await tok("--label-3"), GLASS = await tok("--glass", 1), HAIR = await tok("--hair", 1);
+  const dayTxt = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  const D1 = addD(TDAY, -3), D2 = addD(TDAY, -4), D3 = addD(TDAY, -5), D4 = addD(TDAY, -6);
+  for (const d of [D1, D2, D3, D4]) for (const k of await pg.evaluate((d) => Object.keys(__store).filter((k) => k.startsWith("runs/") && __store[k].date === d), d)) await put(k, null);
+  const bare = async (d) => { const p = (await get("plan/" + d)) || { date: d }; delete p.run; return p; };
+  const easy = { miles: 3, label: "Easy 3 mi", detail: "Easy, HR under 143. HR under 143. HR under 150. Stop if anything hurts", target: { kind: "easy", label: "Easy: heart rate under 143", hr: { max: 143 } } };
+  await put("plan/" + D1, Object.assign(await bare(D1), { run: easy }));
+  await put("plan/" + D2, await bare(D2));
+  await put("plan/" + D3, Object.assign(await bare(D3), { run: easy }));
+  await put("plan/" + D4, await bare(D4));
+  await put("settings/gear", { items: [] });
+  const LONG = "6 x 400 m hills with a slow jog back down the hill between each one";
+  await put("runs/r29w", { date: D1, miles: 3, timeSec: 1800, avgHR: 150, maxHR: 160, long: false, source: "watch", startedAt: D1 + " 07:05", elevFt: 45, reps: LONG });
+  await put("runs/r29h", { date: D2, miles: 3.2, timeSec: 1830, source: "manual", notes: "" });
+  await put("runs/r29a", { date: D4, miles: 4, timeSec: null, avgHR: null, maxHR: null, source: "manual", awaitWatch: true, notes: "" });
+  await W(400);
+  const page = async (id) => {
+    await act("rundetail", { id }); await settled(pg); await W(250);
+    return pg.evaluate(() => {
+      const v = document.getElementById("view"), box = (e) => (e ? e.getBoundingClientRect() : null), fs = (e) => (e ? getComputedStyle(e) : null);
+      const cells = Object.fromEntries([...v.querySelectorAll(".g3 > *")].map((c) => { const s = c.querySelector("small"), val = c.querySelector("b, .na, .addv"), na = c.querySelector(".na"), vh = c.querySelector(".vh"), u = c.querySelector("u");
+        return [s.textContent, { b: (c.querySelector("b") || {}).textContent || "", u: u ? u.textContent : "", ufs: u ? fs(u).fontSize : "", na: na ? na.textContent : "", naHid: !!na && na.getAttribute("aria-hidden") === "true", vh: vh ? vh.textContent : "", addv: (c.querySelector(".addv") || {}).textContent || "", top: box(s).top, vmid: val ? box(val).top + box(val).height / 2 : null, vh24: val ? box(val).height : null, txt: c.textContent }]; }));
+      const grps = [...v.querySelectorAll(".pgrp")];
+      const rows = [...v.querySelectorAll(".pgrp .prow")].map((r) => { const b = r.querySelector("b"), sp = r.querySelector(":scope > span.l1"), sm = r.querySelector("small");
+        return { k: b ? b.textContent : r.textContent, tag: r.tagName, kv: r.classList.contains("kv"), act: r.dataset.act || "", small: sm ? sm.textContent : "", val: sp ? sp.textContent : "", chev: !!r.querySelector(".chev"), grp: grps.indexOf(r.closest(".pgrp")), facts: r.closest(".pgrp").classList.contains("facts"),
+          geo: sp ? { one: box(sp).height <= 24, cut: sp.scrollWidth > sp.clientWidth + 1, gap: Math.round(box(sp).left - box(b).right), inRow: box(sp).right <= box(r).right + 0.5, right: Math.abs(box(sp).right - box(r).right) <= 2.5, label: b.scrollWidth <= b.clientWidth + 1 && box(b).height <= 24, bw: fs(b).fontWeight, sfs: fs(sp).fontSize, h: Math.round(box(r).height) } : null }; });
+      const foot = v.querySelector(".g3 ~ .foot"), co = v.querySelector(".pk ~ .callout"), cp = co && co.querySelector("p"), g3 = v.querySelector(".g3");
+      return { h1: v.querySelector("h1.large").textContent, sub: v.querySelector(".sub15").textContent, cells, rows,
+        foot: foot ? { t: foot.textContent, dx: Math.round(box(foot).left - box(g3).left), pad: fs(foot).paddingLeft } : null,
+        callout: co ? { bg: fs(co).backgroundColor, bw: fs(co).borderTopWidth, bc: fs(co).borderTopColor, pad: fs(co).padding, p: fs(cp).fontSize } : null };
+    });
+  };
+  const SUB = /^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}( · \d{1,2}:\d\d [AP]M)? · /;
+  // the watch run: planned easy day, over the cap, with an elevation and a long stored value
+  const w = await page("r29w");
+  ok("r29 fix 5: a watch run's subtitle is the date, the start time, then where it came from; it has no Day row (the day is not editable there)", w.sub === `${dayTxt(D1)} · 7:05 AM · From your watch` && !w.rows.some((r) => r.k === "Day"), JSON.stringify([w.sub, w.rows.map((r) => r.k)]));
+  ok("r29 fix 7: Avg pace prints the pace as the number and /mi once, as a unit beside it (the size of mi and bpm)", /^\d{1,2}:\d\d$/.test(w.cells["Avg pace"].b) && w.cells["Avg pace"].u === "/mi" && w.cells["Avg pace"].txt.split("/mi").length === 2 && w.cells["Avg pace"].ufs === w.cells["Distance"].ufs, JSON.stringify(w.cells["Avg pace"]));
+  ok("r29 fix 8: with no effort the cell says Add effort (never + Add), its label level with the other labels in the row", w.cells.Effort.addv === "Add effort" && Math.abs(w.cells.Effort.top - w.cells["Max HR"].top) <= 0.5 && w.cells.Effort.vh24 === 24, JSON.stringify([w.cells.Effort, w.cells["Max HR"].top]));
+  ok("r29 fix 9: the over-cap advice starts at the page's left edge, not 16 px in", !!w.foot && /^Easy runs stay under 143 bpm/.test(w.foot.t) && w.foot.dx === 0 && w.foot.pad === "0px", JSON.stringify(w.foot));
+  const facts = w.rows.filter((r) => r.facts), acts = w.rows.filter((r) => !r.facts);
+  ok("r29 fix 6: Plan, Elevation gain and Reps are read-only facts (label and value on one line, no chevron, not a button) in their own group after the action rows", facts.map((r) => r.k).join() === "Plan,Elevation gain,Reps" && facts.every((r) => r.kv && r.tag === "DIV" && !r.chev && !r.small && !r.act && r.geo.bw === "400" && r.geo.sfs === "15px" && r.geo.h >= 44 && r.geo.right) && acts.map((r) => r.k).join() === "Notes,Shoes,Treadmill" && Math.min(...facts.map((r) => r.grp)) > Math.max(...acts.map((r) => r.grp)) && facts[0].val === "3 mi · Above easy HR" && facts[1].val === "45 ft", JSON.stringify(w.rows));
+  const fits = [];
+  for (const vw of [375, 320]) { await pg.setViewportSize({ width: vw, height: 664 }); await W(250); const p2 = await page("r29w"); fits.push(...p2.rows.filter((r) => r.facts).map((r) => ({ vw, k: r.k, ...r.geo }))); }
+  await pg.setViewportSize(devices["iPhone 13"].viewport); await W(250);
+  ok("r29 fix 6: at 375 and 320 a fact stays on one line inside its row with 12 px or more from its label; the plan and elevation print whole and a long value ends in an ellipsis", fits.length === 6 && fits.every((f) => f.one && f.inRow && f.gap >= 12 && f.label && (f.k === "Reps" ? f.cut : !f.cut)), JSON.stringify(fits));
+  // the hand entry on a day with no planned run
+  const h = await page("r29h");
+  ok("r29 fix 5: a run with no name of its own is titled by its distance; a hand entry says Logged by hand and keeps its Day row", h.h1 === "3.2 mi run" && SUB.test(h.sub) && h.sub === `${dayTxt(D2)} · Logged by hand` && h.rows.some((r) => r.k === "Day" && r.act === "runday" && r.tag === "BUTTON"), JSON.stringify([h.h1, h.sub, h.rows.map((r) => r.k + ":" + r.act)]));
+  ok("r29 fix 4: with no shoes the Shoes row says None set, and a missing reading is two quiet hyphens read out as No data", h.rows.find((r) => r.k === "Shoes").small === "None set" && ["Avg HR", "Max HR"].every((k) => h.cells[k].na === "--" && h.cells[k].naHid && h.cells[k].vh === "No data"), JSON.stringify([h.rows.find((r) => r.k === "Shoes"), h.cells["Avg HR"], h.cells["Max HR"]]));
+  // the run still waiting for the watch
+  const a = await page("r29a"), empt = ["Time", "Avg pace", "Avg HR", "Max HR"];
+  ok("r29 fix 4: a run waiting for the watch shows -- in each empty cell (the callout says it is waiting, the cells do not repeat it)", a.h1 === "4.0 mi run" && empt.every((k) => a.cells[k].na === "--" && a.cells[k].naHid && a.cells[k].vh === "No data" && !/Waiting/.test(a.cells[k].txt)), JSON.stringify(empt.map((k) => a.cells[k].txt)));
+  ok("r29 fix 8: the empty Effort cell sits on the same 24 px line as the -- beside it", a.cells.Effort.addv === "Add effort" && Math.abs(a.cells.Effort.vmid - a.cells["Max HR"].vmid) <= 1 && a.cells.Effort.vh24 === 24 && Math.abs(a.cells.Effort.top - a.cells["Max HR"].top) <= 0.5, JSON.stringify([a.cells.Effort, a.cells["Max HR"]]));
+  ok("r29 fix 10: the waiting callout is glass with a hairline, 16 by 18 px padding and 15 px text, as the callouts in the sheets", !!a.callout && a.callout.bg === GLASS && a.callout.bw === "1px" && a.callout.bc === HAIR && a.callout.pad === "16px 18px" && a.callout.p === "15px", JSON.stringify([a.callout, GLASS, HAIR]));
+  // --- the planned-run sheet ---
+  await go0(pg, "run"); await W(250);
+  const sess = async (d) => { await act("sess", { d, k: "run" }); return pg.evaluate(() => ({ open: document.getElementById("dlg").open, st: [...document.querySelectorAll("#sh .g3 > div")].map((c) => [c.querySelector("small").textContent, c.querySelector("b").childNodes[0].textContent, (c.querySelector("u") || {}).textContent || ""]), li: [...document.querySelectorAll("#sh ul.bl li")].map((e) => e.textContent) })); };
+  const s3 = await sess(D3), cap = s3.st.find((x) => x[0] === "HR cap");
+  ok("r29 fix 14: a planned run's sheet prints the cap once, as the HR cap stat in bpm; a bullet that only repeats that number (Easy, HR under 143 or HR under 143) is gone and the other bullets stay", s3.open && !!cap && cap[1] === "143" && cap[2] === "bpm" && !s3.st.some((x) => /under/.test(x[1]) || x[0] === "Heart rate") && s3.li.join("|") === "HR under 150|Stop if anything hurts", JSON.stringify(s3));
+  const s1 = await sess(D1);
+  ok("r29 fix 14: a done run's sheet prints its distance to one decimal, as the run page does", s1.open && s1.st[0][0] === "Distance" && s1.st[0][1] === "3.0" && s1.st[0][2] === "mi", JSON.stringify(s1.st));
+  await shClose(pg);
+  // --- sheets: 16 px under the last control ---
+  const pad = async (open) => { await open(); await W(200); const r = await pg.evaluate(() => { const b = document.querySelector("#sh .sh-body"), d = document.getElementById("dlg"), l = b && b.lastElementChild; return b ? { pb: getComputedStyle(b).paddingBottom, gap: Math.round(b.getBoundingClientRect().bottom - l.getBoundingClientRect().bottom), whole: b.scrollHeight <= b.clientHeight + 1, on: d.getBoundingClientRect().bottom <= innerHeight + 0.5 } : null; }); await shClose(pg); return r; };
+  await go0(pg, "today"); await W(250);
+  const pads = { plus: await pad(async () => { await shClose(pg); await pg.tap("#logBtn"); await W(300); }), checkin: await pad(() => act("checkin")), weight: await pad(() => act("weight")), day: await pad(() => act("logday")), sess: await pad(() => act("sess", { d: D3, k: "run" })) };
+  ok("r29 fix 15: every sheet ends 16 px under its last control (plus the home indicator's inset); the + menu, the check-in and the weight sheet show whole with nothing cut off", Object.values(pads).every((p) => p && p.pb === "16px" && p.on) && ["plus", "checkin", "weight"].every((k) => pads[k].gap === 16 && pads[k].whole), JSON.stringify(pads));
+  await pg.evaluate(() => { try { localStorage.removeItem("fp-draft"); } catch (_) {} });
+  // --- the two check-in forms ask the same three questions in the same words and style ---
+  const labels = (root) => pg.evaluate((root) => [...document.querySelectorAll(root + " .cklbl")].map((l) => { const a = l.children[0], hnt = l.querySelector(".hint"), ca = getComputedStyle(l), ch = getComputedStyle(hnt); return [a.textContent, hnt.textContent, ca.fontSize, ca.fontWeight, ca.color, ch.fontSize, ch.fontWeight, ch.color]; }), root);
+  await act("checkin"); const lq = await labels("#sh");
+  await act("logday"); const ld = await labels("#sh #dScales");
+  const df = await pg.evaluate(() => ({ ids: ["dEn", "dSo", "dMo"].map((i) => { const e = document.getElementById(i); return e ? e.type + ":" + document.querySelectorAll(`#sh [data-dsc="${i}"]`).length : ""; }).join(), txt: document.getElementById("dScales").innerText,
+    nums: ["dSl", "dHrv", "dRhr", "dWt"].map((i) => { const e = document.getElementById(i); return { h: Math.round(e.getBoundingClientRect().height), ph: e.getAttribute("placeholder") }; }),
+    line: (() => { const r = document.getElementById("dHrv").closest(".frow"), c = getComputedStyle(r, "::before"); return { h: c.height, l: c.left, r: c.right, bg: c.backgroundColor }; })() }));
+  ok("r29 fix 1: the other-day form asks Energy, Soreness and Mood with the + sheet's words (flat to great, none to very sore, low to great), no arrows, on the same hidden boxes", ld.length === 3 && ld.map((x) => x[0] + ": " + x[1]).join("|") === "Energy: flat to great|Soreness: none to very sore|Mood: low to great" && JSON.stringify(ld.map((x) => x.slice(0, 2))) === JSON.stringify(lq.map((x) => x.slice(0, 2))) && df.ids === "hidden:5,hidden:6,hidden:5" && !/→|Motivation|Leg soreness/.test(df.txt), JSON.stringify([ld, lq, df.ids]));
+  ok("r29 fix 13: a check-in question is 15 px semibold in the label colour with its hint 13 px regular and quiet, the same in both forms", lq.length === 3 && [...lq, ...ld].every((x) => x[2] === "15px" && x[3] === "600" && x[4] === LABEL && x[5] === "13px" && x[6] === "400" && x[7] === LABEL3), JSON.stringify([lq[0], ld[0], LABEL, LABEL3]));
+  ok("r29 fix 11: the other-day form's number boxes are 44 px tall with no Optional placeholder (the group's heading says optional)", df.nums.every((n) => n.h >= 44 && n.ph === null), JSON.stringify(df.nums));
+  ok("r29 fix 12: form rows are split by the 1 px hairline inset 16 px on both sides, as list rows are", df.line.h === "1px" && df.line.l === "16px" && df.line.r === "16px" && df.line.bg === HAIR, JSON.stringify([df.line, HAIR]));
+  const d0 = await get("daily/" + TDAY);
+  await pg.evaluate(() => { const b = document.querySelector('#sh [data-dsc="dMo"][data-v="4"]'); if (b.getAttribute("aria-pressed") !== "true") b.click(); });
+  await pg.tap(".sh .fsave"); await W(500);
+  const dm = await get("daily/" + TDAY);
+  ok("r29 fix 1: Mood in the other-day form still saves to the motivation field (stored names unchanged)", !!dm && dm.motivation === 4 && !("mood" in dm), JSON.stringify(dm));
+  await shClose(pg); await put("daily/" + TDAY, d0); await pg.evaluate(() => { try { localStorage.removeItem("fp-draft"); localStorage.removeItem("fp-feel"); } catch (_) {} }); await W(300);
+  // the placeholder style, read on the run edit's workout boxes (the same .frow rule sizes them)
+  await act("runedit", { id: "r29h" });
+  const ph = await pg.evaluate(() => { const e = document.getElementById("rInc"); if (!e) return null; const c = getComputedStyle(e, "::placeholder"); return { col: c.color, w: c.fontWeight, mh: getComputedStyle(e).minHeight }; });
+  ok("r29 fix 11: a form box's placeholder is quiet regular text, and the run edit's workout boxes are 44 px too", !!ph && ph.col === LABEL3 && ph.w === "400" && ph.mh === "44px", JSON.stringify([ph, LABEL3]));
+  await pg.evaluate(() => { const d = document.getElementById("dlg"); if (d.open) d.close(); try { localStorage.removeItem("fp-draft"); } catch (_) {} }); await W(300);
+  // --- the check-in note: a two-line box; its typed-text draft ---
+  const NOTE = "Slept badly, left calf tight after the hill run yesterday";
+  const ck = () => pg.evaluate(() => { const e = document.getElementById("ckNote"), d = JSON.parse(localStorage.getItem("fp-draft") || "null"); return e ? { tag: e.tagName, rows: e.getAttribute("rows"), max: e.getAttribute("maxlength"), v: e.value, ch: e.clientHeight, sh: e.scrollHeight, open: document.getElementById("dlg").open, draft: d && d.v && "ckNote" in d.v ? d.v.ckNote : null } : null; });
+  await put("daily/" + TDAY, Object.assign({ date: TDAY }, d0 || {}, { energy: null, soreness: null, motivation: null, note: "" })); await W(300);
+  await act("checkin"); await pg.fill("#ckNote", NOTE); await W(150);
+  const n1 = await ck();
+  ok("r29 fix 2: the check-in note is a two-line box (280 characters at most) that shows a two-line note whole instead of clipping it", !!n1 && n1.tag === "TEXTAREA" && n1.rows === "2" && n1.max === "280" && n1.ch >= 60 && n1.sh <= n1.ch + 1, JSON.stringify(n1));
+  await pg.focus("#ckNote"); await pg.keyboard.press("End"); await pg.keyboard.press("Enter"); await W(150);
+  const n2 = await ck();
+  await pg.fill("#ckNote", NOTE); await pg.tap('#sh [data-act="cknot"]'); await W(400);
+  await act("checkin"); const n3 = await ck();
+  ok("r29 fix 2: Return in the note adds a line and leaves the sheet open; Not now keeps the typed note for later today", !!n2 && n2.open && n2.v === NOTE + "\n" && !!n3 && n3.v === NOTE, JSON.stringify([n2, n3]));
+  await pg.tap('#sh [data-act="ckpick"][data-k="energy"][data-v="4"]'); await pg.tap('#sh [data-act="cksave"]'); await W(500);
+  const sv = await get("daily/" + TDAY), dr = await pg.evaluate(() => localStorage.getItem("fp-draft"));
+  ok("r29 fix 2: Save writes the note and the pick, and the typed-text draft of the note goes with it", !!sv && sv.note === NOTE && sv.energy === 4 && !/ckNote/.test(dr || ""), JSON.stringify([sv && [sv.note, sv.energy], dr]));
+  await pg.evaluate(() => document.querySelectorAll(".toast").forEach((t) => t.remove()));
+  // a saved note must not come back in a later, empty check-in (it used to ride in fp-draft for three days)
+  await put("daily/" + TDAY, Object.assign({}, sv, { note: "", energy: null })); await W(300);
+  await act("checkin"); const n4 = await ck();
+  ok("r29 draft: after a save the next empty check-in opens with an empty note, not the one saved before", !!n4 && n4.v === "" && n4.draft === null, JSON.stringify(n4));
+  await pg.tap('#sh [data-act="cknot"]'); await W(300);
+  const setDraft = (ago, v) => pg.evaluate(([ago, v]) => localStorage.setItem("fp-draft", JSON.stringify({ key: "Check-in|undefined", at: Date.now() - ago, v: { ckNote: v } })), [ago, v]);
+  await setDraft(26 * 3600e3, "Typed on an earlier day");
+  await act("checkin"); const n5 = await ck();
+  await pg.tap('#sh [data-act="cknot"]'); await W(300);
+  await setDraft(60e3, "Typed before the app closed");
+  await act("checkin"); const n6 = await ck();
+  ok("r29 draft: a note typed on an earlier day is not put into today's check-in, while one typed today and never saved still comes back", !!n5 && n5.v === "" && n5.draft === null && !!n6 && n6.v === "Typed before the app closed", JSON.stringify([n5, n6]));
+  await pg.evaluate(() => { const d = document.getElementById("dlg"); if (d.open) d.close(); try { localStorage.removeItem("fp-draft"); } catch (_) {} }); await W(300);
+  // --- the check-ins list ---
+  const LNOTE = "Left calf tight after the hill run, slept badly and woke twice in the night, legs heavy on the stairs";
+  await put("daily/" + D1, { date: D1, energy: 4, soreness: 2, motivation: 3, sleep: 7.3, hrv: 48, rhr: 58 });
+  await put("daily/" + D2, { date: D2, energy: 3, sleep: 6.9, hrv: 51, rhr: 57, note: LNOTE });
+  await put("daily/" + D3, { date: D3, sleep: 7.1 });
+  await W(300); await act("checkins");
+  const cl = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll("#sh .sh-body .row")].map((r) => [r.querySelector(".t").textContent, [...r.querySelectorAll(".s")].map((e) => ({ t: e.textContent, l1: e.classList.contains("l1"), one: e.getBoundingClientRect().height <= 20, cut: e.scrollWidth > e.clientWidth + 1, hid: (e.querySelector('[aria-hidden="true"]') || {}).textContent || "", vh: (e.querySelector(".vh") || {}).textContent || "" }))])));
+  const c1 = cl[dayTxt(D1)] || [], c2 = cl[dayTxt(D2)] || [], c3 = cl[dayTxt(D3)] || [];
+  ok("r29 fix 3: a check-in row prints Energy, Soreness and Mood on line 1 and the night (sleep, HRV, resting HR) on line 2", c1.length === 2 && c1[0].t === "Energy 4 · Soreness 2 · Mood 3" && c1[1].t === "Sleep 7.3 h · HRV 48 · RHR 58" && c1.every((x) => x.l1 && x.one && !x.cut), JSON.stringify(c1));
+  ok("r29 fix 3: with a note, line 2 is the note on one line ending in an ellipsis", c2.length === 2 && c2[0].t === "Energy 3" && c2[1].t === LNOTE && c2[1].l1 && c2[1].one && c2[1].cut, JSON.stringify(c2));
+  ok("r29 fix 3: a day with no answers shows -- (read out as No data) on line 1, never the words at text size", c3.length === 2 && c3[0].hid === "--" && c3[0].vh === "No data" && c3[1].t === "Sleep 7.1 h", JSON.stringify(c3));
+  await shClose(pg);
+  ok("r29 checks: no script errors", errs.length === 0, errs.join("|"));
   await ctx.close();
 }
 ok('no em dashes',!html.includes('\u2014'));
