@@ -1246,8 +1246,9 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
    return {max:Math.max(...its.map(e=>e.getBoundingClientRect().height)),one:tx.length>0&&tx.every(e=>e.getBoundingClientRect().height<=24&&getComputedStyle(e).whiteSpace==='nowrap'),chk:document.querySelectorAll('#view .pd.td .it .chk').length};});
   ok(P+'Week rows at 320 (rewritten for the prototype rows): each title and line stays on one line, no session row taller than 72 px, a done item carries the check',w.max<=72&&w.one&&w.chk>=1,JSON.stringify(w));
   {const tr=await pg.evaluate(d=>[...document.querySelectorAll('#view .pd .it:not([data-d="'+d+'"]) .tx b')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.textContent),d2);
-   const lt=await pg.$$eval('#view .pd .it .tx b',x=>x.map(e=>e.textContent).filter(t=>/strength|hypertrophy|power|^Day /i.test(t)));
-   ok(P+'Week at 320: no activity line is cut, and lift lines name the session type without the Day letter',!tr.length&&lt.length>0&&lt.every(t=>!/^Day /.test(t)&&/^[A-Z][a-z]+( [a-z]+)?$/.test(t)),JSON.stringify([tr,lt]));}
+   const lt=await pg.$$eval('#view .pd .it .tx b',x=>x.map(e=>e.innerText).filter(t=>/strength|hypertrophy|power|^Day /i.test(t)));
+   // r27 item 13: lifts are "Day X · Name"; under 360 px the "Day X · " part drops out so the line is never cut
+   ok(P+'Week at 320: no activity line is cut, and lift lines name the session type without the Day letter (it drops out under 360 px)',!tr.length&&lt.length>0&&lt.every(t=>!/^Day /.test(t)&&/^[A-Z][a-z]+( [a-z]+)?$/.test(t)),JSON.stringify([tr,lt]));}
   {const want=await pg.evaluate(d=>FPX.numbers(d).ptTitle,d2);const n=(/· (\d+) moves?$/.exec(want||'')||[])[1];if(monOf(d2)!==monOf(TDAY)){await pg.tap('#view [data-act="planwk"][data-n="1"]');await W(300);}const it=await pg.$$eval(`#view [data-act="sess"][data-d="${d2}"][data-k="pt"] .tx`,x=>x.map(e=>[e.querySelector('b').textContent,e.querySelector('small').textContent]));
    ok(P+'a PT line in the Week list reads PT session with the day\'s PT moves counted as Today does (not the words of the plan text)',!!n&&it.length===1&&it[0][0]==='PT session'&&new RegExp('(^| of )'+n+' moves?$').test(it[0][1]),JSON.stringify([want,it]));}
   if(monOf(d2)!==monOf(TDAY)){await pg.tap('#view [data-act="planwk"][data-n="-1"]');await W(300);}
@@ -2787,12 +2788,12 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
   await sel(X);const td=await pg.evaluate(()=>(document.querySelector('#view .tlc .s.tmore')||{}).textContent||''),tdAll=await pg.evaluate(()=>(document.querySelector('#view .tfoc')||document.getElementById('view')).textContent);
   ok('round 3b: a marathon with no coach target shows the goal pace as its target, the program\'s paragraph as details, and with no goal the run sheet row is "Set a goal pace" (opens Paces) while the Today card prints no "not set" line',(set?/^Goal pace \d+:\d\d\/mi$/.test(a.lab||''):a.lab==='Goal pace not set')&&a.para.includes(det)&&b.lab==='Goal pace not set'&&b.act==='paces'&&b.ttl==='Set a goal pace'&&b.para.includes(det)&&td===det&&!/not set/i.test(tdAll),JSON.stringify([a,b,td]));
   await shClose(pg);await put('settings/main',m0);await put('plan/'+X,p0);await W(300);await sel(TDAY);}
- // F: Add effort reads as an action: label colour, semibold, a chevron, a 44 px hit area, and the row keeps the height of the others.
+ // F: Add effort reads as an action: since r27 a small semibold capsule under the pace, and the row keeps the height of the others.
  {const FD=addD(TDAY,-5),fk=await pg.evaluate(d=>Object.keys(__store).filter(k=>k.startsWith('runs/')&&__store[k].date===d).map(k=>[k,__store[k]]),FD);for(const [k] of fk)await put(k,null);
   await put('runs/r3f',{date:FD,miles:3,timeSec:1800,avgHR:140,maxHR:150,long:false,source:'watch'});await W(300);
   await tab('runs');const r=await pg.evaluate(()=>{const rows=[...document.querySelectorAll('#view .rlist .rr')],e=document.querySelector('#view .rr .effs');if(!e)return {n:rows.length};const cs=getComputedStyle(e),sub=getComputedStyle(e.closest('.rr').querySelector('.m small')).color;
-    return {n:rows.length,w:+cs.fontWeight,col:cs.color===sub,chev:!!e.querySelector('svg'),fs:parseFloat(cs.fontSize),hs:[...new Set(rows.map(x=>Math.round(x.getBoundingClientRect().height)))]};});
-  ok('design 5: "Add effort" in a Run history row is quiet state text (regular weight, the subtitle colour, 13 px, no chevron of its own), and run rows keep one height',r.w<=500&&r.col&&!r.chev&&r.fs>=13&&r.hs.length===1,JSON.stringify(r));
+    return {n:rows.length,w:+cs.fontWeight,fill:cs.backgroundColor!=='rgba(0, 0, 0, 0)',round:parseFloat(cs.borderTopLeftRadius)>=e.getBoundingClientRect().height/2-1,chev:!!e.querySelector('svg'),fs:parseFloat(cs.fontSize),hs:[...new Set(rows.map(x=>Math.round(x.getBoundingClientRect().height)))]};});
+  ok('r27 item 6: "Add effort" in a Run history row is a small capsule (semibold 13 px on a glass fill, fully rounded, no chevron of its own), and run rows keep one height',r.w>=600&&r.fill&&r.round&&!r.chev&&r.fs>=13&&r.hs.length===1,JSON.stringify(r));
   await put('runs/r3f',null);for(const [k,v] of fk)await put(k,v);await W(200);}
  ok('round 3b: no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // Round 4 (Dec 25): a day the coach has not written is a day like the others (Up next from the program, Mark done, a dash in the strips,
@@ -2863,8 +2864,31 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
   ok('round 4: a watch run that still needs effort shows its Done check, with "Add effort" as a prompt under its facts (not in place of the check)',dr.ok&&dr.eff==='Add effort'&&dr.act==='runedit:r4w'&&dr.in&&!dr.go,JSON.stringify(dr));
   await tab('runs');const r=await pg.evaluate(()=>{const rows=[...document.querySelectorAll('#view .rlist .rr')],e=document.querySelector('#view .rr .effs');if(!e)return {n:rows.length};const row=e.closest('.rr');
     return {n:rows.length,tag:e.tagName,txt:e.textContent,act:row.dataset.act+':'+row.dataset.id,chevs:row.querySelectorAll('svg.chev').length,btns:row.querySelectorAll('button').length+(row.tagName==='BUTTON'?1:0),h:Math.round(row.getBoundingClientRect().height)};});
-  ok('design 5 (r24: Run history rows as the prototype, no chevron): with a run that needs effort, "Add effort" is the row\'s state under the pace (plain text); the row is one target of 44 px or more and opens the edit',r.tag==='SMALL'&&r.txt==='Add effort'&&r.act==='runedit:r4w'&&r.chevs===0&&r.btns===1&&r.h>=44,JSON.stringify(r));
+  ok('design 5 (r24: Run history rows as the prototype, no chevron): with a run that needs effort, "Add effort" is a small capsule under the pace (r27); the row is one target of 44 px or more and opens the edit',r.tag==='SMALL'&&r.txt==='Add effort'&&r.act==='runedit:r4w'&&r.chevs===0&&r.btns===1&&r.h>=44,JSON.stringify(r));
   await put('runs/r4w',null);await W(200);}
+ // r27 iOS feel batch: one icon per concept, the filled More button, "--" for no reading, one trailing value per run row,
+ // "Day X · Name" everywhere, whole-mile axis ticks, one eyebrow style, no second date on a coach bubble, one gap under large titles.
+ {await tab('run');
+  const rn=await pg.evaluate(()=>{const v=document.getElementById('view'),tabRun=document.querySelector('.tab[data-tab="run"] svg').innerHTML,ic=v.querySelector('.rr .ic.run svg'),trio=v.querySelector('.trio'),N=FPX.numbers(),rows=[...v.querySelectorAll('.rlist .rr')];
+   return {icon:!!ic&&ic.innerHTML===tabRun&&ic.getAttribute('stroke-width')==='1.6',trio:trio?[...trio.querySelectorAll('b,small')].map(e=>[...e.childNodes].filter(n=>!(n.classList&&n.classList.contains('vh'))).map(n=>n.textContent).join('')).join(' '):'',nil:[...v.querySelectorAll('.trio b.nil')].every(b=>b.querySelector('[data-num]').textContent==='--'&&getComputedStyle(b).color!==getComputedStyle(v.querySelector('.trio b:not(.nil)')||document.body).color),
+    nilWant:['n','pace','time'].filter(k=>N['run.w.'+k]==='No data').length,nilN:v.querySelectorAll('.trio b.nil').length,
+    effs:v.querySelectorAll('.rlist .effs').length,extra:rows.filter(r=>r.querySelector('.r .pc')&&[...r.querySelectorAll('.r small')].some(s=>!s.classList.contains('effs'))).length,
+    centred:rows.filter(r=>!r.querySelector('.effs')&&r.querySelector('.r .pc')).every(r=>{const a=r.getBoundingClientRect(),b=r.querySelector('.r .pc').getBoundingClientRect();return Math.abs((a.top+a.height/2)-(b.top+b.height/2))<=2;}),
+    ticks:[...v.querySelectorAll('.rchart .ax')].map(e=>e.textContent)};});
+  ok('r27: the Run tab draws the run icon from the tab bar (same paths, stroke 1.6)',rn.icon,JSON.stringify(rn.icon));
+  ok('r27: Run\'s trio never prints "No data" at number size; a missing value is "--" in the quiet colour',!/No data/.test(rn.trio)&&rn.nil&&rn.nilN===rn.nilWant,JSON.stringify([rn.trio,rn.nilN,rn.nilWant]));
+  ok('r27: run rows carry one trailing value (the pace, centred), and Add effort shows once at most',rn.effs<=1&&rn.extra===0&&rn.centred,JSON.stringify([rn.effs,rn.extra,rn.centred]));
+  ok('r27: the Run chart\'s axis ticks are whole miles',rn.ticks.length===0||rn.ticks.every(t=>/^\d+$/.test(t)),rn.ticks.join());
+  await tab('lift');const lf=await pg.evaluate(()=>{const v=document.getElementById('view'),h=v.querySelector('.nextl h3'),k=v.querySelector('.kl');return {h:h?h.textContent:'',kl:k?[getComputedStyle(k).fontSize,getComputedStyle(k).letterSpacing]:[]};});
+  ok('r27: the Lift card names the workout "Day X · Name", and eyebrows are 12 px at .14em',/^Day [A-D] · \S/.test(lf.h)&&lf.kl[0]==='12px'&&Math.abs(parseFloat(lf.kl[1])-1.68)<.05,JSON.stringify(lf));
+  await tab('pt');const pt=await pg.evaluate(()=>{const g=document.querySelector('#view .ptcard .gbtn svg');return g?{fill:getComputedStyle(g).fill,stroke:getComputedStyle(g).stroke}:null;});
+  ok('r27: the PT card\'s More button is three filled dots, not hollow rings',!!pt&&pt.fill!=='none'&&pt.stroke==='none',JSON.stringify(pt));
+  const gaps=[];for(const t of ['run','lift','pt','plan']){await tab(t);gaps.push(await pg.evaluate(()=>{const h=document.querySelector('#view h1.large'),n=h&&h.nextElementSibling;if(!n)return null;const a=h.getBoundingClientRect(),b=n.getBoundingClientRect();return Math.round(b.top-(a.top+a.height/2));}));}
+  ok('r27: one gap under every tab\'s large title (first content 31 px below the title\'s middle)',gaps.every(g=>g===31),gaps.join());
+  await tab('plan');if(await pg.$('[data-pseg="week"]'))await pg.tap('[data-pseg="week"]');await W(250);const pl=await pg.evaluate(()=>[...document.querySelectorAll('#view .it')].filter(e=>(e.getAttribute('style')||'').includes('--lift')).map(e=>e.querySelector('.tx b').innerText));
+  ok('r27: Plan rows name lifts "Day X · Name"',pl.length>0&&pl.every(t=>/^Day [A-D] · \S/.test(t)),pl.join());
+  await tab('coach');const co=await pg.evaluate(()=>{const v=document.getElementById('view'),e=v.querySelector('.cchat .earlier'),cs=e&&getComputedStyle(e),bf=e&&getComputedStyle(e,'::before');return {st:[...v.querySelectorAll('.cmsgs .m.u .st')].map(x=>x.textContent),days:v.querySelectorAll('.cmsgs .cday').length,plain:!!cs&&cs.fontWeight==='500'&&cs.backgroundColor==='rgba(0, 0, 0, 0)'&&(!bf||bf.content==='none'||bf.content==='normal')};});
+  ok('r27: Coach bubbles carry no second date under the day line, and All messages is plain text',co.days>0&&co.st.every(x=>!/[A-Z][a-z]{2} \d{1,2}/.test(x))&&co.plain,JSON.stringify(co));}
  // B: the race card's paragraph: its own class (no hairline from the disclosure rule), printed whole (design round 5), opens the run sheet; Mark done on the first screen at 320.
  {const det='Flying Pig Marathon. Run the first half 10 to 15 sec per mile slower than goal pace, then goal pace if you feel good; ease up the climbs (miles 5 to 9), gel every 45 minutes and drink at every station.';
   await put('plan/'+TDAY,{date:TDAY,run:{miles:26.2,label:'Marathon 26.2 mi',detail:det,long:true}});await W(300);await narrow();await sel(TDAY);
@@ -2957,7 +2981,8 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
  for(const t of ['run','lift','pt','today']){await go0(pg,t);await W(200);await pg.tap('#logBtn');await W(500);const ttl=await pg.evaluate(()=>((document.querySelector('#dlg[open] .sh h3')||{}).textContent||''));ok('shell: + opens the Add or log menu on the '+t+' tab',ttl==='Add or log'&&(await pg.$$('.sh [data-act="logrun"], .sh [data-act="checkin"], .sh [data-act="ask"]')).length===3,ttl);await shClose(pg);}
  // Push and Back
  await pg.evaluate(()=>window.scrollTo(0,260));await W(100);const y0=await pg.evaluate(()=>window.scrollY);
- await pg.rawTap('#planBtn');await W(90);
+ // The header scrolls away with Today (as in the prototype), so a Playwright tap would first scroll the button back to the top; click it in place so the saved scroll is the one under test
+ await pg.evaluate(()=>document.getElementById('planBtn').click());await W(90);
  {const gh=await pg.evaluate(()=>{const g=document.querySelector('.wrap.ghost');return g?{live:g.querySelectorAll('[id],[data-act],[data-num],[data-sday],[data-w]').length,inert:g.inert,hidden:g.getAttribute('aria-hidden'),one:document.querySelectorAll('#view').length}:null;});
   ok('shell: while a page slides in, the screen that leaves is a picture only (no ids, no actions, no numbers, out of reach), and there is one live #view',!!gh&&gh.live===0&&gh.inert&&gh.hidden==='true'&&gh.one===1,JSON.stringify(gh));}
  await settled(pg);await W(100);
@@ -3025,7 +3050,7 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
   await put('liftlog/'+TDAY,null);await W(300);}
  // PT tab (rebuild slice 5): the day's session and PT at home as tickable cards; numbers from the shared numbers
  await go0(pg,'pt');await W(300);
- {const N=await pg.evaluate(()=>FPX.numbers());const T=()=>pg.evaluate(()=>{const v=document.getElementById('view'),g=k=>{const e=v.querySelector(`[data-num="${k}"]`);return e?e.textContent:null;};const cards=[...v.querySelectorAll('.ptcard')];return {h1:v.querySelector('h1.large').textContent,cards:cards.map(c=>c.querySelector('h3').textContent),mv:v.querySelectorAll('[data-act="ptmove"]').length,hm:v.querySelectorAll('[data-act="pthomet"]').length,done:g('ptDone'),homePT:g('homePT'),text:v.innerText};});
+ {const N=await pg.evaluate(()=>FPX.numbers());const T=()=>pg.evaluate(()=>{const v=document.getElementById('view'),g=k=>{const e=v.querySelector(`[data-num="${k}"]`);return e?e.textContent:null;};const cards=[...v.querySelectorAll('.ptcard')];return {h1:v.querySelector('h1.large').textContent,cards:cards.map(c=>(c.querySelector('h3')||{}).textContent||null),mv:v.querySelectorAll('[data-act="ptmove"]').length,hm:v.querySelectorAll('[data-act="pthomet"]').length,done:g('ptDone'),homePT:g('homePT'),text:v.innerText};});
   const a=await T();
   ok('PT tab: the session card and PT at home card show the same counts every other screen shows',a.h1==='PT'&&a.cards.includes('PT session')&&a.cards.includes('PT at home')&&a.mv>0&&a.hm>0&&a.done===N.ptDone&&a.homePT===N.homePT,JSON.stringify([a,N.ptDone,N.homePT]));
   await pg.tap('#view [data-act="pthomet"] >> nth=0');await W(500);
@@ -3033,7 +3058,7 @@ if(RACE){const {ctx,pg,errs}=await openAt(etAt(RACE,'08:00'));
   ok('PT tab: a tick on a PT at home row shows on the card at once',/^1 of \d+ done$/.test(N2.homePT)&&b2.homePT===N2.homePT,JSON.stringify([N2.homePT,b2.homePT]));
   await pg.tap('#view [data-act="pthomet"] >> nth=0');await W(500);
   const p0=await pg.evaluate(t=>__store['plan/'+t],TDAY);await put('plan/'+TDAY,Object.assign({},p0,{extra:''}));await W(400);const c=await T();
-  ok('PT tab: a day with no PT session says so and offers no ticks for it',/No session this day/.test(c.text)&&c.mv===0&&c.done===null&&c.hm>0,JSON.stringify(c));
+  ok('PT tab: a day with no PT session says so in one quiet line (no card title) and offers no ticks for it',/No PT session (today|this day)/.test(c.text)&&!c.cards.some(h=>/session/i.test(h||''))&&c.mv===0&&c.done===null&&c.hm>0,JSON.stringify(c));
   await put('plan/'+TDAY,p0);await W(300);}
  // Text sizes in the shell: nothing under 11 px (the prototype's smallest size), tab labels 10 px or more
  {const sm=await pg.evaluate(()=>{const out=[];for(const e of document.querySelectorAll('#nav *, nav.tabs *')){const own=[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());if(!own)continue;const f=parseFloat(getComputedStyle(e).fontSize);if(e.closest('.tab')?f<10:f<11)out.push(e.textContent.trim()+':'+f);}return out;});
@@ -3941,8 +3966,8 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
     const hc = rows.find((x) => x.id === "s4-c"),
       hd = rows.find((x) => x.id === "s4-d");
     ok(
-      "run at 320: hand-entered runs with no time print their whole date line beside No time, with Treadmill or By hand under it",
-      !!hc && !!hd && rows.every((x) => !x.cut.length) && hc.r === "No time Treadmill" && hd.r === "No time By hand" && /^\w{3}, \w{3} \d+ · 4\.0 mi$/.test(hc.sub),
+      "run at 320: hand-entered runs with no time print their whole date line beside No time, the one trailing value (r27 item 6: no second line)",
+      !!hc && !!hd && rows.every((x) => !x.cut.length) && hc.r === "No time" && hd.r === "No time" && /^\w{3}, \w{3} \d+ · 4\.0 mi$/.test(hc.sub),
       JSON.stringify(rows),
     );
     const big = await pg.evaluate(() => {

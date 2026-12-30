@@ -1442,8 +1442,9 @@ async function runDate(b, T) {
     v.forEach((x) => {
       // An element with a display format (data-fmt) shows the hook's text in that form, worked out here on its own:
       // "1dp" is one decimal (the Run tab's big miles number); a text that is not a number stays as it is.
-      const want = x.f === "1dp" && hook !== undefined && /^\d+(\.\d+)?$/.test(hook) ? Number(hook).toFixed(1) : hook;
-      if (x.f && x.f !== "1dp") bad.push(`${x.s} has an unknown display format "${x.f}"`);
+      // "nil" (r27): a value at number size shows "No data" as two plain hyphens; a number stays as it is.
+      const want = x.f === "1dp" && hook !== undefined && /^\d+(\.\d+)?$/.test(hook) ? Number(hook).toFixed(1) : x.f === "nil" && hook === "No data" ? "--" : hook;
+      if (x.f && x.f !== "1dp" && x.f !== "nil") bad.push(`${x.s} has an unknown display format "${x.f}"`);
       if (x.t !== want) bad.push(`${x.s} shows "${x.t}", hook "${hook}"${x.f ? ` (format ${x.f}: "${want}")` : ""}`);
     });
     if (exp !== undefined && hook !== exp)
