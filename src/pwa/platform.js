@@ -191,13 +191,16 @@ function makeDb(uid){
   }); }
 
   /* Reads every row. Never waits on the sign-in check (with an expired token and no signal that can take 50 s); each page of rows gives up after 8 s. */
+  /* "archive" holds old rows the app never shows (about 3 MB). Leaving it out keeps the phone copy under the
+     browser's storage limit, so the next launch draws at once from it, and keeps every load small. */
+  const SKIP = "archive";
   let loading = null;
   function load(){ if(loading) return loading; loading = loadAll().finally(()=>{ loading=null; }); return loading; }
   async function loadAll(){
     loadState="loading"; loadStart=Date.now(); tellSync(); during = new Set();
     try{
     let all=[], from=0;
-    for(;;){ const {data} = await timed(sb.from("docs").select("coll,id,data").range(from, from+999)); all=all.concat(data||[]); if(!data || data.length<1000) break; from+=1000; }
+    for(;;){ const {data} = await timed(sb.from("docs").select("coll,id,data").neq("coll", SKIP).range(from, from+999)); all=all.concat(data||[]); if(!data || data.length<1000) break; from+=1000; }
     /* A signed-out read returns no rows with no error: never let that wipe the copy on the phone. */
     if(!all.length && cache.size>20){
       /* Online with no session means the sign-in has ended: show the sign-in screen instead of a stale copy. */
@@ -218,6 +221,7 @@ function makeDb(uid){
   let joined = false;
   function listen(){
     sb.channel("docs-live").on("postgres_changes", {event:"*", schema:"public", table:"docs"}, p=>{
+      if(((p.new&&p.new.coll)||(p.old&&p.old.coll))==="archive") return;
       if(p.eventType==="DELETE"){ const o=p.old||{}; if(o.coll){ const k=key(o.coll,o.id); cache.delete(k); touch(k); keepMine(k); emit(o.coll); } }
       else { const n=p.new, k=key(n.coll,n.id); cache.set(k, n.data); touch(k); keepMine(k); emit(n.coll); }
       persist();

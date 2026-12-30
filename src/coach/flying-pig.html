@@ -494,7 +494,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 /* The prototype's top edge: on the tabs the header scrolls away with the page and content fades out under the status
    bar over the same sky, never a solid bar. The cap is the page background plus a copy of the sky, clipped to the
    status bar and a 14px fade. Deep pages keep the pinned bar with their Back button. */
-.skycap{position:fixed;inset:0 0 auto 0;height:calc(env(safe-area-inset-top,0px) + 14px);z-index:4;pointer-events:none;background:var(--bg);overflow:hidden;-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
+/* Covers only the status bar area (its last 10 px fade), so it never lies over the header buttons or the date below it. */
+.skycap{position:fixed;inset:0 0 auto 0;height:env(safe-area-inset-top,0px);z-index:4;pointer-events:none;background:var(--bg);overflow:hidden;-webkit-mask-image:linear-gradient(#000 calc(100% - 10px),transparent);mask-image:linear-gradient(#000 calc(100% - 10px),transparent)}
 .skycap .sky{position:absolute}
 body.deep .skycap{display:none}
 body:not(.deep) .nav{position:relative;top:auto;z-index:3}
@@ -523,7 +524,7 @@ body.sheet-open .sky i,body.deep .sky i{animation-play-state:paused}
 .gbtn[hidden]{display:none}
 .gbtn:active,.addb:active{opacity:.6;transition:opacity .05s}
 /* Today's date is the header's middle label, between Plan and the Settings and Coach buttons (centred on the screen where it fits). */
-body[data-tab="today"]:not(.deep) .large.dt1{font:600 12px/1.3 var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--sky-tx);justify-content:center;padding:0 96px;white-space:nowrap}
+body[data-tab="today"]:not(.deep) .large.dt1{font:600 12px/1.3 var(--font);letter-spacing:.14em;text-transform:uppercase;color:#d4d6dc;justify-content:center;padding:0 96px;white-space:nowrap}
 @media (max-width:374px){body[data-tab="today"]:not(.deep) .large.dt1{padding:0 96px 0 48px}}
 /* A pushed page (Plan, Coach) covers the tab it came from: Back sits where Plan was, the title beside it. */
 body.deep .wrap{background:var(--bg)}

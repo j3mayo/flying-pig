@@ -107,6 +107,10 @@ for(const scheme of ['light','dark']){
  ok(scheme+': 28.44 is read as 28:44',await pg.evaluate(()=>Object.values(__store).some(v=>v&&v.miles===3.1&&v.timeSec===1724&&v.effort===5)));
  for(const t of ['today','plan']){await go(pg,t);await pg.waitForTimeout(200);await pg.screenshot({path:out+'-'+scheme+'-'+t+'.png'});}
  ok(scheme+': no sideways scroll',!(await pg.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth)));
+ // archive rows (old data the app never shows, about 3 MB live) stay off the phone, from the load and from realtime, so the copy fits the browser's storage
+ await pg.evaluate(()=>{__store['archive/t1']={big:'x'.repeat(5000)};localStorage.setItem('mock-store',JSON.stringify(__store));});await pg.reload();await pg.waitForTimeout(1200);
+ await pg.evaluate(()=>{__rt({eventType:'INSERT',new:{coll:'archive',id:'t2',data:{big:'y'}}});});await pg.waitForTimeout(700);
+ ok(scheme+': archive rows are neither loaded nor kept in the phone copy',await pg.evaluate(()=>{const c=JSON.parse(localStorage.getItem('fp-cache')||'null');return !!c&&c.rows.length>100&&!c.rows.some(r=>r[0].startsWith('archive/'));}));
  // offline relaunch uses cache
  await pg.evaluate(()=>{window.supabase=undefined;});
  ok(scheme+': local cache written for fast relaunch',await pg.evaluate(()=>{const c=JSON.parse(localStorage.getItem('fp-cache')||'null');return !!c&&c.rows.length>100;}));
