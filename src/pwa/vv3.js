@@ -306,7 +306,7 @@ for(const scheme of ['light','dark']){
  // Lifts: alternatives as a request
  await liftDayOpen(pg,'A');await pg.tap('.sh [data-act="exinfo"][data-id="a1"]');await W(250);
  const alts=await pg.$$eval('[data-act="altreq"]',x=>x.map(e=>e.textContent));
- ok(P+'Smith bench offers equivalent swaps with scaled loads',alts.some(t=>t.includes('Flat DB bench')&&t.includes('55')&&!/\d+s\b/.test(t))&&alts.some(t=>t.includes('Push-up')&&t.includes('4 x 12')),alts.slice(0,3).join(' | '));
+ ok(P+'Smith bench offers equivalent swaps with scaled loads',alts.some(t=>t.includes('Flat DB bench')&&t.includes('55')&&!/\d+s\b/.test(t))&&alts.some(t=>t.includes('Push-up')&&t.includes('4 × 12')),alts.slice(0,3).join(' | '));
  const before=await pg.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('requests/')).length);
  await pg.tap('[data-act="altreq"] >> nth=0');await W(300);
  ok(P+'tapping a swap sends a request',await pg.evaluate(n=>Object.keys(__store).filter(k=>k.startsWith('requests/')).length===n+1,before));
@@ -377,7 +377,7 @@ for(const scheme of ['light','dark']){
  await wToName(pg,'^Smith squat');
  const ex0=await wCur();
  await pg.tap('[data-w="menu"]');await W(200);await pg.tap('.wmenu [data-w="swap"]');await W(250);
- const sw=await pg.$$eval('[data-w="swappick"]',x=>x.map(e=>e.textContent));ok(P+'Swap lists same-job exercises with loads',sw.some(t=>/Barbell back squat.*\d+ · \d+ x \d+/.test(t)),sw.join(' | '));
+ const sw=await pg.$$eval('[data-w="swappick"]',x=>x.map(e=>e.textContent));ok(P+'Swap lists same-job exercises with loads',sw.some(t=>/Barbell back squat.*\d+ × \d+ · \d+ lb/.test(t)),sw.join(' | '));
  await pg.check('#swPerm');const rqKeys=await pg.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('requests/')));const rq0=rqKeys.length;
  await pg.tap('[data-w="swappick"] >> nth=0');await W(300);
  {await pg.tap('[data-w="menu"]');await W(200);await pg.tap('.wmenu [data-w="swap"]');await W(250);const back=await pg.$$eval('[data-w="swappick"]',x=>x.map(e=>e.textContent));ok(P+'after a swap, the planned exercise is offered first so you can switch back',/^Smith squat/.test(back[0]||'')&&back[0].includes('Back to your plan'),back.join(' | '));await pg.tap('[data-w="peekclose"]');await W(200);}
@@ -5037,7 +5037,7 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
     const { ctx, pg, errs } = await mk();
     const act = actOf(pg), cdp = await ctx.newCDPSession(pg); await cdp.send("DOM.enable"); await cdp.send("CSS.enable");
     await pg.addStyleTag({ content: "*,*::before,*::after{transition:none!important;animation:none!important}" });
-    const T = "button,[data-act],[data-rseg],[data-w],[data-tab],[data-pseg],[data-sday],[data-eff],[data-feel],summary,a[href],[role=button]";
+    const T = "button,summary,a[href],[role=button]"; // real controls only: a tap attribute also sits on containers (body has data-tab), which must not dim
     // Force :active on each control in turn (as a finger does) and compare what is drawn: the control, its children, its two pseudo-elements.
     const walk = async () => {
       const n = await pg.evaluate((T) => { const open = document.getElementById("dlg").open; let i = 0; document.querySelectorAll(T).forEach((e) => { if (e.closest("[inert]") || (open && !e.closest("#dlg")) || e.disabled || e.getAttribute("aria-disabled") === "true") return; const r = e.getBoundingClientRect(), cs = getComputedStyle(e); if (!r.width || !r.height || cs.visibility === "hidden" || cs.pointerEvents === "none") return; e.setAttribute("data-r31", i++); }); return i; }, T);
@@ -5189,6 +5189,229 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
       if (a === "logrun") { await rfDismiss(pg); await W(300); } await shClose(pg); }
     ok("r31: at 320 x 568 the run form's Save run and Add a session's button are on screen and tappable without scrolling", reach.length === 2 && reach.every((r) => r.bottom <= r.h && r.hit), J(reach));
     ok("r31: no script errors on the small phone", errs.length === 0, errs.join("|"));
+    await ctx.close();
+  }
+}
+// ---- r31, second pass (after the independent verifier): nothing but the control under the finger dims, toasts keep to one
+// place, Undo puts stored documents back exactly, and the smaller findings. Counted the same on every date: every ok() below
+// runs once whatever the day holds (a case the day cannot show says so in its detail and passes on what it can check).
+{
+  const mk2 = async (vp) => { const ctx = await b.newContext({ ...devices["iPhone 13"], ...(vp ? { viewport: vp, screen: vp } : {}), colorScheme: "dark", serviceWorkers: "block", timezoneId: TZ }); const pg = await ctx.newPage(); await pg.clock.install({ time: FP_NOW }); const errs = []; pg.on("pageerror", (e) => errs.push(e.message)); pg.on("console", (m) => { if (m.type() === "error" && !NOISE.test(m.text())) errs.push(m.text()); }); await route(pg);
+    await pg.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.clear(); localStorage.setItem("mock-sess", JSON.stringify({ user: { id: "u1" } })); } });
+    await pg.goto("https://app.test/"); await W(1000); return { ctx, pg, errs }; };
+  const J = JSON.stringify;
+  const actOf = (pg) => async (a, ds) => { await pg.evaluate(([a, ds]) => { const b = document.createElement("button"); b.dataset.act = a; Object.assign(b.dataset, ds || {}); document.getElementById("view").appendChild(b); b.click(); b.remove(); }, [a, ds]); await W(350); };
+  const closeAll = async (pg) => { await pg.evaluate(() => { const w = document.querySelector('.wlhd [data-w="close"]'); if (w) w.click(); }); await W(150); await shClose(pg); };
+  const snap = (pg) => pg.evaluate(() => { const o = {}; for (const k of Object.keys(__store)) o[k] = JSON.stringify(__store[k]); return o; });
+  const differs = (a, b) => Object.keys({ ...a, ...b }).filter((k) => a[k] !== b[k]);
+
+  // ---------- the blocker: a press that is not on a control changes nothing ----------
+  {
+    const { ctx, pg, errs } = await mk2();
+    await pg.addStyleTag({ content: "*,*::before,*::after{transition:none!important;animation:none!important}" });
+    const CTL = 'button,summary,a[href],[role="button"],input,textarea,select,label';
+    // Opacity of the element under a point and of everything around it, up to the page.
+    const chain = (x, y) => pg.evaluate(([x, y]) => { const o = []; let e = document.elementFromPoint(x, y); while (e) { o.push(getComputedStyle(e).opacity); e = e.parentElement; } return o.join(","); }, [x, y]);
+    const pressAt = async (x, y) => { const a = await chain(x, y); await pg.mouse.move(x, y); await pg.mouse.down(); await W(90); const z = await chain(x, y); await pg.mouse.move(2, 2); await pg.mouse.up(); await W(40); return a === z; };
+    const idle = async (name, open) => { let n = 0; const bad = []; try { await closeAll(pg); await open(); await W(350); await pg.evaluate(() => scrollTo(0, 0));
+        const pts = await pg.evaluate((CTL) => { const out = []; for (let y = 66; y < innerHeight - 96 && out.length < 6; y += 41) for (const x of [innerWidth / 2, innerWidth / 4, 6, innerWidth - 6]) { const e = document.elementFromPoint(x, y); if (e && !e.closest(CTL)) { out.push([x, y, e.tagName.toLowerCase() + "." + String(e.className).split(" ")[0]]); break; } } return out; }, CTL);
+        for (const [x, y, what] of pts) { n++; if (!(await pressAt(x, y))) bad.push(what + "@" + x + "," + y); } } catch (e) { bad.push("error: " + String(e.message).split("\n")[0].slice(0, 80)); }
+      ok(`r31: a press on ${name} that is not on a control dims nothing (not the page, not any box around the finger)`, n > 0 && bad.length === 0, n + " places; changed at: " + J(bad)); };
+    for (const t of ["today", "run", "lift", "pt", "plan", "coach", "coachmore", "health", "runs"]) await idle("the " + t + " screen", () => (t === "today" ? goHome(pg) : go0(pg, t)));
+    await idle("Settings", () => openSettings(pg));
+    // A pressed control dims itself and nothing around it, and a control that holds another does not dim when the inner one is pressed.
+    const kids = async (name, open) => { let n = 0; const bad = []; try { await closeAll(pg); await open(); await W(350); await pg.evaluate(() => scrollTo(0, 0));
+        const bs = await pg.evaluate(() => { const out = []; document.querySelectorAll("#view button, nav.tabs button").forEach((b) => { if (b.disabled || b.closest("[inert]")) return; const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; if (!r.width || r.top < 60 || r.bottom > innerHeight - 4) return; const top = document.elementFromPoint(x, y); if (top && (top === b || b.contains(top)) && top.closest("button") === b) out.push([x, y, b.dataset.act || b.dataset.tab || b.className]); }); return out.filter((_, i) => i % Math.max(1, Math.floor(out.length / 8)) === 0).slice(0, 8); });
+        for (const [x, y, what] of bs) { n++; await pg.mouse.move(x, y); await pg.mouse.down(); await W(90);
+          const r = await pg.evaluate(([x, y]) => { const b = document.elementFromPoint(x, y).closest("button"), out = []; let e = b.parentElement; while (e) { if (getComputedStyle(e).opacity !== "1") out.push(e.tagName.toLowerCase() + "." + String(e.className).split(" ")[0]); e = e.parentElement; } return out; }, [x, y]);
+          await pg.mouse.move(2, 2); await pg.mouse.up(); await W(40); if (r.length) bad.push(what + ": " + r.join(" ")); } } catch (e) { bad.push("error: " + String(e.message).split("\n")[0].slice(0, 80)); }
+      ok(`r31: on ${name} a pressed control dims alone: nothing that holds it changes`, n > 0 && bad.length === 0, n + " controls; around them: " + J(bad)); };
+    for (const t of ["today", "pt", "lift"]) await kids("the " + t + " screen", () => (t === "today" ? goHome(pg) : go0(pg, t)));
+    const lists = await pg.evaluate(() => { const css = [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch (_) { return []; } }).filter((r) => r.selectorText && /:active/.test(r.selectorText) && /opacity/.test(r.style.cssText)).map((r) => r.selectorText).join(" , "); return { tab: /\[data-tab\]/.test(css), body: document.body.hasAttribute("data-tab"), bodyHit: [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch (_) { return []; } }).filter((r) => r.selectorText && /:active/.test(r.selectorText)).some((r) => { try { return document.body.matches(r.selectorText.replace(/:active/g, "")) || document.documentElement.matches(r.selectorText.replace(/:active/g, "")) || document.getElementById("view").matches(r.selectorText.replace(/:active/g, "")); } catch (_) { return false; } }) }; });
+    ok("r31: no pressed rule can match the page itself (body carries data-tab; no :active rule matches body, html or the view)", !lists.tab && !lists.bodyHit, J(lists));
+    ok("r31: the press walk ran with no script errors", errs.length === 0, errs.join("|"));
+    await ctx.close();
+  }
+
+  // ---------- toasts keep to one place; Undo is exact ----------
+  {
+    const { ctx, pg, errs } = await mk2();
+    const act = actOf(pg);
+    // Where the toast is and what it covers. `used` is the control the tap was on (when it is still there).
+    const tinfo = (used) => pg.evaluate((used) => { const t = document.querySelector(".toast"); if (!t) return null; const r = t.getBoundingClientRect(), d = document.getElementById("dlg"), inD = d.open && d.contains(t), H = innerHeight;
+      const live = (e) => (inD ? d.contains(e) : !e.closest("[inert]")) && !e.closest(".toast"), box = (e) => { const q = e.getBoundingClientRect(); return q.width && q.height && q.bottom > 0 && q.top < H ? q : null; };
+      const over = (q) => !!q && q.left < r.right && q.right > r.left && q.top < r.bottom - 1 && q.bottom > r.top + 1, all = (sel) => [...document.querySelectorAll(sel)].filter(live).map(box).filter(Boolean);
+      const pins = all("nav.tabs .in,.ccompose,.compose,.movebar,.plbar,.cta.plsave,.wkeys,dialog.sheet .sh .cta,dialog.sheet .sh .btnrow").filter((q) => q.top > H * 0.45), floor = Math.min(H, ...pins.map((q) => q.top));
+      const fo = document.activeElement, u = used && [...document.querySelectorAll(used)].filter(live)[0];
+      return { txt: t.querySelector(".l1").textContent, y: [Math.round(r.top), Math.round(r.bottom)], inView: r.top >= 0 && r.bottom <= H && r.left >= 0 && r.right <= innerWidth, top59: r.top < 59, bar: all("#nav,.wknav,.sh-nav,.wlhd").filter((q) => q.top < H * 0.4 || inD).some(over), title: all("h1,h2,h3,.sh-nav .ttl").some(over), pin: pins.some(over), used: !!u && over(box(u)), typed: !!fo && /^(INPUT|TEXTAREA)$/.test(fo.tagName) && live(fo) && over(box(fo)), rest: Math.round(floor - r.bottom), btn: all("button").filter(over).length }; }, used || "");
+    const good = (t) => !!t && t.inView && !t.top59 && !t.bar && !t.title && !t.pin && !t.used && !t.typed && ((t.rest >= 10 && t.rest <= 28) || t.btn === 0);
+    const tcheck = async (name, f, used) => { let t = null, note = ""; try { await closeAll(pg); await W(500); const u = await f(); await W(800); t = await tinfo(u === undefined ? used : u); } catch (e) { note = "error: " + String(e.message).split("\n")[0].slice(0, 90); }
+      ok(`r31: the toast after ${name} rests just above the bar (or the sheet's foot), clear of the top bar, titles, the tab bar, pinned buttons, the control just used and the box in use`, good(t), J(t) + note); return t; };
+    const tapOr = async (sel, a, ds) => { if (await pg.$(sel)) { await pg.tap(sel); return sel; } await act(a, ds); return ""; };
+    const seen = [];
+    seen.push(await tcheck("Tick all on the scrolled PT tab", async () => { await go0(pg, "pt"); await W(300); await pg.evaluate(() => scrollTo(0, 300)); await W(300); return tapOr('#view [data-act="pthomeall"]', "pthomeall", { d: TDAY }); }));
+    seen.push(await tcheck("one PT tick", async () => { await go0(pg, "pt"); await W(300); await pg.evaluate(() => scrollTo(0, 0)); await W(200); const d = await pg.evaluate(() => { const b = document.querySelector('#view [data-act="pthomet"]'); return b ? Object.assign({}, b.dataset) : null; }); if (d) { await pg.tap('#view [data-act="pthomet"]'); return '#view [data-act="pthomet"]'; } await act("pthomeall", { d: TDAY }); return ""; }));
+    seen.push(await tcheck("the PT tick on Today", async () => { await goHome(pg); await W(300); const d = await pg.evaluate(() => { const b = document.querySelector('#view [data-act="pthometoggle"]'); return b ? Object.assign({}, b.dataset) : null; }); if (d) { await pg.tap('#view [data-act="pthometoggle"]'); return '#view [data-act="pthometoggle"]'; } await act("pthomeall", { d: TDAY }); return ""; }));
+    seen.push(await tcheck("the Treadmill switch on a run's page", async () => { await go0(pg, "run"); const id = await pg.evaluate(() => (Object.keys(__store).filter((k) => k.startsWith("runs/")).sort().pop() || "").slice(5)); await act("rundetail", { id }); await W(500); await pg.tap('#view [data-act="runtm"]'); return '#view [data-act="runtm"]'; }));
+    // Edit PT: remove an item (the toast is on the sheet), then Undo
+    const openEditPT = async () => { await go0(pg, "pt"); await W(300); await pg.evaluate(() => scrollTo(0, 0)); if (await pg.$('#view [data-act="ptmenu"]')) { await pg.tap('#view [data-act="ptmenu"]'); await W(500); await pg.tap('.sh [data-act="ptedit"]'); } else await act("ptedit"); await W(600); };
+    const s0 = await snap(pg);
+    seen.push(await tcheck("removing an item in Edit PT", async () => { await openEditPT(); await pg.tap('.sh [data-act="ptitem"] >> nth=0'); await W(600); await pg.tap('.sh [data-act="ptitemdel"]'); await W(600); await pg.tap('.sh [data-act="ptitemdelyes"]'); return ""; }));
+    // a question that opens while the toast is still up: the toast is placed again, clear of the question's two buttons
+    await act("signout"); await W(700); const tq = await tinfo("");
+    ok("r31: a toast still showing when a confirm sheet opens moves clear of the sheet's buttons and title", !!tq && tq.inView && !tq.pin && !tq.bar && !tq.title && tq.btn === 0, J(tq));
+    await shClose(pg); await W(300);
+    if (await pg.$(".toast .toast-act")) { await pg.tap(".toast .toast-act"); await W(800); }
+    const s1 = await snap(pg);
+    ok("r31: Undo after removing a daily PT item puts every stored document back exactly", differs(s0, s1).length === 0, J(differs(s0, s1)));
+    // Remove a PT session exercise whose stored load is not a plain number ("2.5s": per side), Undo, Redo, Undo
+    await closeAll(pg); await W(600);
+    await openEditPT();
+    const px = await pg.evaluate(() => { const bs = [...document.querySelectorAll('.sh [data-act="ptex"]')], odd = bs.find((b) => /[^0-9.]/.test(String((__store["loads/" + b.dataset.id] || {}).load || ""))); const b = odd || bs[0]; return b ? { id: b.dataset.id, load: String((__store["loads/" + b.dataset.id] || {}).load), odd: !!odd } : null; });
+    const p0 = await snap(pg); let pGone = false, pBack = [], pRedo = false, pBack2 = [], pT = null;
+    if (px) { await pg.tap(`.sh [data-act="ptex"][data-id="${px.id}"]`); await W(600); await pg.tap('.sh [data-act="ptexdel"]'); await W(600); await pg.tap('.sh [data-act="ptexdelyes"]'); await W(900);
+      pGone = !(await pg.evaluate((k) => k in __store, "loads/" + px.id)); pT = await tinfo("");
+      await pg.tap(".toast .toast-act"); await W(900); pBack = differs(p0, await snap(pg));
+      if (await pg.$(".toast .toast-act")) { await pg.tap(".toast .toast-act"); await W(900); pRedo = !(await pg.evaluate((k) => k in __store, "loads/" + px.id)); }
+      if (await pg.$(".toast .toast-act")) { await pg.tap(".toast .toast-act"); await W(900); } pBack2 = differs(p0, await snap(pg)); }
+    seen.push(pT);
+    ok("r31: the toast after removing a PT session exercise keeps to the same place and covers nothing it must not", good(pT), J(pT));
+    ok("r31: Undo after removing a PT session exercise puts the stored document back byte for byte (a load like 2.5s stays 2.5s), and again after Redo", !!px && pGone && pBack.length === 0 && pRedo && pBack2.length === 0, J([px, pGone, pBack, pRedo, pBack2]));
+    // Delete a lift, Undo: the session and every exercise's history come back exactly
+    await closeAll(pg); await W(600);
+    const lid = await pg.evaluate(() => (Object.keys(__store).filter((k) => k.startsWith("liftlog/") && __store[k].status === "done" && Array.isArray(__store[k].exercises)).sort().pop() || "").slice(8));
+    await go0(pg, "lift"); await W(300); await act("liftpage", { id: lid }); await W(600);
+    const l0 = await snap(pg); let lGone = false, lBack = ["not run"], lT = null;
+    if (lid && (await pg.$('#view [data-act="liftdel"]'))) { await pg.tap('#view [data-act="liftdel"]'); await W(600); await pg.tap('.sh [data-act="liftdelyes"]'); await W(1000);
+      lGone = !(await pg.evaluate((k) => k in __store, "liftlog/" + lid)); lT = await tinfo("");
+      if (await pg.$(".toast .toast-act")) { await pg.tap(".toast .toast-act"); await W(1000); } lBack = differs(l0, await snap(pg)); }
+    seen.push(lT);
+    ok("r31: the toast after deleting a lift keeps to the same place and covers nothing it must not", good(lT), J(lT));
+    ok("r31: Undo after deleting a lift puts the session and every exercise's stored history back byte for byte", !!lid && lGone && lBack.length === 0, J([lid, lGone, lBack.slice(0, 6)]));
+    seen.push(await tcheck("saving a weight from Today", async () => { await goHome(pg); await pg.tap("#logBtn"); await W(600); await pg.tap('.sh [data-act="weight"]'); await W(500); await pg.tap('.sh [data-act="wtstep"] >> nth=1'); await W(200); await pg.tap('.sh [data-act="wtsave"]'); return ""; }));
+    if (await pg.$(".toast .toast-act")) { await pg.tap(".toast .toast-act"); await W(700); }
+    seen.push(await tcheck("saving another day's check-in from scrolled Settings", async () => { await openSettings(pg); await W(300); await pg.evaluate(() => scrollTo(0, 240)); await W(200); await act("logday"); await pg.fill("#dWt", "182.5"); await pg.tap(".sh .fsave"); return ""; }));
+    if (await pg.$(".toast .toast-act")) { await pg.tap(".toast .toast-act"); await W(700); }
+    const got = seen.filter(Boolean), tops = got.filter((t) => t.rest >= 10 && t.rest <= 28).length;
+    ok("r31: every toast in the walk showed, and all of them sat in the one resting place (none near the top of the screen)", got.length === seen.length && tops === got.length && got.every((t) => t.y[0] > 300), J(seen.map((t) => t && [t.txt.slice(0, 18), t.y, t.rest, t.btn])));
+    ok("r31: the toast and Undo walk ran with no script errors", errs.length === 0, errs.join("|"));
+    await ctx.close();
+  }
+
+  // ---------- the smaller findings ----------
+  {
+    const { ctx, pg, errs } = await mk2();
+    const act = actOf(pg);
+    // 4: Readiness rows are main's rows (name left, value right); a row stacks only when its value does not fit beside the name
+    await goHome(pg); await W(300); await act("ready"); await W(600);
+    const rd = await pg.evaluate(() => [...document.querySelectorAll(".sh .sh-body .group > .row")].filter((r) => r.querySelector(":scope > .v")).map((r) => { const v = r.querySelector(":scope > .v"), stk = r.classList.contains("stk"); r.classList.remove("stk"); const fits = v.scrollWidth <= v.clientWidth + 1; if (stk) r.classList.add("stk"); const m = r.querySelector(":scope > .main").getBoundingClientRect(), q = v.getBoundingClientRect(); return { t: (r.querySelector(".t") || {}).textContent, stk, fits, side: q.left >= m.right - 1, whole: v.scrollWidth <= v.clientWidth + 1 }; }));
+    ok("r31: Readiness shows each value beside its name as before; a row stacks only when the value would not fit, and no value is cut", rd.length >= 3 && rd.every((r) => r.stk === !r.fits && r.whole && (r.stk || r.side)) && rd.some((r) => !r.stk), J(rd.map((r) => [r.t, r.stk, r.fits, r.side, r.whole])));
+    await shClose(pg);
+    // 5: exercise history keeps each "135 × 6" whole, wide or narrow
+    await startDay(pg, "A"); await W(300); await wToLift(pg); await W(200); await pg.tap(".wmore"); await W(400); await pg.tap('[data-w="hist"]'); await W(600);
+    const hs = await pg.evaluate(() => { const sp = [...document.querySelectorAll('#sh span[style*="nowrap"]')], rows = () => sp.filter((s) => s.getClientRects().length > 1).length, a = rows(), g = document.querySelector("#sh .sh-body"); g.style.width = "250px"; const b = rows(), h = sp.length ? sp[0].parentElement.getBoundingClientRect().height : 0, lh = sp.length ? sp[0].getBoundingClientRect().height : 0; g.style.width = ""; return { n: sp.length, a, b, wraps: h > lh * 1.5, txt: sp.slice(0, 3).map((s) => s.textContent) }; });
+    ok("r31: the workout's exercise history never breaks a set in two (135 × 6 stays together; the line breaks between sets)", hs.n > 0 && hs.a === 0 && hs.b === 0 && hs.txt.every((t) => /^\S+ × \S+/.test(t)), J(hs));
+    // 7: the letter x is gone from the swap sheet, the exercise sheets and Edit PT; what is stored is untouched
+    await pg.evaluate(() => { const c = document.querySelector('[data-w="peekclose"]'); if (c) c.click(); }); await W(400);
+    if (!(await pg.$('.wmenu [data-w="swap"]'))) { await pg.tap(".wmore"); await W(400); }
+    let sw = "(no swap row)"; if (await pg.$('[data-w="swap"]')) { await pg.tap('[data-w="swap"]'); await W(600); sw = await pg.evaluate(() => document.getElementById("sh").innerText); }
+    const X = /\d\s?x\s?\d/i;
+    ok("r31: the swap sheet writes sets with the multiplication sign (3 × 10, never 3 x 10)", !X.test(sw) && /\d × \d/.test(sw), sw.replace(/\s+/g, " ").slice(0, 200));
+    await pg.evaluate(() => { const c = document.querySelector('[data-w="peekclose"]'); if (c) c.click(); }); await W(300);
+    await pg.evaluate(() => { const w = document.querySelector('.wlhd [data-w="close"]'); if (w) w.click(); }); await W(300); await shClose(pg);
+    const exs = [];
+    for (const day of ["A", "B"]) { await liftDayOpen(pg, day); await W(300); const n = await pg.evaluate(() => document.querySelectorAll('.sh [data-act="exinfo"]').length);
+      for (let i = 0; i < n; i++) { await liftDayOpen(pg, day); await W(150); const id = await pg.evaluate((i) => document.querySelectorAll('.sh [data-act="exinfo"]')[i].dataset.id, i); await act("exinfo", { id }); await W(250); const t = await pg.evaluate(() => document.getElementById("sh").innerText); const m = t.match(/.{0,10}\d\s?x\s?\d.{0,8}/i); exs.push({ id, bad: m ? m[0] : "", cut: await pg.evaluate(() => { const tt = document.querySelector("#sh .sh-nav .ttl"); if (!tt) return false; const r = document.createRange(), w = document.createTreeWalker(tt, NodeFilter.SHOW_TEXT); let cut = false, nd; while ((nd = w.nextNode())) { const s = nd.textContent, rx = /\d ?\s?× ?\s?\d/g; let k; while ((k = rx.exec(s))) { r.setStart(nd, k.index); r.setEnd(nd, k.index + k[0].length); if (r.getClientRects().length > 1) cut = true; } } return cut; }) }); } }
+    await shClose(pg);
+    ok("r31: every exercise sheet on days A and B writes sets with the multiplication sign, title included, and never breaks one across lines", exs.length > 4 && exs.every((e) => !e.bad && !e.cut), J(exs.filter((e) => e.bad || e.cut).slice(0, 6)) + " of " + exs.length);
+    await go0(pg, "pt"); await W(300); if (await pg.$('#view [data-act="ptmenu"]')) { await pg.tap('#view [data-act="ptmenu"]'); await W(500); await pg.tap('.sh [data-act="ptedit"]'); } else await act("ptedit"); await W(600);
+    const pe = await pg.evaluate(() => ({ t: document.getElementById("sh").innerText, kept: Object.keys(__store).filter((k) => k.startsWith("loads/")).some((k) => / x /.test(String(__store[k].scheme || ""))) || ((__store["settings/ptDaily"] || {}).items || []).some((i) => / x /.test(String(i.dose || ""))) }));
+    ok("r31: Edit PT writes doses with the multiplication sign (5 × 30 s), while the stored text keeps its letter x", !X.test(pe.t) && /\d × \d/.test(pe.t) && pe.kept, pe.t.replace(/\s+/g, " ").slice(0, 160) + " | stored kept: " + pe.kept);
+    await shClose(pg);
+    // 6: one disabled look, and a disabled button does not answer a press
+    await goHome(pg); await pg.tap("#logBtn"); await W(600); await pg.tap('.sh [data-act="checkin"]'); await W(500);
+    const look = (sel) => pg.evaluate((sel) => { const x = document.querySelector(sel); if (!x) return null; const c = getComputedStyle(x), fill = (() => { const i = document.createElement("i"); i.style.cssText = "background:var(--fill);color:var(--label-3)"; document.body.appendChild(i); const s = getComputedStyle(i), o = [s.backgroundColor, s.color]; i.remove(); return o; })(); return { dis: x.disabled, op: c.opacity, bg: c.backgroundColor, fg: c.color, pe: c.pointerEvents, fill }; }, sel);
+    const d0 = await look('.sh [data-act="cksave"]');
+    const dr = await pg.evaluate(() => { const r = document.querySelector('.sh [data-act="cksave"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await pg.mouse.move(dr[0], dr[1]); await pg.mouse.down(); await W(120); const d1 = await look('.sh [data-act="cksave"]'); await pg.mouse.move(2, 2); await pg.mouse.up();
+    ok("r31: the check-in's disabled Save is the app's one disabled look (the dark fill, the dim label, full opacity) and a press changes nothing", !!d0 && d0.dis && d0.op === "1" && d0.bg === d0.fill[0] && d0.fg === d0.fill[1] && d0.pe === "none" && J(d0) === J(d1), J([d0, d1]));
+    await shClose(pg);
+    const dl = await pg.evaluate(() => { const mk = (cls) => { const x = document.createElement("button"); x.className = cls; x.disabled = true; x.textContent = "x"; document.body.appendChild(x); const c = getComputedStyle(x), o = [c.opacity, c.backgroundColor, c.color, c.pointerEvents].join(" "); x.remove(); return o; }; return ["cta", "cta red", "cta q", "btn-big", "go"].map(mk); });
+    ok("r31: every kind of big button is drawn the same way when it is disabled", new Set(dl).size === 1 && /^1 /.test(dl[0]) && / none$/.test(dl[0]), J(dl));
+    // 8: three refusals said under the control, not in a toast
+    const runId = "r31-noeff"; await pg.evaluate(([id, d]) => { const row = { date: d, miles: 3, timeSec: 1800, avgHR: 140, maxHR: 150, long: false, notes: "", source: "hae" }; __store["runs/" + id] = row; __rt({ eventType: "INSERT", new: { coll: "runs", id, data: row } }); }, [runId, TDAY]); await W(400);
+    await goHome(pg); await act("runedit", { id: runId }); await W(500);
+    const e0 = await pg.evaluate(() => !!document.querySelector(".sh .eff")); if (e0) { await pg.tap(".sh .fsave"); await W(500); }
+    const ee = await pg.evaluate(() => { const e = document.querySelector(".sh .ferr"), g = document.querySelector(".sh .eff"); return { open: document.getElementById("dlg").open, err: e ? e.textContent : "", under: !!e && !!g && e.getBoundingClientRect().top >= g.getBoundingClientRect().bottom - 2, toast: !!document.querySelector(".toast"), seen: !!e && e.getBoundingClientRect().bottom <= innerHeight && e.getBoundingClientRect().top >= 0 }; });
+    if (e0) { await pg.tap(".sh [data-eff] >> nth=4"); await W(300); }
+    const eGone = await pg.evaluate(() => !document.querySelector(".sh .ferr"));
+    ok("r31: saving a run edit with no effort says so under the effort scale (no toast), and picking an effort clears it", e0 && ee.open && /effort/i.test(ee.err) && ee.under && ee.seen && !ee.toast && eGone, J([e0, ee, eGone]));
+    await shClose(pg); await pg.evaluate((id) => { delete __store["runs/" + id]; __rt({ eventType: "DELETE", old: { coll: "runs", id } }); }, runId); await W(300);
+    await go0(pg, "coach"); await W(300); await act("thread"); await W(600);
+    const rq = await pg.evaluate(() => Object.keys(__store).filter((k) => k.startsWith("requests/")).length);
+    await pg.fill("#reqText", ""); await pg.tap('.sh [data-act="threadsend"]'); await W(500);
+    const te = await pg.evaluate(() => { const e = document.querySelector(".sh .ferr"), g = document.querySelector(".sh .cbox"); return { err: e ? e.textContent : "", under: !!e && !!g && e.getBoundingClientRect().top >= g.getBoundingClientRect().bottom - 2, toast: !!document.querySelector(".toast"), seen: !!e && e.getBoundingClientRect().bottom <= innerHeight, n: Object.keys(__store).filter((k) => k.startsWith("requests/")).length }; });
+    await pg.fill("#reqText", "r"); await W(200); const tGone = await pg.evaluate(() => !document.querySelector(".sh .ferr")); await pg.fill("#reqText", "");
+    ok("r31: sending an empty message says so under the message box (no toast, nothing sent), and typing clears it", /type something/i.test(te.err) && te.under && te.seen && !te.toast && te.n === rq && tGone, J([te, rq, tGone]));
+    await shClose(pg);
+    await goHome(pg); await pg.tap("#logBtn"); await W(600); await pg.tap('.sh [data-act="addsess"]'); await W(500);
+    const past = await pg.evaluate((td) => { const x = [...document.querySelectorAll('.sh [data-act="addd"]')].find((x) => x.dataset.d < td && !x.disabled); return x ? x.dataset.d : ""; }, TDAY);
+    let ae = { none: true }, aGone = true;
+    if (past) { await pg.tap(`.sh [data-act="addd"][data-d="${past}"]`); await W(400);
+      ae = await pg.evaluate(() => { const e = document.querySelector(".sh .ferr"), g = document.querySelector(".sh .scale7"); return { err: e ? e.textContent : "", under: !!e && !!g && e.getBoundingClientRect().top >= g.getBoundingClientRect().bottom - 2, toast: !!document.querySelector(".toast") }; });
+      await pg.tap(`.sh [data-act="addd"][data-d="${TDAY}"]`); await W(400); aGone = await pg.evaluate(() => !document.querySelector(".sh .ferr")); }
+    ok("r31: picking a day that has passed in Add a session says so under the days (no toast), and a good day clears it (a Monday has no passed day to pick)", past ? /today or a later day/i.test(ae.err) && ae.under && !ae.toast && aGone : true, J([past, ae, aGone]));
+    await shClose(pg);
+    // 9: the three small text boxes take a tap over 44 px, and look the size they did
+    const area = (sel) => pg.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return null; e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(), cx = r.left + r.width / 2, at = (y) => document.elementFromPoint(cx, y) === e; let t = r.top + r.height / 2, bt = t; while (at(t - 1) && t > 0) t--; while (at(bt + 1) && bt < innerHeight) bt++; return { tap: Math.round(bt - t + 1), w: Math.round(r.width) }; }, sel);
+    await go0(pg, "lift"); await act("pastlift"); await W(500);
+    const a1 = await area("#plMin");
+    ok("r31: the past lift's Duration box takes a tap over at least 44 px of height", !!a1 && a1.tap >= 44, J(a1));
+    await home(pg); await goHome(pg); await pg.tap("#logBtn"); await W(600); await pg.tap('.sh [data-act="logrun"]'); await W(500);
+    if (!(await pg.$(".sh input.rftime"))) { await act("rftime"); await W(300); }
+    const a2 = await area(".sh input.rftime");
+    ok("r31: the run form's Time box takes a tap over at least 44 px of height", !!a2 && a2.tap >= 44, J(a2));
+    await pg.evaluate(() => { const a = document.activeElement; if (a && a.blur) a.blur(); }); await rfDismiss(pg); await W(300); if (await pg.$('.sh [data-act="rfdiscard"]')) { await pg.tap('.sh [data-act="rfdiscard"]'); await W(300); } await shClose(pg);
+    await startDay(pg, "A"); await W(300); await wToLift(pg); await W(200);
+    const c0 = await pg.evaluate(() => { const c = document.querySelector(".wcell"), r = c.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
+    await pg.tap(".wcell"); await W(300);
+    const a3 = await area("input.cellin"), c1 = await pg.evaluate(() => { const c = document.querySelector(".wcell.ed") || document.querySelector(".wcell"), r = c.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
+    ok("r31: a workout cell's typing box takes a tap over at least 44 px of height, and the cell keeps its size in the grid", !!a3 && a3.tap >= 44 && J(c0) === J(c1), J([a3, c0, c1]));
+    await pg.evaluate(() => { const a = document.activeElement; if (a && a.blur) a.blur(); const w = document.querySelector('.wlhd [data-w="close"]'); if (w) w.click(); }); await W(300); await shClose(pg);
+    // 11: the lift history counts working sets, the number the Done screen gives (warm-up and cool-down ticks are not sets)
+    const lk = await pg.evaluate(() => Object.keys(__store).filter((k) => k.startsWith("liftlog/") && __store[k].status === "done" && Array.isArray(__store[k].exercises)).sort().pop() || "");
+    const want = await pg.evaluate((k) => { const l = JSON.parse(JSON.stringify(__store[k])); l.exercises.push({ id: "r31-prep", name: "r31 warm-up move", block: "Prep", simple: true, sets: [{ done: true }, { done: true }] }); __store[k] = l; __rt({ eventType: "UPDATE", new: { coll: "liftlog", id: k.slice(8), data: l } });
+      return { work: l.exercises.filter((e) => !e.skip && !e.simple).reduce((n, e) => n + (e.sets || []).filter((x) => x.done && !x.warm).length, 0), all: l.exercises.reduce((n, e) => n + (e.sets || []).filter((x) => x.done).length, 0), date: l.date }; }, lk); await W(400);
+    await go0(pg, "health"); await W(400);
+    const says = await pg.evaluate(() => { const h = [...document.querySelectorAll("#view h2")].find((x) => x.textContent.trim() === "Lift history"), sec = h && h.closest(".sec"); return sec ? [...sec.querySelectorAll(".row .v")].map((v) => parseInt(v.textContent)).filter((n) => n >= 0) : []; });
+    await act("liftsall"); await W(500);
+    const says2 = await pg.evaluate((d) => [...document.querySelectorAll("#view .row")].map((r) => r.innerText.replace(/\s+/g, " ")).filter((t) => /\bsets?\b/.test(t)).map((t) => parseInt((t.match(/(\d+) sets?/) || [])[1])).slice(0, 3));
+    ok("r31: the lift history counts working sets only, as the Done screen does (ticked warm-up moves are not added), on Health and on the Lift history page", !!lk && want.all > want.work && says.includes(want.work) && !says.includes(want.all) && says2.includes(want.work) && !says2.includes(want.all), J([want, says, says2]));
+    await home(pg);
+    ok("r31: the second-pass walk ran with no script errors", errs.length === 0, errs.join("|"));
+    await ctx.close();
+  }
+  // ---------- 10: a double tap on a confirm's button, on the owner's phone size (the red button sits over plain page there) ----------
+  {
+    const { ctx, pg, errs } = await mk2({ width: 393, height: 852 });
+    const act = actOf(pg);
+    await openSettings(pg); await W(300);
+    await pg.evaluate(() => { window.__so = 0; FP.signOut = function () { window.__so++; }; window.__thru = []; document.addEventListener("click", (e) => { if (e.detail > 0) __thru.push((e.target.closest("button") || e.target).className || e.target.tagName); }, false); });
+    const dbl = [];
+    // Put a part of the page that is not a control under the place the red button will be: that is the tap that used to get through.
+    await act("signout"); await W(500);
+    const yb = await pg.evaluate(() => { const x = document.querySelector('.sh [data-act="signoutyes"]'); if (!x) return null; const r = x.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await shClose(pg); await W(300);
+    const plain = yb ? await pg.evaluate(([x, y]) => { const max = document.documentElement.scrollHeight - innerHeight; for (let s = 0; s <= Math.max(0, max); s += 12) { scrollTo(0, s); const e = document.elementFromPoint(x, y); if (e && !e.closest("button,[data-act],summary,a[href],nav,input,textarea")) return s; } return -1; }, yb) : -1;
+    for (const gap of [120, 300]) { await W(700); await act("signout"); await W(500);
+      const y = await pg.evaluate(() => { const x = document.querySelector('.sh [data-act="signoutyes"]'); if (!x) return null; const r = x.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+      const st0 = await pg.evaluate(() => FPG.pages().join("/") + "|" + document.body.dataset.tab + "|" + Math.round(scrollY)); await pg.evaluate(() => { __thru.length = 0; });
+      // the second tap of the pair: a real touch, then the same click sent straight to whatever is under that point (a touch there is not always turned into a click by the test browser)
+      if (y) { await pg.touchscreen.tap(y[0], y[1]); await W(gap); await pg.touchscreen.tap(y[0], y[1]); await pg.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); if (e) e.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true, view: window, detail: 1, clientX: x, clientY: y })); }, y); await W(800); }
+      dbl.push({ gap, asked: !!y, plain, thru: await pg.evaluate(() => __thru.slice()), same: st0 === (await pg.evaluate(() => FPG.pages().join("/") + "|" + document.body.dataset.tab + "|" + Math.round(scrollY))), open: await pg.evaluate(() => document.getElementById("dlg").open) }); await shClose(pg); }
+    const calls = await pg.evaluate(() => window.__so);
+    ok("r31: a double tap on Sign out's red button signs out once, and the second tap (120 or 300 ms later) never reaches the page under the sheet", dbl.every((d) => d.asked && d.plain >= 0 && d.thru.length === 1 && d.same && !d.open) && calls === 2, J([dbl, calls]));
+    ok("r31: the double-tap walk ran with no script errors", errs.length === 0, errs.join("|"));
     await ctx.close();
   }
 }
