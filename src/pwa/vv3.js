@@ -312,12 +312,14 @@ for(const scheme of ['light','dark']){
  ok(P+'tapping a swap sends a request',await pg.evaluate(n=>Object.keys(__store).filter(k=>k.startsWith('requests/')).length===n+1,before));
  {const rk=await pg.evaluate(()=>{const k=Object.keys(__store).filter(k=>k.startsWith('requests/')).pop();const r=__store[k];return Object.keys(r).sort().join()+'|'+r.kind+'|'+r.status+'|'+r.reply+'|'+Array.isArray(r.attachments);});
   ok(P+'a swap request has the request row shape the coach reads (created, text, kind change, status pending, empty reply, attachments list)',rk==='attachments,created,kind,reply,status,text|change|pending||true',rk);}
- // Workout (rebuild slice 6): one step at a time, the set grid with ticks, typed cells with quick keys, ghost weights, a rest after every set
+ // Workout (rebuild slice 6): one step at a time, the set grid with ticks, typed cells with quick keys, ghost weights, a rest after every set.
+ // Since Dec 30 (owner): the day's name sits in the top bar (no "exercise N of M" line), Swap, Plates, History and the rest
+ // length live in each exercise's ... menu (no chip row), and a superset is one step (the "wk:" block at the end).
  const wCur=()=>pg.evaluate(()=>{const s=FPX.wsteps()[FPX.wstep()]||[];return s[0];});
  const fpw=()=>pg.evaluate(()=>JSON.parse(localStorage.getItem('fp-w')||'null'));
  const noToast=()=>pg.evaluate(()=>document.querySelectorAll('.toast').forEach(t=>t.remove()));
  await startDay(pg,'B');
- ok(P+'workout opens one step at a time and says which',/exercise \d+ of \d+/.test(await pg.textContent('[data-w="list"]'))&&(await pg.$$('.wexh')).length===1);
+ ok(P+'workout opens one step at a time, with the day\'s name in the top bar and no exercise count',(await pg.textContent('.wlhd [data-w="list"] .wday')).trim().length>0&&!/exercise \d+ of \d+/.test(await pg.textContent('#sh .wk'))&&(await pg.$$('.wexh')).length===1&&!(await pg.$('#sh .wexs, #sh .wchips')));
  ok(P+'header: leave, the clock, and Finish as the prototype\'s green pill (owner, Dec 28)',!!(await pg.$('.wlhd [data-w="close"]'))&&/\d+:\d\d/.test(await pg.textContent('#wEl'))&&(await pg.textContent('.wfinb'))==='Finish'&&await pg.evaluate(()=>{const t=document.createElement('i');t.style.color='var(--good)';document.body.appendChild(t);const c=getComputedStyle(t).color;t.remove();return getComputedStyle(document.querySelector('.wfinb')).backgroundColor===c;}));
  ok(P+'no Pause or Reset buttons in the workout',!(await pg.$('[data-w="pause"]'))&&!(await pg.$('[data-w="reset"]')));
  await wToName(pg,'^Couch stretch');
@@ -374,14 +376,14 @@ for(const scheme of ['light','dark']){
  // swap for today + keep going forward
  await wToName(pg,'^Smith squat');
  const ex0=await wCur();
- await pg.tap(`.wchips [data-w="swap"]`);await W(250);
+ await pg.tap('[data-w="menu"]');await W(200);await pg.tap('.wmenu [data-w="swap"]');await W(250);
  const sw=await pg.$$eval('[data-w="swappick"]',x=>x.map(e=>e.textContent));ok(P+'Swap lists same-job exercises with loads',sw.some(t=>/Barbell back squat.*\d+ · \d+ x \d+/.test(t)),sw.join(' | '));
  await pg.check('#swPerm');const rqKeys=await pg.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('requests/')));const rq0=rqKeys.length;
  await pg.tap('[data-w="swappick"] >> nth=0');await W(300);
- {await pg.tap(`.wchips [data-w="swap"]`);await W(250);const back=await pg.$$eval('[data-w="swappick"]',x=>x.map(e=>e.textContent));ok(P+'after a swap, the planned exercise is offered first so you can switch back',/^Smith squat/.test(back[0]||'')&&back[0].includes('Back to your plan'),back.join(' | '));await pg.tap('[data-w="peekclose"]');await W(200);}
+ {await pg.tap('[data-w="menu"]');await W(200);await pg.tap('.wmenu [data-w="swap"]');await W(250);const back=await pg.$$eval('[data-w="swappick"]',x=>x.map(e=>e.textContent));ok(P+'after a swap, the planned exercise is offered first so you can switch back',/^Smith squat/.test(back[0]||'')&&back[0].includes('Back to your plan'),back.join(' | '));await pg.tap('[data-w="peekclose"]');await W(200);}
  ok(P+'swap applied in the workout',(await pg.textContent('.wscroll')).includes('Instead of Smith squat'));
  const nEx=await pg.evaluate(()=>FPX.wex().length);
- await pg.tap(`.wchips [data-w="swap"]`);await W(250);await pg.tap('[data-w="rmex"]');await W(300);
+ await pg.tap('[data-w="menu"]');await W(200);await pg.tap('.wmenu [data-w="swap"]');await W(250);await pg.tap('[data-w="rmex"]');await W(300);
  ok(P+'Remove from today drops the exercise',(await pg.evaluate(()=>FPX.wex().length))===nEx-1&&(await pg.textContent('.toast')).includes('Removed'));
  ok(P+'"keep going forward" files a request',await pg.evaluate(n=>Object.keys(__store).filter(k=>k.startsWith('requests/')).length===n+1,rq0));
  {const r=await pg.evaluate(b=>{const k=Object.keys(__store).find(k=>k.startsWith('requests/')&&!b.includes(k));return k?__store[k]:null;},rqKeys);
@@ -416,7 +418,8 @@ for(const scheme of ['light','dark']){
   await pg.tap(`.wtr [data-w="tick"][data-e="${pe0}"][data-s="${free}"]`);await W(250);
   ok(P+'a heavier set is flagged as a new best',(await pg.textContent('.toast')).startsWith('New best'));
   // plate calculator
-  if(await pg.$('.wchips [data-w="plates"]')){await pg.tap('.wchips [data-w="plates"]');await W(250);await pg.fill('#plW','225');await pg.selectOption('#plBar','45');await W(100);
+  await pg.tap('[data-w="menu"]');await W(200);const hasPl=!!(await pg.$('.wmenu [data-w="plates"]'));if(!hasPl){await pg.tap('.wpanel [data-w="ovclose"]');await W(200);}
+  if(hasPl){await pg.tap('.wmenu [data-w="plates"]');await W(250);await pg.fill('#plW','225');await pg.selectOption('#plBar','45');await W(100);
    ok(P+'plates: 225 with a 45 lb bar is 45 + 45 a side',(await pg.textContent('.pltxt'))==='Each side: 45 + 45');
    await pg.fill('#plW','185');await pg.selectOption('#plBar','0');await W(100);
    ok(P+'plates: 185 in plates is 45 + 45 + 2.5 a side',(await pg.textContent('.pltxt'))==='Each side: 45 + 45 + 2.5');
@@ -2286,8 +2289,8 @@ if(RACE){for(const [d,lab] of [[addD(RACE,-1),'eve'],[RACE,'day'],[addD(RACE,8),
   ok('critic2: Today and Lift days give the same exercise count for each lift day (warm-up and cool-down moves not counted)',Object.keys(td).length>0&&Object.keys(td).every(d=>td[d]===ld[d]&&new RegExp('^'+want[d]+' exercises? · \\d+ sets?$').test(ld[d])),JSON.stringify({td,ld,want}));}
  // 4. workout at 320 x 568: an exercise opens with its first set's tick in view
  {await pg.setViewportSize({width:320,height:568});await startDay(pg,'A');const k=await wToSS(pg);await wToLift(pg);
-  const lg=await pg.evaluate(()=>{const b=document.querySelector('.wtr .wck');if(!b)return null;const r=b.getBoundingClientRect();return {top:r.top,bottom:r.bottom,vh:innerHeight,lab:document.querySelector('[data-w="list"]').textContent};});
-  ok('critic2: at 320 x 568 an exercise opens with its first set tick in view, and the count says exercise',!!lg&&lg.bottom<=lg.vh&&lg.top>=0&&/exercise \d+ of \d+/.test(lg.lab),JSON.stringify([k,lg]));
+  const lg=await pg.evaluate(()=>{const b=document.querySelector('.wtr .wck');if(!b)return null;const r=b.getBoundingClientRect();return {top:r.top,bottom:r.bottom,vh:innerHeight,lab:document.querySelector('.wlhd [data-w="list"] .wday').textContent,all:document.querySelector('#sh .wk').textContent};});
+  ok('critic2: at 320 x 568 an exercise opens with its first set tick in view, and the top bar names the day (no exercise count)',!!lg&&lg.bottom<=lg.vh&&lg.top>=0&&lg.lab.trim().length>0&&!/exercise \d+ of \d+/.test(lg.all),JSON.stringify([k,lg&&lg.lab]));
   await pg.evaluate(()=>{const c=document.querySelector('[data-w="close"]');if(c)c.click();});await W(300);await shClose(pg);await pg.setViewportSize({width:390,height:844});await W(200);}
  // 6. the day sheet lists the day's PT moves by name with a PT glyph, never the raw plan text under a plus
  {await put('plan/'+TDAY,{date:TDAY,extra:'PT: raw lower case text'});await act('daysheet',{d:TDAY});
@@ -4757,6 +4760,256 @@ for(const [width,height] of [[320,568],[375,667],[390,844]]){const ctx=await b.n
   ok("r29 fix 3: a day with no answers shows the night's numbers in their place, on one line", c3.length === 1 && c3[0].t === "Sleep 7.1 h" && c3[0].l1 && c3[0].one, JSON.stringify(c3));
   await shClose(pg);
   ok("r29 checks: no script errors", errs.length === 0, errs.join("|"));
+  await ctx.close();
+}
+// ---- Workout cover (owner, Dec 30): the day's name pinned in the top bar, one ... menu per exercise, a superset on one
+// screen with one rest per round. Every "wk:" check reads the groups, names, set counts and rest lengths from the seed. ----
+{
+  const { ctx, pg, errs } = await openAt0(FP_NOW);
+  const get = (k) => pg.evaluate((k) => (__store[k] === undefined ? null : JSON.parse(JSON.stringify(__store[k]))), k);
+  const put = (k, v) => pg.evaluate(([k, v]) => { const [c, ...r] = k.split("/"), id = r.join("/"); if (v === null) { delete __store[k]; __rt({ eventType: "DELETE", old: { coll: c, id } }); } else { __store[k] = v; __rt({ eventType: "UPDATE", new: { coll: c, id, data: v } }); } }, [k, v]);
+  const keys = (p) => pg.evaluate((p) => Object.keys(__store).filter((k) => k.startsWith(p)), p);
+  const fpw = () => pg.evaluate(() => JSON.parse(localStorage.getItem("fp-w") || "null"));
+  const clearToday = async () => { for (const k of await keys("liftlog/")) { const v = await get(k); if (v && v.date === TDAY) await put(k, null); } await W(300); };
+  const cur = () => pg.evaluate(() => FPX.wsteps()[FPX.wstep()] || []);
+  const fmt = (v) => Math.floor(v / 60) + ":" + String(v % 60).padStart(2, "0");
+  // What the screen says: the running rest, the set its bar stands under, the highlighted set, and whether each is in view.
+  const see = () => pg.evaluate(() => { const w = JSON.parse(localStorage.getItem("fp-w") || "null"), sc = document.querySelector(".wscroll"), a = sc.getBoundingClientRect(), nx = [...document.querySelectorAll(".wtrw.nxt")], bars = [...document.querySelectorAll(".wrest2.on")], bar = bars[0];
+    const inView = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return r.top >= a.top - 1 && r.bottom <= Math.min(a.bottom, innerHeight) + 1; };
+    const p = bar && !bar.classList.contains("far") ? bar.previousElementSibling : null;
+    return { rest: w && w.rest ? { e: w.rest.e, s: w.rest.s, total: w.rest.total, left: Math.round((w.rest.end - Date.now()) / 1000) } : null, bars: bars.length, at: p ? [+p.dataset.e, +p.dataset.s] : null, barIn: inView(bar), nxN: nx.length, nx: nx[0] ? [+nx[0].dataset.e, +nx[0].dataset.s] : null, nxIn: inView(nx[0] && nx[0].querySelector(".wck")), cur: nx[0] ? nx[0].querySelector(".wck").getAttribute("aria-current") : null }; });
+  const J = JSON.stringify, eq = (a, b) => J(a) === J(b);
+  const tick = async (e, s) => { await pg.tap(`.wck[data-e="${e}"][data-s="${s}"]`); await W(400); };
+  const menu = async (e) => { await pg.tap(`.wmore[data-e="${e}"]`); await W(250); };
+  const pick = async (w) => { await pg.tap(`.wmenu [data-w="${w}"]`); await W(300); };
+  const setRest = async (e, v) => { await menu(e); await pick("restlen"); await pg.tap(`.wmenu [data-w="restset"][data-n="${v}"]`); await W(300); };
+  const skipRest = async () => { await pg.tap('.wrest2.on [data-w="skip"]'); await W(500); };
+  const discard = async () => { await pg.tap(".wfinb"); await W(300); await pg.tap('.wpanel [data-w="discard"]'); await W(200); await pg.tap('.wpanel [data-w="discard"]'); await W(600); };
+  await clearToday();
+  await startDay(pg, "A");
+  const X = await pg.evaluate(() => FPX.wex()), S0 = await pg.evaluate(() => FPX.wsteps());
+  const groups = S0.filter((st) => st.length > 1 && !X[st[0]].simple);
+  const uneq = groups.find((st) => st.length === 2 && X[st[0]].sets > X[st[1]].sets), even = groups.find((st) => st.length === 2 && X[st[0]].sets === X[st[1]].sets && X[st[0]].sets >= 3), tri = groups.find((st) => st.length === 3);
+  const kOf = (st) => S0.findIndex((s) => s[0] === st[0]);
+  ok("wk: the seed's Day A holds a pair with unequal set counts, a pair with equal ones and a group of three, each as ONE step", !!uneq && !!even && !!tri && groups.every((st) => new Set(st.map((i) => X[i].block[0])).size === 1) && S0.flat().length === X.length, J(S0));
+  const [a, b] = uneq, [c, d] = even, [t0, t1, t2] = tri;
+  const dayLabel = await (async () => { await pg.tap('[data-w="list"]'); await W(250); const t = await pg.textContent(".wpanel .kl"); await pg.tap('.wpanel [data-w="ovclose"]'); await W(200); return t; })();
+  await discard();
+
+  // ---- layout, at both widths, on a fresh workout each time ----
+  for (const [vw, vh] of [[390, 844], [320, 568]]) {
+    const L = `wk ${vw}: `;
+    await pg.setViewportSize({ width: vw, height: vh }); await W(200);
+    await startDay(pg, "A");
+    // requests 1 and 2 on every step: no step line, no chips, nothing counted "N of M", no partner named in words
+    const seen = [];
+    for (let k = 0; k < S0.length; k++) { await stepTo(pg, k); seen.push(await pg.evaluate(() => ({ t: document.querySelector("#sh .wk").textContent, old: document.querySelectorAll("#sh .wexs, #sh .wchips").length, day: document.querySelector(".wlhd .wday").textContent, more: document.querySelectorAll("#sh .wmore").length, ex: document.querySelectorAll("#sh .wexb").length }))); }
+    ok(L + "no step shows the old line (Day, exercise N of M, superset with) or the chip row", seen.every((x) => !/exercise \d+ of \d+/i.test(x.t) && !/superset with/i.test(x.t) && !x.old && !x.t.includes("\u2014")), J(seen.map((x) => x.old)));
+    ok(L + "every exercise on a step has exactly one ... button, and a warm-up or cool-down step has none", seen.every((x, k) => x.more === (X[S0[k][0]].simple ? 0 : S0[k].length) && x.ex === x.more), J(seen.map((x) => [x.more, x.ex])));
+    await stepTo(pg, kOf(uneq));
+    const tb = await pg.evaluate(() => { const q = (s) => document.querySelector(s), r = (e) => e.getBoundingClientRect(), d = q(".wlhd .wday"), cs = getComputedStyle(d), mid = q(".wlhd .wmid"), sc = q(".wscroll"), y0 = r(d).top;
+      sc.scrollTop = sc.scrollHeight; const y1 = r(d).top, moved = sc.scrollTop; sc.scrollTop = 0;
+      return { text: d.textContent, h: r(d).height, ws: cs.whiteSpace, to: cs.textOverflow, fs: parseFloat(cs.fontSize), overClock: r(d).bottom <= r(q("#wEl")).top + 1, left: r(mid).left >= r(q('.wlhd [data-w="close"]')).right, right: r(mid).right <= r(q(".wfinb")).left, hit: r(mid).height, y0, y1, moved, lab: mid.getAttribute("aria-label"), inBar: d.closest(".wlhd") !== null && !d.closest(".wscroll") }; });
+    ok(L + "the day's name is a small label over the clock in the top bar, between Leave and Finish, on one line that ends in an ellipsis", tb.text === dayLabel && tb.h <= 20 && tb.ws === "nowrap" && tb.to === "ellipsis" && tb.fs >= 13 && tb.overClock && tb.left && tb.right && tb.inBar, J(tb));
+    ok(L + "the day label stays put while the body scrolls, and opens All exercises with a 44 px target", tb.moved > 0 && tb.y0 === tb.y1 && tb.hit >= 44 && tb.lab === dayLabel + ". All exercises", J(tb));
+    const mb = await pg.evaluate(() => [...document.querySelectorAll("#sh .wexb")].map((x) => { const m = x.querySelector(".wmore"), r = m.getBoundingClientRect(), h = x.querySelector(".wexh").getBoundingClientRect(), bf = getComputedStyle(m, "::before"), n = x.querySelector(".wexh .l1"), ns = getComputedStyle(n);
+      return { w: r.width, h: r.height, eye: [parseFloat(bf.width) + parseFloat(bf.borderLeftWidth) + parseFloat(bf.borderRightWidth), parseFloat(bf.height) + parseFloat(bf.borderTopWidth) + parseFloat(bf.borderBottomWidth)], end: Math.abs(r.right - h.right) <= 3, lab: m.getAttribute("aria-label"), name: n.textContent, one: ns.whiteSpace === "nowrap" && ns.textOverflow === "ellipsis", clear: n.getBoundingClientRect().right <= r.left, n: x.querySelectorAll(".wmore").length }; }));
+    ok(L + "the ... button ends the title row: 40 px to the eye, 44 px to the thumb, named More options for the exercise", mb.length === 2 && mb.every((m) => m.w >= 44 && m.h >= 44 && m.eye[0] === 40 && m.eye[1] === 40 && m.end && m.lab === "More options for " + m.name && m.one && m.clear && m.n === 1) && mb[0].name === X[a].name && mb[1].name === X[b].name, J(mb));
+    const g = await pg.evaluate(() => { const bl = [...document.querySelectorAll("#sh .wexb")], sc = document.querySelector(".wscroll").getBoundingClientRect(), xs = (row) => [...row.children].map((c) => Math.round(c.getBoundingClientRect().left * 2) / 2 + ":" + Math.round(c.getBoundingClientRect().width * 2) / 2);
+      const cks = [...document.querySelectorAll("#sh .wexb .wck")], fit = cks.filter((c) => { const r = c.getBoundingClientRect(); return r.top >= sc.top && r.bottom <= Math.min(sc.bottom, innerHeight); }).length;
+      return { sup: [...document.querySelectorAll("#sh .wsup")].map((e) => e.textContent), parts: bl.map((x) => ({ rows: x.querySelectorAll(".wtr").length, head: xs(x.querySelector(".wth")).join(), row: xs(x.querySelector(".wtr")).join(), add: x.querySelectorAll(".waddset").length, addH: x.querySelector(".waddset").getBoundingClientRect().height, addOne: x.querySelector(".waddset").scrollHeight <= 46 })), over: document.querySelector(".wscroll").scrollWidth > document.querySelector(".wscroll").clientWidth, wide: [...document.querySelectorAll("#sh .wexb *")].some((e) => e.getBoundingClientRect().right > innerWidth + 0.5), cks: cks.length, fit, small: cks.some((c) => c.getBoundingClientRect().width < 44 || c.getBoundingClientRect().height < 44) }; });
+    ok(L + "a superset is one screen: a quiet Superset label, then each exercise with its own title, grid and Add a set", eq(g.sup, ["Superset"]) && g.parts.length === 2 && g.parts[0].rows === X[a].sets && g.parts[1].rows === X[b].sets && g.parts.every((p) => p.add === 1 && p.addH >= 44 && p.addOne), J(g));
+    ok(L + "the two grids share their columns to the half pixel, nothing runs off the side, every tick is 44 px", g.parts[0].head === g.parts[1].head && g.parts[0].row === g.parts[1].row && !g.over && !g.wide && !g.small && g.cks === X[a].sets + X[b].sets, J(g.parts));
+    ok(L + (vw >= 390 ? "at 390 x 844 every set of a 4 + 3 superset has its tick on screen without scrolling" : "at 320 x 568 the first exercise's sets are all on screen when the superset opens"), vw >= 390 ? g.fit === g.cks : g.fit >= X[a].sets, g.fit + " of " + g.cks);
+    // the next thing to tap is never left below the fold
+    await tick(a, 0); const v1 = await see();
+    ok(L + "after the first exercise's set the partner's same set is highlighted and on screen, no rest yet", !v1.rest && v1.bars === 0 && eq(v1.nx, [b, 0]) && v1.nxN === 1 && v1.nxIn === true && v1.cur === "true", J(v1));
+    await tick(b, 0); const v2 = await see();
+    ok(L + "after the round's last set the one rest bar stands under that set, on screen", !!v2.rest && v2.bars === 1 && eq(v2.at, [b, 0]) && v2.barIn === true && v2.nxN === 0, J(v2));
+    // the quick keys at this width, typing in the second grid
+    await pg.tap(`.wcell[data-e="${b}"][data-s="1"][data-f="load"]`); await W(300);
+    const qk = await pg.evaluate((b) => { const k = document.querySelector("#sh .wkeys"), bl = document.querySelector(`#sh .wexb[data-e="${b}"]`); if (!k) return null; const r = k.getBoundingClientRect(), bs = [...k.querySelectorAll("button")].map((x) => x.getBoundingClientRect());
+      return { in: r.left >= 0 && r.right <= innerWidth && bs.every((x) => x.left >= r.left - 0.5 && x.right <= r.right + 0.5), big: bs.every((x) => x.width >= 44 && x.height >= 44), cut: [...k.querySelectorAll("button")].some((x) => x.scrollWidth > x.clientWidth + 1), mine: !!bl && bl.contains(k), over: r.bottom <= bl.querySelector(".wtrw").getBoundingClientRect().top + 0.5, name: r.top >= bl.querySelector(".wexh .l1").getBoundingClientRect().bottom - 6, more: getComputedStyle(bl.querySelector(".wmore")).visibility, n: bs.length }; }, b);
+    ok(L + "the quick keys fit the screen with every key 44 px or more and no label cut, over the grid being typed in (its name stays, its ... button steps aside)", !!qk && qk.in && qk.big && !qk.cut && qk.mine && qk.over && qk.name && qk.more === "hidden" && qk.n === 6, J(qk));
+    await pg.tap('.wkeys [data-w="keydone"]'); await W(300);
+    // the menu sheet at this width: rows on one line, 44 px or more
+    await menu(a);
+    const mr = await pg.evaluate(() => [...document.querySelectorAll(".wmenu .mrow")].map((r) => ({ h: r.getBoundingClientRect().height, one: [...r.querySelectorAll(".l1, small")].concat(r.children.length ? [] : [r]).every((e) => e.scrollWidth <= e.clientWidth + 1) && r.getBoundingClientRect().height <= 60 })));
+    ok(L + "the menu's rows are 44 px or more and stay on one line", mr.length >= 8 && mr.every((r) => r.h >= 44 && r.one), J(mr));
+    await pg.tap('.wpanel [data-w="ovclose"]'); await W(200);
+    await discard();
+  }
+  await pg.setViewportSize({ width: 390, height: 844 }); await W(200);
+
+  // ---- the menu (request 2) ----
+  await startDay(pg, "A"); await stepTo(pg, kOf(uneq));
+  const w0 = await fpw();
+  await menu(a);
+  const mi = await pg.$$eval(".wmenu .mrow", (x) => x.map((e) => e.textContent));
+  const REST = ["Swap exercise", "Skip exercise", "Add an exercise after this", "Add a warm-up set", "Bodyweight, no added load", "Remove last set", "Remove from this workout", "Discard workout"];
+  ok("wk: the menu opens with Rest length and its value, then Exercise info and history (once), then Plates when the exercise uses a bar, then everything it held before, in the same order", mi[0] === "Rest length" + fmt(w0.exercises[a].rest) && mi[1] === "Exercise info and history" && mi.filter((t) => /history/i.test(t)).length === 1 && eq(mi.slice(2).filter((t) => t !== "Plates"), REST) && (mi.indexOf("Plates") === 2 || mi.indexOf("Plates") === -1) && (await pg.textContent(".wpanel .kl")) === X[a].name, mi.join("|"));
+  await pick("hist");
+  ok("wk: Exercise info and history opens the exercise's history from the menu, and Back returns to the superset", (await pg.textContent("#sh")).includes(X[a].name) && (await pg.textContent("#sh")).includes("Last sessions") && !!(await pg.$('[data-w="peekclose"]')) && (await (async () => { await pg.tap('[data-w="peekclose"]'); await W(250); return (await pg.$$("#sh .wexb")).length; })()) === 2);
+  // Plates: on whichever exercise of the day uses a bar
+  { let pe = -1; for (const st of groups) for (const i of st) { if (pe >= 0) break; await stepTo(pg, kOf(st)); await menu(i); if (await pg.$('.wmenu [data-w="plates"]')) pe = i; else { await pg.tap('.wpanel [data-w="ovclose"]'); await W(200); } }
+    if (pe >= 0) { await pick("plates"); }
+    ok("wk: Plates is in the menu of an exercise that uses a bar and opens the plate calculator", pe >= 0 && !!(await pg.$("#plW")), String(pe));
+    if (await pg.$('[data-w="peekclose"]')) { await pg.tap('[data-w="peekclose"]'); await W(250); } }
+  await stepTo(pg, kOf(uneq));
+  // rest length from the menu, for the second exercise of the pair: only that exercise changes
+  const [ra, rb] = [60, 120].filter((v) => v !== w0.exercises[a].rest).concat([180]).slice(0, 2).sort((x, y) => x - y);
+  await menu(b); await pick("restlen");
+  const rl = await pg.evaluate(() => ({ kl: document.querySelector(".wpanel .kl").textContent, h: document.querySelector(".wpanel h3").textContent, opts: [...document.querySelectorAll('.wmenu [data-w="restset"]')].map((x) => +x.dataset.n) }));
+  await pg.tap(`.wmenu [data-w="restset"][data-n="${rb}"]`); await W(300);
+  const w1 = await fpw();
+  ok("wk: Rest length in the second exercise's menu opens the rest control for that exercise and changes only it", rl.kl === X[b].name && rl.h === "Rest between sets" && rl.opts.includes(rb) && w1.exercises[b].rest === rb && w1.exercises[a].rest === w0.exercises[a].rest, J([rl, w1.exercises[a].rest, w1.exercises[b].rest]));
+  await setRest(a, ra);
+  await menu(b); const mi2 = await pg.$$eval(".wmenu .mrow", (x) => x.map((e) => e.textContent)); await pg.tap('.wpanel [data-w="ovclose"]'); await W(200);
+  ok("wk: each menu shows its own exercise's rest length", mi2[0] === "Rest length" + fmt(rb) && (await fpw()).exercises[a].rest === ra, mi2[0]);
+
+  // ---- the superset's timer (request 3), on the pair with unequal set counts: a has more sets than b ----
+  await tick(a, 0); let v = await see();
+  ok("wk: ticking the first exercise's set starts no rest and points to the same set of the next exercise", !v.rest && v.bars === 0 && eq(v.nx, [b, 0]) && v.nxN === 1, J(v));
+  await tick(b, 0); v = await see();
+  ok("wk: ticking the round's last set starts ONE rest, under the set just ticked, as long as the longer of the group's rest lengths", !!v.rest && v.rest.e === b && v.rest.s === 0 && v.rest.total === Math.max(ra, rb) && v.bars === 1 && eq(v.at, [b, 0]), J(v));
+  ok("wk: the highlight is off while the group rests", v.nxN === 0, J(v));
+  { const s0 = v.rest.left; await pg.tap('.wrest2.on [data-w="p15"]'); await W(200); const s1 = (await see()).rest.left; await pg.tap('.wrest2.on [data-w="m15"]'); await pg.tap('.wrest2.on [data-w="m15"]'); await W(200); const s2 = (await see()).rest.left;
+    ok("wk: +15 and -15 move the group's rest", s1 - s0 >= 13 && s1 - s0 <= 16 && s1 - s2 >= 28 && s1 - s2 <= 31, [s0, s1, s2].join(" ")); }
+  await pg.clock.runFor((Math.max(ra, rb) + 5) * 1000); await W(500); v = await see();
+  ok("wk: when the rest runs out the bar goes and the highlight returns to the first exercise's next set, on screen", !v.rest && v.bars === 0 && eq(v.nx, [a, 1]) && v.nxIn === true, J(v));
+  // out of order: the partner's set first
+  await tick(b, 1); v = await see();
+  ok("wk: out of order (the second exercise first): no rest, and the first exercise's set of that round is the one highlighted", !v.rest && eq(v.nx, [a, 1]), J(v));
+  await tick(a, 1); v = await see();
+  ok("wk: the rest then follows the set actually ticked last (the first exercise's)", !!v.rest && eq(v.at, [a, 1]) && v.rest.e === a && v.rest.total === Math.max(ra, rb) && v.bars === 1, J(v));
+  await skipRest(); v = await see();
+  ok("wk: Skip ends the rest and the highlight returns", !v.rest && v.bars === 0 && eq(v.nx, [a, 2]), J(v));
+  // unticking
+  await tick(a, 2); await tick(b, 2); const u0 = await see();
+  await tick(b, 2); const u1 = await see();
+  ok("wk: unticking the set the rest stands under ends the rest and points back to that set", !!u0.rest && eq(u0.at, [b, 2]) && !u1.rest && u1.bars === 0 && eq(u1.nx, [b, 2]), J([u0, u1]));
+  await tick(b, 2); const u2 = await see(); await tick(a, 2); const u3 = await see();
+  ok("wk: unticking the other exercise's set of the resting round ends the rest too, and that set is next", !!u2.rest && !u3.rest && eq(u3.nx, [a, 2]), J([u2, u3]));
+  await tick(a, 2); await skipRest();
+  // unequal set counts: b is out of sets, a carries on alone
+  v = await see(); const lastA = X[a].sets - 1;
+  ok("wk: with the shorter exercise finished, the one with sets left is the next set", X[b].sets - 1 < lastA && eq(v.nx, [a, X[b].sets]), J(v));
+  for (let s = X[b].sets; s <= lastA; s++) { await tick(a, s); v = await see(); if (s < lastA) await skipRest(); }
+  ok("wk: it carries on alone, resting after each of its sets for its own rest length", !!v.rest && eq(v.at, [a, lastA]) && v.rest.total === ra && v.nxN === 0, J(v));
+  ok("wk: with every set of the pair ticked, Up next becomes the main button (nothing moves on by itself)", eq(await cur(), uneq) && (await pg.evaluate(() => document.getElementById("wexwrap").classList.contains("alldone") && getComputedStyle(document.querySelector('.wnx[data-w="next"] .nxp')).display !== "none")));
+  // a set added mid-workout joins the rounds; removing it ends a rest that stood under it
+  await pg.tap(`.waddset[data-e="${b}"]`); await W(400); v = await see();
+  const addIdx = X[b].sets;
+  ok("wk: a set added to the shorter exercise is a new round: the rest carries on untouched and the screen is no longer all done", (await fpw()).exercises[b].sets.length === X[b].sets + 1 && !!v.rest && eq(v.at, [a, lastA]) && !(await pg.evaluate(() => document.getElementById("wexwrap").classList.contains("alldone"))), J(v));
+  await skipRest(); v = await see();
+  ok("wk: the added set is the next set", eq(v.nx, [b, addIdx]), J(v));
+  await tick(b, addIdx); v = await see();
+  ok("wk: ticking it closes a round with the first exercise's matching set: one rest for the pair", !!v.rest && eq(v.at, [b, addIdx]) && v.rest.total === Math.max(ra, rb) && v.bars === 1, J(v));
+  await menu(b); await pick("delset"); v = await see();
+  ok("wk: Remove last set from the second exercise's menu takes that exercise's set, and the rest that stood under it ends", (await fpw()).exercises[b].sets.length === X[b].sets && (await fpw()).exercises[a].sets.length === X[a].sets && !v.rest && v.bars === 0, J(v));
+
+  // ---- the pair with equal set counts: warm-ups, one exercise straight through, a skipped and a swapped member ----
+  await stepTo(pg, kOf(even));
+  const rc = (await fpw()).exercises[c].rest, rd = (await fpw()).exercises[d].rest;
+  await menu(c); await pick("warmset"); v = await see();
+  ok("wk: a warm-up set only one exercise has stands alone: it is next", (await fpw()).exercises[c].sets[0].warm === true && eq(v.nx, [c, 0]), J(v));
+  await tick(c, 0); v = await see();
+  ok("wk: and ticking it rests at once for that exercise's own length (no partner to wait for)", !!v.rest && eq(v.at, [c, 0]) && v.rest.total === rc, J(v));
+  await skipRest();
+  await menu(d); await pick("warmset"); v = await see();
+  ok("wk: once both have a warm-up they are a round: the partner's warm-up is next", (await fpw()).exercises[d].sets[0].warm === true && eq(v.nx, [d, 0]), J(v));
+  await tick(c, 0); await W(100); await tick(c, 0); const wv0 = await see(); await tick(d, 0); const wv1 = await see();
+  ok("wk: warm-ups on both alternate like working sets: the first starts no rest, the second starts the pair's rest", !wv0.rest && eq(wv0.nx, [d, 0]) && !!wv1.rest && eq(wv1.at, [d, 0]) && wv1.rest.total === Math.max(rc, rd), J([wv0, wv1]));
+  await skipRest();
+  // one exercise straight through (the other machine is taken)
+  await tick(c, 1); const st1 = await see(); await tick(c, 2); const st2 = await see();
+  ok("wk: one exercise done straight through is never trapped: its first set waits for the partner, the next rests for its own length", !st1.rest && eq(st1.nx, [d, 1]) && !!st2.rest && eq(st2.at, [c, 2]) && st2.rest.total === rc, J([st1, st2]));
+  await skipRest(); v = await see();
+  ok("wk: the highlight still points to the partner's earliest set not done", eq(v.nx, [d, 1]), J(v));
+  // a skipped member
+  await menu(d); await pick("skipex"); v = await see();
+  const sk = await pg.evaluate((d) => { const x = document.querySelector(`#sh .wexb[data-e="${d}"]`); return { name: x.querySelector(".wexh .l1").textContent, card: (x.querySelector(".wskip") || {}).textContent || "", rows: x.querySelectorAll(".wtr").length, undo: !!x.querySelector('.wskip [data-w="skipex"]'), more: !!x.querySelector(".wmore"), n: document.querySelectorAll("#sh .wexb").length }; }, d);
+  ok("wk: skipping one exercise of the pair (from its own menu) keeps it on the screen, named, saying Skipped with Undo", (await fpw()).exercises[d].skip === true && !(await fpw()).exercises[c].skip && sk.name === X[d].name && /^Skipped/.test(sk.card) && sk.rows === 0 && sk.undo && sk.more && sk.n === 2, J(sk));
+  const cl = X[c].sets; // the warm-up shifted c's sets by one, so its last working set is at this index
+  ok("wk: the other exercise carries on alone", eq(v.nx, [c, cl]), J(v));
+  await tick(c, cl); v = await see();
+  ok("wk: and rests after each of its sets", !!v.rest && eq(v.at, [c, cl]) && v.rest.total === rc, J(v));
+  await skipRest();
+  await pg.tap('[data-w="list"]'); await W(250);
+  const li1 = await pg.evaluate((k) => { const r = document.querySelector(`.wpanel [data-w="goto"][data-k="${k}"]`); return { names: [...r.querySelectorAll(".mn .l1")].map((e) => e.textContent), st: r.querySelector("small").textContent, rows: document.querySelectorAll('.wpanel [data-w="goto"]').length, cur: r.getAttribute("aria-current") }; }, kOf(even));
+  await pg.tap('.wpanel [data-w="ovclose"]'); await W(200);
+  ok("wk: All exercises lists the superset as one row with both names, each on its own line, and its sets counted together", eq(li1.names, [X[c].name, X[d].name]) && li1.rows === S0.length && li1.cur === "step" && /^(Done|\d+ of \d+)$/.test(li1.st), J(li1));
+  await pg.tap(`#sh .wexb[data-e="${d}"] .wskip [data-w="skipex"]`); await W(400); v = await see();
+  ok("wk: Undo brings the skipped exercise back into the rounds", !(await fpw()).exercises[d].skip && eq(v.nx, [d, 1]), J(v));
+  // a swapped member stays in the group
+  { let sw = -1; for (const i of even) { if (sw >= 0) break; await menu(i); await pick("swap"); if (await pg.$('[data-w="swappick"]')) sw = i; else { await pg.tap('[data-w="peekclose"]'); await W(250); } }
+    if (sw >= 0) { await pg.tap('[data-w="swappick"] >> nth=0'); await W(400); }
+    const wS = await fpw(), ns = await pg.evaluate(() => FPX.wsteps());
+    ok("wk: Swap from the menu swaps that exercise only, and it stays in the superset on the same screen", sw >= 0 && wS.exercises[sw].swappedFrom === X[sw].name && wS.exercises[sw].block === X[sw].block && eq(ns, S0) && eq(await cur(), even) && (await pg.$$("#sh .wexb")).length === 2 && (await pg.textContent(`#sh .wexb[data-e="${sw}"]`)).includes("Instead of " + X[sw].name), J([sw, ns]));
+    v = await see(); const want = sw === d ? [d, 0] : [c, 0];
+    ok("wk: the swapped-in exercise's first set is the next set, and ticking it follows the same round rule", eq(v.nx, want), J([v, want]));
+    await tick(want[0], want[1]); v = await see();
+    ok("wk: a tick on the swapped-in exercise is saved on the phone copy under its own name", (await fpw()).exercises[sw].sets.some((x) => x.done) && (await fpw()).exercises[sw].name !== X[sw].name, J(v));
+    if (v.rest) await skipRest(); }
+
+  // ---- a group of three ----
+  await stepTo(pg, kOf(tri));
+  const r3 = Math.max(...tri.map((i) => w0.exercises[i].rest));
+  ok("wk: a group of three shows all three exercises on one screen", (await pg.$$("#sh .wexb")).length === 3 && (await pg.$$("#sh .wsup")).length === 1 && (await pg.$$("#sh .wmore")).length === 3);
+  await tick(t0, 0); const g1 = await see(); await tick(t1, 0); const g2 = await see(); await tick(t2, 0); const g3 = await see();
+  ok("wk: in a group of three the rest starts only after the third exercise's set", !g1.rest && eq(g1.nx, [t1, 0]) && !g2.rest && eq(g2.nx, [t2, 0]) && g2.nxIn === true && !!g3.rest && eq(g3.at, [t2, 0]) && g3.rest.total === r3 && g3.bars === 1 && g3.barIn === true, J([g1, g2, g3]));
+  await tick(t0, 1); v = await see();
+  ok("wk: starting the next round while the rest still runs ends the rest (the lifter is working again)", !v.rest && v.bars === 0 && eq(v.nx, [t1, 1]), J(v));
+  await tick(t1, 1); await tick(t2, 1); const before = await see();
+  // the cards and the list treat the group as one step
+  const cards = await pg.evaluate(() => [...document.querySelectorAll("#sh .wnx")].map((x) => ({ w: x.dataset.w, lab: (x.querySelector("small") || {}).textContent || "", name: (x.querySelector("b") || {}).textContent || "", sh: (x.querySelector(".sh2") || {}).textContent || "" })));
+  const kT = kOf(tri), NM = (await fpw()).exercises.map((e) => e.name), nameOf = (st) => st.map((i) => NM[i]).join(" + ");
+  ok("wk: Before names the whole superset before this one as one step", S0[kT - 1].length > 1 && cards.some((x) => x.w === "prev" && x.lab === "Before" && x.sh === "Superset" && x.name === nameOf(S0[kT - 1])), J(cards));
+  await pg.tap('#sh .wnx[data-w="next"]'); await W(400);
+  const far = await pg.evaluate(() => { const f = document.querySelector(".wrest2.far.on"); return f ? f.textContent : ""; });
+  ok("wk: the rest is carried to the next step, naming the exercise whose set started it", (await pg.evaluate(() => FPX.wstep())) === kT + 1 && far.includes(X[t2].name) && /Rest \d:\d\d/.test(far), far);
+  const back = await pg.evaluate(() => { const x = document.querySelector('#sh .wnx[data-w="prev"]'); return { name: x.querySelector("b").textContent, sh: x.querySelector(".sh2").textContent }; });
+  ok("wk: from the step after it, Before shows the group of three as one card and goes back to it", back.name === nameOf(tri) && back.sh === "Superset" && (await (async () => { await pg.tap('#sh .wnx[data-w="prev"]'); await W(400); return eq(await cur(), tri); })()), J(back));
+  await stepTo(pg, kOf(uneq) - 1);
+  const up = await pg.evaluate(() => { const x = document.querySelector('#sh .wnx[data-w="next"]'); return { name: x.querySelector("b").textContent.replace(/^Next: /, ""), sh: x.querySelector(".sh2").textContent, two: x.querySelector("b").getBoundingClientRect().height <= 2 * parseFloat(getComputedStyle(x.querySelector("b")).lineHeight || 22) + 2 }; });
+  await pg.tap('#sh .wnx[data-w="next"]'); await W(400);
+  ok("wk: Up next shows a superset as one card with both names, and one tap opens the whole group", up.name === nameOf(uneq) && up.sh === "Superset" && eq(await cur(), uneq) && (await pg.$$("#sh .wexb")).length === 2, J(up));
+  // ---- a reload in the middle of a superset's rest ----
+  await stepTo(pg, kT); const pre = await see();
+  await pg.reload(); await W(1800); const post = await see().catch(() => null);
+  ok("wk: a reload during a superset's rest reopens the workout on the superset with the rest still running under the same set", !!before.rest && !!pre.rest && !!post && !!post.rest && eq(post.at, [t2, 1]) && post.rest.total === pre.rest.total && post.rest.left <= pre.rest.left && post.rest.left > 0 && post.bars === 1 && eq(await cur(), tri) && (await pg.$$("#sh .wexb")).length === 3, J([pre, post]));
+  const ticksNow = async () => (await fpw()).exercises.map((e) => e.sets.map((x) => (x.done ? 1 : 0)).join(""));
+  const tk0 = await ticksNow();
+  // ---- leaving and coming back ----
+  await pg.tap('.wlhd [data-w="close"]'); await W(500);
+  const left = await pg.evaluate(() => ({ open: document.getElementById("dlg").open, w: JSON.parse(localStorage.getItem("fp-w") || "null") }));
+  await startDay(pg, "A"); v = await see();
+  ok("wk: leaving pauses and saves (the rest stops, as before); coming back opens the same superset with every tick kept and the next set highlighted", !left.open && !!left.w.pausedAt && !left.w.rest && eq(await ticksNow(), tk0) && eq(await cur(), tri) && !v.rest && eq(v.nx, [t0, 2]), J(v));
+  // ---- Finish: what is saved is what was ticked, per exercise ----
+  const snap = await fpw();
+  await wFinishNow(pg);
+  const saved = await pg.evaluate(([t, at]) => Object.values(__store).find((r) => r && r.date === t && r.day === "A" && r.status === "done" && r.exercises && r.startedAt === at) || null, [TDAY, snap.startedAt]);
+  const cmp = saved ? snap.exercises.filter((e) => !e.simple).map((e) => { const s = saved.exercises.find((x) => x.id === e.id), dn = (x) => x.sets.filter((q) => q.done).map((q) => [String(q.load), String(q.reps), !!q.warm].join("x")).join(","); return !!s && s.name === e.name && s.block === e.block && dn(s) === dn(e) && s.sets.every((q) => !("lt" in q) && !("ed" in q) && !("add" in q)); }) : [];
+  const wantDone = saved ? saved.exercises.filter((e) => !e.simple && !e.skip).map((e) => { const wk = e.sets.filter((q) => !q.warm), dn = wk.filter((q) => q.done); return { id: e.id, load: String((dn[0] || wk[0] || {}).load || ""), scheme: dn.map((q) => q.reps).join("/") }; }) : null;
+  ok("wk: Finish saves one row with each exercise's own sets, loads, reps and done flags exactly as ticked (superset or not), no working fields", !!saved && cmp.length > 0 && cmp.every(Boolean) && !("rest" in saved) && !("touched" in saved) && saved.exercises.length === snap.exercises.length, J(cmp));
+  ok("wk: done[] is built the same way as before from those sets", !!saved && eq(saved.done, wantDone), J(saved && saved.done));
+  // ---- an exercise that is not in a superset: one per step, a rest after every set ----
+  await startDay(pg, "B");
+  const XB = await pg.evaluate(() => FPX.wex()), SB = await pg.evaluate(() => FPX.wsteps()), solo = SB.find((st) => st.length === 1 && !XB[st[0]].simple);
+  if (solo) await stepTo(pg, SB.indexOf(solo));
+  const so = await pg.evaluate(() => ({ ex: document.querySelectorAll("#sh .wexb").length, sup: document.querySelectorAll("#sh .wsup").length, more: document.querySelectorAll("#sh .wmore").length, nx: document.querySelectorAll("#sh .wtrw.nxt").length, add: document.querySelectorAll("#sh .waddset").length, cue: (document.querySelector("#sh .wexb .ex-cue") || {}).textContent || "" }));
+  ok("wk: an exercise outside a superset keeps its own step: one title, one ... button, its target, its grid, no Superset label, nothing highlighted", !!solo && so.ex === 1 && so.sup === 0 && so.more === 1 && so.nx === 0 && so.add === 1 && so.cue.length > 0, J(so));
+  if (solo) await tick(solo[0], 0); v = await see();
+  ok("wk: and it rests after every set, as before", !!solo && !!v.rest && eq(v.at, [solo[0], 0]) && v.rest.total === (await fpw()).exercises[solo[0]].rest && v.nxN === 0, J(v));
+  // typing in the second grid of a superset: the quick keys stand over that grid's own column names, not over a row
+  { const gB = SB.find((st) => st.length === 2 && !XB[st[0]].simple); await stepTo(pg, SB.indexOf(gB)); const e2 = gB[1];
+    await pg.tap(`.wcell[data-e="${e2}"][data-s="0"][data-f="load"]`); await W(300);
+    const kk = await pg.evaluate((e2) => { const k = document.querySelector("#sh .wkeys"), bl = document.querySelector(`#sh .wexb[data-e="${e2}"]`); if (!k || !bl) return null; const r = k.getBoundingClientRect(), row = bl.querySelector(".wtrw").getBoundingClientRect(), nm = bl.querySelector(".wexh .l1").getBoundingClientRect(), sc = document.querySelector(".wscroll").getBoundingClientRect();
+      return { mine: bl.contains(k), n: document.querySelectorAll("#sh .wkeys").length, aboveRow: r.bottom <= row.top + 0.5, belowName: r.top >= nm.bottom - 6, inView: r.top >= sc.top - 1 && r.bottom <= sc.bottom, keys: [...k.querySelectorAll("button")].every((b) => b.getBoundingClientRect().height >= 44) }; }, e2);
+    ok("wk: typing in the second exercise's grid puts the quick keys over that grid's column names: above its first row, under its name, on screen", !!kk && kk.mine && kk.n === 1 && kk.aboveRow && kk.belowName && kk.inView && kk.keys, J(kk));
+    await pg.tap('.wkeys [data-w="keydone"]'); await W(300); }
+  await discard();
+  ok("wk: no script errors", errs.length === 0, errs.join("|"));
   await ctx.close();
 }
 ok('no em dashes',!html.includes('\u2014'));
