@@ -2062,22 +2062,33 @@ button.prow:active {
 /* Scoped to the sheet: "wk" is also the Today week card (button.t2.wk), which this rule used to turn into a column. */
 #sh .wk{position:relative;display:flex;flex-direction:column;height:100%;min-height:0}
 .wlhd{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 8px) 20px 6px;min-height:58px}
+/* The centre of the top bar: the day's name over the clock, pinned while the body scrolls; it opens All exercises. */
+.wmid{flex:1;min-width:0;min-height:44px;border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:inherit;cursor:pointer}
+.wday{display:block;max-width:100%;font:500 13px/1.3 var(--font);color:var(--label-2)}
 .wlhd .gbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .wtm{font:500 15px var(--font);color:var(--label-2);font-variant-numeric:tabular-nums}
 .wfinb{height:44px;padding:0 18px;border:0;border-radius:var(--r-pill);background:var(--glass2);color:var(--label);font:600 15px var(--font);cursor:pointer}
 .wscroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 20px calc(env(safe-area-inset-bottom,0px) + 32px)}
-.wexh{display:flex;align-items:center;min-width:0;margin-top:6px;font:italic 800 28px/1.15 var(--font);letter-spacing:-.01em}
-.wexh span{min-width:0}
-.wcue{padding:0;margin:-6px 0 12px}
-.wexs{display:block;max-width:100%;border:0;background:none;padding:0;margin:2px 0 12px;font:400 13px var(--font);color:var(--label-2);text-align:left;cursor:pointer;min-height:24px}
-.wchips{display:flex;gap:6px;margin:0 0 12px;overflow-x:auto;scrollbar-width:none}
-.wchips::-webkit-scrollbar{display:none}
-.wchips button{flex:none;height:44px;padding:0 13px;border:0;background:none;color:var(--label-2);font:600 13px/1.35 var(--font);white-space:nowrap;cursor:pointer;position:relative;isolation:isolate}
-.wchips button::before{content:"";position:absolute;inset:4px 0;border-radius:var(--r-pill);background:var(--glass);border:1px solid var(--hair);z-index:-1}
-.wchips .more{width:44px;padding:0;display:flex;align-items:center;justify-content:center;margin-left:auto}
-.wchips .more svg{width:20px;height:20px}
-/* At 320 the five chips fit one row: the rest chip drops its word (its label still says rest), tighter padding. */
-@media (max-width:379px){.wchips{gap:5px}.wchips button{padding:0 9px}.wchips .rw{display:none}.wchips .more{width:38px}}
+/* An exercise's block: the title row (its name over its target, then the one ... button: 40 px to the eye, 44 px to
+   the thumb, opening its menu), then its grid. */
+.wexh{display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;margin-top:6px;font:italic 800 28px/1.15 var(--font);letter-spacing:-.01em}
+.wexh > span{flex:1;min-width:0}
+.wexn{flex:1;min-width:0}
+.wexn > span{display:block}
+.wexh.skd .wexn{color:var(--label-2)}
+.wexh .wcue{font:400 13px/18px var(--font);letter-spacing:0;padding:0;margin:2px 0 0}
+.wmore{flex:none;width:44px;height:44px;margin-right:-2px;border:0;background:none;padding:0;color:var(--label-2);display:flex;align-items:center;justify-content:center;position:relative;isolation:isolate;cursor:pointer}
+.wmore::before{content:"";position:absolute;inset:2px;border-radius:50%;background:var(--glass);border:1px solid var(--hair);z-index:-1}
+.wmore svg{width:20px;height:20px}
+.wexb:has(.wkeys) .wmore{visibility:hidden}
+.wexb .wnote{margin:0 0 4px}
+/* A superset: every exercise of the group on one screen, under one quiet label, a hairline between them. */
+.wsup{display:block;margin:8px 0 2px}
+.wexb.g2{margin-top:8px;padding-top:6px;border-top:1px solid var(--hair)}
+.wexb.g .waddset{margin:2px 0 0}
+.wexb.g + .wnx{margin-top:16px}
+/* The set to do next in a superset: a ring and a lifted fill, never colour alone. */
+.wtrw.nxt .wtr{background:linear-gradient(var(--glass2),var(--glass2)),var(--rowbg,var(--bg));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--label) 62%,transparent)}
 .wnote{font-size:13px;color:var(--label-2);margin:-4px 0 10px}
 .wth,.wtr{display:grid;grid-template-columns:30px minmax(0,1fr) 74px 60px 44px;gap:10px;align-items:center;text-align:center;padding:0 8px}
 .wth{height:24px;font:500 12px var(--font);color:var(--label-3)}
@@ -2105,7 +2116,7 @@ button.prow:active {
 .wrmb{position:absolute;right:0;top:0;bottom:0;width:88px;border:0;background:var(--bad-fill);color:#fff;font:600 15px var(--font);visibility:hidden}
 .wrest2{height:0;margin:0;padding:0 6px;overflow:hidden;opacity:0;visibility:hidden;border-radius:var(--r-ctl);background:var(--glass);position:relative;display:grid;grid-template-columns:52px minmax(0,1fr) 52px 60px;gap:4px;align-items:center}
 .wrest2.on{height:56px;opacity:1;visibility:visible;margin:2px 0 6px}
-.wrest2.far.on{margin:0 0 10px}
+.wrest2.far.on{margin:6px 0 4px}
 .wrest2 > i{position:absolute;left:0;top:0;bottom:0;width:100%;transition:transform .5s linear;pointer-events:none}
 .wrest2 .lab{position:relative;text-align:center;font:600 15px var(--font);color:#fff;pointer-events:none;min-width:0;font-variant-numeric:tabular-nums}
 .wrest2 .lab.two{display:flex;flex-direction:column;line-height:1.2}
@@ -2126,8 +2137,6 @@ button.prow:active {
 .wnx b{display:block;font:600 16px var(--font)}
 .wnx b.cap2l{display:-webkit-box;overflow:hidden}
 .wsim b.cap2l{display:-webkit-box;overflow:hidden}
-/* The step line (Day, exercise N of M, superset with ...) takes 2 lines before it would cut. */
-.wexs .cap2l{overflow:hidden}
 .wnx .sh2{margin-left:auto;color:var(--label-3);font-size:13px;flex:none}
 .wnx.skd b{color:var(--label-2)}
 .wnx.skd .sh2{color:var(--warn)}
@@ -2138,6 +2147,12 @@ button.prow:active {
 .alldone .wnx[data-w="next"] em.nxp{display:inline}
 .keyhost{position:sticky;top:0;height:0;z-index:5}
 .wkeys{position:absolute;left:0;right:0;top:0;height:44px;display:flex;gap:6px;background:var(--bg);box-shadow:0 0 0 6px var(--bg)}
+/* In the cover the quick keys stand over the target line and the column names, just above the grid being typed in
+   (the keyhost sits under the column names), and stick to the top of the screen once that scrolls away. */
+#sh .wk .keyhost{top:48px}
+#sh .wk .wkeys{top:-46px;box-shadow:0 0 0 2px var(--rowbg,var(--bg))}
+/* At 320 six 44 px keys and their gaps are wider than the column: the row takes 8 px of each margin and All sets a fixed width. */
+@media (max-width:360px){#sh .wk .wkeys{left:-8px;right:-8px;gap:4px}#sh .wk .wkeys button{font-size:13px}#sh .wk .wkeys .wide{flex:0 0 56px}}
 .wkeys button{flex:1;min-width:44px;height:44px;border-radius:10px;background:var(--glass2);border:1px solid var(--hair);color:var(--label);font:600 15px var(--font);white-space:nowrap;padding:0;cursor:pointer}
 .wkeys .wide{flex:1.7}
 .wkeys .ok{flex:0 0 44px;background:var(--label);border-color:var(--label);color:var(--bg);display:flex;align-items:center;justify-content:center}
@@ -2150,6 +2165,10 @@ button.prow:active {
 .wpanel .tbtn{margin-top:10px}
 .wmenu{margin-top:8px}
 .wmenu .mrow small{margin-left:auto;color:var(--label-2);font-size:13px;flex:none}
+/* The exercise menu holds up to 11 rows: at 48 px (still over the 44 px floor) all of them and Cancel fit a 852 px screen. */
+.wmenu.wmx .mrow{min-height:48px}
+.wmenu .mrow .mn{padding:8px 0}
+.wmenu .mrow .mn .l1{display:block}
 .mrow.red{color:var(--bad-ink,var(--bad))}
 .bl{margin:8px 0 4px;padding:0;list-style:none}
 .bl li{position:relative;padding:5px 0 5px 18px;font-size:15px;color:var(--label-2)}
@@ -2701,7 +2720,8 @@ button.card1:active{transform:scale(.985)}
 dialog.full:has(.wk){background:var(--bg2);--rowbg:var(--bg2)}
 .wfinb{background:var(--ok);color:var(--on);padding:0 16px}
 .wexh{font:italic 700 24px var(--disp);line-height:normal;letter-spacing:-.02em;margin-top:10px}
-.wexs{line-height:1.35}
+.wexb .wexh{margin-bottom:4px}
+.wexb.g .wexh{font-size:20px;margin-top:0}
 .wth{letter-spacing:.02em}
 .wtr{background:var(--rowbg,var(--bg));border-radius:var(--r-m);font-family:var(--disp)}
 .wtr.dn{background:linear-gradient(var(--okbg),var(--okbg)),var(--rowbg,var(--bg))}
@@ -6561,11 +6581,13 @@ async function ptCredit(ex, on){ const items=homeMatch(ex); if(!items.length||!W
   else { const id=W.ptCredit[ex.id]; if(!id) return; pt[id]=Math.max(0,(pt[id]||0)-1); delete W.ptCredit[ex.id]; }
   try{ await db.collection("daily").doc(t).update({date:t, pt}); }catch(err){ failed(err); } }
 /* ---------- workout cover (rebuild slice 6, from the prototype) ----------
-   One step at a time: an exercise (its set grid), or a run of warm-up or cool-down moves (one tick each). The grid's cells
+   One step at a time: an exercise (its set grid), a superset (every exercise of the group stacked on one screen, each
+   with its own title row, grid and "Add a set"), or a run of warm-up or cool-down moves (one tick each). The grid's cells
    are typed in place (a slim row of quick keys shows while one is open); a set with no weight shows last time's weight in
    grey (the number of the same set in the last session that has the exercise, never read from a target) and ticking it
-   takes that weight. A rest starts after every ticked set and is kept as clock times on the set it belongs to (W.rest
-   {e, s, end, total}); it follows the exercise on screen ("carried") until it ends. Nothing moves on by itself: when every
+   takes that weight. A rest starts after every ticked set (in a superset: after the round's last set, see wRestLen) and is
+   kept as clock times on the set it belongs to (W.rest {e, s, end, total}); it follows the exercise on screen ("carried")
+   until it ends. The top bar holds the day's name over the clock; each exercise has one ... button for everything else. Nothing moves on by itself: when every
    set is ticked the Up next card becomes the main button ("Next: X"), on the last step "Finish workout".
    Saved row: the liftlog shape the coach reads, plus per set warm:true (a warm-up set, never counted) and per exercise
    skip:true (skipped: its sets are kept as not done) and bw:true (bodyweight: its sets carry load "BW"). Working fields
@@ -6616,15 +6638,51 @@ function beatLast(e, prev){ let top=null;
 /* Working state of the cover, never saved: the open overlay, the Done screen, the sets "tick all" ticked, the cell being typed in. */
 let wOv=null, wFin=false, wAuto=null, cellEd=null, needW=null;
 let wStep=0;
-function wSteps(){ const out=[]; W.exercises.forEach((e,i)=>{ const prev=out[out.length-1], pe=prev&&W.exercises[prev[prev.length-1]];
-  if(prev&&e.simple&&pe.simple&&(pe.block||"")===(e.block||"")) prev.push(i); else out.push([i]); }); return out; }
-const stepDone=st=>st.every(i=>{ const e=W.exercises[i]; return e.skip||e.sets.every(x=>x.done); });
-const stepName=st=>{ const e0=W.exercises[st[0]]; return e0.simple?(e0.block==="Finish"?"Cool-down":e0.block==="Prep"?"Warm-up":e0.name):e0.name; };
-function stepShape(st){ const e=W.exercises[st[0]]; if(e.skip) return "Skipped"; if(e.simple) return plural(st.length,"move");
-  const wk=e.sets.filter(x=>!x.warm), l=wk[wk.length-1]||{}; return `${wk.length} × ${l.reps||""}${isBW(l)?" · BW":numW(l)!=null?` · ${noS(String(l.load))} lb`:""}`; }
 const grpOf=e=>{ if(!e||e.simple) return null; const m=/^([A-Z])\d+$/.exec(String(e.block||"")); return m?m[1]:null; };
-/* A superset partner is named on the exercise line (the plan pairs them), one exercise on screen at a time. */
-const ssWith=ei=>{ const g=grpOf(W.exercises[ei]); if(!g) return ""; const o=W.exercises.filter((x,i)=>i!==ei&&grpOf(x)===g).map(x=>x.name); return o.length?`superset with ${o.join(", ")}`:""; };
+/* Steps, as lists of exercise indexes: a run of warm-up or cool-down moves of one block, a superset (exercises in a row
+   whose blocks share a letter: A1, A2), or one exercise. */
+function wSteps(){ const out=[]; W.exercises.forEach((e,i)=>{ const prev=out[out.length-1], pe=prev&&W.exercises[prev[prev.length-1]];
+  if(prev&&((e.simple&&pe.simple&&(pe.block||"")===(e.block||""))||(grpOf(e)&&grpOf(e)===grpOf(pe)))) prev.push(i); else out.push([i]); }); return out; }
+const stepDone=st=>st.every(i=>{ const e=W.exercises[i]; return e.skip||e.sets.every(x=>x.done); });
+const isGrp=st=>!!st&&st.length>1&&!W.exercises[st[0]].simple;
+const stepName=st=>{ const e0=W.exercises[st[0]]; return e0.simple?(e0.block==="Finish"?"Cool-down":e0.block==="Prep"?"Warm-up":e0.name):st.map(i=>W.exercises[i].name).join(" + "); };
+function stepShape(st){ const e=W.exercises[st[0]]; if(st.every(i=>W.exercises[i].skip)) return "Skipped"; if(e.simple) return plural(st.length,"move"); if(isGrp(st)) return "Superset";
+  const wk=e.sets.filter(x=>!x.warm), l=wk[wk.length-1]||{}; return `${wk.length} × ${l.reps||""}${isBW(l)?" · BW":numW(l)!=null?` · ${noS(String(l.load))} lb`:""}`; }
+/* ---- superset rounds ----
+   A round is the same-numbered set of every exercise in the group that has one and is not skipped (set 1 of each, then
+   set 2 of each). A warm-up set joins a round only when every exercise in the group has that warm-up; otherwise it
+   stands alone. Everything here is read from the ticks, so it holds after a reload, an untick, a set added or removed,
+   a skip or a swap. */
+const stepOf=ei=>wSteps().find(st=>st.includes(ei))||[ei];
+const rKey=(e,si)=>e.sets[si].warm?"w"+e.sets.slice(0,si).filter(q=>q.warm).length:"s"+workIdx(e,si);
+const rAt=(e,k)=>e.sets.findIndex((q,n)=>rKey(e,n)===k);
+function wRound(st, ei, si){ const k=rKey(W.exercises[ei],si), m=st.filter(i=>!W.exercises[i].skip).map(i=>{ const j=rAt(W.exercises[i],k); return j<0?null:[i,j]; });
+  return k[0]==="w"&&m.some(p=>!p)?[[ei,si]]:m.filter(Boolean); }
+/* The rest a tick starts, in seconds (0: none yet). One exercise: its own rest after every set. A superset: nothing
+   until the round's last set is ticked, then one rest for the group, the longest rest length among the round's exercises
+   (the data holds no group rest). An exercise in the round that is not ticked holds the rest back only while it is
+   keeping up (its set of the round before is ticked); one already left behind does not, so doing one exercise straight
+   through still rests after each of its sets. */
+function wRestLen(ei, si){ const e=W.exercises[ei], st=stepOf(ei), own=+e.rest||90; if(!isGrp(st)) return own;
+  const k=rKey(e,si), rd=wRound(st, ei, si), wait=rd.filter(([i,j])=>!W.exercises[i].sets[j].done);
+  const keeping=([i])=>{ if(k[0]!=="s"||k==="s0") return true; const p=rAt(W.exercises[i],"s"+(+k.slice(1)-1)); return p<0||!!W.exercises[i].sets[p].done; };
+  if(wait.some(keeping)) return 0;
+  return Math.max(own, ...rd.filter(([i,j])=>W.exercises[i].sets[j].done).map(([i])=>+W.exercises[i].rest||90)); }
+/* The set a superset points to: the first one not ticked in its earliest unfinished round, in the group's order. */
+function wNextSet(st){ if(!isGrp(st)) return null; const act=st.filter(i=>!W.exercises[i].skip), keys=[];
+  act.forEach(i=>W.exercises[i].sets.forEach((q,n)=>{ const k=rKey(W.exercises[i],n); if(!keys.includes(k)) keys.push(k); }));
+  keys.sort((a,b)=>a[0]===b[0]?(+a.slice(1))-(+b.slice(1)):a[0]==="w"?-1:1);
+  for(const k of keys) for(const i of act){ const j=rAt(W.exercises[i],k); if(j>=0&&!W.exercises[i].sets[j].done) return [i,j]; }
+  return null; }
+/* The highlight is off while the group's rest runs and returns when it ends. wSeek keeps the thing to tap next (the
+   rest bar, else the highlighted set) on screen: it scrolls only when that is cut off, and puts it mid-screen. */
+function wMark(){ const st=W&&!wFin?wSteps()[wStep]:null, R=W&&W.rest, nx=st&&!(R&&st.includes(R.e))?wNextSet(st):null;
+  sh.querySelectorAll(".wtrw.nxt").forEach(r=>{ r.classList.remove("nxt"); const c=r.querySelector(".wck"); if(c) c.removeAttribute("aria-current"); });
+  const r=nx&&sh.querySelector(`.wtrw[data-e="${nx[0]}"][data-s="${nx[1]}"]`); if(r){ r.classList.add("nxt"); const c=r.querySelector(".wck"); if(c) c.setAttribute("aria-current","true"); } }
+function wSeek(){ const sc=sh.querySelector(".wscroll"); if(!sc||cellEd||wOv) return; const t=sc.querySelector(".wrest2.on:not(.far)")||sc.querySelector(".wtrw.nxt"); if(!t) return;
+  const a=sc.getBoundingClientRect(), r=t.getBoundingClientRect(), lo=a.top+4, hi=a.bottom-parseFloat(getComputedStyle(sc).paddingBottom||0); if(r.top>=lo&&r.bottom<=hi) return;
+  /* At once, not animated: a sync can redraw the cover a moment later, and a scroll still under way would be lost. */
+  sc.scrollTop=Math.max(0, sc.scrollTop+r.top-a.top-(hi-a.top-r.height)/2); }
 function wGoto(k){ const n=wSteps().length; if(cellEd) cellEnd(); wStep=Math.max(0,Math.min(n-1,k)); wOv=null; needW=null; renderWorkout(); const b=sh.querySelector(".wscroll"); if(b) b.scrollTop=0; }
 const W_TICK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const PTTAG='<span class="tagpt">PT</span>';
@@ -6648,25 +6706,28 @@ function setRows(e, ei, g){ const prev=prevSets(e, gridDate(g)), R=g==="w"&&W?W.
     return `<div class="wtrw" data-e="${ei}" data-s="${i}"><div class="wtr${x.done?" dn":""}"><span class="${x.warm?"w":""}">${x.warm?"W":workIdx(e,i)+1}</span><span class="p l1">${x.warm?"Warm-up":p?esc(setTxt(p)):"First time"}</span>${cellHTML(e,ei,i,"load",g,prev)}${cellHTML(e,ei,i,"reps",g,prev)}<button type="button" class="wck" ${gAttr(g,"tick")} data-g="${g}" data-e="${ei}" data-s="${i}" role="checkbox" aria-checked="${!!x.done}" aria-label="${setNo(e,i)} done">${W_TICK}</button></div><button type="button" class="wrmb" ${gAttr(g,"delset")} data-g="${g}" data-e="${ei}" data-s="${i}" aria-label="Remove ${setNo(e,i)}">Remove</button></div>${g==="w"&&live?restBar(true,false):""}`; }).join(""); }
 /* One warm-up or cool-down move: one tick. */
 const simpleRow=(e,ei)=>`<div class="wsim${e.sets[0].done?" dn":""}"><div class="m"><b class="cap2l">${esc(e.name)}${e.pt?PTTAG:""}</b>${e.target||homeMatch(e).length?`<small class="l1">${nb([ptX(e.target), homeMatch(e).length?"Counts for home PT":""].filter(Boolean).join(" · "))}</small>`:""}</div><button type="button" class="wck" data-w="tick" data-g="w" data-e="${ei}" data-s="0" role="checkbox" aria-checked="${!!e.sets[0].done}" aria-label="${esc(e.name)} done">${W_TICK}</button></div>`;
+/* One exercise of a step: its title row (the name and its ... menu), the target, and the set grid with "Add a set". */
+function wExBlock(e, ei, cls){
+  const body=e.skip?`<div class="wskip"><span class="l1">Skipped. Nothing from it is saved</span><button type="button" class="undob" data-w="skipex" data-e="${ei}">Undo</button></div>`
+    :`${e.swappedFrom?`<div class="wnote l1">Instead of ${esc(e.swappedFrom)}</div>`:""}${gridHead}<div class="keyhost" data-e="${ei}"></div>${setRows(e,ei,"w")}<button type="button" class="waddset" data-w="add" data-g="w" data-e="${ei}">Add a set</button>`;
+  return `<div class="wexb${cls}" data-e="${ei}"><div class="wexh${e.skip?" skd":""}"><div class="wexn"><span class="l1">${esc(e.name)}</span>${e.skip||!(e.target||e.pt)?"":`<div class="ex-cue wcue">${nb(ptX(e.target||""))}${e.pt?PTTAG:""}</div>`}</div><button type="button" class="wmore" data-w="menu" data-e="${ei}" aria-label="More options for ${esc(e.name)}">${ICON.more}</button></div>${body}</div>`; }
 function wExHTML(){ const steps=wSteps(); if(wStep>=steps.length) wStep=Math.max(0,steps.length-1);
-  const st=steps[wStep]||[], e=W.exercises[st[0]], ei=st[0], nx=steps[wStep+1], nn=steps[wStep+2], pv=steps[wStep-1], last=!nx;
+  const st=steps[wStep]||[], e=W.exercises[st[0]], nx=steps[wStep+1], nn=steps[wStep+2], pv=steps[wStep-1];
   if(!e) return "";
-  const nxc=(lab,s2,w,k)=>`<button type="button" class="wnx${W.exercises[s2[0]].skip?" skd":""}" data-w="${w}"${k==null?"":` data-k="${k}"`}><span class="m"><small>${lab}</small><b class="cap2l">${w==="next"?'<em class="nxp">Next: </em>':""}${esc(stepName(s2))}</b></span><span class="sh2">${esc(stepShape(s2))}</span></button>`;
-  const R=W.rest, far=R&&!st.includes(R.e)?restBar(true,true):"";
-  const title=e.simple?stepName(st):e.name, sub=[W.day==="P"?"PT":dayName(W.day), `exercise ${wStep+1} of ${steps.length}`, e.skip?"skipped":ssWith(ei)].filter(Boolean).join(" · ");
-  const chips=e.simple?"":`<div class="wchips">${e.skip?"":`<button type="button" data-w="restlen" aria-label="Rest length, ${fmtT(e.rest||90)}. Tap to change">${fmtT(e.rest||90)}<span class="rw"> rest</span></button>`}${S.loads.find(x=>x.id===e.id)?`<button type="button" data-w="hist">History</button>`:""}${e.skip?"":`<button type="button" data-w="swap" data-e="${ei}">Swap</button>`}${!e.skip&&barOf(e)?`<button type="button" data-w="plates" data-e="${ei}" aria-label="Plates for ${esc(e.name)}">Plates</button>`:""}<button type="button" class="more" data-w="menu" aria-label="More options for ${esc(e.name)}">${ICON.more}</button></div>`;
-  const body=e.simple?`<div class="wsimg">${st.map(i=>simpleRow(W.exercises[i],i)).join("")}</div>`
-    :e.skip?`<div class="wskip"><span class="l1">Skipped. Nothing from it is saved</span><button type="button" class="undob" data-w="skipex">Undo</button></div>`
-    :`${e.swappedFrom?`<div class="wnote l1">Instead of ${esc(e.swappedFrom)}</div>`:""}${gridHead}${setRows(e,ei,"w")}<button type="button" class="waddset" data-w="add" data-g="w" data-e="${ei}">Add a set</button>`;
-  return `<div class="wexh"><span class="l1">${esc(title)}</span></div><button type="button" class="wexs" data-w="list" aria-label="${esc(sub)}. All exercises"><span class="cap2l">${esc(sub)}</span></button>${!e.simple&&e.target?`<div class="ex-cue wcue">${nb(ptX(e.target))}${e.pt?PTTAG:""}</div>`:""}<div class="keyhost"></div>${chips}${far}${body}${nx?nxc("Up next",nx,"next"):'<button type="button" class="wnx wfinx" data-w="finish"><b>Finish workout</b></button>'}${nn?nxc("Then",nn,"goto",wStep+2):""}${pv?nxc("Before",pv,"prev"):""}`; }
+  const nxc=(lab,s2,w,k)=>`<button type="button" class="wnx${s2.every(i=>W.exercises[i].skip)?" skd":""}" data-w="${w}"${k==null?"":` data-k="${k}"`}><span class="m"><small>${lab}</small><b class="cap2l">${w==="next"?'<em class="nxp">Next: </em>':""}${esc(stepName(s2))}</b></span><span class="sh2">${esc(stepShape(s2))}</span></button>`;
+  const R=W.rest, far=R&&!st.includes(R.e)?restBar(true,true):"", grp=isGrp(st);
+  const body=e.simple?`<div class="wexh"><span class="l1">${esc(stepName(st))}</span></div><div class="wsimg">${st.map(i=>simpleRow(W.exercises[i],i)).join("")}</div>`
+    :`${grp?'<span class="kl wsup">Superset</span>':""}${st.map((i,n)=>wExBlock(W.exercises[i], i, grp?(n?" g g2":" g"):"")).join("")}`;
+  return `${far}${body}${nx?nxc("Up next",nx,"next"):'<button type="button" class="wnx wfinx" data-w="finish"><b>Finish workout</b></button>'}${nn?nxc("Then",nn,"goto",wStep+2):""}${pv?nxc("Before",pv,"prev"):""}`; }
 /* The overlays inside the cover: the exercise menu, rest length, the finish questions, discard. */
-function wOvHTML(){ if(!wOv) return ""; const steps=wSteps(), st=steps[wStep]||[], e=W.exercises[st[0]]||{}, li=t=>`<li class="l1">${t}</li>`;
+function wOvHTML(){ if(!wOv) return ""; const steps=wSteps(), st=steps[wStep]||[], oe=wOv.e!=null&&W.exercises[wOv.e]?wOv.e:st[0], e=W.exercises[oe]||{}, at=`data-e="${oe}"`, li=t=>`<li class="l1">${t}</li>`;
   let h="";
-  if(wOv.k==="menu"){ const n=e.sets?e.sets.length:0;
-    h=`<span class="kl l1">${esc(e.name||"")}</span><div class="wmenu">${e.simple?"":`${e.skip?"":`<button type="button" class="mrow" data-w="swap" data-e="${st[0]}">Swap exercise</button>`}<button type="button" class="mrow" data-w="skipex">${e.skip?"Undo skip":"Skip exercise"}</button>`}<button type="button" class="mrow" data-w="addex">Add an exercise after this</button>${e.simple||e.skip?"":`<button type="button" class="mrow" data-w="warmset">Add a warm-up set</button>${e.sets.some(x=>!isBW(x))?'<button type="button" class="mrow" data-w="bwex">Bodyweight, no added load</button>':""}${n>1?`<button type="button" class="mrow" data-w="delset" data-g="w" data-e="${st[0]}" data-s="${n-1}">Remove last set</button>`:""}`}${e.simple?"":`<button type="button" class="mrow" data-w="rmex">Remove from this workout</button>`}${S.loads.find(x=>x.id===e.id)?'<button type="button" class="mrow" data-w="hist">Exercise info and history</button>':""}<button type="button" class="mrow red" data-w="discard">Discard workout</button></div><div class="btnrow"><button class="cta q" type="button" data-w="ovclose">Cancel</button></div>`; }
+  /* The exercise menu: what the chips used to hold first (rest length, history, plates), then the rest. */
+  if(wOv.k==="menu"){ const n=e.sets?e.sets.length:0, live=!e.simple&&!e.skip;
+    h=`<span class="kl l1">${esc(e.name||"")}</span><div class="wmenu wmx">${live?`<button type="button" class="mrow" data-w="restlen" ${at} aria-label="Rest length, ${fmtT(e.rest||90)}. Tap to change"><span class="l1">Rest length</span><small>${fmtT(e.rest||90)}</small></button>`:""}${S.loads.find(x=>x.id===e.id)?`<button type="button" class="mrow" data-w="hist" ${at}>Exercise info and history</button>`:""}${live&&barOf(e)?`<button type="button" class="mrow" data-w="plates" ${at}>Plates</button>`:""}${e.simple?"":`${e.skip?"":`<button type="button" class="mrow" data-w="swap" ${at}>Swap exercise</button>`}<button type="button" class="mrow" data-w="skipex" ${at}>${e.skip?"Undo skip":"Skip exercise"}</button>`}<button type="button" class="mrow" data-w="addex">Add an exercise after this</button>${live?`<button type="button" class="mrow" data-w="warmset" ${at}>Add a warm-up set</button>${e.sets.some(x=>!isBW(x))?`<button type="button" class="mrow" data-w="bwex" ${at}>Bodyweight, no added load</button>`:""}${n>1?`<button type="button" class="mrow" data-w="delset" data-g="w" ${at} data-s="${n-1}">Remove last set</button>`:""}`:""}${e.simple?"":`<button type="button" class="mrow" data-w="rmex" ${at}>Remove from this workout</button>`}<button type="button" class="mrow red" data-w="discard">Discard workout</button></div><div class="btnrow"><button class="cta q" type="button" data-w="ovclose">Cancel</button></div>`; }
   else if(wOv.k==="list") h=wListHTML();
-  else if(wOv.k==="rest") h=`<span class="kl l1">${esc(e.name||"")}</span><h3>Rest between sets</h3><div class="wmenu">${[60,90,120,180].map(v=>`<button type="button" class="mrow" data-w="restset" data-n="${v}" role="radio" aria-checked="${(e.rest||90)===v}"><span class="l1">${fmtT(v)}</span><span class="chk${(e.rest||90)===v?" y":""}" aria-hidden="true"></span></button>`).join("")}</div><div class="btnrow"><button class="cta q" type="button" data-w="ovclose">Cancel</button></div>`;
-  else if(wOv.k==="rmex"){ const n=(e.sets||[]).filter(x=>x.done).length; h=`<h3>Remove ${esc(e.name)}?</h3><div class="sub15">Its ${n===1?"ticked set goes":n+" ticked sets go"} with it.</div><div class="btnrow"><button class="cta q" type="button" data-w="ovclose">Keep</button><button class="cta red" type="button" data-w="rmexyes">Remove</button></div>`; }
+  else if(wOv.k==="rest") h=`<span class="kl l1">${esc(e.name||"")}</span><h3>Rest between sets</h3><div class="wmenu">${[60,90,120,180].map(v=>`<button type="button" class="mrow" data-w="restset" ${at} data-n="${v}" role="radio" aria-checked="${(e.rest||90)===v}"><span class="l1">${fmtT(v)}</span><span class="chk${(e.rest||90)===v?" y":""}" aria-hidden="true"></span></button>`).join("")}</div><div class="btnrow"><button class="cta q" type="button" data-w="ovclose">Cancel</button></div>`;
+  else if(wOv.k==="rmex"){ const n=(e.sets||[]).filter(x=>x.done).length; h=`<h3>Remove ${esc(e.name)}?</h3><div class="sub15">Its ${n===1?"ticked set goes":n+" ticked sets go"} with it.</div><div class="btnrow"><button class="cta q" type="button" data-w="ovclose">Keep</button><button class="cta red" type="button" data-w="rmexyes" ${at}>Remove</button></div>`; }
   else if(wOv.k==="discard"){ const any=W.exercises.some(x=>x.sets.some(q=>q.done)); h=`<h3>Discard this workout?</h3><div class="sub15">${any?"Your ticked sets will not be saved.":"Nothing is ticked yet."}</div><div class="btnrow"><button class="cta q" type="button" data-w="ovclose">Keep</button><button class="cta red" type="button" data-w="discard">Discard</button></div>`; }
   else if(wOv.k==="finish"){ const s=wStats(W.exercises, W.date), left=s.of-s.work, fresh=left-s.kept-s.blank;
     const tickBtn=all=>s.can&&(s.work+s.canWork)?`<button type="button" class="tbtn" data-w="tickall">Tick ${all?"all ":""}${s.can}${s.canGhost?"":" as planned"} and finish</button>`:"";
@@ -6683,23 +6744,24 @@ function wDoneHTML(){ const s=wStats(W.exercises, W.date), left=s.of-s.work;
     <div class="wdlist">${rows}</div><ul class="bl">${left?`<li class="l1">${plural(left,"set")} not ticked</li>`:""}<li>Saved to your week when you tap Done</li></ul>
     <div class="cap" style="margin-top:18px">Session notes</div><div class="group"><div class="frow"><textarea id="wNotes" placeholder="Grinds, form breaks, what felt easy" aria-label="Session notes">${esc(W.notes||"")}</textarea></div></div></div>
     <div class="wexnav"><button class="cta q" type="button" data-w="unfin">Back to workout</button><button class="cta" type="button" data-w="done">Done</button></div>`; }
+const wDayName=()=>W.day==="P"?"PT":dayName(W.day);
 function renderWorkout(){ if(!W) return; const sc=sh.querySelector(".wscroll"), keep=sc&&sh.dataset.wstep===String(wStep)&&!wFin?sc.scrollTop:0;
   cellEd=null;
   try{ localStorage.setItem("fp-w-step", W.date+"|"+W.day+"|"+wStep); }catch(_){}
-  const steps=wSteps(), st=steps[wStep]||[], done=!wFin&&st.length&&!W.exercises[st[0]].skip&&stepDone(st);
+  const steps=wSteps(), st=steps[wStep]||[], done=!wFin&&st.length&&!st.every(i=>W.exercises[i].skip)&&stepDone(st);
   sh.innerHTML=wFin?`<div class="wk fin">${wDoneHTML()}</div>${wOvHTML()}`
-    :`<div class="wk"><div class="wlhd"><button type="button" class="gbtn" data-w="close" aria-label="Leave workout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><span class="wtm" id="wEl">${elapsed()}</span><button type="button" class="wfinb" data-w="finish">Finish</button></div>
+    :`<div class="wk"><div class="wlhd"><button type="button" class="gbtn" data-w="close" aria-label="Leave workout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><button type="button" class="wmid" data-w="list" aria-label="${esc(wDayName())}. All exercises"><span class="wday l1">${esc(wDayName())}</span><span class="wtm" id="wEl">${elapsed()}</span></button><button type="button" class="wfinb" data-w="finish">Finish</button></div>
     <div class="wscroll"><div class="wexwrap${done?" alldone":""}" id="wexwrap">${wExHTML()}</div></div></div>${wOvHTML()}`;
   sh.dataset.wstep=String(wStep);
   const nb2=sh.querySelector(".wscroll"); if(nb2) nb2.scrollTop=keep;
-  wRestTick(); }
+  wRestTick(); wMark(); }
 /* The rest's clock: from the stored end time, so a phone that slept or a slow tab still shows the true time left. */
 function wRestTick(){ const R=W&&W.rest; if(!R) return;
   const left=Math.ceil((R.end-Date.now())/1000);
-  if(left<=0){ W.rest=null; W.restEnd=0; restAlert(); saveLocalW(); sh.querySelectorAll(".wrest2.on").forEach(b=>b.classList.remove("on")); sh.querySelectorAll(".wrest2.far").forEach(b=>b.remove()); return; }
+  if(left<=0){ const here=!wFin&&(wSteps()[wStep]||[]).includes(R.e); W.rest=null; W.restEnd=0; restAlert(); saveLocalW(); sh.querySelectorAll(".wrest2.on").forEach(b=>b.classList.remove("on")); sh.querySelectorAll(".wrest2.far").forEach(b=>b.remove()); wMark(); if(here) wSeek(); return; }
   sh.querySelectorAll(".wrest2.on .wrlab").forEach(l=>{ l.textContent="Rest "+fmtT(left); });
   sh.querySelectorAll(".wrest2.on > i").forEach(i=>{ i.style.transform=`translateX(${-(1-Math.min(1,left/R.total))*100}%)`; }); }
-function startRest(ei, si){ const e=W.exercises[ei], len=+e.rest||90; try{ if(!wAudio&&(window.AudioContext||window.webkitAudioContext)) wAudio=new (window.AudioContext||window.webkitAudioContext)(); }catch(_){}
+function startRest(ei, si, len){ len=len||+W.exercises[ei].rest||90; try{ if(!wAudio&&(window.AudioContext||window.webkitAudioContext)) wAudio=new (window.AudioContext||window.webkitAudioContext)(); }catch(_){}
   W.rest={e:ei, s:si, end:Date.now()+len*1000, total:len}; W.restEnd=W.rest.end; wAlerted=false;
   clearInterval(wTick); wTick=setInterval(()=>{ if(!W||!W.rest){ clearInterval(wTick); return; } wRestTick(); }, 500); }
 function stopRest(){ clearInterval(wTick); if(W){ W.rest=null; W.restEnd=0; W.restNext=""; } }
@@ -6727,7 +6789,7 @@ function cellEdit(el){ const g=el.dataset.g, list=gridList(g), ei=+el.dataset.e,
   inp.setAttribute("aria-label", `${setNo(e,i)} ${f==="load"?"weight in pounds":"reps"}`);
   el.textContent=""; el.appendChild(inp); el.classList.add("ed");
   cellEd={inp, el, x, e, f, g, ei, i};
-  const host=(g==="p"?document.getElementById("view"):sh).querySelector(".keyhost");
+  const root=g==="p"?document.getElementById("view"):sh, host=root.querySelector(`.keyhost[data-e="${ei}"]`)||root.querySelector(".keyhost");
   if(host){ const k=n=>`<button type="button" ${gAttr(g,"key")} data-n="${n}" aria-label="${n>0?"Add":"Take off"} ${Math.abs(n)}">${n>0?"+":"−"}${Math.abs(n)}</button>`;
     host.innerHTML=`<div class="wkeys" role="toolbar" aria-label="Quick keys for ${f==="load"?"weight":"reps"}">${LIM[f].keys.map(k).join("")}<button type="button" class="wide" ${gAttr(g,"keyall")}>All sets</button><button type="button" class="ok" ${gAttr(g,"keydone")} aria-label="Done typing">${W_TICK}</button></div>`;
     host.firstChild.addEventListener("pointerdown", ev=>ev.preventDefault()); host.firstChild.addEventListener("mousedown", ev=>ev.preventDefault()); }
@@ -6760,11 +6822,15 @@ function gridTick(g, ei, si){ const list=gridList(g), e=list&&list[ei], x=e&&e.s
   W.touched=true; if(W.pausedAt) wResume();
   if(e.simple) ptCredit(e, x.done);
   x.pr=false; if(x.done&&!e.simple&&!x.warm&&isPR(e,x)){ x.pr=true; toast(`New best on ${e.name}: est. max ${Math.round(e1rm(parseFloat(x.load),parseInt(x.reps)))} lb`); }
-  if(!e.simple){ if(x.done) startRest(ei, si); else if(W.rest&&W.rest.e===ei&&W.rest.s===si) stopRest(); }
-  persistWorkout(); renderWorkout(); }
+  /* The rest follows the set just ticked: a rest starts (wRestLen), or a tick that is not the round's last ends the one
+     running, because the lifter is working again. Unticking a set of the round the rest belongs to ends it too. */
+  if(!e.simple){ const R=W.rest, st=stepOf(ei);
+    if(x.done){ const len=wRestLen(ei, si); if(len) startRest(ei, si, len); else stopRest(); }
+    else if(R&&((R.e===ei&&R.s===si)||(st.includes(R.e)&&W.exercises[R.e].sets[R.s]&&wRound(st, R.e, R.s).some(([a,b])=>a===ei&&b===si)))) stopRest(); }
+  persistWorkout(); renderWorkout(); if(!e.simple) wSeek(); }
 function gridAdd(g, ei){ const list=gridList(g), e=list&&list[ei]; if(!e) return; const l=e.sets[e.sets.length-1]||{};
   e.sets.push({load:blankW(l)?"":l.load, reps:l.reps||"", done:g==="p"&&!blankW(l), add:1});
-  if(g==="p"){ PL.dirty=true; render(); } else { W.touched=true; persistWorkout(); renderWorkout(); } }
+  if(g==="p"){ PL.dirty=true; render(); } else { W.touched=true; persistWorkout(); renderWorkout(); wSeek(); } }
 function gridDel(g, ei, si){ const list=gridList(g), e=list&&list[ei]; if(!e) return;
   if(e.sets.length<2){ toast(g==="w"?"One set stays. Skip the exercise instead":"One set has to stay"); if(g==="w"){ wOv=null; renderWorkout(); } return; }
   e.sets.splice(si,1);
@@ -6839,8 +6905,8 @@ function wHistHTML(e){ const L=S.loads.find(x=>x.id===String(e.id).split("~")[0]
   const facts=[["Plan",[lbTxt(L.load),ptX(L.scheme)].filter(Boolean).join(" · ")],["Hold",L.hold],["Tempo",L.tempo],["Cue",L.cue]].filter(r=>r[1]);
   return navBar(`<button class="nav-btn" type="button" data-w="peekclose">Back</button>`, esc(e.name), "")+`<div class="sh-body pf">${facts.length?`<div class="igrp">${facts.map(([a,b])=>`<div class="irow"><b>${a}</b><span>${nb(b)}</span></div>`).join("")}</div>`:""}<div class="cap" style="margin-top:18px">Last sessions</div><div class="igrp">${out.slice(0,8).join("")||'<div class="irow"><span>Nothing logged yet</span></div>'}</div></div>`; }
 /* The step list (tap the exercise count): every step with its state, to jump to any. */
-function wListHTML(){ const steps=wSteps(); return `<span class="kl l1">${esc(W.day==="P"?"PT session":dayName(W.day))}</span><h3>All exercises</h3><div class="wmenu">${steps.map((st,k)=>{ const e=W.exercises[st[0]], n=sum(st.map(i=>W.exercises[i].sets.filter(x=>!x.warm).length)), d=sum(st.map(i=>W.exercises[i].sets.filter(x=>x.done&&!x.warm).length));
-    return `<button type="button" class="mrow" data-w="goto" data-k="${k}"${k===wStep?' aria-current="step"':""}><span class="l1">${esc(stepName(st))}</span><small>${e.skip?"Skipped":stepDone(st)?"Done":`${d} of ${n}`}</small></button>`; }).join("")}</div><div class="btnrow"><button class="cta q" type="button" data-w="ovclose">Close</button></div>`; }
+function wListHTML(){ const steps=wSteps(); return `<span class="kl l1">${esc(W.day==="P"?"PT session":dayName(W.day))}</span><h3>All exercises</h3><div class="wmenu">${steps.map((st,k)=>{ const n=sum(st.map(i=>W.exercises[i].sets.filter(x=>!x.warm).length)), d=sum(st.map(i=>W.exercises[i].sets.filter(x=>x.done&&!x.warm).length));
+    return `<button type="button" class="mrow" data-w="goto" data-k="${k}"${k===wStep?' aria-current="step"':""}>${isGrp(st)?`<span class="mn">${st.map(i=>`<span class="l1">${esc(W.exercises[i].name)}</span>`).join("")}</span>`:`<span class="l1">${esc(stepName(st))}</span>`}<small>${st.every(i=>W.exercises[i].skip)?"Skipped":stepDone(st)?"Done":`${d} of ${n}`}</small></button>`; }).join("")}</div><div class="btnrow"><button class="cta q" type="button" data-w="ovclose">Close</button></div>`; }
 function wAddWarm(ei){ const e=W.exercises[ei]; if(!e||e.simple) return; const w=e.sets.find(x=>!x.warm)||{};
   e.sets.unshift({load:"", reps:w.reps||"", done:false, warm:true, add:1}); if(W.rest&&W.rest.e===ei) W.rest.s++;
   wOv=null; W.touched=true; persistWorkout(); renderWorkout(); toast("Warm-up set added. It never counts as a set"); }
@@ -6872,11 +6938,11 @@ sh.addEventListener("click", e=>{
   /* Discard always asks first, saying what is lost: the second tap (in the question) discards. */
   if(w==="discard"&&wOv&&wOv.k==="discard"){ discardWorkout(); return; }
   if(w==="discard"||w==="discardask"){ wOv={k:"discard"}; renderWorkout(); return; }
-  if(w==="menu"){ wOv={k:"menu"}; renderWorkout(); return; }
+  if(w==="menu"){ wOv={k:"menu", e:ei}; renderWorkout(); return; }
   if(w==="list"){ wOv={k:"list"}; renderWorkout(); return; }
-  if(w==="restlen"){ wOv={k:"rest"}; renderWorkout(); return; }
+  if(w==="restlen"){ wOv={k:"rest", e:ei}; renderWorkout(); return; }
   if(w==="restset"){ const x=W.exercises[ei]; if(x) x.rest=+b.dataset.n; wOv=null; W.touched=true; persistWorkout(); renderWorkout(); return; }
-  if(w==="skip"){ stopRest(); saveLocalW(); renderWorkout(); return; }
+  if(w==="skip"){ stopRest(); saveLocalW(); renderWorkout(); wSeek(); return; }
   if(w==="m15"||w==="p15"){ const R=W.rest; if(!R) return; R.end=Math.max(Date.now()+1000, R.end+(w==="p15"?15000:-15000)); R.total=Math.max(R.total, Math.ceil((R.end-Date.now())/1000)); W.restEnd=R.end; wAlerted=false; saveLocalW(); wRestTick(); return; }
   if(w==="prev"){ grabNotes(); wGoto(wStep-1); return; }
   if(w==="next"){ grabNotes(); wGoto(wStep+1); return; }
@@ -6885,10 +6951,10 @@ sh.addEventListener("click", e=>{
   if(w==="swap"){ wOv=null; swapSheet(ei); return; }
   if(w==="addex"){ wOv=null; addSheet(); return; }
   if(w==="plates"){ wOv=null; platesSheet(ei); return; }
-  if(w==="skipex"){ const x=W.exercises[ei]; if(!x) return; x.skip=!x.skip; if(x.skip&&W.rest&&W.rest.e===ei) stopRest(); wOv=null; W.touched=true; persistWorkout(); renderWorkout(); toast(x.skip?`${x.name} skipped`:`${x.name} back in`); return; }
+  if(w==="skipex"){ const x=W.exercises[ei]; if(!x) return; x.skip=!x.skip; if(x.skip&&W.rest&&W.rest.e===ei) stopRest(); wOv=null; W.touched=true; persistWorkout(); renderWorkout(); wSeek(); toast(x.skip?`${x.name} skipped`:`${x.name} back in`); return; }
   if(w==="warmset"){ wAddWarm(ei); return; }
   if(w==="bwex"){ wOv=null; gridBW("w", ei, false); return; }
-  if(w==="rmex"){ wOv={k:"rmex"}; renderWorkout(); return; }
+  if(w==="rmex"){ wOv={k:"rmex", e:ei}; renderWorkout(); return; }
   if(w==="rmexyes"){ wRmEx(ei); return; }
   if(w==="delset"){ gridDel("w", ei, +b.dataset.s); return; }
   if(w==="add"){ gridAdd("w", ei); return; }
@@ -7592,6 +7658,6 @@ window.addEventListener("hashchange",()=>{ const r=route(location.hash.slice(1))
 })();
 </script>
 
-<script>window.FP_VERSION="2026.12.30.2133";</script>
+<script>window.FP_VERSION="2026.12.30.2324";</script>
 <script>if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){ const hadCtrl=!!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update().catch(()=>{}); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") r.update().catch(()=>{}); }); }).catch(()=>{}); /* A new version reloads the page, but never on the first install (nothing changed) and never under an open sheet or a box being typed in. */ let fpRel=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(fpRel||!hadCtrl) return; const a=document.activeElement; if(document.getElementById("dlg").open||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; fpRel=true; location.reload(); }); }</script>
 </body></html>
