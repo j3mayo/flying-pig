@@ -11,7 +11,7 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));
 // Shell navigation and the tap-guard wait every click takes: src/pwa/shell-nav.js.
 const {go,settled,patchTaps,state}=require(path.join(DIR,'shell-nav.js'));
 // rundelyes deletes the run whose page is being crawled (its confirm sheet is still opened and logged).
-const SKIP_ACT=new Set(['signout','rundelyes']);
+const SKIP_ACT=new Set(['signout','signoutyes','rundelyes']);
 const SKIP_W=new Set(['discard','finish','rmex','delset']);
 const NOISE=/Failed to load resource|net::ERR|ERR_FAILED|Blocked by route/;
 (async()=>{const b=await chromium.launch();await patchTaps(b);const ctx=await b.newContext({...devices['iPhone 13'],serviceWorkers:'block',colorScheme:'dark'});const pg=await ctx.newPage();

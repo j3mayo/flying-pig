@@ -53,9 +53,15 @@ body{background:var(--bg);margin:0;padding-top:env(safe-area-inset-top,0px)}  /*
 body{color:var(--label);font:15px/1.35 var(--font);-webkit-font-smoothing:antialiased;overscroll-behavior-y:none}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:transparent;transition:background-color .2s}
 body.scr::before{background:var(--bar)}
+/* r31: on a pushed page the strip behind the clock is solid, so no text shows through it (the bar colour is 97%). */
+body.deep.scr::before{background:var(--bg)}
 button{font:inherit;color:inherit;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 /* nav bar: invisible at the top, becomes the iOS collapsed bar on scroll */
 .nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;padding-top:8px;background:transparent;border-bottom:.5px solid transparent;transition:background-color .2s,border-color .2s}  /* 8 px of air under the status bar, so the round buttons never touch it */
+/* r31: while the bar is clear (the page is at its top) its empty parts let a tap through, so a 44 px target that
+   reaches up under it (the first section's header link) is not cut short. Once content scrolls under the bar it takes taps again. */
+.nav:not(.scrolled),.nav:not(.scrolled) .nav-in,.nav:not(.scrolled) .nav-l,.nav:not(.scrolled) .nav-r{pointer-events:none}
+.nav:not(.scrolled) button{pointer-events:auto}
 .nav.scrolled{background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom-color:var(--sep)}
 .nav-in{max-width:680px;margin:0 auto;height:46px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
 .nav-title{font:600 17px var(--disp);opacity:0;transition:opacity .2s}
@@ -72,7 +78,8 @@ button{font:inherit;color:inherit;touch-action:manipulation;-webkit-user-select:
 .large{font:600 26px var(--disp);letter-spacing:-.02em;margin:0;min-height:46px;display:flex;align-items:center;padding-right:44px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sub{color:var(--label-2);font-size:15px;margin:2px 0 16px}
 .sec{margin-top:24px}
-.sec-h{display:flex;justify-content:space-between;align-items:baseline;padding:0 4px 10px;gap:10px}
+/* r31: the header sits over the card under it (position and z-index), so a header link's 44 px tap area is not cut off by that card. */
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;padding:0 4px 10px;gap:10px;position:relative;z-index:1}
 .sec-h h2{font:500 13px var(--font);color:var(--label-2);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 /* Text actions ("Add", "Edit", "Back to today", "Attach"): a 32 px filled capsule with a 44 px hit area */
 .sec-h .lnk,.lnk.back,.crow .lnk,.row.cpy .lnk{position:relative;isolation:isolate;color:var(--label);font:600 13px var(--font);background:none;border:0;cursor:pointer;height:44px;min-height:44px;margin:0;padding:0 14px;border-radius:var(--r-pill);display:inline-flex;align-items:center;gap:4px;flex:none;white-space:nowrap}
@@ -80,7 +87,7 @@ button{font:inherit;color:inherit;touch-action:manipulation;-webkit-user-select:
 .sec-h .lnk{margin:-14px 0}
 /* r28: a section header's action is plain secondary text (no capsule), so it never touches the card under it; 44 px hit height kept. */
 .sec-h .lnk::before{display:none}
-.sec-h .lnk{color:var(--label-2);font:600 13px var(--font);padding:0 4px;margin:-14px -4px -14px 0}
+.sec-h .lnk{color:var(--label-2);font:600 13px var(--font);padding:0 4px;margin:-14px -4px -14px 0;min-width:44px;justify-content:flex-end}
 .cap{color:var(--label-2);font-size:13px;padding:0 18px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cap2l{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .foot{color:var(--label-2);font-size:13px;padding:7px 16px 0;line-height:1.4}
@@ -268,17 +275,19 @@ dialog.sheet .sh-nav + .sh-body{padding-top:12px}
 @keyframes pop{0%{transform:scale(.5);opacity:.4}100%{transform:none;opacity:1}}
 .simple{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 16px;gap:12px}
 /* Toast (prototype): a glass pill above the bar. Only its buttons take taps, and they sit at its left end, because every
-   tick sits at the right. Over a sheet it shows at the top, clear of the form. Real messages can be long: it wraps. */
-.toast{position:fixed;left:max(20px,env(safe-area-inset-left,0px));right:max(20px,env(safe-area-inset-right,0px));bottom:calc(74px + var(--bar-gap));max-width:520px;min-height:52px;margin:0 auto;box-sizing:border-box;border-radius:var(--r-pill);background:var(--toast-glass);border:1px solid var(--hair);-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);box-shadow:none;color:var(--label);display:flex;align-items:center;gap:6px;padding:0 8px;font-size:15px;line-height:1.35;z-index:50;pointer-events:none;animation:toastIn 220ms var(--push),toastFade 180ms linear}
+   tick sits at the right.
+   r31: the message is never cut. It wraps beside the buttons, and where there is no room for it there (two buttons at
+   320 px) it takes its own line under them; a toast taller than one line keeps the one-line toast's corner. Where a
+   toast sits is one rule for the whole app, worked out when it shows (toastPlace): the CSS below is only the first
+   slot of that rule, for the moment before it is placed. */
+.toast{position:fixed;left:max(20px,env(safe-area-inset-left,0px));right:max(20px,env(safe-area-inset-right,0px));bottom:calc(74px + var(--bar-gap));max-width:520px;min-height:52px;margin:0 auto;box-sizing:border-box;border-radius:26px;background:var(--toast-glass);border:1px solid var(--hair);-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);box-shadow:none;color:var(--label);display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;padding:5px 8px;font-size:15px;line-height:1.35;z-index:50;pointer-events:none;animation:toastIn 220ms var(--push),toastFade 180ms linear}
 @keyframes toastIn{from{transform:translateY(14px)}}
 @keyframes toastFade{from{opacity:0}}
-.toast .l1{flex:1;min-width:0;padding:8px 0 8px 3px}
+.toast .l1{flex:1 1 8.5em;min-width:0;padding:3px 6px 3px 3px;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 .toast:not(.act) .l1{padding-left:6px}
 .toast .tbs{display:flex;gap:6px;flex:none}
 .toast-act{flex:none;position:relative;height:40px;min-width:44px;padding:0 16px;border:0;border-radius:var(--r-pill);background:var(--glass2);color:var(--label);font:600 15px/1.35 var(--font);cursor:pointer;pointer-events:auto}
 .toast-act::before{content:"";position:absolute;inset:-2px -3px}
-body.deep > .toast{bottom:calc(24px + env(safe-area-inset-bottom,0px))}
-dialog .toast{top:calc(10px + env(safe-area-inset-top,0px));bottom:auto}
 .syncrow{display:flex;align-items:center;min-height:44px;max-width:100%;margin:0;padding:0;border:0;background:none;cursor:pointer;color:inherit}
 .syncrow .pill{padding:4px 10px;background:var(--fill-2);color:var(--label);overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .sh-err{color:var(--bad-ink);font-size:15px;padding:10px 16px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -451,6 +460,12 @@ button.hs{background:none;border:0;padding:0;text-align:left;color:inherit;curso
 .go:disabled{background:var(--fill);color:var(--label-3)}
 .go:active,.chip:active,.sugbtns button:active,.wkb:active,.wd:active,.tab:active,.seg button:active,.scale button:active,.lnk:active,.nav-btn:active{opacity:.6;transition:opacity .05s}
 .go,.chip,.wd,.tab,.seg button,.scale button,.lnk,.nav-btn{transition:opacity .15s}
+/* r31: one pressed look for every control, now and later. Anything that takes a tap (a button, or anything carrying one of
+   the tap attributes the click handlers read) dims the moment a finger lands on it; only the control under the finger
+   dims, never the card around it; a disabled control does not answer. The whole rule has no weight (:where), so a
+   control with its own pressed look (a fill, a scale) keeps it. iPhone shows :active only when the page listens for
+   touchstart: the empty listener beside the tap guards is there for that. */
+:where(button,[data-act],[data-w],[data-tab],[data-rseg],[data-pseg],[data-sday],[data-eff],[data-feel],summary,a[href],[role="button"]):where(:active):where(:not(:disabled,[aria-disabled="true"],:has(:is(button,[data-act],[data-w],summary,a[href]):active))){opacity:.6;transition:opacity .05s}
 .tl-ok{flex:none;width:28px;height:28px;display:grid;place-items:center}.tl-ok svg{width:22px;height:22px}
 /* Plan */
 .prog{background:var(--card);border-radius:var(--r-card);padding:14px 16px 12px}
@@ -490,7 +505,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .tli.done .tlc .k::before{background:var(--label-3)}
 @media (prefers-reduced-transparency:reduce){.nav.scrolled,.tabpill,.addb,.gbtn,.toast,.sh-nav{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--card)}}
 @media (prefers-contrast:more){.nav.scrolled,.tabpill,.addb,.gbtn,.toast,.sh-nav{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--card)}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}
+/* r31: with Reduce Motion nothing moves or fades, the sheet's dimmed backdrop and every ::before and ::after included (the * alone never reached them). */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{transition:none!important;animation:none!important}
 .spl{animation:splOut .2s linear .3s forwards!important}.spl .pl{stroke-dashoffset:0}}
 /* ===== Shell (rebuild slice 2, from the approved prototype): sky, round glass header buttons, pushed pages. ===== */
 .sky{position:fixed;inset:0 0 auto 0;height:470px;overflow:hidden;pointer-events:none;z-index:0;transition:opacity var(--d-fast)}
@@ -614,7 +630,7 @@ button.tmore{width:100%;border:0;background:none;padding:0;text-align:left;font:
 .hs .v.txt{font-size:17px;line-height:27px}
 .hs .d{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 /* Exercise rows: name and target on the first line, the cue under them at the row's full width, up to 3 lines. */
-.row .tv{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 10px}.row .tv .t{flex:1 1 auto;min-width:0}.row .tv .v{max-width:100%;margin-left:auto;overflow:visible}
+.row .tv{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 10px}.row .tv .t{flex:1 1 auto;min-width:0}.row .tv .v{max-width:100%;overflow:visible}  /* r31: no margin-left:auto, so a value that drops to its own line starts under the name (the name already fills the first line, which keeps a short value at the right) */
 .row.exr .s{-webkit-line-clamp:3}
 /* The arc's last phase label (Taper) hangs left over the phase before it, so a 2-week phase still reads whole. */
 /* Program header keeps the page margin at 320: its parts wrap whole. */
@@ -1178,6 +1194,10 @@ div.nm {
   position: absolute;
   inset: -11px;
 }
+/* r31: an older .tk rule (week list text) clips its box, which cut this 46 px tap area back to the 24 px ring. */
+button.tk {
+  overflow: visible;
+}
 .tk svg {
   width: 14px;
   height: 14px;
@@ -1711,6 +1731,24 @@ button.prow:active {
 .sw.on i {
   transform: translateX(20px);
 }
+/* r31: a switch drawn again in its new state (the run page) still slides: the flip classes play the move once. */
+@keyframes swOn { from { transform: none; } }
+@keyframes swOff { from { transform: translateX(20px); } }
+@keyframes swBgOn { from { background: var(--glass2); } }
+@keyframes swBgOff { from { background: var(--good); } }
+.sw.flipon { animation: swBgOn var(--d-mid); }
+.sw.flipon i { animation: swOn var(--d-mid) var(--push); }
+.sw.flipoff { animation: swBgOff var(--d-mid); }
+.sw.flipoff i { animation: swOff var(--d-mid) var(--push); }
+/* r31: a yes or no choice is a switch everywhere. Where the form needs a real checkbox it lies unseen over the switch. */
+.swc { position: relative; flex: none; margin-left: auto; display: flex; }
+.swc input { position: absolute; inset: -7px 0; width: 100%; height: calc(100% + 14px); margin: 0; opacity: 0; cursor: pointer; }
+.swc input:checked + .sw { background: var(--good); }
+.swc input:checked + .sw i { transform: translateX(20px); }
+.swc input:focus-visible + .sw { outline: 2px solid var(--tint); outline-offset: 2px; }
+/* r31: what a tap reveals (the time box, the effort scale) fades in and settles instead of popping in. */
+@keyframes revealIn { from { opacity: 0; transform: translateY(-6px); } }
+.reveal { animation: revealIn var(--d-fast) var(--ease); }
 /* Sheets drawn like the prototype's: a small label, a serif title, then the form. */
 .pf {
   padding-top: 6px;
@@ -2174,7 +2212,7 @@ button.prow:active {
 .nextl .nlt::before{content:"";position:absolute;inset:-6px 0}
 .nextl h3{font:italic 700 24px/1.2 var(--disp);letter-spacing:-.02em;margin:2px 0 2px}
 /* "Day X · Name" (r27 item 13) is longer: at narrow widths it takes a second line before any ellipsis (wrap before truncate). */
-@media (max-width:359px){.it .tx .dlet{display:none}}
+/* r31: the "Day X · " part stays on at every width (it used to drop out under 360 px); the title takes a second line instead. */
 .nextl h3.l1{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .ptcard.nextl{padding:18px}
 .ptcard.nextl .kl{color:var(--label)}
@@ -2205,7 +2243,24 @@ button.prow:active {
 .setlist span.nd{color:var(--label-2);border-style:dashed;border-color:var(--line)}
 .setlist span small{font-size:12px;margin-left:6px}
 /* Log a past lift: Save stays pinned at the bottom while the grid scrolls, and rests at the end of the form. */
+/* r31: a sheet's one main button stays in reach on a short screen: it rests where it always did, and when the sheet
+   is taller than the screen it stays pinned there while the fields scroll under it (the same idea as Save lift). */
+/* r31: a row whose value is too long to sit beside its name puts the value on its own line under it, whole */
+.row.stk{flex-wrap:wrap;row-gap:2px}.row.stk .v{flex:1 0 100%;text-align:left;white-space:normal;overflow:visible;max-width:none;margin:0;padding-left:0}
+/* Only on a short screen (iPhone SE sizes): on the owner's 393 x 852 phone nothing is pinned and the sheets are as before. */
+@media (max-height:700px){.pinb{position:sticky;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:3;box-shadow:0 0 0 12px var(--bg),0 44px 0 12px var(--bg)}
+dialog.sheet .pinb{box-shadow:0 0 0 12px var(--bg2),0 44px 0 12px var(--bg2)}}
 .cta.plsave{position:sticky;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:3;box-shadow:0 10px 0 12px var(--bg),0 -14px 22px var(--bg)}
+.ferr{color:var(--bad-ink,var(--bad));font-size:13px;line-height:1.35;padding:6px 18px 0}
+/* r31, wrap before truncate (the house rule), for the titles and subtitles the audit found cut: each takes a second
+   line before any ellipsis. Left as they were, because an earlier owner rule and its check say one line: Coach goal
+   rows (.row.grow), Week list rows (.it), Today's session cards (.scard), level rows (.card1) and row subtitles (.row .s). */
+.rr .m small.l1,.ptrow .nm b.l1,.mrow .mn small.l1,.wfin-wrap h3.l1{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+@media (max-width:359px){.it .tx .dlet{display:none}}
+/* Bullets and a set history are printed whole: they carry what was done or what will happen. */
+.bl li.l1,.irow span.l1{white-space:normal;overflow:visible;text-overflow:clip}
+/* A pushed page's name on a narrow phone: smaller, and a long one ("Updates and goals") takes two lines instead of an ellipsis. */
+@media (max-width:359px){body.deep h1.large{font-size:22px;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.15;padding-right:0}}
 .err:empty{display:none}
 .err{color:var(--bad-ink,var(--bad));font-size:13px;margin-top:6px}
 .pick2 {
@@ -2588,6 +2643,12 @@ button.card1:active{transform:scale(.985)}
 .tag svg{width:13px;height:13px}
 .pk.pgk{display:block;color:var(--label-2)}
 .ansb .seg{margin-top:4px}
+/* r31: the answer words as rows in one glass group, 56 px each with the radio ring at the right (they were bare buttons, 26 px tall). A long answer wraps. */
+.anrows{background:var(--glass);border:1px solid var(--hair);border-radius:var(--r-l);overflow:hidden}
+.anrows button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 16px;border:0;background:none;color:var(--label);font:500 15px/1.35 var(--font);text-align:left;cursor:pointer}
+.anrows button + button{border-top:1px solid var(--hair)}
+.anrows button .l1{flex:1;min-width:0;white-space:normal;overflow:visible}
+.ansb .cta:disabled{background:var(--fill);color:var(--label-3)}
 .ansb .chk{margin-left:auto;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);flex:none;position:relative}
 .ansb .chk.y{background:var(--tint);border-color:var(--tint)}
 .ansb .chk.y::after{content:"";position:absolute;left:6.5px;top:3px;width:5px;height:10px;border:solid var(--on-tint);border-width:0 2px 2px 0;transform:rotate(42deg)}
@@ -2657,6 +2718,8 @@ button.card1:active{transform:scale(.985)}
 .csend{flex:none;width:46px;height:46px;padding:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:50%;background:var(--tint);color:var(--on-tint);font:600 15px var(--font);cursor:pointer}
 .csend svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .hbtn.icn{font-size:26px;font-weight:300;line-height:1}
+/* r31: 40 px to the eye, 44 px to the finger */
+.hbtn.icn::after{content:"";position:absolute;inset:0 -2px}
 .scard.skip h3{color:var(--label-3);text-decoration:line-through}
 /* pm-b: group B screens matched to the approved prototype (Lift, saved lift, Log a past lift, workout cover, PT, Coach,
    Settings, + menu sheets). Screen-scoped overrides only; shared tokens and components are untouched. */
@@ -2689,7 +2752,7 @@ button.card1:active{transform:scale(.985)}
 .fld.plmin{margin-top:22px}
 .fld.plmin label{color:var(--tx2)}
 .plbar{position:sticky;bottom:calc(12px + env(safe-area-inset-bottom,0px));margin-top:76px;z-index:3}
-.plbar::before{content:"";position:absolute;left:-20px;right:-20px;top:-28px;bottom:-30px;background:linear-gradient(to bottom,transparent,var(--bg) 28px);z-index:-1;pointer-events:none}
+.plbar::before{content:"";position:absolute;left:-20px;right:-20px;top:-28px;bottom:calc(-14px - env(safe-area-inset-bottom,0px));background:linear-gradient(to bottom,transparent,var(--bg) 28px);z-index:-1;pointer-events:none}
 .plbar .cta.plsave{position:relative;bottom:auto;box-shadow:none;width:100%}
 /* Workout cover (a3 coverSync, exHTML, app.css .cover): the sheet surface, rows that are bands of it (done rows tinted green),
    the green Finish (owner, Dec 28), the italic 24 px title, the sky rest bar, the blurred Up next card. */
@@ -2735,6 +2798,8 @@ dialog.full:has(.wk){background:var(--bg2);--rowbg:var(--bg2)}
 .ccompose.cdock{position:fixed;left:max(20px,env(safe-area-inset-left,0px));right:max(20px,env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));margin:0;padding:0;z-index:6;background:none;align-items:center}
 .ccompose.cdock::before{content:"";position:absolute;left:-20px;right:-20px;top:-28px;bottom:calc(-24px - env(safe-area-inset-bottom,0px));background:linear-gradient(to bottom,transparent,var(--bg) 28px);z-index:-1;pointer-events:none}
 .cdock:has(input:placeholder-shown) .csend{opacity:.3}
+/* r31: Send answers a press in both states (dimmed with an empty box, where a tap puts the cursor in the box) */
+.cdock .csend{transition:transform .05s}.cdock .csend:active{transform:scale(.9)}
 .cattach{flex:none;width:46px;height:46px;padding:0;border-radius:50%;border:1px solid var(--hair);background:rgba(30,32,38,.9);color:var(--tx2);display:flex;align-items:center;justify-content:center;cursor:pointer}
 .cattach svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 @media (max-width:359px){.ccompose.cdock .cattach,.ccompose.cdock .csend{width:44px;height:44px}.ccompose.cdock input{padding:0 12px}}
@@ -2822,6 +2887,11 @@ const nb=s=>esc(s).replace(/(\d) (?=(?:s|sec|min|mi|lb|kg|g|h|m|yd|bpm|mph|reps?
 /* Dumbbell loads are per hand; "30s" and "30" mean the same, so show and compute plain numbers. */
 const noS = v => typeof v==="string" ? v.replace(/(\d(?:\.\d+)?)s\b/g,"$1") : v;
 /* A load that is only numbers ("40", "50/55/60") gets its unit; text loads (35s, Band, BW) stay as written. */
+/* r31: a target reads one way everywhere, the Lift tab's: sets × reps, then the load ("3 × 8 · 135 lb"), with × never x. */
+const liftTxt=(load,scheme)=>[ptX(scheme), load&&load!=="BW"?lbTxt(load):""].filter(Boolean).join(" · ");
+/* A saved row's target text ("135 lb · 3 x 8") is kept as it was written; it is only shown the same way. */
+const SETS_RX=/\d\s*[x×]\s*\d/i;
+const tgtTxt=t=>{ const p=String(t||"").split(" · "); return p.length===2&&SETS_RX.test(p[1])&&!SETS_RX.test(p[0])?ptX(p[1])+" · "+p[0]:ptX(t||""); };
 const lbTxt=l=>{ const x=String(l==null?"":l).trim(); return /^\d+(\.\d+)?(\/\d+(\.\d+)?)*$/.test(x)?x+" lb":x; };
 const paceMi = p => p ? fmtPace(p)+"/mi" : "No pace yet";
 const fmtPace = p => { if(!p) return NA; p=Math.round(p); return Math.floor(p/60)+":"+pad(p%60); };
@@ -2858,16 +2928,16 @@ const ICON = {
 };
 /* Toasts sit inside the open sheet (the top layer) so they are never hidden behind it. opts.action {label, fn} adds a 44 pt
    button at the toast's left end (Undo). Ported from the prototype: only the button takes taps; the toast stays while a
-   finger, the pointer or the keyboard is on it; and the tap that follows Undo at once does nothing (holdAt), because Undo
-   changes what is under the finger. */
+   finger, the pointer or the keyboard is on it; and a tap in the same place straight after Undo does nothing (holdAt,
+   holdPt), because Undo puts Redo under the finger. A tap anywhere else acts at once (r31). */
 const QUEUED="Saved on this phone. It will sync when you're back online.";
-let toastT=0, holdAt=-1e9;
+let toastT=0, holdAt=-1e9, holdPt=null;
 function hideToast(){ clearTimeout(toastT); document.querySelectorAll(".toast").forEach(t=>t.remove()); }
 function toast(msg, opts){ hideToast(); const t=document.createElement("div"); t.className="toast";
   const act=opts&&opts.action, m=document.createElement("span"); m.className="l1"; m.setAttribute("role","status"); m.textContent=msg;
   const arm=()=>{ clearTimeout(toastT); toastT=setTimeout(()=>t.remove(), act?5000:2600); };
   if(act){ t.classList.add("act"); const g=document.createElement("span"); g.className="tbs"; const b=document.createElement("button"); b.type="button"; b.className="toast-act"; b.textContent=act.label;
-    b.addEventListener("click", e=>{ e.stopPropagation(); if(!t.isConnected) return; holdAt=performance.now(); hideToast(); act.fn(); }); g.appendChild(b); t.appendChild(g);
+    b.addEventListener("click", e=>{ e.stopPropagation(); if(!t.isConnected) return; holdAt=performance.now(); holdPt=e.detail>0?{x:e.clientX, y:e.clientY}:null; hideToast(); act.fn(); }); g.appendChild(b); t.appendChild(g);
     t.addEventListener("pointerenter", ()=>clearTimeout(toastT)); t.addEventListener("pointerleave", arm);
     t.addEventListener("focusin", ()=>clearTimeout(toastT)); t.addEventListener("focusout", arm);
     /* a tap on the toast that is not on its button does nothing, and the keyboard focus stays where it was */
@@ -2875,11 +2945,48 @@ function toast(msg, opts){ hideToast(); const t=document.createElement("div"); t
   /* opts.more {label, fn}: a second button right after Undo, both before the message (prototype: [Undo][Add details] message). */
   const more=act&&opts.more; if(more){ const b=document.createElement("button"); b.type="button"; b.className="toast-act more"; b.textContent=more.label; b.addEventListener("click", e=>{ e.stopPropagation(); if(!t.isConnected) return; hideToast(); more.fn(); }); t.querySelector(".tbs").appendChild(b); }
   t.appendChild(m);
-  const d=document.getElementById("dlg"); (d&&d.open?d:document.body).appendChild(t); arm(); }
+  const d=document.getElementById("dlg"); (d&&d.open?d:document.body).appendChild(t); toastPlace(t); arm();
+  /* r31: the screen under a new toast often changes straight after (a page goes back, a bar appears): place it again
+     once that has happened, so it never ends up on a bar that was not there a moment ago */
+  requestAnimationFrame(()=>toastPlace(t)); setTimeout(()=>toastPlace(t), 420); }
+/* r31: where a toast sits, one rule for every screen. It takes the first of its slots that covers neither the control
+   just tapped nor a text box:
+     on a page: just above whatever is pinned to the bottom (the tab bar, the Coach message box, Plan's move bar, a
+       pinned Save), else under the top bar;
+     on the workout: the same two, with the workout's own top bar;
+     on a sheet: over the dimmed page above the sheet when there is room there, else under the sheet's top bar, else
+       at the bottom of the sheet.
+   It never sits on a top bar. A toast that moves to the page when its sheet closes is placed again. */
+const TOAST_PINS="nav.tabs .in,.ccompose,.compose,.movebar,.plbar,.cta.plsave,.wkeys", TOAST_BARS="#nav,.wknav,.sh-nav,.wlhd";
+let safeProbe=null, toastY=null, toastIn=false;
+function safeEdges(){ if(!safeProbe||!safeProbe.isConnected){ safeProbe=document.createElement("i"); safeProbe.setAttribute("aria-hidden","true"); safeProbe.style.cssText="position:fixed;left:0;width:0;top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none"; document.body.appendChild(safeProbe); }
+  const r=safeProbe.getBoundingClientRect(); return {top:r.top, bottom:r.bottom}; }
+function toastPlace(t){ if(!t||!t.isConnected) return;
+  const inD=dlg.open&&dlg.contains(t), sheet=inD&&dlg.classList.contains("sheet"), H=innerHeight, th=t.offsetHeight, safe=safeEdges();
+  const live=e=>inD?dlg.contains(e):!e.closest("[inert]"), box=e=>{ const r=e.getBoundingClientRect(); return r.width&&r.height&&r.bottom>0&&r.top<H?r:null; };
+  const rects=sel=>[...document.querySelectorAll(sel)].filter(live).map(box).filter(Boolean);
+  /* the sheet's resting place: its layout box, which the rise does not move */
+  const shTop=sheet?H-dlg.offsetHeight:0;
+  const pins=rects(TOAST_PINS).filter(r=>r.top>H*.45), bars=rects(TOAST_BARS).filter(r=>r.top<H*.4||sheet).map(r=>sheet?shTop+(r.bottom-dlg.getBoundingClientRect().top):r.bottom);
+  const floor=Math.min(safe.bottom, ...pins.map(r=>r.top)), low=floor-(pins.length?14:24)-th, high=Math.max(safe.top+2, ...bars)+8;
+  const slots=sheet?[shTop-safe.top>=th+20?safe.top+10:null, high, low]:[low, high];
+  /* what it must not cover: the control just tapped (or the place of the tap, when the control was redrawn on the same
+     surface) and every text box in view. A tap on a sheet or page that has since gone left nothing behind to cover. */
+  const tapped=performance.now()-lastTap.t<1500?(lastTap.el&&lastTap.el.isConnected&&live(lastTap.el)&&box(lastTap.el))||(!!lastTap.inD===!!inD&&lastTap.on===surfNow()?{left:lastTap.x-22, right:lastTap.x+22, top:lastTap.y-22, bottom:lastTap.y+22}:null):null;
+  const boxes=rects('input:not([type="hidden"]):not([type="checkbox"]):not([hidden]),textarea'), tr=t.getBoundingClientRect();
+  const hits=(y,r)=>r&&r.right>tr.left&&r.left<tr.right&&r.bottom>y-4&&r.top<y+th+4, ok=slots.filter(y=>y!=null&&y>=safe.top&&y+th<=H);
+  let y=ok.find(y=>!hits(y,tapped)&&!boxes.some(r=>hits(y,r)))??ok.find(y=>!hits(y,tapped))??ok[0]??low;
+  /* a toast that answers a tap on a toast's own button (Undo, then Redo) stays where that toast was (prototype) */
+  if(lastTap.inToast&&performance.now()-lastTap.t<1500&&toastY!=null&&!!toastIn===!!inD&&toastY>=safe.top&&toastY+th<=H) y=toastY;
+  toastY=Math.round(y); toastIn=inD; t.style.top=toastY+"px"; t.style.bottom="auto"; }
 /* One notice when a change first waits in the outbox (no signal); the nav indicator takes over after that. */
 /* syncWaiting starts unknown (-1), so changes already waiting from an earlier session don't toast again at launch. */
 let syncWaiting=-1; window.addEventListener("fp-sync", e=>{ const n=(e.detail&&e.detail.pending)||0; if(n>0&&syncWaiting===0&&!document.querySelector(".toast.act")) toast(QUEUED); syncWaiting=n; if(n===0) retryPendingW(); if(typeof updSync==="function") updSync(); if(dlg.open&&shIs("sync")) syncSheet(); });
-/* Number boxes open the iPhone keyboard on its number side; letters are one tap away but a number-only box can't keep them, so say so. */
+/* r31 (cannot be checked without a phone): when the keyboard comes up and the box being typed in is behind it, bring
+   the box into the part of the screen that is still showing. Nothing else moves. */
+if(window.visualViewport){ let kbT=0; visualViewport.addEventListener("resize", ()=>{ clearTimeout(kbT); kbT=setTimeout(()=>{ const vv=visualViewport, a=document.activeElement;
+  if(innerHeight-vv.height<120||!a||!/^(INPUT|TEXTAREA)$/.test(a.tagName)) return; const r=a.getBoundingClientRect();
+  if(r.bottom>vv.offsetTop+vv.height-8||r.top<vv.offsetTop) try{ a.scrollIntoView({block:"center"}); }catch(_){} }, 80); }); }
 let badT=0; document.addEventListener("input", e=>{ const x=e.target; if(x&&x.type==="number"&&x.validity&&x.validity.badInput&&Date.now()-badT>2500){ badT=Date.now(); toast("Numbers only in this box"); } }, true);
 /* Never redraw under a focused box (it closes the keyboard); redraw once he leaves it. */
 let rqHeld=false;
@@ -3123,7 +3230,7 @@ function overlay(raw){ const P=Object.assign({}, raw), t=todayISO(), mine=new Se
 /* Re-lay the edits when the plan rows, the edits, the program or the day change (force after a snapshot). */
 function planSync(force){ const k=[S.planRaw, S.edits, S.program, todayISO()]; if(!force&&planKey&&k.every((x,i)=>x===planKey[i])) return; planKey=k; S.plan=overlay(S.planRaw||{}); }
 
-window.FPX={fmt:(f,t)=>NUM_FMT[f](t), runStats:(k,t)=>{ const R=runStats(k,t||todayISO()); return {from:R.from, to:R.to, n:R.n, miles:R.miles, sec:R.sec, pace:R.pace}; }, readTime:x=>readTime(x), fmtTyped:x=>fmtTyped(x), coachAlerts:t=>coachAlerts(t||todayISO()), prev:(id,d)=>prevFor(id,d), runKind:r=>runKind(r), runTarget:r=>runTarget(r), targetRows:r=>targetRows(r), axis:(lo,hi,o)=>lineAxis(lo,hi,o), chart:(p,o)=>lineChart(p,o), prog, stage, phaseFill, weekView, nextDecision:t=>nextDecision(t||todayISO()), numbers:d=>{ planSync(); return numbers(d); }, edits:()=>({pending:edPending().map(e=>e.id), delta:Object.assign({},ED)}), plan:d=>{ planSync(); const r=S.plan[d]; return r?JSON.parse(JSON.stringify(r)):null; }, week:m=>weekNums(m), metricNow:(k,t)=>metricNow(k,t||todayISO()), coachLate:()=>coachLate(), strength:t=>strengthStatus(t||todayISO()), ready:t=>readiness(t||todayISO()), metric:(k,n)=>metricPts(k,n), rchange:(k,p)=>rangeChange(k,p), pillar:l=>pillarStatus(l), unwritten:d=>unwritten(d), keySession, wsteps:()=>W?wSteps():[], wstep:()=>wStep, wex:()=>W?W.exercises.map(e=>({name:e.name, simple:!!e.simple, block:e.block||"", pt:!!e.pt, target:e.target||"", sets:e.sets.length})):[]};
+window.FPX={wake:()=>!!wakeL, restAlerts:()=>restAlerts, fmt:(f,t)=>NUM_FMT[f](t), runStats:(k,t)=>{ const R=runStats(k,t||todayISO()); return {from:R.from, to:R.to, n:R.n, miles:R.miles, sec:R.sec, pace:R.pace}; }, readTime:x=>readTime(x), fmtTyped:x=>fmtTyped(x), coachAlerts:t=>coachAlerts(t||todayISO()), prev:(id,d)=>prevFor(id,d), runKind:r=>runKind(r), runTarget:r=>runTarget(r), targetRows:r=>targetRows(r), axis:(lo,hi,o)=>lineAxis(lo,hi,o), chart:(p,o)=>lineChart(p,o), prog, stage, phaseFill, weekView, nextDecision:t=>nextDecision(t||todayISO()), numbers:d=>{ planSync(); return numbers(d); }, edits:()=>({pending:edPending().map(e=>e.id), delta:Object.assign({},ED)}), plan:d=>{ planSync(); const r=S.plan[d]; return r?JSON.parse(JSON.stringify(r)):null; }, week:m=>weekNums(m), metricNow:(k,t)=>metricNow(k,t||todayISO()), coachLate:()=>coachLate(), strength:t=>strengthStatus(t||todayISO()), ready:t=>readiness(t||todayISO()), metric:(k,n)=>metricPts(k,n), rchange:(k,p)=>rangeChange(k,p), pillar:l=>pillarStatus(l), unwritten:d=>unwritten(d), keySession, wsteps:()=>W?wSteps():[], wstep:()=>wStep, wex:()=>W?W.exercises.map(e=>({name:e.name, simple:!!e.simple, block:e.block||"", pt:!!e.pt, target:e.target||"", sets:e.sets.length})):[]};
 
 /* ---------- coach status: settings/coach, written at the start and end of each review ---------- */
 const SENT="Sent. The coach reads it at the next review.";
@@ -3348,7 +3455,7 @@ function pacesSheet(){ const st=settings(), P=paces(), zones=P.ok?["rec","easy",
     <div class="group" style="margin-top:16px"><details class="more pmore"><summary>How paces work${CHEV}</summary><p class="para">${esc(P.how)} Paces are predicted from a 5K with the Riegel formula (Riegel PS, American Scientist, 1981) and Daniels' training zones. The coach fills in the 5K after a time trial or race.</p></details></div>
     </div>`); }
 async function savePaces(){ const ref5k=($("#ref5k")||{}).value||"", maxHR=+($("#maxHR")||{}).value||188, easyCap=+($("#easyCap")||{}).value||143;
-  const r5=toSec(ref5k); if(ref5k&&(!r5||r5<12*60||r5>60*60)){ toast("Enter the 5K like 24:30"); return; }
+  const r5=toSec(ref5k); if(ref5k&&(!r5||r5<12*60||r5>60*60)){ fieldErr($("#ref5k"), "Enter the 5K like 24:30"); return; }
   await save(db.doc("settings/main"), {ref5k, maxHR, easyCap}, "Paces saved", true); }
 function dayItems(d){
   const p=dayPlan(d), out=[], st=settings();
@@ -3493,7 +3600,8 @@ function readiness(t){
   return Object.assign({lvl:"good", t:"Go as planned", s:ok.join(" · ")||"Near your usual", c:"var(--good)"}, facts);
 }
 function readySheet(){ const t=todayISO(), r=readiness(t), last=S.daily[t]||{}, y=S.daily[addDays(t,-1)]||{};
-  const row=(k,v,s)=>`<div class="row"><div class="main"><div class="t">${k}</div>${s?`<div class="s">${s}</div>`:""}</div><div class="v">${v}</div></div>`;
+  /* r31: a value too long to share the line with its name goes under the name (as a run's target rows do), never cut at the right edge */
+  const row=(k,v,s)=>String(k).length+String(v).replace(/<[^>]+>/g,"").length>30?`<div class="row stk"><div class="main"><div class="t">${k}</div>${s?`<div class="s">${s}</div>`:""}</div><div class="v">${v}</div></div>`:`<div class="row"><div class="main"><div class="t">${k}</div>${s?`<div class="s">${s}</div>`:""}</div><div class="v">${v}</div></div>`;
   /* HRV, resting HR and sleep read as on Health and trends (metricNow): the 7-day value against its baseline, or, when the week has no
      readings, the latest one with its date, never "No data" beside a baseline that exists. */
   const rec=(k,name,unit,sub)=>{ const M=metricNow(k,t), wk=M.x&&M.x.v!=null, base=k==="sleep"?(sub||""):nm(k+"Base",vsBase(k,M.x));
@@ -3589,7 +3697,7 @@ function ptSessDone(d){ const s=sessOn(d,"P"); if(!s) return new Set();
   if(Array.isArray(s.done)) return new Set(s.done.map(x=>x.id));
   return new Set((s.exercises||[]).filter(e=>(e.sets||[]).some(x=>x.done)).map(e=>String(e.id).split("~")[0])); }
 /* One PT check row (session moves and home PT items) and the sheet state helpers. */
-const ptRow=(act,id,name,sub,on)=>{ sub=sub.filter(Boolean).join(" · ");
+const ptRow=(act,id,name,sub,on)=>{ sub=ptX(sub.filter(Boolean).join(" · "));
   return `<button type="button" class="pti" data-act="${act}" data-id="${esc(id)}" aria-pressed="${on}"><span class="box">${CHECK}</span><span class="main"><span class="t">${esc(name)}</span>${sub?`<span class="s">${esc(sub)}</span>`:""}</span></button>`; };
 const ptItemRow=got=>it=>ptRow("pttick", it.id, it.name, [it.dose, it.freq], (got[it.id]||0)>=(+it.target||1));
 /* Which sheet is open: openSheet(html, full, kind, date) stores the kind ("ptsess", "pt-am", "pt-day", "pt-pm",
@@ -3600,7 +3708,7 @@ const shDay=k=>shIs(k)?sh.dataset.date:undefined;
 /* Write, redraw at once, and on failure say so and redraw again (redraw guards itself, defaults to draw). */
 async function saveDraw(p, draw, redraw){ draw(); try{ await p; }catch(err){ failed(err); (redraw||draw)(); } }
 function ptSessSheet(day){ const t=day||todayISO(), keep=(sh.querySelector(".sh-body")||{}).scrollTop||0, ps=ptSess(t), ex=ps.ex, got=ps.got, k=ps.done, all=ps.all;
-  const row=e=>ptRow("ptsesstick", e.id, e.name, [e.load&&e.load!=="BW"?lbTxt(e.load):"", e.scheme, e.hold], got.has(e.id));
+  const row=e=>ptRow("ptsesstick", e.id, e.name, [ptX(e.scheme), e.load&&e.load!=="BW"?lbTxt(e.load):"", e.hold], got.has(e.id));
   openSheet(navBar(navBtn("close","Close"),`PT<small data-num="ptDone">${k} of ${ex.length} done</small>`,navBtn("ptedit","Edit"))+`<div class="sh-body"><div class="group ptl">${ex.map(row).join("")||'<div class="empty">No PT moves yet.</div>'}</div>
     ${ex.length?`<button type="button" class="ptall${all?" undo":""}" data-act="ptsessall">${all?"Clear all":"Mark all done"}</button>`:""}
     <div class="foot">Weights and reps from your PT plan.</div></div>`, false, "ptsess", t);
@@ -3635,8 +3743,10 @@ async function ptTick(id){ const t=(dlg.open&&shDay("pt"))||todayISO(), it=((S.p
 async function ptAll(only){ const t=(dlg.open&&shDay("pt"))||todayISO(), slot=only||shSlot(); if(!slot||slot==="all") return; const x=ptSlot(t, slot), cur=Object.assign({}, S.daily[t]||{}), pt=Object.assign({}, cur.pt||{});
   x.items.forEach(it=>{ pt[it.id]=x.all?0:(+it.target||1); });
   await saveDraw(db.collection("daily").doc(t).update({date:t, pt}), ()=>{ ptSlotSheet(shSlot()||slot, t); toast(x.all?"Cleared":`${PT_SLOTS[slot]} PT done`); }, ()=>{ if(dlg.open&&shSlot()) ptSlotSheet(shSlot(), t); }); }
-async function ptNote(slot, text){ const t=(dlg.open&&shDay("pt"))||todayISO(), cur=Object.assign({}, S.daily[t]||{}), log=Object.assign({}, cur.ptLog||{}); log.notes=Object.assign({}, log.notes||{}, {[slot]:text.trim()});
-  try{ await db.collection("daily").doc(t).update({date:t, ptLog:log}); }catch(err){ failed(err); } }
+async function ptNote(slot, text){ const t=(dlg.open&&shDay("pt"))||todayISO(), cur=Object.assign({}, S.daily[t]||{}), log=Object.assign({}, cur.ptLog||{}); const was=(log.notes||{})[slot]||"", now=text.trim(); if(was===now) return; log.notes=Object.assign({}, log.notes||{}, {[slot]:now});
+  /* r31: the note used to save without a word; now it says so, with Undo like every other small save */
+  const ref=db.collection("daily").doc(t), wr=v=>ref.update({date:t, ptLog:Object.assign({}, (S.daily[t]||{}).ptLog||{}, {notes:Object.assign({}, ((S.daily[t]||{}).ptLog||{}).notes||{}, {[slot]:v})})}), put=v=>{ const n=sh.querySelector(`textarea[data-ptnote="${CSS.escape(slot)}"]`); if(n&&document.activeElement!==n) n.value=v; };
+  try{ const x=await ref.update({date:t, ptLog:log}); undoable(x&&x.queued?QUEUED:now?"Note saved":"Note removed", "Note changed back", ()=>{ put(was); return wr(was); }, ()=>{ put(now); return wr(now); }); }catch(err){ failed(err); } }
 function warmSheet(d){ const t=d||todayISO(), w=warmState(t), keep=(dlg.open&&shIs("warm"))?(sh.querySelector(".sh-body")||{}).scrollTop||0:0;
   /* The same check row as the PT sheets: a hollow ring that fills with a check, the whole row is the target. */
   const row=([id,name,dose])=>ptRow("warmtick", id, name, [dose], !!w.got[id]);
@@ -3652,12 +3762,11 @@ function ptEditSheet(){ const items=(S.ptDaily&&S.ptDaily.items)||[], ses=exFor(
   openSheet(navBar(navBtn("close","Close"),"Edit PT","")+`<div class="sh-body">
     ${["am","day","pm"].map(k=>`<div class="cap" style="padding-top:8px">${PT_SLOTS[k]}</div><div class="group">${grp(k)||'<div class="empty">Nothing here.</div>'}</div>`).join("")}
     <div class="group" style="margin-top:10px"><button class="row" type="button" data-act="ptitem" data-i="new"><div class="main"><div class="t" style="font-weight:600">Add a daily PT item</div></div></button></div>
-    <div class="cap" style="padding-top:22px">PT session</div><div class="group">${ses.map(e=>`<button class="row" type="button" data-act="ptex" data-id="${esc(e.id)}"><div class="main"><div class="t">${esc(e.name)}</div><div class="s">${esc([lbTxt(e.load),e.scheme].filter(Boolean).join(" · "))}</div></div>${CHEV}</button>`).join("")}<button class="row" type="button" data-act="ptex" data-id="new"><div class="main"><div class="t" style="color:var(--tint)">Add an exercise</div></div></button></div>
+    <div class="cap" style="padding-top:22px">PT session</div><div class="group">${ses.map(e=>`<button class="row" type="button" data-act="ptex" data-id="${esc(e.id)}"><div class="main"><div class="t">${esc(e.name)}</div><div class="s">${esc(liftTxt(e.load,e.scheme))}</div></div>${CHEV}</button>`).join("")}<button class="row" type="button" data-act="ptex" data-id="new"><div class="main"><div class="t" style="color:var(--tint)">Add an exercise</div></div></button></div>
     <div class="foot">PT moves inside your lift days change through a coach request.</div></div>`); }
 /* Items are keyed by id (index only for an item saved without one) so a live update can't shift which one is edited. */
 const ptIdx=(items,k)=>{ const j=items.findIndex(x=>x.id===k); return j>=0?j:(/^\d+$/.test(k)&&items[+k]&&!items[+k].id?+k:-1); };
-let ptDelArm=null;
-function ptItemSheet(i){ ptDelArm=null; const items=(S.ptDaily&&S.ptDaily.items)||[], it=i==="new"?{name:"",dose:"",target:1,freq:"",slot:"pm"}:items[ptIdx(items,i)]||{};
+function ptItemSheet(i){ const items=(S.ptDaily&&S.ptDaily.items)||[], it=i==="new"?{name:"",dose:"",target:1,freq:"",slot:"pm"}:items[ptIdx(items,i)]||{};
   openSheet(navBar(navBtn("ptedit","Back"),i==="new"?"New PT Item":"PT Item",navBtn("ptitemsave","Save",`data-i="${esc(i)}"`))+`<div class="sh-body"><div class="group">
     <div class="frow"><input id="piName" maxlength="60" value="${esc(it.name)}" placeholder="Name" aria-label="Name" style="flex:1;text-align:left;color:var(--label);font-weight:600"></div>
     ${frow('<label for="piDose">Dose</label>',`<input id="piDose" value="${esc(it.dose)}" placeholder="10 x 5 s">`)}
@@ -3668,12 +3777,15 @@ function ptItemSheet(i){ ptDelArm=null; const items=(S.ptDaily&&S.ptDaily.items)
 let ptBusy=false;
 async function ptItemSave(i, del){ if(ptBusy) return; const items=[...((S.ptDaily&&S.ptDaily.items)||[])], j=i==="new"?-1:ptIdx(items,i);
   if(i!=="new"&&j<0){ toast("That item changed. Try again."); ptEditSheet(); return; }
-  if(del){ if(ptDelArm!=="i"+i){ ptDelArm="i"+i; const b=$('[data-act="ptitemdel"]'); if(b) b.textContent="Confirm remove"; return; } items.splice(j,1); }
-  else { const name=($("#piName")||{}).value.trim(); if(!name){ toast("Add a name"); return; }
+  const was=S.ptDaily?clone(S.ptDaily):null;
+  if(del) items.splice(j,1);
+  else { const name=($("#piName")||{}).value.trim(); if(!name){ fieldErr($("#piName"), "Add a name"); return; }
     const it={name, dose:$("#piDose").value.trim(), target:Math.max(1,Math.min(10,parseInt($("#piTarget").value)||1)), slot:$("#piSlot").value, freq:$("#piFreq").value.trim()};
     if(i==="new") items.push(Object.assign({id:"pt-"+newId()}, it)); else items[j]=Object.assign({id:items[j].id||"pt-"+newId()}, items[j], it); }
-  ptBusy=true; try{ await db.doc("settings/ptDaily").set(Object.assign({}, S.ptDaily||{}, {items, updated:todayISO()})); draftClear(); toast(del?"Item removed":"Saved"); ptEditSheet(); }catch(err){ failed(err); }finally{ ptBusy=false; } }
-function ptExSheet(id){ ptDelArm=null; const e=id==="new"?{name:"",load:"",scheme:"3 x 10",cue:""}:S.loads.find(x=>x.id===id)||{};
+  const ref=db.doc("settings/ptDaily"), now=Object.assign({}, S.ptDaily||{}, {items, updated:todayISO()});
+  ptBusy=true; try{ await ref.set(now); draftClear(); ptEditSheet();
+    if(del&&was) undoable("Item removed", "Item put back", ()=>ref.set(was), ()=>ref.set(now)); else toast(del?"Item removed":"Saved"); }catch(err){ failed(err); }finally{ ptBusy=false; } }
+function ptExSheet(id){ const e=id==="new"?{name:"",load:"",scheme:"3 x 10",cue:""}:S.loads.find(x=>x.id===id)||{};
   openSheet(navBar(navBtn("ptedit","Back"),id==="new"?"New exercise":"PT Exercise",navBtn("ptexsave","Save",`data-id="${esc(id)}" data-i="ex-${esc(id)}"`))+`<div class="sh-body"><div class="group">
     <div class="frow"><input id="peName" maxlength="60" value="${esc(e.name)}" placeholder="Exercise" aria-label="Exercise" style="flex:1;text-align:left;color:var(--label);font-weight:600"></div>
     ${frow('<label for="peLoad">Weight</label>',`<input id="peLoad" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(e.load||"")}" placeholder="35s, 35/15, Band">`)}
@@ -3683,9 +3795,9 @@ function ptExSheet(id){ ptDelArm=null; const e=id==="new"?{name:"",load:"",schem
 async function ptExSave(id, del){ if(ptBusy) return;
   if(id!=="new"&&!S.loads.some(x=>x.id===id)){ toast("That exercise changed. Try again."); ptEditSheet(); return; }
   ptBusy=true; try{
-  if(del){ if(ptDelArm!=="e"+id){ ptDelArm="e"+id; const b=$('[data-act="ptexdel"]'); if(b) b.textContent="Confirm remove"; return; }
-    await db.collection("loads").doc(id).delete(); toast("Removed"); ptEditSheet(); return; }
-  const name=($("#peName")||{}).value.trim(); if(!name){ toast("Add a name"); return; }
+  if(del){ const ref=db.collection("loads").doc(id), was=clone(S.loads.find(x=>x.id===id)); delete was.id;
+    await ref.delete(); ptEditSheet(); undoable("Removed from your PT session", "Exercise put back", ()=>ref.set(was), ()=>ref.delete()); return; }
+  const name=($("#peName")||{}).value.trim(); if(!name){ fieldErr($("#peName"), "Add a name"); return; }
   const upd={name, load:$("#peLoad").value.trim(), scheme:$("#peScheme").value.trim()||"3 x 10", cue:$("#peCue").value.trim()};
   if(id==="new"){ const ses=exFor("P"), nid="p-"+newId(); const order=Math.max(0,...ses.map(x=>+x.order||0))+1;
     await db.collection("loads").doc(nid).set(Object.assign({day:"P", order, block:(("ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").find(L=>!ses.some(x=>(x.block||"")[0]===L)))||"Z")+"1", pt:true, track:false, rest:60, tempo:"", hold:"", how:[], why:"Added to your PT session."}, upd)); }
@@ -3721,7 +3833,7 @@ function workoutFields(r, d){ const open=wantsDetail(r, d); r=r||{}; const v=k=>
     ${frow('<span id="lP">Speed (mph)</span>',`<input id="rSpd" type="number" step="any" min="0" max="20" placeholder="Optional" aria-labelledby="lP" value="${v("speedMph")}">`)}
     ${frow('<span id="lR">Reps</span>',`<input id="rReps" type="number" step="1" min="0" max="50" placeholder="Optional" aria-labelledby="lR" value="${v("reps")}">`)}`;
   return open?`<div class="cap" style="padding-top:22px">Workout details</div><div class="group">${rows}</div>`
-    :`<div class="group" style="margin-top:16px"><details class="more pmore wmore"><summary>Workout details${CHEV}</summary>${rows}</details></div>`; }
+    :`<div class="group" style="margin-top:16px"><details class="more pmore rwmore"><summary>Workout details${CHEV}</summary>${rows}</details></div>`; }
 /* Reads and checks the effort fields: {err} with one message, or {v} with effort and the optional fields that have a value. */
 function readEffort(){ const val=id=>String(($("#"+id)||{}).value||"").trim(), e=+val("rEff");
   if(!val("rEff")||!Number.isInteger(e)||e<1||e>10) return {err:"Pick your effort from 1 to 10"};
@@ -3779,6 +3891,15 @@ function undoable(msg, un, back, fwd, more) {
   show(msg);
 }
 const clone = (o) => JSON.parse(JSON.stringify(o));
+/* r31: a switch a tap just flipped slides once, on the first draw that shows its new state (as tickAnim does for a tick). */
+let swJust = null;
+const swSet = (k, on) => { swJust = { k, on, at: performance.now() }; };
+function swFlip(k, on) {
+  const t = swJust;
+  if (!t || t.k !== k || t.on !== on || performance.now() - t.at > 4000) return "";
+  swJust = null;
+  return on ? " flipon" : " flipoff";
+}
 /* The tick a tap just changed animates once, on the first draw that shows it (the prototype's pop and unpop). */
 let tickJust = null;
 const tickSet = (d, k, on) => { tickJust = { d, k, on, at: performance.now() }; };
@@ -4375,7 +4496,7 @@ function viewRunPage(id) {
   ${r.awaitWatch ? `<div class="callout" style="margin-top:14px"><div class="h">${ICON.run} Waiting for your watch</div><p>Time, pace and heart rate arrive with the next sync. The planned distance is counted now.</p></div>` : ""}
   <div class="g3"><div><small>Distance</small><b>${ranMi(r.miles)}</b><u>mi</u></div>${cell("Time", r.timeSec ? fmtTime(r.timeSec) : null)}${cell("Avg pace", pc ? fmtPace(pc) : null, pc ? "/mi" : "")}${cell("Avg HR", r.avgHR ? (hot ? `<span class="hot">${r.avgHR}${GLY.attn}<span class="vh"> over cap</span></span>` : r.avgHR) : null, r.avgHR ? "bpm" : "")}${cell("Max HR", r.maxHR || null, r.maxHR ? "bpm" : "")}<button type="button" data-act="runedit" data-id="${esc(r.id)}" aria-label="Effort${eff ? ` ${eff} out of 10` : ", add"}"><small>Effort</small>${eff ? `<b>${eff}</b><u>of 10</u>` : `<span class="addv">Add effort</span>`}</button></div>
   ${hot ? `<div class="foot" style="padding:0">Easy runs stay under ${h.cap} bpm. Slow down or walk the hills next time.</div>` : ""}
-  <div class="pgrp">${hand ? row("Change day", "", "runday") : ""}${row("Notes", r.notes ? esc(r.notes) : "None yet", "runedit")}${row("Shoes", g ? esc(g.name) : "None set", gearItems().some((x) => !x.retired) ? "runshoe" : "")}${row("Treadmill", "", "runtm", `<span class="sw${r.treadmill ? " on" : ""}" aria-hidden="true"><i></i></span>`).replace('class="prow"', `class="prow" role="switch" aria-checked="${!!r.treadmill}"`)}</div>
+  <div class="pgrp">${hand ? row("Change day", "", "runday") : ""}${row("Notes", r.notes ? esc(r.notes) : "None yet", "runedit")}${row("Shoes", g ? esc(g.name) : "None set", gearItems().some((x) => !x.retired) ? "runshoe" : "")}${row("Treadmill", "", "runtm", `<span class="sw${r.treadmill ? " on" : ""}${swFlip("tm" + r.id, !!r.treadmill)}" aria-hidden="true"><i></i></span>`).replace('class="prow"', `class="prow" role="switch" aria-checked="${!!r.treadmill}"`)}</div>
   ${plan || ex ? `<div class="pgrp facts">${plan}${ex}</div>` : ""}
   ${hand ? `<div class="pgrp"><button class="prow del" type="button" data-act="rundelask" data-id="${esc(r.id)}">Delete this run</button></div>` : ""}`;
 }
@@ -4406,6 +4527,18 @@ async function runSet(id, patch, msg, un) {
   }
   closeSheet();
   undoable(x && x.queued ? QUEUED : msg, un, back, fwd);
+}
+/* r31: one rule for every destructive action, the one Delete run already had. It asks first on a small sheet (Keep on
+   the left, the red action on the right); then it acts, and the toast offers Undo wherever the change can be put back
+   (a run, a lift, a goal, shoes, a PT item or exercise). Sign out and a discarded unsent change cannot be put back, so
+   their sheets say so. o: {kl, h, sub, yes, act, ds, keep:{act, ds}} (Keep goes back to the sheet it came from). */
+const dsAttr = (d) => Object.entries(d || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(" ");
+function askSure(o) {
+  openSheet(
+    `<div class="sh-body pf"><span class="kl ttl">${esc(o.kl)}</span><h3>${esc(o.h)}</h3><div class="sub15">${esc(o.sub)}</div><div class="btnrow"><button class="cta q" type="button" data-act="${o.keep ? o.keep.act : "close"}" ${dsAttr(o.keep && o.keep.ds)}>${esc(o.no || "Keep")}</button><button class="cta red" type="button" data-act="${o.act}" ${dsAttr(o.ds)}>${esc(o.yes)}</button></div></div>`,
+    false,
+    "sure",
+  );
 }
 function runDelAsk(id) {
   const r = S.runs.find((x) => x.id === id);
@@ -4627,7 +4760,7 @@ function drawRunForm() {
   <button class="fld" type="button" role="switch" aria-checked="${!!f.tm}" data-act="rftm"><span>Treadmill</span><span class="sw${f.tm ? " on" : ""}" aria-hidden="true"><i></i></span></button>
   <div class="rfdup" aria-live="polite">${ed ? "" : dupWarn(f.date, mi || 0)}</div>
   <div class="rferr" role="alert">${esc(rfLine(f))}</div>
-  <button class="cta" type="button" data-act="rfsave">${sure ? "Yes, save run" : "Save run"}</button></div>`,
+  <button class="cta pinb" type="button" data-act="rfsave">${sure ? "Yes, save run" : "Save run"}</button></div>`,
     false,
     "runform",
   );
@@ -4641,6 +4774,8 @@ function rfTyped(el) {
   if (el.classList.contains("rftime")) {
     el.value = f.time = fmtTyped(el.value);
   } else if (el.classList.contains("rfmi")) {
+    /* r31: a run is saved to one decimal, so a second decimal is rounded in the box as it is typed (3.27 reads 3.3): the box shows what will be saved */
+    if (/[.,]\d{2,}$/.test(el.value) && Number.isFinite(+el.value)) el.value = r1(+el.value).toFixed(1);
     f.mi = el.value;
     if (
       f.mode === "plan" &&
@@ -4984,11 +5119,13 @@ function levelCards(t, L){ const P=prog(), lv=[{n:1}].concat(L.ups.map(u=>({n:u.
     return s.phase==="answer"?`<span class="tag due">${GLY.attn}${esc(lvWord(s))}</span>`:s.phase==="check"?(s.check>=t?`<span class="tag">${esc(shortDate(s.check))}</span>`:""):`<span class="tag">${esc(lvWord(s))}</span>`; };
   const card=(x,i)=>`<button class="card1 lv lvl${x.n===L.level?" now":""}" type="button" data-act="level" data-n="${x.n}"><span class="num">${x.n}</span><span class="mn"><b class="l1">Level ${x.n}</b>${sub(i)?`<small class="l1">${esc(sub(i))}</small>`:""}</span>${side(x.n,x.u)}</button>`;
   return `<div class="sec q"><div class="sec-h"><h2>Levels</h2></div>${lv.map(card).join("")}</div>`; }
-/* Goal: the finish time (once the coach has set one) and the training paces; both open the paces sheet. */
+/* Goal: the finish time (once the coach has set one) and the training paces; both open the paces sheet. r31: while no
+   finish time is set its row opens a message to the coach instead, started for him: the coach is the one who sets it
+   (settings/main.goalMarathon), and the paces sheet has no box for it. */
 function goalCard(t){ const st=settings(), gm=goalMara(), P=paces(), L=ladderInfo(), goal=L&&L.goal||{}, res=(Array.isArray(goal.results)?goal.results:[]).filter(r=>r&&r.date);
   /* Raised: the coach's raisedOn day, else the latest result when it beat the one before. */
   const lastR=res[res.length-1], prevR=res[res.length-2], raised=typeof goal.raisedOn==="string"&&goal.raisedOn?goal.raisedOn:prevR&&toSec(lastR.time)&&toSec(prevR.time)&&toSec(lastR.time)<toSec(prevR.time)?lastR.date:"";
-  return `<div class="sec q"><div class="sec-h"><h2>Goal</h2></div><div class="group"><button class="row" type="button" data-act="paces"><div class="main"><div class="t">Finish time</div><div class="s l1">${gm?(raised?`Raised ${esc(shortDate(raised))}`:st.ref5k?`From 5K ${esc(st.ref5k)}`:"Marathon goal"):"Not set yet"}</div></div>${gm?`<div class="v">${esc(hmm(gm))}</div>`:""}${CHEV}</button><button class="row" type="button" data-act="paces"><div class="main"><div class="t">Training paces</div><div class="s">${P.ok?`Easy ${esc(fmtRange(P.easy))} /mi`:"Easy only, no 5K yet"}</div></div>${CHEV}</button></div></div>`; }
+  return `<div class="sec q"><div class="sec-h"><h2>Goal</h2></div><div class="group"><button class="row" type="button" data-act="${gm?"paces":"goalask"}"><div class="main"><div class="t">Finish time</div><div class="s">${gm?(raised?`Raised ${esc(shortDate(raised))}`:st.ref5k?`From 5K ${esc(st.ref5k)}`:"Marathon goal"):"Not set yet. Tell your coach your goal"}</div></div>${gm?`<div class="v">${esc(hmm(gm))}</div>`:""}${CHEV}</button><button class="row" type="button" data-act="paces"><div class="main"><div class="t">Training paces</div><div class="s">${P.ok?`Easy ${esc(fmtRange(P.easy))} /mi`:"Easy only, no 5K yet"}</div></div>${CHEV}</button></div></div>`; }
 /* The screens the prototype does not show, kept one tap away: Your plan (where you are, what changed, the road back with each
    phase's weeks, the checks) and the go / no-go. */
 function moreCard(t, fb){ const P=prog(), g=P.gate, st=stage(t);
@@ -5035,14 +5172,18 @@ function ansBlock(key, answers, sent, res, by){ if(!answers||!answers.length) re
   const short=answers.length===2&&answers.every(x=>x.replace(/\.$/,"").length<=16);
   const btn=x=>`<button type="button" role="radio" data-act="anspick" data-key="${key}" data-t="${esc(x)}" aria-checked="${!!sel&&ansKey(sel)===ansKey(x)}">${short?esc(x.replace(/\.$/,"")):`<span class="l1">${esc(x.replace(/\.$/,""))}</span><span class="chk${sel&&ansKey(sel)===ansKey(x)?" y pickd":""}"></span>`}</button>`;
   const lines=sent?[`Sent: ${sent.text.replace(/\.$/,"")}`, by>=t?`You can change it until ${fmtDate(by)}`:""]:[sel?"Nothing is sent until you tap Send":"Pick one. Nothing is sent until you tap Send"];
-  return `<div class="sec ansb" data-key="${key}"><div class="cap">Your answer</div>${res?`<div class="group ansres" style="margin-bottom:10px"><div class="row"><div class="main"><div class="t">Check result</div></div><div class="v">${esc(res)}</div></div></div>`:""}<div class="${short?"seg segp anseg":"anrows"}" role="radiogroup" aria-label="Your answer">${answers.map(btn).join("")}</div><ul class="bl">${lines.filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join("")}</ul><button class="cta" type="button" data-act="anssend" data-key="${key}"${changed?"":" hidden"}>${sent?"Send new answer":"Send answer"}</button></div>`; }
+  return `<div class="sec ansb" data-key="${key}"><div class="cap">Your answer</div>${res?`<div class="group ansres" style="margin-bottom:10px"><div class="row"><div class="main"><div class="t">Check result</div></div><div class="v">${esc(res)}</div></div></div>`:""}<div class="${short?"seg segp anseg":"anrows"}" role="radiogroup" aria-label="Your answer">${answers.map(btn).join("")}</div><ul class="bl">${lines.filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join("")}</ul><button class="cta" type="button" data-act="anssend" data-key="${key}"${changed?"":" disabled"}>${sent?"Send new answer":"Send answer"}</button></div>`; }
 /* Which answers and which sent request a key stands for: "lvN" a ladder level, "gate" a plain go / no-go. */
 function ansCtx(key){ const t=todayISO(), P=prog();
   if(/^lv\d+$/.test(key)){ const L=ladderInfo(), u=L&&L.ups.find(x=>x.n===+key.slice(2)); if(!u) return null; const st=levelState(u, L, t); return {answers:st.answers, sent:st.sent, by:st.by, open:st.phase==="answer"||(st.phase==="sent"&&st.by>=t)}; }
   const g=P.gate; if(!g) return null; const pa=answersOf(g.answers), by=g.answerBy||g.date; return {answers:pa, sent:sentAnswer(pa, g.date), by, open:!!g.result&&!g.decision&&by>=t}; }
 function ansPick(a){ const key=a.dataset.key, c=ansCtx(key); if(!c) return; ansSel[key]=a.dataset.t;
-  const box=a.closest(".ansb"); if(!box) return; box.outerHTML=ansBlock(key, c.answers, c.sent, (box.querySelector(".ansres .v")||{}).textContent||"", c.by); }
-async function ansSend(a){ const key=a.dataset.key, c=ansCtx(key), text=ansSel[key]; if(!c||!text||!c.open){ toast("This answer can no longer be sent"); return; }
+  const box=a.closest(".ansb"), was=a.closest(".anseg")?segWas(a):null, host=box&&box.parentElement; if(!box) return; box.outerHTML=ansBlock(key, c.answers, c.sent, (box.querySelector(".ansres .v")||{}).textContent||"", c.by);
+  if(host) segSlide(was, `.ansb[data-key="${key}"] .anseg [aria-checked="true"]`); }
+/* r31: Send is off until an answer is picked, so a tap with nothing picked (or a second tap after it was sent, which
+   lands on the redrawn button) does nothing and the "Answer sent / Undo" toast stays. The closed-window message is only
+   for a real pick that came too late. */
+async function ansSend(a){ const key=a.dataset.key, c=ansCtx(key), text=ansSel[key]; if(!c||!text) return; if(!c.open){ toast("The time to answer has passed. Message your coach instead"); return; }
   if(c.sent&&ansKey(c.sent.text)===ansKey(text)){ delete ansSel[key]; queue(); return; }
   a.disabled=true; const id=newId()+Math.random().toString(36).slice(2,4), ref=db.collection("requests").doc(id), row=reqRow(text);
   let x; try{ x=await ref.set(row); }catch(err){ a.disabled=false; failed(err); return; }
@@ -5275,14 +5416,20 @@ function pastAddSheet(d){ const t=todayISO(); if(!d||d>=t) return addSessSheet(d
   const day=(S.plan[d]&&S.plan[d].lift)||liveLiftDays()[0]||"A";
   const r=(a,ic,ttl,s2,ex)=>`<button class="mrow ic" type="button" data-act="${a}" data-d="${d}" ${ex||""}><span class="ico">${ic}</span><span class="mn"><b class="l1">${ttl}</b><small class="l1">${esc(s2)}</small></span>${CHEV}</button>`;
   openSheet(`<div class="sh-body pf"><span class="kl ttl">${one(longDate(d))}</span><h3>Log on this day</h3><div class="mlist">${r("logrun", ICON.run, "Log a run", "Distance, with time and effort if you like")}${r("pastliftd", ICON.pen, "Log a past lift", liftTitle(day), `data-day="${esc(day)}"`)}</div><div class="btnrow"><button class="cta q" type="button" data-act="close">Cancel</button></div></div>`, false, "pastadd"); }
+const addFull=(d,k)=>sessHas(d,k)||(k==="run"&&d===prog().race);
 function addSessSheet(d){ const t=todayISO(); let dd=d||(AD&&AD.d)||addDays(t,1); if(dd<t) dd=t; if(!AD||d) AD=Object.assign({k:"run", mi:2, lift:(liveLiftDays()[0]||"A")}, AD||{}, {d:dd}); else AD.d=dd;
+  /* r31: the sheet never opens with its button off. From the + menu it starts on the first day from tomorrow that has
+     no such session yet; from a day's own + it keeps the day and starts on the first kind that day does not have. */
+  if(addFull(AD.d, AD.k)){
+    if(d){ const k=["run","lift","pt","soccer"].find(x=>!addFull(d,x)); if(k) AD.k=k; }
+    else { const last=addLast(); for(let x=addDays(t,1), i=0; x<=last&&i<60; x=addDays(x,1), i++) if(!addFull(x, AD.k)){ AD.d=x; break; } } }
   drawAdd(); }
-function drawAdd(){ const a=AD, t=todayISO(), lifts=liveLiftDays().filter(x=>exFor(x).length), full=sessHas(a.d,a.k)||(a.k==="run"&&a.d===prog().race);
+function drawAdd(){ const a=AD, t=todayISO(), lifts=liveLiftDays().filter(x=>exFor(x).length), full=addFull(a.d,a.k);
   const chip=(act,v,txt,on)=>`<button type="button" data-act="${act}" data-v="${v}" aria-pressed="${on}">${txt}</button>`;
   const what=`<div class="quick ql">${[["run","Easy run"],["lift","Lift"],["pt","PT"],["soccer","Soccer"]].map(([k,txt])=>chip("addk",k,txt,a.k===k)).join("")}</div>`;
   const more=a.k==="run"?`<div class="quick ql">${[2,3,4,5,6].map(v=>chip("addmi",v,`${v} mi`,a.mi===v)).join("")}</div>`:a.k==="lift"?`<div class="quick ql">${lifts.map(x=>chip("addlift",x,`Day ${x}`,a.lift===x)).join("")}</div>`:"";
   const kw=a.k==="run"?"a run":a.k==="lift"?"a lift":a.k==="pt"?"a PT session":"soccer";
-  openSheet(`<div class="sh-body pf"><span class="kl ttl">Add a session</span><h3>What and when</h3>${what}${more}${dayPick(monday(a.d), a.d, "addd", "", {fut:true, last:addLast()})}<ul class="bl addbl">${full?`<li>${esc(fmtDate(a.d))} already has ${kw}</li>`:""}<li>Extra sessions count toward your week</li><li>The coach sees it at the next review</li></ul><button class="cta" type="button" data-act="addsave"${full?" disabled":""}>Add to ${esc(fmtDate(a.d))}</button></div>`, false, "addsess", a.d); }
+  openSheet(`<div class="sh-body pf"><span class="kl ttl">Add a session</span><h3>What and when</h3>${what}${more}${dayPick(monday(a.d), a.d, "addd", "", {fut:true, last:addLast()})}<ul class="bl addbl">${full?`<li>${esc(fmtDate(a.d))} already has ${kw}</li>`:""}<li>Extra sessions count toward your week</li><li>The coach sees it at the next review</li></ul><button class="cta pinb" type="button" data-act="addsave"${full?" disabled":""}>Add to ${esc(fmtDate(a.d))}</button></div>`, false, "addsess", a.d); }
 function addSave(){ const a=AD; if(!a) return; if(sessHas(a.d,a.k)){ drawAdd(); return; }
   const row={kind:"add", date:a.d, session:a.k};
   if(a.k==="run"){ row.run={miles:a.mi, label:`Easy ${a.mi} mi`}; row.title=`Easy ${a.mi} mi`; } else if(a.k==="lift"){ row.lift=a.lift; row.title=dayName(a.lift); } else row.title=a.k==="pt"?"PT session":"Soccer";
@@ -5310,10 +5457,16 @@ const ckDraftDrop=()=>{ try{ const d=JSON.parse(localStorage.getItem(DRAFT)||"nu
 const ckWas=(day)=>{ const d=S.daily[day||todayISO()]||{}; return {energy:d.energy??null, soreness:d.soreness??null, motivation:d.motivation??null, note:typeof d.note==="string"?d.note:""}; };
 function checkinSheet(){ const t=todayISO(); if(!CK||CK.date!==t) CK=Object.assign({date:t}, ckWas());
   const sc=([k,lab,lo,hi,vals])=>`<div class="cklbl"><span>${lab}</span><span class="hint">${lo} to ${hi}</span></div><div class="scale cks" role="group" aria-label="${lab}">${vals.map(v=>`<button type="button" data-act="ckpick" data-k="${k}" data-v="${v}" aria-pressed="${CK[k]===v}">${v}</button>`).join("")}</div>`;
-  openSheet(`<div class="sh-body pf"><span class="kl ttl">Check-in</span><h3>How are you today?</h3><div class="ckq">${CK_Q.map(sc).join("")}</div><textarea class="txt" id="ckNote" rows="2" maxlength="280" placeholder="Note for the coach (optional)" aria-label="Note for the coach" autocomplete="off">${esc(CK.note||"")}</textarea><div class="btnrow"><button class="cta q" type="button" data-act="cknot">Not now</button><button class="cta" type="button" data-act="cksave">Save check-in</button></div></div>`, false, "checkin");
+  openSheet(`<div class="sh-body pf"><span class="kl ttl">Check-in</span><h3>How are you today?</h3><div class="ckq">${CK_Q.map(sc).join("")}</div><textarea class="txt" id="ckNote" rows="2" maxlength="280" placeholder="Note for the coach (optional)" aria-label="Note for the coach" autocomplete="off">${esc(CK.note||"")}</textarea><div class="btnrow"><button class="cta q" type="button" data-act="cknot">Not now</button><button class="cta" type="button" data-act="cksave"${ckSame()?" disabled":""}>Save check-in</button></div></div>`, false, "checkin");
   { let d=null; try{ d=JSON.parse(localStorage.getItem(DRAFT)||"null"); }catch(_){} const el=$("#ckNote"); if(el&&d&&d.v&&"ckNote" in d.v&&localISO(d.at)!==t){ el.value=CK.note||""; ckDraftDrop(); } } }
+/* r31: Save check-in is off (dimmed) while the sheet holds nothing new: nothing picked and no note on a fresh day, or
+   the saved check-in unchanged. It used to close without a word. */
+function ckSame(){ if(!CK) return true; const el=$("#ckNote"), note=String(el?el.value:CK.note||"").slice(0,280).trim(), was=ckWas(CK.date);
+  return ["energy","soreness","motivation"].every(k=>CK[k]===was[k])&&note===String(was.note||"").trim(); }
+const ckBtn=()=>{ const b=sh.querySelector('[data-act="cksave"]'); if(b) b.disabled=ckSame(); };
+document.addEventListener("input", e=>{ if(e.target&&e.target.id==="ckNote") ckBtn(); });
 function ckPick(a){ if(!CK) return; const k=a.dataset.k, v=+a.dataset.v; CK[k]=CK[k]===v?null:v;
-  a.parentElement.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", +b.dataset.v===CK[k])); }
+  a.parentElement.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", +b.dataset.v===CK[k])); ckBtn(); }
 async function ckSave(dismiss){ if(!CK){ closeSheet(); return; } const t=CK.date, late=t!==todayISO()?` to ${fmtDate(t)}`:""; const el=$("#ckNote"); if(el) CK.note=el.value.slice(0,280);
   const was=ckWas(t), now={energy:CK.energy, soreness:CK.soreness, motivation:CK.motivation, note:String(CK.note||"").trim()};
   const same=["energy","soreness","motivation"].every(k=>now[k]===was[k])&&now.note===String(was.note||"").trim(), empty=now.energy==null&&now.soreness==null&&now.motivation==null&&!now.note;
@@ -5330,13 +5483,13 @@ async function ckSave(dismiss){ if(!CK){ closeSheet(); return; } const t=CK.date
 let WT=null;
 const lastWeight=()=>{ const x=Object.values(S.daily).filter(d=>d&&d.date&&isFinite(+d.weight)&&+d.weight>0).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]; return x?+x.weight:null; };
 function weightSheet(){ const t=todayISO(), cur=(S.daily[t]||{}).weight; if(!WT||WT.date!==t) WT={date:t, v:isFinite(+cur)&&+cur>0?+cur:lastWeight(), was:isFinite(+cur)&&+cur>0?+cur:null};
-  openSheet(`<div class="sh-body pf"><span class="kl ttl">Body weight</span><h3>Log weight</h3><div class="stepper wst"><button class="gbtn" type="button" data-act="wtstep" data-n="-0.5" aria-label="Less">&minus;</button><span class="smi"><input id="wtIn" type="number" step="0.1" min="80" max="400" value="${WT.v!=null?(+WT.v).toFixed(1):""}" placeholder="Weight" aria-label="Weight in pounds"><u>lb</u></span><button class="gbtn" type="button" data-act="wtstep" data-n="0.5" aria-label="More">+</button></div><div class="err" id="wtErr" role="alert"></div><div class="btnrow"><button class="cta q" type="button" data-act="close">Cancel</button><button class="cta" type="button" data-act="wtsave">Save</button></div></div>`, false, "weight"); }
+  openSheet(`<div class="sh-body pf"><span class="kl ttl">Body weight</span><h3>Log weight</h3><div class="stepper wst"><button class="gbtn" type="button" data-act="wtstep" data-n="-0.5" aria-label="Less">&minus;</button><span class="smi"><input id="wtIn" type="number" step="0.1" min="${WT_MIN}" max="${WT_MAX}" value="${WT.v!=null?(+WT.v).toFixed(1):""}" placeholder="Weight" aria-label="Weight in pounds"><u>lb</u></span><button class="gbtn" type="button" data-act="wtstep" data-n="0.5" aria-label="More">+</button></div><div class="err" id="wtErr" role="alert"></div><div class="btnrow"><button class="cta q" type="button" data-act="close">Cancel</button><button class="cta" type="button" data-act="wtsave">Save</button></div></div>`, false, "weight"); }
 const wtRead=()=>{ const el=$("#wtIn"); if(!el) return WT&&WT.v; const s=String(el.value).trim(); return s===""?null:+s; };
 function wtStep(a){ if(!WT) return; const v=wtRead(); if(v==null||!isFinite(v)){ const e=$("#wtErr"); if(e) e.textContent="Type your weight first"; return; }
-  WT.v=Math.min(400, Math.max(80, Math.round((v+(+a.dataset.n))*10)/10)); const el=$("#wtIn"); if(el) el.value=WT.v.toFixed(1); }
+  WT.v=Math.min(WT_MAX, Math.max(WT_MIN, Math.round((v+(+a.dataset.n))*10)/10)); const el=$("#wtIn"); if(el) el.value=WT.v.toFixed(1); }
 async function wtSave(dismiss){ if(!WT){ closeSheet(); return; } const t=WT.date, late=t!==todayISO()?` to ${fmtDate(t)}`:""; const v=wtRead(), e=$("#wtErr");
   if(v==null){ if(dismiss||WT.was==null){ WT=null; closeSheet(); return; } if(e) e.textContent="Type your weight first"; return; }
-  if(!isFinite(v)||v<80||v>400){ if(e) e.textContent="Weight must be 80 to 400 lb"; return; }
+  if(!isFinite(v)||v<WT_MIN||v>WT_MAX){ if(e) e.textContent=WT_SAY; return; }
   const nv=Math.round(v*10)/10; if(nv===WT.was){ WT=null; closeSheet(); return; }
   const was=WT.was; WT=null; closeSheet(); const ref=db.collection("daily").doc(t);
   let x; try{ x=await ref.update({date:t, weight:nv}); }catch(err){ failed(err); return; }
@@ -5384,6 +5537,8 @@ function ago(iso){ let ms=Date.now()-new Date(iso).getTime(); if(isNaN(ms)) retu
 let pushSt="";
 function pushLabel(){ return {on:"On · coach replies and anything that needs you", off:"Off", denied:"Blocked in iOS Settings for Healthspan", unsupported:(FP.standalone&&FP.standalone())?"Needs iOS 16.4 or later":"Add to Home Screen, then turn on"}[pushSt]||"Checking…"; }
 async function refreshPush(){ try{ pushSt=FP.pushState?await FP.pushState():"unsupported"; }catch(_){ pushSt="unsupported"; } const el=$("#pushS"); if(el) el.textContent=pushLabel(); }
+/* r31: permission is changed in iOS Settings, outside the app: read it again whenever the app comes back to the front. */
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible"&&topPage()==="settings") refreshPush(); });
 async function pushToggle(){ const st=FP.pushState?await FP.pushState():"unsupported";
   if(st==="unsupported"){ toast((FP.standalone&&FP.standalone())?"Notifications need iOS 16.4 or later":"Add Healthspan to your Home Screen first"); return; }
   if(st==="denied"){ toast("Turn notifications on in iOS Settings for Healthspan"); return; }
@@ -5462,7 +5617,10 @@ function coachChat(){
   const bub=r=>{ const day=dayLine(r), st=r.kind==="pt"?"PT update":r.kind==="app"?"App change":"";
     return `${day}<div class="m u"><span class="mt">${esc(r.text)}</span>${attLinks(r)}${st?`<div class="st">${esc(st)}</div>`:""}</div><div class="m c${r.reply?"":" soft"}"><span class="mt">${esc(r.reply||waitText())}</span>${r.status&&r.status!=="pending"&&r.status!=="done"?`<div class="st">${reqPill(r.status)}</div>`:""}</div>`; };
   return `${lateRow()?`<div class="group" style="margin-top:12px">${lateRow()}</div>`:""}<div class="msgs cmsgs cchat">${all.length?`<button class="lnk earlier" type="button" data-act="thread">${ny?`${ny} needs you`:older?`Earlier · ${older}`:"All messages"}</button>`:""}${recent.map(bub).join("")||`<div class="empty">Ask for a change, report how something felt, or send a PT update. ${esc(nextReviewText())}.</div>`}</div>
-    <div class="cspace" aria-hidden="true"></div><div class="ccompose cpin cdock"><button class="cattach" type="button" data-act="compose" aria-label="Attach a photo or PDF"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><input id="cMsg" maxlength="500" placeholder="Message your coach" aria-label="Message your coach" autocomplete="off" enterkeyhint="send"><button class="csend" type="button" data-act="coachsend" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg></button></div>`; }
+    <div class="cspace" aria-hidden="true"></div><div class="ccompose cpin cdock"><button class="cattach" type="button" data-act="compose" aria-label="Topics and attachments"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><input id="cMsg" maxlength="500" placeholder="Message your coach" aria-label="Message your coach" autocomplete="off" enterkeyhint="send"><button class="csend" type="button" data-act="coachsend" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg></button></div>`; }
+/* r31: Return on the keyboard (its key reads Send) sends, like the button beside the box. Not while an input method is
+   still composing a word. */
+document.addEventListener("keydown", e=>{ if(e.key==="Enter"&&!e.isComposing&&e.target&&e.target.id==="cMsg"){ e.preventDefault(); coachSend(); } });
 /* Send from the Coach page: one requests/ row (reqRow), with Undo while the coach has not taken it. */
 async function coachSend(){ const el=$("#cMsg"), text=el?el.value.trim().slice(0,500):""; if(!text){ if(el) el.focus(); return; }
   const id=newId()+Math.random().toString(36).slice(2,4), ref=db.collection("requests").doc(id), row=reqRow(text);
@@ -5521,8 +5679,13 @@ function gearSheet(id){
 }
 async function saveGear(id, retire){
   const items=gearItems().map(x=>Object.assign({},x));
-  if(retire){ const g=items.find(x=>x.id===id); if(g){ g.retired=true; g.default=false; } }
-  else { const name=$("#gnName").value.trim(); if(!name){ toast("Add the shoe model"); return; }
+  if(retire){ const g=items.find(x=>x.id===id); if(!g) return; g.retired=true; g.default=false;
+    const ref=db.doc("settings/gear"), was=S.gear?clone(S.gear):{items:[]}, now={items, updated:todayISO()}; let x;
+    try{ x=await ref.set(now); }catch(err){ failed(err); return; }
+    const again=()=>{ render(); if(dlg.open&&shIs("shoes")) shoesSheet(); };
+    render(); if(topPage()==="settings") shoesSheet(); else closeSheet();
+    undoable(x&&x.queued?QUEUED:"Shoes retired", "Shoes back in use", ()=>{ const p=ref.set(was); Promise.resolve(p).then(again, ()=>{}); return p; }, ()=>{ const p=ref.set(now); Promise.resolve(p).then(again, ()=>{}); return p; }); return; }
+  { const name=$("#gnName").value.trim(); if(!name){ fieldErr($("#gnName"), "Add the shoe model"); return; }
     const def=$("#gnDef").value==="1", since=$("#gnSince").value||todayISO(), base=+$("#gnBase").value||0;
     if(def) items.forEach(x=>x.default=false);
     if(id==="new") items.push({id:"s"+newId(), name, since, base, default:def, retired:false});
@@ -5539,8 +5702,8 @@ async function saveMs(){
   const old=msStored(), items=Object.entries(by).map(([i,m])=>{ const o=old[+i]; return o&&o.status&&o.title===m.title?Object.assign(m,{status:o.status}):m; }).filter(m=>m.title&&m.date);
   await save(db.doc("settings/milestones"), {items, updated:todayISO()}, "Milestones saved");
 }
-function exRow(e){ if((e.block==="Prep"||e.block==="Finish")&&/,/.test(e.name||"")) return splitSimple(e).map(x=>`<button class="row" type="button" data-act="exinfo" data-id="${esc(e.id)}"><div class="main"><div class="t">${esc(x.name)}${e.pt?'<span class="tagpt">PT</span>':""}</div><div class="s">${e.block==="Prep"?"Warm-up":"Cool-down"}</div></div><div class="v">${esc(x.target)}</div>${CHEV}</button>`).join("");
-  const right=[lbTxt(e.load),e.scheme].filter(Boolean).join(" · ");
+function exRow(e){ if((e.block==="Prep"||e.block==="Finish")&&/,/.test(e.name||"")) return splitSimple(e).map(x=>`<button class="row" type="button" data-act="exinfo" data-id="${esc(e.id)}"><div class="main"><div class="t">${esc(x.name)}${e.pt?'<span class="tagpt">PT</span>':""}</div><div class="s">${e.block==="Prep"?"Warm-up":"Cool-down"}</div></div><div class="v">${esc(ptX(x.target))}</div>${CHEV}</button>`).join("");
+  const right=liftTxt(e.load,e.scheme);
   /* The name and its target share the first line; the cue gets the row's full width under them, so it is never squeezed beside the target. */
   return `<button class="row exr" type="button" data-act="exinfo" data-id="${esc(e.id)}"><div class="main"><div class="tv"><div class="t">${esc(e.name)}</div><div class="v">${nb(right)}</div></div>${e.tempo||e.hold?`<div class="s">${nb([e.hold,e.tempo].filter(Boolean).join(" · "))}</div>`:""}</div>${CHEV}</button>`; }
 
@@ -5809,11 +5972,11 @@ function showTab(t){ if(!TABS.includes(t)) return; if(t==="today") selDay=null; 
 /* Push a page over the tab. A page already in the stack is gone back to, never opened twice. */
 function pushPage(p){ if(!PAGES[pageKind(p)]) return; if(topPage()===p){ render(); return; }
   const g=ghostOf(), i=pages.indexOf(p); let dir=1, y=0;
-  if(i>=0){ pages.length=i+1; pageY.length=i+1; dir=-1; y=pageY[i]||0; quietUntil=performance.now()+220; } else { keepY(); pages.push(p); pageY.push(0); }
+  if(i>=0){ pages.length=i+1; pageY.length=i+1; dir=-1; y=pageY[i]||0; } else { keepY(); pages.push(p); pageY.push(0); }
   setHash(p); render(); window.scrollTo(0,y); slide(g,dir); }
-/* Back pops one page. Just after a page leaves, a second tap does nothing (quietUntil). */
-let quietUntil=0;
-function backPage(){ if(!pages.length) return; if(topPage()==="plan") moveSel=null; const g=ghostOf(); pages.pop(); pageY.pop(); quietUntil=performance.now()+220;
+/* Back pops one page. A second tap in the same place lands on the Back (or the header button) of the page that has
+   come back, a control that was not there at the first tap: the tap guards drop it. A tap anywhere else acts. */
+function backPage(){ if(!pages.length) return; if(topPage()==="plan") moveSel=null; const g=ghostOf(); pages.pop(); pageY.pop();
   setHash(topPage()||tab); render(); window.scrollTo(0, pages.length?pageY[pages.length-1]||0:scrollAt[tab]||0); slide(g,-1); }
 /* Offline and unsynced state (D9): one small pill under the large title on every tab, shown only when it matters.
    "Offline" at once with no connection; "2 changes waiting" at once when the outbox holds changes; "Updated 2 h ago"
@@ -5857,12 +6020,16 @@ const dlg=$("#dlg"), sh=$("#sh");
 sh.addEventListener("change", e=>{ const n=e.target.closest("textarea[data-ptnote]"); if(n){ ptNote(n.dataset.ptnote, n.value); } });
 /* sheetTok changes whenever another sheet opens or the sheet closes (a redraw of the same sheet keeps it), so a save that
    finishes late acts only on the sheet it came from. */
-let sheetTok=0; dlg.addEventListener("close", ()=>{ sheetTok++; delete sh.dataset.watch; document.body.classList.remove("sheet-open"); });
-/* When a sheet opened, or took another sheet's place: it comes up under the finger, so a tap that follows at once was not meant for it. */
-let sheetAt=-1e9;
+let sheetTok=0; dlg.addEventListener("close", ()=>{ setTimeout(wakeSync,0); sheetTok++; delete sh.dataset.watch; document.body.classList.remove("sheet-open"); });
+/* When a sheet opened, or took another sheet's place, and where the tap that opened it landed: it comes up under the finger, so a tap in that same place straight after was not meant for it. */
+let sheetAt=-1e9, sheetPt=null;
 /* full: true for the workout cover, "med" for a medium detent (about 60% tall, scrolls inside) like iOS sheets. */
-function openSheet(html, full, kind, date){ const was=dlg.open?sh.dataset.key:null; dlg.className = full===true?"full":full==="med"?"sheet med":"sheet"; delete sh.dataset.watch; if(kind) sh.dataset.kind=kind; else delete sh.dataset.kind; if(date) sh.dataset.date=date; else delete sh.dataset.date; sh.innerHTML=html; const tt=sh.querySelector(".ttl"); sh.dataset.key=(tt?tt.textContent:"")+"|"+((sh.querySelector("[data-i]")||{}).dataset||{}).i; if(was!==sh.dataset.key){ sheetTok++; sheetAt=performance.now(); } draftRestore(); if(!dlg.open) dlg.showModal(); document.body.classList.add("sheet-open"); try{ sh.focus({preventScroll:true}); }catch(_){} }
-function closeSheet(){ if(dlg.open){ dlg.querySelectorAll(".toast").forEach(t=>document.body.appendChild(t)); sheetGhost(); dlg.close(); } }
+function openSheet(html, full, kind, date){ const was=dlg.open?sh.dataset.key:null; dlg.className = full===true?"full":full==="med"?"sheet med":"sheet"; delete sh.dataset.watch; if(kind) sh.dataset.kind=kind; else delete sh.dataset.kind; if(date) sh.dataset.date=date; else delete sh.dataset.date; sh.innerHTML=html; const tt=sh.querySelector(".ttl"); sh.dataset.key=(tt?tt.textContent:"")+"|"+((sh.querySelector("[data-i]")||{}).dataset||{}).i; if(was!==sh.dataset.key){ sheetTok++; sheetAt=performance.now(); sheetPt=sheetAt-lastTap.t<1000?{x:lastTap.x, y:lastTap.y}:null;
+    /* r31: one sheet turning into another (a menu row opening its form) fades its new contents in, so the swap is not a hard cut */
+    if(was!=null&&!calm()&&sh.animate) try{ sh.animate([{opacity:.25},{opacity:1}],{duration:180,easing:"ease-out"}); }catch(_){} } draftRestore(); if(!dlg.open) dlg.showModal(); document.body.classList.add("sheet-open"); try{ sh.focus({preventScroll:true}); }catch(_){} 
+  /* r31: a toast still showing when a sheet opens is placed again, so it never lies across the new sheet's title */
+  requestAnimationFrame(()=>document.querySelectorAll(".toast").forEach(toastPlace)); }
+function closeSheet(){ if(dlg.open){ const ts=[...dlg.querySelectorAll(".toast")]; ts.forEach(t=>document.body.appendChild(t)); sheetGhost(); dlg.close(); ts.forEach(toastPlace); } }
 function sheetGhost(){ if(calm()||!dlg.classList.contains("sheet")) return; const r=dlg.getBoundingClientRect(); if(!r.height) return;
   const host=document.createElement("div"); host.className="shghost"; host.setAttribute("aria-hidden","true"); host.inert=true;
   const root=host.attachShadow({mode:"closed"}), st=document.querySelector("style"); if(st) root.appendChild(st.cloneNode(true));
@@ -5878,7 +6045,7 @@ const navBar=(l,title,r)=>`<div class="sh-nav"><div class="l">${l||""}</div><div
 const navBtn=(act,label,extra)=>`<button class="nav-btn${/save$/.test(act)?" pri":""}" type="button" data-act="${act}" ${extra||""}>${label}</button>`;
 function liftSheet(day, viewOnly, d){
   const ex=d?dayEx(d, day):exFor(day);
-  openSheet(navBar(navBtn("close","Close"),day==="P"?"PT":`Day ${esc(day)}<small>${esc(LIFT_NAMES[day]||"")}</small>`,"")+`<div class="sh-body"><div class="group">${ex.map(exRow).join("")}</div>${viewOnly?'<div class="foot">You can start this on the day it is planned.</div>':day==="P"?`<div style="margin-top:14px"><button class="btn-big" type="button" data-act="ptsess" data-d="${todayISO()}">Check off today's PT</button></div>`:`<div style="margin-top:14px"><button class="btn-big" type="button" data-act="workout" data-day="${esc(day)}">Start workout</button></div>`}</div>`);
+  openSheet(navBar(navBtn("close","Close"),day==="P"?"PT":`Day ${esc(day)}<small>${esc(LIFT_NAMES[day]||"")}</small>`,"")+`<div class="sh-body"><div class="group">${ex.map(exRow).join("")}</div>${viewOnly?'<div class="foot">You can start this on the day it is planned.</div>':day==="P"?`<div style="margin-top:14px"><button class="btn-big" type="button" data-act="ptsess" data-d="${todayISO()}">Check off today's PT</button></div>`:`<div class="pinb" style="margin-top:14px;border-radius:var(--r-pill)"><button class="btn-big" type="button" data-act="workout" data-day="${esc(day)}">Start workout</button></div>`}</div>`);
 }
 let exAlt=[], exAltFor=null;
 function exSheet(id){
@@ -5889,7 +6056,7 @@ function exSheet(id){
   hist.sort((a,b)=>b.date.localeCompare(a.date));
   const rest = e.rest? (e.rest>=60? (e.rest/60)+" min" : e.rest+" s") : "";
   openSheet(navBar(navBtn("close","Close"),esc(e.name),"")+`<div class="sh-body">
-    <div class="hero"><div class="big">${esc([lbTxt(e.load),e.scheme].filter(Boolean).join(" · "))||"Bodyweight"}</div><div class="pills">${e.pt?'<span class="pill tint">PT plan</span>':""}${e.track?'<span class="pill">Tracked lift</span>':""}<span class="pill">Day ${esc(e.day)}</span></div></div>
+    <div class="hero"><div class="big">${esc(liftTxt(e.load,e.scheme))||"Bodyweight"}</div><div class="pills">${e.pt?'<span class="pill tint">PT plan</span>':""}${e.track?'<span class="pill">Tracked lift</span>':""}<span class="pill">Day ${esc(e.day)}</span></div></div>
     ${(()=>{ const L=liftE1(id); return L&&L.pts.length>=2?`<div class="chart" style="margin-bottom:12px"><div class="k">Estimated max</div><div class="n">${Math.round(L.last)}<small> lb · ${L.last-L.first>=1?"+":""}${Math.round(L.last-L.first)} since ${esc(shortDate(L.pts[0].x))}</small></div>${lineChart(L.pts,{label:"Estimated max over time", color:"var(--lift)", empty:"", sheet:true, min:1, fmt:v=>Math.round(v)})}</div>`:""; })()}
     <div class="group">
       ${e.tempo?`<div class="row"><div class="main"><div class="t">Tempo</div></div><div class="v">${esc(e.tempo)}</div></div>`:""}
@@ -5998,13 +6165,23 @@ function goalSheet(i){
 }
 async function saveGoal(i, del){
   const items=[...((S.goals&&S.goals.items)||[])];
-  if(del){ items.splice(+i,1); }
-  else { const title=($("#gT")||{}).value.trim(), detail=($("#gD")||{}).value.trim(); if(!title){ toast("Add a goal title"); return; }
+  if(del){ if(!S.goals||!items[+i]) return; items.splice(+i,1);
+    const ref=db.doc("settings/goals"), was=clone(S.goals), now=Object.assign({}, S.goals, {items, updated:todayISO()}); let x;
+    try{ x=await ref.set(now); }catch(err){ failed(err); return; }
+    closeSheet(); undoable(x&&x.queued?QUEUED:"Goal deleted", "Goal put back", ()=>ref.set(was), ()=>ref.set(now)); return; }
+  { const title=($("#gT")||{}).value.trim(), detail=($("#gD")||{}).value.trim(); if(!title){ fieldErr($("#gT"), "Add a goal title"); return; }
     if(i==="new") items.push({title,detail,status:""}); else items[+i]=Object.assign({}, items[+i], {title,detail}); }
   await save(db.doc("settings/goals"), Object.assign({}, S.goals||{}, {items, updated:todayISO()}), del?"Goal deleted":"Goal saved");
 }
+/* r31: a form's own mistake is said in place, under the group that holds the box, and the box takes the focus. It goes
+   as soon as he types there. (A toast covers the form and is gone before it is read.) */
+function fieldErr(el, msg){ if(!el||!el.isConnected){ toast(msg); return; }
+  document.querySelectorAll(".ferr").forEach(x=>x.remove());
+  const host=el.closest(".group,.cbox,.stepper")||el, e=document.createElement("div"); e.className="ferr"; e.setAttribute("role","alert"); e.textContent=msg; host.after(e);
+  const clear=()=>{ e.remove(); el.removeEventListener("input", clear); el.removeEventListener("change", clear); }; el.addEventListener("input", clear); el.addEventListener("change", clear);
+  try{ el.focus({preventScroll:true}); e.scrollIntoView({block:"nearest"}); }catch(_){} }
 /* The long forms (run, check-in, lift log) end with their one Save, right after the last field; Cancel stays top left. */
-const formSave=id=>`<button class="btn-big fsave" type="submit" form="${id}">Save</button>`;
+const formSave=id=>`<button class="btn-big fsave pinb" type="submit" form="${id}">Save</button>`;
 const frow=(label,input)=>`<div class="frow"><label>${label}</label>${input}</div>`;
 /* Today's Mark done is one tap with Undo in the toast; a past run is counted from its sheet. */
 async function quickRun(d){ const p=dayPlan(d); if(!canCount(d)){ toast(dayOff(d)?"That day does not count. Log the run you did":"No planned run that day"); return; } if(S.runs.some(r=>r.date===d&&r.awaitWatch)){ toast("Already marked done"); return; } const def=gearItems().find(g=>g.default&&!g.retired);
@@ -6023,6 +6200,8 @@ function dupWarn(date, miles){ const rr=date?runsOn(date):[]; if(!rr.length) ret
 /* An empty optional field is left out of a new row, never written as null. */
 const opt=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>v));
 const dayVals=d=>Object.assign({}, S.daily[d]||{}, d===todayISO()?feel():{});
+const WT_MIN=80, WT_MAX=400, WT_SAY=`Weight must be ${WT_MIN} to ${WT_MAX} lb`;
+const DAY_LIMITS=[["#dWt",WT_MIN,WT_MAX,WT_SAY],["#dSl",0,24,"Sleep must be 0 to 24 hours"],["#dHrv",1,300,"HRV must be 1 to 300 ms"],["#dRhr",20,200,"Resting HR must be 20 to 200"]];
 const DAYF=[["dEn","energy"],["dSo","soreness"],["dMo","motivation"],["dSl","sleep"],["dHrv","hrv"],["dRhr","rhr"],["dWt","weight"]];
 /* The saved row a check-in form was filled from. It rides in a hidden box, so a saved draft keeps the row its boxes came from. */
 const rowAt=d=>({date:d, v:JSON.parse(JSON.stringify(S.daily[d]||{}))});
@@ -6051,12 +6230,17 @@ function dayForm(){
   /* A new date loads that day's numbers, so today's watch data is never copied onto another day. */
   $("#dDate").addEventListener("change", e=>{ const v=dayVals(e.target.value); setWas(e.target.value); DAYF.forEach(([id,k])=>{ $("#"+id).value=v[k]??""; }); $("#dNote").value=v.note||""; dscSync(); draftSave(); });
   $("#fDay").addEventListener("submit", async e=>{ e.preventDefault();
-    const n=id=>{ const v=$(id).value; return v===""?null:+v; }; const date=$("#dDate").value; if(!date){ toast("Add a date"); return; }
+    const n=id=>{ const v=$(id).value; return v===""?null:+v; }; const date=$("#dDate").value; if(!date){ fieldErr($("#dDate"), "Add a date"); return; }
+    /* r31: the same limits as Log weight (WT_MIN to WT_MAX), and plain ranges for the watch numbers, so a slip of the finger is not saved */
+    for(const [id,lo,hi,msg] of DAY_LIMITS){ const v=n(id); if(v!=null&&(!isFinite(v)||v<lo||v>hi)){ fieldErr($(id), msg); return; } }
     /* Send only what differs from the row the form opened with, so watch fields imported meanwhile are kept. */
     const opened=wasOf(), was=opened.date===date?opened.v:(S.daily[date]||{}), upd={date}; DAYF.forEach(([id,k])=>{ const v=n("#"+id); if(v!==(was[k]??null)) upd[k]=v; }); const note=$("#dNote").value.trim(); if(note!==(was.note||"")) upd.note=note;
     /* A typed watch number is his: drop the import's readings for it, so the next sync cannot overwrite it. */
     if("hrv" in upd) upd.hrvS=null; if("sleep" in upd){ upd.sleepSeg=null; upd.sleepSrc=upd.sleep==null?null:"manual"; } if("rhr" in upd) upd.rhrSrc=null;
-    const ok=await save(db.collection("daily").doc(date), upd, "Check-in saved", true); if(ok&&date===todayISO()) feelClear();
+    const ref=db.collection("daily").doc(date), back={date}; Object.keys(upd).forEach(k=>{ if(k!=="date") back[k]=was[k]??null; });
+    const ok=await save(ref, upd, "Check-in saved", true); if(ok&&date===todayISO()) feelClear();
+    /* r31: the same Undo as the quick check-in, putting back only what this save changed */
+    if(ok&&Object.keys(upd).length>1) undoable(FP.sync&&FP.sync.pending()?QUEUED:"Check-in saved", "Check-in changed back", ()=>ref.update(back), ()=>ref.update(upd));
   });
 }
 /* Waits for the write before closing: a hard failure keeps the sheet and the draft open with an inline error. patch sends only the given keys.
@@ -6078,7 +6262,20 @@ function failed(err){ const c=err&&err.code; toast(c==="invalid_argument"?"You d
 
 /* ---------- workout mode ---------- */
 let wAlerted=false, wAudio=null;
-function restAlert(){ try{ if(wAudio){ const t=wAudio.currentTime; [0,.18].forEach((o,i)=>{ const osc=wAudio.createOscillator(), g=wAudio.createGain(); osc.type="sine"; osc.frequency.value=i?1046:880; g.gain.setValueAtTime(.0001,t+o); g.gain.exponentialRampToValueAtTime(.22,t+o+.02); g.gain.exponentialRampToValueAtTime(.0001,t+o+.16); osc.connect(g).connect(wAudio.destination); osc.start(t+o); osc.stop(t+o+.18); }); } }catch(_){}
+/* r31: the screen stays on while the workout cover is up (not on the finished summary), is let go when he leaves,
+   finishes or the app is hidden, and is taken again when he comes back. Where the phone has no wake lock, nothing happens. */
+let wakeL=null, wakeBusy=false;
+async function wakeSync(){ const want=!!W&&!wFin&&dlg.open&&document.visibilityState==="visible";
+  if(want&&!wakeL&&!wakeBusy&&navigator.wakeLock){ wakeBusy=true; try{ const l=await navigator.wakeLock.request("screen"); wakeL=l; l.addEventListener("release", ()=>{ if(wakeL===l) wakeL=null; }); }catch(_){ /* refused (low power, not allowed): the workout goes on */ }
+    wakeBusy=false; if(wakeL) wakeSync(); }
+  else if(!want&&wakeL){ const l=wakeL; wakeL=null; try{ await l.release(); }catch(_){ /* already gone */ } } }
+document.addEventListener("visibilitychange", ()=>wakeSync());
+/* r31: the end of a rest is told three ways, once each: the two-note chime, a short buzz where the phone allows it
+   (iOS Safari has no vibrate, so it is skipped there), and, with the app in the background and notifications already
+   allowed, a notice. Nothing here asks for permission. wAlerted makes a second call for the same rest do nothing. */
+let restAlerts=0;
+function restAlert(){ if(wAlerted) return; wAlerted=true; restAlerts++; try{ if(navigator.vibrate) navigator.vibrate([180,90,180]); }catch(_){}
+  try{ if(wAudio){ const t=wAudio.currentTime; [0,.18].forEach((o,i)=>{ const osc=wAudio.createOscillator(), g=wAudio.createGain(); osc.type="sine"; osc.frequency.value=i?1046:880; g.gain.setValueAtTime(.0001,t+o); g.gain.exponentialRampToValueAtTime(.22,t+o+.02); g.gain.exponentialRampToValueAtTime(.0001,t+o+.16); osc.connect(g).connect(wAudio.destination); osc.start(t+o); osc.stop(t+o+.18); }); } }catch(_){}
   if(document.hidden&&"Notification" in window&&Notification.permission==="granted"&&navigator.serviceWorker){ navigator.serviceWorker.getRegistration().then(r=>{ if(r) r.showNotification("Rest over",{body:wNext?"Next: "+wNext:"Next set", tag:"rest", icon:"icon-192.png"}); }).catch(()=>{}); } }
 let wPeek=false, W=null, wLast=null, wTick=null, wEnd=0, wNext="", wInFlight=false, wDirty=false, wInputT=null, wClock=null;
 function parseScheme(s){ s=String(s||"").trim(); const m=s.match(/^(\d+)\s*x\s*(.+)$/i);
@@ -6096,7 +6293,7 @@ function prevFor(id, date){
 /* A Prep or Finish block that lists several moves ("Dead hang 2x30s, doorway pec stretch 2x45s/side") becomes one checkbox per move. */
 function splitSimple(e){ const parts=String(e.name).split(/,\s*/).filter(Boolean);
   const one=(id,name,target)=>({id, name, block:e.block||"", target, cue:"", unit:"", simple:true, pt:!!e.pt, rest:0, sets:[{done:false}]});
-  if(parts.length<2) return [one(e.id, e.name, [e.load==="BW"?"":lbTxt(e.load), e.scheme].filter(Boolean).join(" · ")||e.hold||"")];
+  if(parts.length<2) return [one(e.id, e.name, liftTxt(e.load,e.scheme)||e.hold||"")];
   return parts.map((p,k)=>{ const m=p.match(/^(.*?)\s+(\d+\s*x\s*\S+)$/i); let nm=(m?m[1]:p).trim(); nm=nm.charAt(0).toUpperCase()+nm.slice(1);
     const dose=m? m[2].replace(/\s*x\s*/i," x ").replace(/(\d)s\b/,"$1 s").replace("/side"," per side") : "";
     return one(e.id+"-"+(k+1), nm, dose); }); }
@@ -6278,12 +6475,12 @@ function setRows(e, ei, g){ const prev=prevSets(e, gridDate(g)), R=g==="w"&&W?W.
   return e.sets.map((x,i)=>{ const p=prevAt(e,i,prev), live=!!(R&&R.e===ei&&R.s===i);
     return `<div class="wtrw" data-e="${ei}" data-s="${i}"><div class="wtr${x.done?" dn":""}"><span class="${x.warm?"w":""}">${x.warm?"W":workIdx(e,i)+1}</span><span class="p l1">${x.warm?"Warm-up":p?esc(setTxt(p)):"First time"}</span>${cellHTML(e,ei,i,"load",g,prev)}${cellHTML(e,ei,i,"reps",g,prev)}<button type="button" class="wck" ${gAttr(g,"tick")} data-g="${g}" data-e="${ei}" data-s="${i}" role="checkbox" aria-checked="${!!x.done}" aria-label="${setNo(e,i)} done">${W_TICK}</button></div><button type="button" class="wrmb" ${gAttr(g,"delset")} data-g="${g}" data-e="${ei}" data-s="${i}" aria-label="Remove ${setNo(e,i)}">Remove</button></div>${g==="w"&&live?restBar(true,false):""}`; }).join(""); }
 /* One warm-up or cool-down move: one tick. */
-const simpleRow=(e,ei)=>`<div class="wsim${e.sets[0].done?" dn":""}"><div class="m"><b class="cap2l">${esc(e.name)}${e.pt?PTTAG:""}</b>${e.target||homeMatch(e).length?`<small class="l1">${nb([ptX(e.target), homeMatch(e).length?"Counts for home PT":""].filter(Boolean).join(" · "))}</small>`:""}</div><button type="button" class="wck" data-w="tick" data-g="w" data-e="${ei}" data-s="0" role="checkbox" aria-checked="${!!e.sets[0].done}" aria-label="${esc(e.name)} done">${W_TICK}</button></div>`;
+const simpleRow=(e,ei)=>`<div class="wsim${e.sets[0].done?" dn":""}"><div class="m"><b class="cap2l">${esc(e.name)}${e.pt?PTTAG:""}</b>${e.target||homeMatch(e).length?`<small class="l1">${nb([tgtTxt(e.target), homeMatch(e).length?"Counts for home PT":""].filter(Boolean).join(" · "))}</small>`:""}</div><button type="button" class="wck" data-w="tick" data-g="w" data-e="${ei}" data-s="0" role="checkbox" aria-checked="${!!e.sets[0].done}" aria-label="${esc(e.name)} done">${W_TICK}</button></div>`;
 /* One exercise of a step: its title row (the name and its ... menu), the target, and the set grid with "Add a set". */
 function wExBlock(e, ei, cls){
   const body=e.skip?`<div class="wskip"><span class="l1">Skipped. Nothing from it is saved</span><button type="button" class="undob" data-w="skipex" data-e="${ei}">Undo</button></div>`
     :`${e.swappedFrom?`<div class="wnote l1">Instead of ${esc(e.swappedFrom)}</div>`:""}${gridHead}<div class="keyhost" data-e="${ei}"></div>${setRows(e,ei,"w")}<button type="button" class="waddset" data-w="add" data-g="w" data-e="${ei}">Add a set</button>`;
-  return `<div class="wexb${cls}" data-e="${ei}"><div class="wexh${e.skip?" skd":""}"><div class="wexn"><span class="l1">${esc(e.name)}</span>${e.skip||!(e.target||e.pt)?"":`<div class="ex-cue wcue">${nb(ptX(e.target||""))}${e.pt?PTTAG:""}</div>`}</div><button type="button" class="wmore" data-w="menu" data-e="${ei}" aria-label="More options for ${esc(e.name)}">${ICON.more}</button></div>${body}</div>`; }
+  return `<div class="wexb${cls}" data-e="${ei}"><div class="wexh${e.skip?" skd":""}"><div class="wexn"><span class="l1">${esc(e.name)}</span>${e.skip||!(e.target||e.pt)?"":`<div class="ex-cue wcue">${nb(tgtTxt(e.target))}${e.pt?PTTAG:""}</div>`}</div><button type="button" class="wmore" data-w="menu" data-e="${ei}" aria-label="More options for ${esc(e.name)}">${ICON.more}</button></div>${body}</div>`; }
 function wExHTML(){ const steps=wSteps(); if(wStep>=steps.length) wStep=Math.max(0,steps.length-1);
   const st=steps[wStep]||[], e=W.exercises[st[0]], nx=steps[wStep+1], nn=steps[wStep+2], pv=steps[wStep-1];
   if(!e) return "";
@@ -6318,7 +6515,7 @@ function wDoneHTML(){ const s=wStats(W.exercises, W.date), left=s.of-s.work;
     <div class="cap" style="margin-top:18px">Session notes</div><div class="group"><div class="frow"><textarea id="wNotes" placeholder="Grinds, form breaks, what felt easy" aria-label="Session notes">${esc(W.notes||"")}</textarea></div></div></div>
     <div class="wexnav"><button class="cta q" type="button" data-w="unfin">Back to workout</button><button class="cta" type="button" data-w="done">Done</button></div>`; }
 const wDayName=()=>W.day==="P"?"PT":dayName(W.day);
-function renderWorkout(){ if(!W) return; const sc=sh.querySelector(".wscroll"), keep=sc&&sh.dataset.wstep===String(wStep)&&!wFin?sc.scrollTop:0;
+function renderWorkout(){ if(!W) return; wakeSync(); const sc=sh.querySelector(".wscroll"), keep=sc&&sh.dataset.wstep===String(wStep)&&!wFin?sc.scrollTop:0;
   cellEd=null;
   try{ localStorage.setItem("fp-w-step", W.date+"|"+W.day+"|"+wStep); }catch(_){}
   const steps=wSteps(), st=steps[wStep]||[], done=!wFin&&st.length&&!st.every(i=>W.exercises[i].skip)&&stepDone(st);
@@ -6475,7 +6672,7 @@ async function discardWorkout(){ const id=W.docId||W.date;
 /* An exercise's past sessions inside the cover (History chip): working sets only, newest first; Back returns to the step. */
 function wHistHTML(e){ const L=S.loads.find(x=>x.id===String(e.id).split("~")[0])||{}, out=[];
   Object.values(S.liftlog).filter(l=>l.exercises&&l.date<W.date).sort((a,b)=>b.date.localeCompare(a.date)).forEach(l=>{ const x=l.exercises.find(y=>y.id===e.id&&!y.skip); const d=x?(x.sets||[]).filter(s=>s.done&&!s.warm):[]; if(d.length) out.push(`<div class="irow"><b>${esc(fmtDate(l.date))}</b><span class="l1">${esc(d.map(setTxt).join(", "))}</span></div>`); });
-  const facts=[["Plan",[lbTxt(L.load),ptX(L.scheme)].filter(Boolean).join(" · ")],["Hold",L.hold],["Tempo",L.tempo],["Cue",L.cue]].filter(r=>r[1]);
+  const facts=[["Plan",liftTxt(L.load,L.scheme)],["Hold",L.hold],["Tempo",L.tempo],["Cue",L.cue]].filter(r=>r[1]);
   return navBar(`<button class="nav-btn" type="button" data-w="peekclose">Back</button>`, esc(e.name), "")+`<div class="sh-body pf">${facts.length?`<div class="igrp">${facts.map(([a,b])=>`<div class="irow"><b>${a}</b><span>${nb(b)}</span></div>`).join("")}</div>`:""}<div class="cap" style="margin-top:18px">Last sessions</div><div class="igrp">${out.slice(0,8).join("")||'<div class="irow"><span>Nothing logged yet</span></div>'}</div></div>`; }
 /* The step list (tap the exercise count): every step with its state, to jump to any. */
 function wListHTML(){ const steps=wSteps(); return `<span class="kl l1">${esc(W.day==="P"?"PT session":dayName(W.day))}</span><h3>All exercises</h3><div class="wmenu">${steps.map((st,k)=>{ const n=sum(st.map(i=>W.exercises[i].sets.filter(x=>!x.warm).length)), d=sum(st.map(i=>W.exercises[i].sets.filter(x=>x.done&&!x.warm).length));
@@ -6615,9 +6812,9 @@ let wAlt=[], wAltIdx=-1;
 function swapSheet(ei){ const ex=W.exercises[ei]; const base=S.loads.find(l=>l.id===String(ex.id).split("~")[0])||{id:ex.id,name:ex.name,load:"",scheme:""};
   wAlt=alternatives(Object.assign({}, base, {name:ex.name})); if(ex.swappedFrom&&base.name&&base.name!==ex.name){ wAlt=wAlt.filter(a=>a.name!==base.name); wAlt.unshift({name:base.name, eq:"plan", load:base.load||"", scheme:base.scheme||"", pattern:patOf(base), back:true}); } wAltIdx=ei; wPeek=true;
   sh.innerHTML = navBar(`<button class="nav-btn" type="button" data-w="peekclose">Back</button>`, "Swap exercise", "") + `<div class="sh-body">
-    <div class="hero"><div class="big">${esc(ex.name)}</div><div class="pills"><span class="pill">${esc(ex.target||"")}</span>${base.pt?'<span class="pill tint">PT plan</span>':""}</div></div>
+    <div class="hero"><div class="big">${esc(ex.name)}</div><div class="pills"><span class="pill">${esc(tgtTxt(ex.target))}</span>${base.pt?'<span class="pill tint">PT plan</span>':""}</div></div>
     <div class="cap">Same job, different equipment</div><div class="group">${wAlt.length?altRows(wAlt,"swappick"):'<div class="empty">No standard swaps for this one. Add a different exercise instead.</div>'}</div>
-    <div class="group" style="margin-top:12px"><label class="row" style="cursor:pointer"><div class="main"><div class="t">Keep this swap going forward</div><div class="s">Sent to the coach for the next review</div></div><input type="checkbox" id="swPerm" style="width:22px;height:22px;accent-color:var(--tint)"></label></div>
+    <div class="group" style="margin-top:12px"><label class="row" style="cursor:pointer"><div class="main"><div class="t">Keep this swap going forward</div><div class="s">Sent to the coach for the next review</div></div><span class="swc"><input type="checkbox" id="swPerm" role="switch"><span class="sw" aria-hidden="true"><i></i></span></span></label></div>
     ${base.pt?'<div class="foot">This one is from your PT plan. Swap only if the equipment is missing, and keep the same holds.</div>':""}
     <div class="sec"><button class="btn-big sec2 dz" type="button" data-w="rmex">Remove from today</button></div></div>`;
   sh.scrollTop=0; }
@@ -6955,6 +7152,7 @@ const ACTS={
   wtstep:a=>wtStep(a),
   wtsave:()=>wtSave(false),
   ask:()=>askSheet(),
+  goalask:()=>coachThread("My marathon goal time is ", true),
   askq:a=>coachThread(a.dataset.t==="Something else"?"":a.dataset.t+". "),
   threadall:()=>{ threadAll=true; coachThread(); },
   compose:()=>coachThread(null,true),
@@ -7032,10 +7230,11 @@ const ACTS={
   rfset:a=>{ if(!RF) return; RF.mi=(+a.dataset.n).toFixed(1); rfAfterMi(); },
   rfday:a=>{ if(!RF||a.dataset.d>todayISO()) return; RF.date=a.dataset.d; RF.sure=""; drawRunForm(); },
   rfdaywk:a=>{ if(!RF) return; const w=addDays(RF.wk, 7*(+a.dataset.n)); if(w<=todayISO()){ RF.wk=w; drawRunForm(); } },
-  rftime:()=>{ if(!RF) return; RF.showT=true; drawRunForm(); const b=sh.querySelector(".rftime"); if(b) try{ b.focus({preventScroll:true}); }catch(_){} },
-  rfeffopen:()=>{ if(!RF) return; RF.showE=true; drawRunForm(); },
+  rftime:()=>{ if(!RF) return; RF.showT=true; drawRunForm(); const b=sh.querySelector(".rftime"); if(b){ b.closest(".tin").classList.add("reveal"); try{ b.focus({preventScroll:true}); }catch(_){} } },
+  rfeffopen:()=>{ if(!RF) return; RF.showE=true; drawRunForm(); sh.querySelectorAll("#rfEffL, .rfeffs").forEach(e=>e.classList.add("reveal")); },
   rfeff:a=>{ if(!RF) return; const v=+a.dataset.v; RF.eff=RF.eff===v?0:v; drawRunForm(); },
-  rftm:()=>{ if(!RF) return; RF.tm=!RF.tm; drawRunForm(); },
+  /* r31: the switch flips where it is (no redraw), so its knob slides */
+  rftm:a=>{ if(!RF) return; RF.tm=!RF.tm; a.setAttribute("aria-checked", String(RF.tm)); const k=a.querySelector(".sw"); if(k) k.classList.toggle("on", RF.tm); },
   rfsave:()=>rfSave(),
   rfkeep:()=>rfSave(),
   rfdrop:()=>rfDrop(),
@@ -7046,7 +7245,7 @@ const ACTS={
   runday:a=>runDaySheet(a.dataset.id),
   rundaysetwk:a=>{ const w=addDays(runDayWk, 7*(+a.dataset.n)); if(w<=todayISO()) runDaySheet(a.dataset.id, w); },
   rundayset:a=>{ const r=S.runs.find(x=>x.id===a.dataset.id), d=a.dataset.d; if(!r||r.source==="watch"||d>todayISO()) return; if(d===r.date){ closeSheet(); return; } runSet(r.id, {date:d}, `Moved to ${fmtDate(d)}`, "Moved back"); },
-  runtm:a=>{ const r=S.runs.find(x=>x.id===a.dataset.id); if(r) runSet(r.id, {treadmill:r.treadmill?null:true}, r.treadmill?"Treadmill off":"Treadmill on", r.treadmill?"Treadmill back on":"Treadmill back off"); },
+  runtm:a=>{ const r=S.runs.find(x=>x.id===a.dataset.id); if(r) swSet("tm"+r.id, !r.treadmill); if(r) runSet(r.id, {treadmill:r.treadmill?null:true}, r.treadmill?"Treadmill off":"Treadmill on", r.treadmill?"Treadmill back on":"Treadmill back off"); },
   runquick:a=>quickRun(a.dataset.d),
   rundone:a=>{ tickSet(a.dataset.d,"run",true); quickRun(a.dataset.d); },
   rundel:a=>runDel(a.dataset.id),
@@ -7057,7 +7256,8 @@ const ACTS={
   syncdismiss:()=>{ FP.sync.clearFailed(); syncSheet(); updSync(); },
   syncretry:async()=>{ await FP.sync.retry(); if(dlg.open&&shIs("sync")) syncSheet(); updSync(); },
   /* Discard asks once: the first tap turns the row into the confirmation. */
-  syncdiscard:async a=>{ if(a.dataset.armed!=="1"){ a.dataset.armed="1"; const t=a.querySelector(".t"); if(t) t.textContent="Confirm discard"; return; } const ok=await FP.sync.discard(a.dataset.k); if(dlg.open&&shIs("sync")){ syncSheet(); if(ok!==true){ const e=document.createElement("div"); e.className="sh-err"; e.setAttribute("role","alert"); e.textContent=ok==="changed"?"This change was edited again. Review it and discard again if needed.":"Couldn't reach the server. Try again."; sh.querySelector(".sh-body").prepend(e); } } updSync(); },
+  syncdiscard:a=>askSure({kl:"Discard", h:"Discard this change?", sub:"It was never saved to the server and it will be gone from this phone. This cannot be undone.", yes:"Discard", act:"syncdiscardyes", ds:{k:a.dataset.k}, keep:{act:"sync"}}),
+  syncdiscardyes:async a=>{ const ok=await FP.sync.discard(a.dataset.k); if(dlg.open){ syncSheet(); if(ok!==true){ const e=document.createElement("div"); e.className="sh-err"; e.setAttribute("role","alert"); e.textContent=ok==="changed"?"This change was edited again. Review it and discard again if needed.":"Couldn't reach the server. Try again."; sh.querySelector(".sh-body").prepend(e); } } updSync(); },
   thread:()=>{ threadAll=false; coachThread(); },
   threadsend:async()=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqSending=true; lockCompose();
       /* The composer is locked while the message saves; after it worked the thread is redrawn (empty) if it is the open sheet. */
@@ -7073,7 +7273,8 @@ const ACTS={
   attdel:a=>{ const t=$("#reqText"); if(t) reqDraft.text=t.value; reqDraft.files.splice(+a.dataset.i,1); $("#attList").innerHTML=attHtml(); },
   gear:a=>gearSheet(a.dataset.id),
   gearsave:a=>saveGear(a.dataset.id),
-  gearretire:a=>saveGear(a.dataset.id,true),
+  gearretire:a=>{ const g=gearItems().find(x=>x.id===a.dataset.id); askSure({kl:"Retire", h:"Retire these shoes?", sub:`${(g&&g.name)||"These shoes"} stop counting new runs. Their miles are kept. You can undo it.`, yes:"Retire", act:"gearretireyes", ds:{id:a.dataset.id}, keep:{act:"gear", ds:{id:a.dataset.id}}}); },
+  gearretireyes:a=>saveGear(a.dataset.id,true),
   ms:()=>msSheet(),
   mssave:()=>saveMs(),
   upd:a=>updSheet(a.dataset.id),
@@ -7081,19 +7282,23 @@ const ACTS={
   exinfo:a=>exSheet(a.dataset.id),
   goal:a=>goalSheet(a.dataset.i),
   goalsave:a=>saveGoal(a.dataset.i),
-  goaldel:a=>saveGoal(a.dataset.i,true),
+  goaldel:a=>{ const it=((S.goals&&S.goals.items)||[])[+a.dataset.i]; askSure({kl:"Delete", h:"Delete this goal?", sub:`${(it&&it.title)||"This goal"} comes off your list. You can undo it.`, yes:"Delete", act:"goaldelyes", ds:{i:a.dataset.i}, keep:{act:"goal", ds:{i:a.dataset.i}}}); },
+  goaldelyes:a=>saveGoal(a.dataset.i,true),
   daysheet:a=>daySheet(a.dataset.d),
   ptedit:()=>{ if(dlg.open) draftClear(); ptEditSheet(); },
   ptitem:a=>ptItemSheet(a.dataset.i),
   ptitemsave:a=>ptItemSave(a.dataset.i),
-  ptitemdel:a=>ptItemSave(a.dataset.i,true),
+  ptitemdel:a=>{ const it=((S.ptDaily&&S.ptDaily.items)||[])[ptIdx((S.ptDaily&&S.ptDaily.items)||[], a.dataset.i)]; askSure({kl:"Remove", h:"Remove this item?", sub:`${(it&&it.name)||"This item"} comes off your PT at home. You can undo it.`, yes:"Remove", act:"ptitemdelyes", ds:{i:a.dataset.i}, keep:{act:"ptitem", ds:{i:a.dataset.i}}}); },
+  ptitemdelyes:a=>ptItemSave(a.dataset.i,true),
   ptex:a=>ptExSheet(a.dataset.id),
   ptexsave:a=>ptExSave(a.dataset.id),
-  ptexdel:a=>ptExSave(a.dataset.id,true),
+  ptexdel:a=>{ const x=S.loads.find(l=>l.id===a.dataset.id); askSure({kl:"Remove", h:"Remove this exercise?", sub:`${(x&&x.name)||"This exercise"} comes off your PT session. You can undo it.`, yes:"Remove", act:"ptexdelyes", ds:{id:a.dataset.id}, keep:{act:"ptex", ds:{id:a.dataset.id}}}); },
+  ptexdelyes:a=>ptExSave(a.dataset.id,true),
   sugadd:a=>sugAct(a.dataset.id,true),
   sugno:a=>sugAct(a.dataset.id,false),
   altreq:a=>{ const x=exAlt[+a.dataset.k]; if(!x||!exAltFor) return; save(db.collection("requests").doc(newId()), reqRow(`Swap ${exAltFor.name} for ${x.name} going forward (${x.load} · ${x.scheme}). Equipment.`), SENT); },
-  signout:()=>FP.signOut(),
+  signout:()=>askSure({kl:"Sign out", h:"Sign out of Healthspan?", sub:"You will need your email and password to get back in. Changes still waiting to sync stay on this phone.", yes:"Sign out", no:"Stay signed in", act:"signoutyes"}),
+  signoutyes:()=>{ closeSheet(); FP.signOut(); },
   liftsheet:a=>liftSheet(a.dataset.day, a.dataset.view==="1", a.dataset.d),
   password:()=>passwordSheet(),
   daynote:a=>noteSheet(a.dataset.d),
@@ -7103,16 +7308,24 @@ const ACTS={
   shoes:()=>shoesSheet(),
   ckmenu:()=>ckMenuSheet(),
 };
-/* Tap guards (ported from the prototype's onClick and act). They run first, in the capture phase, so every click handler
-   in the app sits behind them. Only real taps and clicks are judged (detail > 0), never the keyboard or a script.
-   1. Just after a page leaves, a second tap does nothing.
-   2. Just after Undo, a tap does nothing: Undo changed what is under the finger.
-   3. A sheet that opened, or took another's place, came up under the finger: a tap on it that follows at once does nothing.
-   4. A second tap in the same place, straight after the first, was meant for what was there then. If a control that was
-      not there (or not in reach) at the first tap is under the finger now, that tap does nothing. A control that was
-      already there counts: the same stepper or tick twice, or two keys side by side. */
+/* Tap guards. They run first, in the capture phase, so every click handler in the app sits behind them. Only real taps
+   and clicks are judged (detail > 0), never the keyboard or a script.
+   r31: a guard stops one thing, the second touch of a double tap landing on something the first touch put under the
+   finger. So each one looks only at the place of that first touch; a tap anywhere else acts at once, with no wait
+   after a sheet opens, after Undo or after Back.
+   1. Just after Undo, a tap in the same place does nothing: Undo put Redo (or the page) under the finger.
+   2. A sheet that opened, or took another's place, came up under the finger: a tap in the same place does nothing,
+      on the sheet or on the dimmed page behind it.
+   3. A second tap in the same place, straight after the first, was meant for what was there then. If a control that was
+      not there (or not in reach) at the first tap is under the finger now, that tap does nothing (Back after a page
+      left, a row on a page that has just come in). A control that was already there counts: the same stepper or tick
+      twice, or two keys side by side.
+   A tap that lands while a sheet is still rising is judged against where the sheet comes to rest (tapSettled), so a
+   finger that goes straight to where a row will be gets that row, not the one passing under it. */
 const TAPPABLE="button,[data-act],[data-rseg],[data-w],[data-tab],[data-pseg],[data-sday],[data-eff],[data-feel],summary,a[href]";
-let lastTap={t:-1e9, x:0, y:0, was:[]};
+/* the screen a tap landed on: the page stack and tab, plus the sheet when one is open */
+const surfNow=()=>pages.join("/")+"|"+tab+"|"+(dlg.open?sh.dataset.key||"":"");
+let lastTap={t:-1e9, x:0, y:0, was:[], el:null};
 /* A control is known by what it does and by the layer it sits on: Back on one page is not Back on the next. What it does
    is its name when it has one (id or aria-label: "Next week" is the same control after the week has moved), else its data. */
 function tapSig(e){ const where=e.closest(".toast")?"toast":e.closest("#sh")?"sheet:"+(sh.dataset.key||""):e.closest("nav.tabs")?"bar":(e.closest("#nav")?"nav:":"view:")+(pages.length?pages.join("/"):tab);
@@ -7122,25 +7335,50 @@ function tapSig(e){ const where=e.closest(".toast")?"toast":e.closest("#sh")?"sh
 const tapScope=()=>dlg.open?dlg:document;
 const tapWas=()=>{ const was=[]; tapScope().querySelectorAll(TAPPABLE).forEach(e=>{ if(e.closest("[inert]")) return; const r=e.getBoundingClientRect(); if(r.width&&r.height&&r.bottom>0&&r.top<innerHeight) was.push({s:tapSig(e), l:r.left, r:r.right, t:r.top, b:r.bottom}); }); return was; };
 const wasThere=(hit,x,y)=>{ const s=tapSig(hit); return lastTap.was.some(w=>w.s===s&&x>=w.l-4&&x<=w.r+4&&y>=w.t-4&&y<=w.b+4); };
-function tapBlocked(e){ if(!(e.detail>0)) return false; const now=performance.now(), inToast=!!e.target.closest(".toast");
-  if(now<quietUntil&&!inToast) return true;
-  if(now-holdAt<650) return true;
-  if(now-sheetAt<450&&(sh.contains(e.target)||e.target===dlg)) return true;
+const tapNear=(p,x,y,r)=>!!p&&Math.hypot(x-p.x, y-p.y)<r;
+function tapBlocked(e){ if(!(e.detail>0)) return false; const now=performance.now(), inToast=!!e.target.closest(".toast"), x=e.clientX, y=e.clientY;
+  if(now-holdAt<650&&tapNear(holdPt,x,y,44)) return true;
+  if(now-sheetAt<450&&tapNear(sheetPt,x,y,30)&&(sh.contains(e.target)||e.target===dlg)) return true;
   const hit=e.target.closest(TAPPABLE);
-  if(hit&&!inToast&&now-lastTap.t<450&&Math.hypot(e.clientX-lastTap.x, e.clientY-lastTap.y)<30&&!wasThere(hit,e.clientX,e.clientY)) return true;
-  lastTap={t:now, x:e.clientX, y:e.clientY, was:tapWas()}; return false; }
-document.addEventListener("click", e=>{ if(tapBlocked(e)){ e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  if(hit&&!inToast&&now-lastTap.t<450&&Math.hypot(x-lastTap.x, y-lastTap.y)<30&&!wasThere(hit,x,y)) return true;
+  lastTap={t:now, x, y, was:tapWas(), el:hit, inD:dlg.open&&dlg.contains(e.target), on:surfNow(), inToast}; return false; }
+/* What will be under this point once the sheet has finished rising. While it rises everything on it sits lower than
+   it will, and the top of the screen still shows the dimmed page. The rise is moved to its end for one hit test and put
+   straight back, in the same task, so nothing is drawn and no finish event is sent. */
+function tapSettled(e){ if(!dlg.open||!dlg.getAnimations) return null;
+  const an=dlg.getAnimations().filter(a=>a.playState==="running"&&a.effect&&a.currentTime!=null); if(!an.length) return null;
+  let hit=null; const at=an.map(a=>a.currentTime);
+  try{ an.forEach(a=>{ a.currentTime=a.effect.getComputedTiming().endTime; }); hit=document.elementFromPoint(e.clientX, e.clientY); }catch(_){ hit=null; }
+  an.forEach((a,i)=>{ try{ a.currentTime=at[i]; }catch(_){ /* an animation that ended meanwhile stays ended */ } });
+  const ctl=el=>el.closest(TAPPABLE)||el;
+  return hit&&sh.contains(hit)&&ctl(hit)!==ctl(e.target)?hit:null; }
+let tapMoved=false;
+document.addEventListener("click", e=>{
+  if(e.detail>0&&!tapMoved&&e.isTrusted!==false){ const to=tapSettled(e);
+    if(to){ e.stopImmediatePropagation(); e.preventDefault(); tapMoved=true;
+      try{ if(to.matches("input,textarea,select")&&!to.disabled) to.focus(); to.dispatchEvent(new MouseEvent("click",{bubbles:true, cancelable:true, composed:true, view:window, detail:1, clientX:e.clientX, clientY:e.clientY})); } finally { tapMoved=false; }
+      return; } }
+  if(tapBlocked(e)){ e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+/* r31: iOS Safari only starts :active under a finger when the page listens for touchstart. This empty, passive
+   listener is what makes every pressed look show the moment the finger lands (it never blocks scrolling). */
+document.addEventListener("touchstart", ()=>{}, {passive:true});
 /* Test hook for the suites and the crawler: how long a tap on this element must wait to get past the guards (0 when it
    would act now). A person who taps a control that has been on screen for half a second never meets them. */
-window.FPG={left:el=>{ const now=performance.now(); let ms=Math.max(0, quietUntil-now, holdAt+650-now, sh.contains(el)?sheetAt+450-now:0);
-  const hit=el.closest(TAPPABLE), r=el.getBoundingClientRect(), x=r.left+r.width/2, y=r.top+r.height/2;
+window.FPG={left:el=>{ const now=performance.now(), hit=el.closest(TAPPABLE), r=el.getBoundingClientRect(), x=r.left+r.width/2, y=r.top+r.height/2; let ms=0;
+  if(tapNear(holdPt,x,y,48)) ms=Math.max(ms, holdAt+650-now);
+  if(tapNear(sheetPt,x,y,34)&&(sh.contains(el)||el===dlg)) ms=Math.max(ms, sheetAt+450-now);
   if(hit&&!el.closest(".toast")&&now-lastTap.t<450&&Math.hypot(x-lastTap.x, y-lastTap.y)<34&&!wasThere(hit,x,y)) ms=Math.max(ms, lastTap.t+450-now);
-  return Math.ceil(ms); }, pages:()=>pages.slice()};
+  return Math.ceil(Math.max(0, ms)); }, pages:()=>pages.slice()};
 document.addEventListener("keydown", e=>{ if(e.key==="Escape"&&!dlg.open&&pages.length&&!typing()){ e.preventDefault(); backPage(); } });
+/* r31: a segmented control's thumb slides to the tapped segment (indicator timing, the push easing). The control is
+   drawn again by the tap, so the new thumb starts from where the old one was. Reduce Motion: no slide. */
+const segWas=b=>{ const on=b.parentElement&&b.parentElement.querySelector('[aria-pressed="true"],[aria-checked="true"]'); return on&&on!==b?on.getBoundingClientRect().left:null; };
+function segSlide(was, sel){ if(was==null||calm()) return; const b=document.querySelector(sel); if(!b||!b.animate) return; const dx=was-b.getBoundingClientRect().left; if(!dx) return;
+  try{ b.animate([{transform:`translateX(${dx}px)`},{transform:"none"}],{duration:320, easing:"cubic-bezier(.32,.72,0,1)", pseudoElement:"::before"}); }catch(_){ /* an engine without pseudo-element animation shows the thumb in place */ } }
 document.addEventListener("click", e=>{
   const tb=e.target.closest(".tab"); if(tb){ showTab(tb.dataset.tab); return; }
-  const ps=e.target.closest("[data-pseg]"); if(ps){ planSeg=ps.dataset.pseg==="program"?"program":"week"; if(planSeg==="program") moveSel=null; render(); return; }
-  const rs=e.target.closest("[data-rseg]"); if(rs){ runSeg=["w","m","y"].includes(rs.dataset.rseg)?rs.dataset.rseg:"w"; render(); return; }
+  const ps=e.target.closest("[data-pseg]"); if(ps){ const was=segWas(ps); planSeg=ps.dataset.pseg==="program"?"program":"week"; if(planSeg==="program") moveSel=null; render(); segSlide(was, '#view [data-pseg][aria-pressed="true"]'); return; }
+  const rs=e.target.closest("[data-rseg]"); if(rs){ const was=segWas(rs); runSeg=["w","m","y"].includes(rs.dataset.rseg)?rs.dataset.rseg:"w"; render(); segSlide(was, '#view [data-rseg][aria-pressed="true"]'); return; }
   const sd=e.target.closest("[data-sday]"); if(sd){ selDay=sd.dataset.sday===todayISO()?null:sd.dataset.sday; render(); return; }
   const ef=e.target.closest("[data-eff]"); if(ef){ const g=ef.closest(".eff"), box=g&&g.querySelector("#rEff"); if(box) box.value=ef.dataset.eff; ef.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", x===ef)); draftSave(); return; }
   const a=e.target.closest("[data-act]"); if(!a) return; const act=a.dataset.act;

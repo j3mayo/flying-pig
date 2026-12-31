@@ -83,7 +83,7 @@ for(const scheme of ['light','dark']){
  const shoeMi=String(Math.round((10+Object.entries(seed).filter(([k,v])=>k.startsWith('runs/')&&v.date>='2026-10-20'&&!v.shoe).reduce((a,[,v])=>a+(+v.miles||0),0))*10)/10)+' mi';
  ok(scheme+': shoes added with miles counted ('+shoeMi+')',(await pg.$$eval('[data-act="gear"]',x=>x.map(e=>e.textContent))).some(t=>t.includes('Pegasus')&&t.includes(shoeMi)));
  const gid=await pg.evaluate(()=>{const it=((__store['settings/gear']||{}).items||[]).find(x=>x.name==='Nike Pegasus 41');return it&&it.id;});
- if(gid){await pg.tap(`[data-act="gear"][data-id="${gid}"]`);await pg.waitForTimeout(250);await pg.tap('[data-act="gearretire"]');await pg.waitForTimeout(300);}
+ if(gid){await pg.tap(`[data-act="gear"][data-id="${gid}"]`);await pg.waitForTimeout(250);await pg.tap('[data-act="gearretire"]');await pg.waitForTimeout(300);await pg.tap('[data-act="gearretireyes"]');await pg.waitForTimeout(300);}
  await pg.evaluate(()=>{const c=document.querySelector('.sh [data-act="close"]');if(c)c.click();});await pg.waitForTimeout(200);
  ok(scheme+': retiring shoes marks them retired',!!gid&&await pg.evaluate(()=>(__store['settings/gear'].items||[]).some(x=>x.name==='Nike Pegasus 41'&&x.retired)));
  await go(pg,'coach');await pg.waitForTimeout(200);await pg.tap('#view [data-act="coachmore"]');await pg.waitForTimeout(500);await pg.tap('[data-act="goal"][data-i="new"]');await pg.waitForTimeout(200);await pg.fill('#gT','Sub 4:00 marathon');await pg.tap('[data-act="goalsave"]');await pg.waitForTimeout(300);
@@ -114,7 +114,7 @@ for(const scheme of ['light','dark']){
  // offline relaunch uses cache
  await pg.evaluate(()=>{window.supabase=undefined;});
  ok(scheme+': local cache written for fast relaunch',await pg.evaluate(()=>{const c=JSON.parse(localStorage.getItem('fp-cache')||'null');return !!c&&c.rows.length>100;}));
- await openSettings(pg);await pg.waitForTimeout(250);await pg.tap('#view [data-act="signout"]');await pg.waitForTimeout(600);
+ await openSettings(pg);await pg.waitForTimeout(250);await pg.tap('#view [data-act="signout"]');await pg.waitForTimeout(300);await pg.tap('.sh [data-act="signoutyes"]');await pg.waitForTimeout(600);
  ok(scheme+': sign out returns to sign-in screen',await pg.isVisible('.auth #auIn'));
  ok(scheme+': no script errors',errs.length===0,errs.join('|'));await ctx.close();}
 // ---- platform: expired sign-in and an empty read ----
